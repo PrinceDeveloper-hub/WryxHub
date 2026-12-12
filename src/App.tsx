@@ -6,6 +6,7 @@ import Product from "@/pages/Product";
 import Pricing from "@/pages/Pricing";
 import About from "@/pages/About";
 import Contact from "@/pages/Contact";
+import FilebaseDemo from "@/pages/FilebaseDemo";
 import AdminLayout from "@/pages/admin/AdminLayout";
 import AdminOverview from "@/pages/admin/AdminOverview";
 import AdminMembers from "@/pages/admin/AdminMembers";
@@ -23,6 +24,7 @@ export default function App() {
       <Route path="/contact" element={<Contact />} />
       <Route path="/join" element={<Join />} />
       <Route path="/create" element={<Create />} />
+      <Route path="/filebase" element={<FilebaseDemo />} />
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<AdminOverview />} />
         <Route path="members" element={<AdminMembers />} />

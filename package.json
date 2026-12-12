@@ -10,14 +10,21 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@aws-sdk/s3-request-presigner": "^3.1189.0",
+    "@clerk/clerk-react": "^5.61.12",
+    "@clerk/react": "^6.22.1",
+    "@convex-dev/resend": "^0.2.10",
     "@radix-ui/react-slot": "^1.2.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "convex": "^1.51.2",
     "framer-motion": "^12.23.12",
     "lucide-react": "^1.85.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-router-dom": "^7.18.7",
+    "resend": "^6.44.0",
     "tailwind-merge": "^3.3.1"
   },
   "devDependencies": {
