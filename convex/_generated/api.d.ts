@@ -10,8 +10,7 @@
 
 import type * as admin from "../admin.js";
 import type * as emails from "../emails.js";
-import type * as filebase from "../filebase.js";
-import type * as filebaseDb from "../filebaseDb.js";
+import type * as files from "../files.js";
 import type * as livekit from "../livekit.js";
 import type * as messages from "../messages.js";
 import type * as resend_send from "../resend/send.js";
@@ -27,8 +26,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   admin: typeof admin;
   emails: typeof emails;
-  filebase: typeof filebase;
-  filebaseDb: typeof filebaseDb;
+  files: typeof files;
   livekit: typeof livekit;
   messages: typeof messages;
   "resend/send": typeof resend_send;

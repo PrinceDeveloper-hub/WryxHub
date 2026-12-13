@@ -93,9 +93,10 @@ export default defineSchema({
     .index("by_actor", ["actor"])
     .index("by_date", ["at"]),
 
-  filebaseFiles: defineTable({
+  // Files live in Convex cloud file storage; this row keeps the metadata.
+  files: defineTable({
     userId: v.id("users"),
-    key: v.string(),
+    storageId: v.id("_storage"),
     fileName: v.string(),
     contentType: v.string(),
     size: v.number(),

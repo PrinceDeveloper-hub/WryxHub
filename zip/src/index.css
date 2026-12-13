@@ -1,0 +1,195 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-navy-action: #00687A;
+  --color-on-navy-action: #FFFFFF;
+  --color-sky-pastel: #1D1B3A;
+  --color-lilac-pastel: #0D2B38;
+  --color-lavender-glow: #171C33;
+  --color-online: #10B981;
+  --color-on-online: #090D1F;
+  --color-dark-primary: #D2BBFF;
+  --color-dark-on-primary: #3F008E;
+  --color-dark-primary-container: #7C3AED;
+  --color-dark-on-primary-container: #EDE0FF;
+  --color-dark-secondary: #4CD7F6;
+  --color-dark-on-secondary: #003640;
+  --color-dark-secondary-container: #03B5D3;
+  --color-dark-on-secondary-container: #001F26;
+  --color-dark-tertiary: #4EDEA3;
+  --color-dark-on-tertiary: #003824;
+  --color-dark-tertiary-container: #007650;
+  --color-dark-on-tertiary-container: #76FFC2;
+  --color-dark-error: #FFB3AD;
+  --color-dark-on-error: #68000A;
+  --color-dark-error-container: #930013;
+  --color-dark-on-error-container: #FFDAD7;
+  --color-dark-background: #0E1225;
+  --color-dark-on-background: #DEE1FB;
+  --color-dark-surface: #0E1225;
+  --color-dark-surface-container-lowest: #090D1F;
+  --color-dark-surface-container-low: #161B2D;
+  --color-dark-surface-container: #1B1F31;
+  --color-dark-surface-container-high: #25293C;
+  --color-dark-surface-container-highest: #303448;
+  --color-dark-on-surface: #DEE1FB;
+  --color-dark-on-surface-variant: #CCC3D8;
+  --color-dark-outline: #958DA1;
+  --color-dark-outline-variant: #4A4455;
+
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+  --radius-full: 9999px;
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 12px;
+  --spacing-gutter-lg: 16px;
+  --spacing-gutter-xl: 24px;
+  --spacing-section: 32px;
+  --spacing-page-margin: 20px;
+
+  --font-display: "Raleway", sans-serif;
+  --font-headline: "Raleway", sans-serif;
+  --font-title: "Commissioner", sans-serif;
+  --font-body: "Commissioner", sans-serif;
+  --font-label: "Commissioner", sans-serif;
+  --font-mono: "Reddit Mono", monospace;
+
+  --text-display-lg: 36px;
+  --text-display-lg--line-height: 44px;
+  --text-display-lg--letter-spacing: -0.5px;
+  --text-display-lg--font-weight: 700;
+
+  --text-headline-lg: 24px;
+  --text-headline-lg--line-height: 32px;
+  --text-headline-lg--letter-spacing: -0.25px;
+  --text-headline-lg--font-weight: 700;
+
+  --text-headline-md: 18px;
+  --text-headline-md--line-height: 24px;
+  --text-headline-md--letter-spacing: -0.1px;
+  --text-headline-md--font-weight: 700;
+
+  --text-title-md: 15px;
+  --text-title-md--line-height: 22px;
+  --text-title-md--letter-spacing: 0px;
+  --text-title-md--font-weight: 600;
+
+  --text-body-lg: 15px;
+  --text-body-lg--line-height: 22px;
+  --text-body-lg--letter-spacing: 0px;
+  --text-body-lg--font-weight: 400;
+
+  --text-body-md: 14px;
+  --text-body-md--line-height: 20px;
+  --text-body-md--letter-spacing: 0px;
+  --text-body-md--font-weight: 400;
+
+  --text-body-sm: 12px;
+  --text-body-sm--line-height: 16px;
+  --text-body-sm--letter-spacing: 0.1px;
+  --text-body-sm--font-weight: 400;
+
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--letter-spacing: 0.1px;
+  --text-label-lg--font-weight: 600;
+
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-md--letter-spacing: 0.2px;
+  --text-label-md--font-weight: 600;
+
+  --text-label-sm: 11px;
+  --text-label-sm--line-height: 14px;
+  --text-label-sm--letter-spacing: 0.3px;
+  --text-label-sm--font-weight: 600;
+
+  --text-mono-sm: 11px;
+  --text-mono-sm--line-height: 14px;
+  --text-mono-sm--letter-spacing: 0px;
+  --text-mono-sm--font-weight: 500;
+
+  --ease-state-change: ease-out;
+  --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@layer base {
+  body {
+    font-family: var(--font-body);
+    background-color: var(--color-dark-background);
+    color: var(--color-dark-on-surface);
+  }
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+  user-select: none;
+}
+
+.material-symbols-filled {
+  font-variation-settings: 'FILL' 1;
+}
+
+.clay-panel {
+  border: 1px solid rgba(149, 141, 161, 0.16);
+  box-shadow: 0 18px 40px rgba(3, 5, 14, 0.72), inset 1px 1px 0 rgba(210, 187, 255, 0.16), inset -3px -4px 12px rgba(4, 6, 16, 0.75);
+}
+
+.clay-card {
+  border: 1px solid rgba(149, 141, 161, 0.14);
+  box-shadow: 0 10px 24px rgba(3, 5, 14, 0.6), inset 1px 1px 0 rgba(210, 187, 255, 0.18), inset -2px -3px 8px rgba(4, 6, 16, 0.65);
+}
+
+.clay-pill {
+  border: 1px solid rgba(149, 141, 161, 0.14);
+  box-shadow: 0 6px 14px rgba(3, 5, 14, 0.5), inset 1px 1px 0 rgba(255, 255, 255, 0.14), inset -2px -2px 6px rgba(4, 6, 16, 0.6);
+}
+
+.clay-inset {
+  border: 1px solid rgba(74, 68, 85, 0.45);
+  box-shadow: inset 3px 4px 10px rgba(3, 5, 14, 0.85), inset -1px -1px 0 rgba(210, 187, 255, 0.1);
+}
+
+.clay-btn-primary {
+  box-shadow: 0 6px 18px rgba(124, 58, 237, 0.42), 0 3px 0 #4C1D95, inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.clay-btn-teal {
+  box-shadow: 0 6px 18px rgba(0, 104, 122, 0.45), 0 3px 0 #003E4A, inset 0 1px 0 rgba(172, 237, 255, 0.35);
+}
+
+.clay-btn-danger {
+  box-shadow: 0 6px 18px rgba(147, 0, 19, 0.5), 0 3px 0 #5C000A, inset 0 1px 0 rgba(255, 179, 173, 0.3);
+}
+
+/* Custom slim scrollbar for dark clay panels */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(9, 13, 31, 0.4);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(149, 141, 161, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(210, 187, 255, 0.4);
+}

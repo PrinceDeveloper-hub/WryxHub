@@ -1,18 +1,17 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 
+// Demo helper: find or create a user row for the storage demo page.
 export const createDemoUser = mutation({
   args: { email: v.string(), name: v.string() },
   handler: async (ctx, args) => {
-    // Try to find existing user by email
     const existing = await ctx.db
       .query("users")
       .withIndex("by_email", (q) => q.eq("email", args.email))
       .unique();
-    
+
     if (existing) return existing._id;
-    
-    // Create new user
+
     return await ctx.db.insert("users", {
       email: args.email,
       name: args.name,
@@ -22,18 +21,27 @@ export const createDemoUser = mutation({
   },
 });
 
-export const storeFileMetadata = mutation({
+// Step 1 of the Convex upload flow: a short-lived URL the client POSTs to.
+export const generateUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => {
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+// Step 3: keep the storage id in the database.
+export const saveFile = mutation({
   args: {
     userId: v.id("users"),
-    key: v.string(),
+    storageId: v.id("_storage"),
     fileName: v.string(),
     contentType: v.string(),
     size: v.number(),
   },
   handler: async (ctx, args) => {
-    await ctx.db.insert("filebaseFiles", {
+    return await ctx.db.insert("files", {
       userId: args.userId,
-      key: args.key,
+      storageId: args.storageId,
       fileName: args.fileName,
       contentType: args.contentType,
       size: args.size,
@@ -42,20 +50,33 @@ export const storeFileMetadata = mutation({
   },
 });
 
-export const getUserFiles = query({
+// Return each file with a fresh download URL from Convex storage.
+export const listUserFiles = query({
   args: { userId: v.id("users") },
   handler: async (ctx, args) => {
-    return await ctx.db
-      .query("filebaseFiles")
+    const docs = await ctx.db
+      .query("files")
       .withIndex("by_user", (q) => q.eq("userId", args.userId))
       .order("desc")
       .collect();
+
+    return await Promise.all(
+      docs.map(async (doc) => ({
+        ...doc,
+        url: await ctx.storage.getUrl(doc.storageId),
+      })),
+    );
   },
 });
 
-export const deleteFileMetadata = mutation({
-  args: { id: v.id("filebaseFiles") },
+export const deleteFile = mutation({
+  args: { id: v.id("files") },
   handler: async (ctx, args) => {
+    const doc = await ctx.db.get(args.id);
+    if (!doc) return false;
+
+    await ctx.storage.delete(doc.storageId);
     await ctx.db.delete(args.id);
+    return true;
   },
 });

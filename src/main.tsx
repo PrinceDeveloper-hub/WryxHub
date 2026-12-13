@@ -31,7 +31,7 @@ function useLocalAuthForConvex() {
 
 function ConvexApp() {
   // Always provide Convex if URL is available (even in localStorage mode)
-  // This enables useQuery/useAction in components like FilebaseUpload
+  // This enables useQuery/useMutation in components like StorageUpload
   const hasConvex = !!convexUrl;
   const hasClerk = !!clerkPublishableKey;
 
@@ -48,7 +48,7 @@ function ConvexApp() {
 
   if (hasConvex) {
     // LocalStorage auth mode but with Convex for queries/actions
-    // (e.g., for Filebase upload demo)
+    // (e.g., for the Convex storage upload demo)
     return (
       <ConvexProviderWithClerk client={new ConvexReactClient(convexUrl)} useAuth={useLocalAuthForConvex}>
         <LocalAuthProvider>

@@ -1,4 +1,4 @@
-import FilebaseUpload from "@/components/FilebaseUpload";
+import StorageUpload from "@/components/StorageUpload";
 import { useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
@@ -8,16 +8,16 @@ import { useEffect, useState } from "react";
 // ConvexReactClient is mounted, so the page must not mount them.
 const CONVEX_URL = import.meta.env.VITE_CONVEX_URL;
 
-export default function FilebaseDemo() {
+export default function StorageDemo() {
   const [userId, setUserId] = useState<Id<"users"> | null>(null);
   const [loading, setLoading] = useState(true);
-  const createDemoUser = useMutation(api.filebaseDb.createDemoUser);
+  const createDemoUser = useMutation(api.files.createDemoUser);
 
   // Create or get demo user
   useEffect(() => {
     async function initUser() {
       try {
-        const id = await createDemoUser({ email: "demo@filebase.demo", name: "Demo User" });
+        const id = await createDemoUser({ email: "demo@storage.demo", name: "Demo User" });
         setUserId(id);
       } catch (e) {
         console.error("Failed to create demo user:", e);
@@ -31,15 +31,13 @@ export default function FilebaseDemo() {
   if (!CONVEX_URL) {
     return (
       <div className="mx-auto max-w-2xl space-y-3 p-6">
-        <h1 className="text-2xl font-bold">Filebase Storage</h1>
+        <h1 className="text-2xl font-bold">Convex Storage</h1>
         <p className="text-muted-foreground">
           Storage is not configured in this environment. Uploads need a Convex
-          deployment and the Filebase keys on that deployment.
+          deployment.
         </p>
         <p className="text-sm text-muted-foreground">
-          Set <code>VITE_CONVEX_URL</code>, <code>FILEBASE_ACCESS_KEY</code>,
-          <code> FILEBASE_SECRET_KEY</code> and <code>FILEBASE_BUCKET</code> to test
-          uploads.
+          Set <code>VITE_CONVEX_URL</code> in <code>.env.local</code> to test uploads.
         </p>
       </div>
     );
@@ -58,11 +56,12 @@ export default function FilebaseDemo() {
 
   return (
     <div className="max-w-2xl mx-auto p-6 space-y-6">
-      <h1 className="text-2xl font-bold">Filebase Storage Demo</h1>
+      <h1 className="text-2xl font-bold">Convex Cloud Storage</h1>
       <p className="text-muted-foreground">
-        Upload files to Filebase S3-compatible storage via Convex actions.
+        Upload files to Convex file storage. Files are kept in the cloud deployment,
+        not on this machine.
       </p>
-      <FilebaseUpload userId={userId} />
+      <StorageUpload userId={userId} />
     </div>
   );
 }

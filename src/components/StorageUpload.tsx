@@ -1,13 +1,23 @@
 import { useState } from "react";
-import { useFilebase, useUserFiles } from "@/lib/filebase";
+import { useStorage, useUserFiles } from "@/lib/storage";
+import type { Id } from "../../convex/_generated/dataModel";
 import { Upload, Download, Trash2, FileText, Image, Video, Music, Loader2 } from "lucide-react";
 
-export default function FilebaseUpload({ userId }: { userId: string }) {
+type StoredFile = {
+  _id: Id<"files">;
+  contentType: string;
+  fileName: string;
+  size: number;
+  createdAt: number;
+  url: string | null;
+};
+
+export default function StorageUpload({ userId }: { userId: Id<"users"> }) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
-  const { uploadFile, removeFile, getDownloadUrl } = useFilebase();
-  const files = useUserFiles(userId as any);
+  const { uploadFile, removeFile } = useStorage();
+  const files = useUserFiles(userId);
 
   const handleUpload = async () => {
     if (!selectedFile) return;
@@ -15,17 +25,22 @@ export default function FilebaseUpload({ userId }: { userId: string }) {
     setError("");
 
     try {
-      await uploadFile(userId as any, selectedFile);
+      await uploadFile(userId, selectedFile);
       setSelectedFile(null);
-    } catch (err: any) {
-      setError(err.message || "Upload failed. Check the storage keys on the Convex deployment.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upload failed. Check the Convex deployment.");
     } finally {
       setUploading(false);
     }
   };
 
-  const handleDelete = async (fileId: string, key: string) => {
-    await removeFile(userId as any, fileId as any, key);
+  const handleDelete = async (fileId: Id<"files">) => {
+    setError("");
+    try {
+      await removeFile(fileId);
+    } catch {
+      setError("Could not delete the file.");
+    }
   };
 
   const getFileIcon = (contentType: string) => {
@@ -80,7 +95,7 @@ export default function FilebaseUpload({ userId }: { userId: string }) {
                 Uploading…
               </>
             ) : (
-              "Upload to Filebase"
+              "Upload to Convex storage"
             )}
           </button>
         )}
@@ -95,7 +110,7 @@ export default function FilebaseUpload({ userId }: { userId: string }) {
       {files && files.length > 0 && (
         <div className="space-y-2">
           <h3 className="font-medium">Your Files</h3>
-          {files.map((file: { _id: string; contentType: string; fileName: string; size: number; createdAt: number; key: string }) => (
+          {files.map((file: StoredFile) => (
             <div
               key={file._id}
               className="flex items-center justify-between p-3 border rounded-lg"
@@ -112,25 +127,19 @@ export default function FilebaseUpload({ userId }: { userId: string }) {
               </div>
               <div className="flex items-center gap-2">
                 <button
-                  className="rounded p-2 transition-colors hover:bg-accent"
+                  className="rounded p-2 transition-colors hover:bg-accent disabled:opacity-40"
                   aria-label={`Download ${file.fileName}`}
-                  onClick={async () => {
-                    setError("");
-                    try {
-                      // Ask Convex for a signed link. The old handler called a
-                      // /api/filebase/download route that does not exist.
-                      const url = await getDownloadUrl(file.key);
-                      window.open(url, "_blank", "noopener,noreferrer");
-                    } catch {
-                      setError("Could not create a download link.");
-                    }
+                  disabled={!file.url}
+                  onClick={() => {
+                    if (file.url) window.open(file.url, "_blank", "noopener,noreferrer");
                   }}
                 >
                   <Download size={16} />
                 </button>
                 <button
                   className="p-2 hover:bg-destructive/10 text-destructive rounded transition-colors"
-                  onClick={() => handleDelete(file._id, file.key)}
+                  aria-label={`Delete ${file.fileName}`}
+                  onClick={() => handleDelete(file._id)}
                 >
                   <Trash2 size={16} />
                 </button>

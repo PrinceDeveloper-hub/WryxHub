@@ -1,0 +1,260 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WryxHub — Sign In</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="dca8330076bf6025===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'navy-action': '#00687A',
+        'on-navy-action': '#FFFFFF',
+        'sky-pastel': '#1D1B3A',
+        'lilac-pastel': '#0D2B38',
+        'lavender-glow': '#171C33',
+        'online': '#10B981',
+        'on-online': '#090D1F',
+        'dark-primary': '#D2BBFF',
+        'dark-on-primary': '#3F008E',
+        'dark-primary-container': '#7C3AED',
+        'dark-on-primary-container': '#EDE0FF',
+        'dark-secondary': '#4CD7F6',
+        'dark-on-secondary': '#003640',
+        'dark-secondary-container': '#03B5D3',
+        'dark-on-secondary-container': '#001F26',
+        'dark-tertiary': '#4EDEA3',
+        'dark-on-tertiary': '#003824',
+        'dark-tertiary-container': '#007650',
+        'dark-on-tertiary-container': '#76FFC2',
+        'dark-error': '#FFB3AD',
+        'dark-on-error': '#68000A',
+        'dark-error-container': '#930013',
+        'dark-on-error-container': '#FFDAD7',
+        'dark-background': '#0E1225',
+        'dark-on-background': '#DEE1FB',
+        'dark-surface': '#0E1225',
+        'dark-surface-container-lowest': '#090D1F',
+        'dark-surface-container-low': '#161B2D',
+        'dark-surface-container': '#1B1F31',
+        'dark-surface-container-high': '#25293C',
+        'dark-surface-container-highest': '#303448',
+        'dark-on-surface': '#DEE1FB',
+        'dark-on-surface-variant': '#CCC3D8',
+        'dark-outline': '#958DA1',
+        'dark-outline-variant': '#4A4455',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Raleway"', 'sans-serif'],
+        'headline': ['"Raleway"', 'sans-serif'],
+        'title': ['"Commissioner"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Reddit Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '250ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700&amp;family=Raleway:wght@600;700;800&amp;family=Reddit+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    .clay-panel {
+      border: 1px solid rgba(149, 141, 161, 0.16);
+      box-shadow: 0 18px 40px rgba(3, 5, 14, 0.72), inset 1px 1px 0 rgba(210, 187, 255, 0.16), inset -3px -4px 12px rgba(4, 6, 16, 0.75);
+    }
+    .clay-card {
+      border: 1px solid rgba(149, 141, 161, 0.14);
+      box-shadow: 0 10px 24px rgba(3, 5, 14, 0.6), inset 1px 1px 0 rgba(210, 187, 255, 0.18), inset -2px -3px 8px rgba(4, 6, 16, 0.65);
+    }
+    .clay-pill {
+      border: 1px solid rgba(149, 141, 161, 0.14);
+      box-shadow: 0 6px 14px rgba(3, 5, 14, 0.5), inset 1px 1px 0 rgba(255, 255, 255, 0.14), inset -2px -2px 6px rgba(4, 6, 16, 0.6);
+    }
+    .clay-inset {
+      border: 1px solid rgba(74, 68, 85, 0.45);
+      box-shadow: inset 3px 4px 10px rgba(3, 5, 14, 0.85), inset -1px -1px 0 rgba(210, 187, 255, 0.1);
+    }
+    .clay-btn-primary {
+      box-shadow: 0 6px 18px rgba(124, 58, 237, 0.42), 0 3px 0 #4C1D95, inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-sky-pastel via-dark-background to-lilac-pastel text-dark-on-surface font-body antialiased selection:bg-dark-primary-container selection:text-dark-on-primary-container flex items-center justify-center p-gutter-xl">
+
+  <main class="w-full max-w-5xl rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-xl grid grid-cols-1 lg:grid-cols-2 gap-gutter-xl items-center">
+
+    <!-- Left 3D Gaming Showcase Panel -->
+    <section aria-label="WryxHub platform highlights" class="rounded-2xl bg-dark-surface-container clay-card p-gutter-xl flex flex-col justify-between gap-gutter-lg h-full">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="w-10 h-10 rounded-md bg-dark-primary-container text-dark-on-primary-container flex items-center justify-center clay-btn-primary">
+            <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">hub</span>
+          </span>
+          <span data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-on-surface tracking-tight">WryxHub</span>
+        </div>
+        <span class="px-gutter-sm py-0.5 rounded-full bg-dark-tertiary-container text-dark-on-tertiary-container inline-flex items-center gap-1">
+          <span class="w-2 h-2 rounded-full bg-online" aria-hidden="true"></span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">4,820 Squads Online</span>
+        </span>
+      </div>
+
+      <div class="rounded-2xl bg-dark-surface-container-lowest clay-inset p-gutter-md flex items-center justify-center overflow-hidden">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrC3W_7KUp74fNT2MbUm2O_OQR7SinlvSwDoiF6J6YouMwxMCnNe3L_uEvJPTBjwjbbGsggM_Nf_D79Qvdgx0vorXANcFDEPZvfcA2_K4PiwNWxuY9JNUGAch93GUTejp2wbMls5nL0yfIgt1QZ0UvOlaab8JQ0apr8jjq8YAK2R-7-RM7_LMdeiXlova3VVeQym7LncTzz2YlQCEC5lDcxqSdiG2Q-5evH3xkSg-Jzn_PJpO0wf" alt="3D WryxHub gaming headset, holographic chat bubbles, and controller diorama" class="w-full max-w-xs aspect-square rounded-xl object-cover" data-stitch-original-src="d60fdefeb914aa7c===../../images/auth_hero_3d.jpg">
+      </div>
+
+      <div class="flex flex-col gap-gutter-sm">
+        <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-dark-on-surface text-balance">Your squad&#39;s 3D command center.</h1>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-variant text-pretty">Jump into low-latency voice parties, 60fps screen shares, and saved game replays across every zone.</p>
+      </div>
+    </section>
+
+    <!-- Right Sign In Form Card -->
+    <section aria-labelledby="signin-heading" class="flex flex-col gap-gutter-lg px-gutter-md py-gutter-lg">
+      <div class="flex flex-col gap-gutter-xs">
+        <h2 id="signin-heading" data-design-text-token="display-lg" class="font-display text-display-lg text-dark-on-surface">Welcome back</h2>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-variant">Sign in to rejoin your zones, active calls, and replay vault.</p>
+      </div>
+
+      <!-- Social / Gaming OAuth Alternatives -->
+      <div class="grid grid-cols-3 gap-gutter-sm">
+        <button type="button" class="py-gutter-sm px-gutter-md rounded-xl bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-on-surface flex items-center justify-center gap-gutter-xs transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[18px] text-dark-primary" aria-hidden="true">headset_mic</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Discord</span>
+        </button>
+        <button type="button" class="py-gutter-sm px-gutter-md rounded-xl bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-on-surface flex items-center justify-center gap-gutter-xs transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[18px] text-dark-secondary" aria-hidden="true">sports_esports</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Steam</span>
+        </button>
+        <button type="button" class="py-gutter-sm px-gutter-md rounded-xl bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-on-surface flex items-center justify-center gap-gutter-xs transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[18px] text-dark-tertiary" aria-hidden="true">account_circle</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Google</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-gutter-md">
+        <span class="flex-1 h-px bg-dark-outline-variant/60"></span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant">Or with email</span>
+        <span class="flex-1 h-px bg-dark-outline-variant/60"></span>
+      </div>
+
+      <form class="flex flex-col gap-gutter-md">
+        <!-- Email -->
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="signin-email" data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface">Email or Gamertag</label>
+          <div class="relative">
+            <span class="material-symbols-outlined text-[18px] text-dark-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">alternate_email</span>
+            <input id="signin-email" type="email" value="trishit@wryxhub.gg" placeholder="you@wryxhub.gg" class="w-full pl-10 pr-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60">
+          </div>
+        </div>
+
+        <!-- Password with Reveal -->
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <label for="signin-password" data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface">Password</label>
+            <a href="#reset" data-design-text-token="label-sm" class="font-label text-label-sm text-dark-secondary hover:underline">Forgot password?</a>
+          </div>
+          <div class="relative">
+            <span class="material-symbols-outlined text-[18px] text-dark-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">lock</span>
+            <input id="signin-password" type="password" value="••••••••••••" placeholder="Enter your password" class="w-full pl-10 pr-10 py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60">
+            <button type="button" id="toggle-signin-pw" aria-label="Show password" class="absolute right-3 top-1/2 -translate-y-1/2 text-dark-on-surface-variant hover:text-dark-secondary">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Remember Device -->
+        <label class="inline-flex items-center gap-gutter-sm cursor-pointer">
+          <input type="checkbox" checked class="w-4 h-4 rounded bg-dark-surface-container-lowest border-dark-outline-variant text-dark-primary-container focus:ring-dark-secondary/50">
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">Keep me signed in on this rig</span>
+        </label>
+
+        <!-- Primary Sign In Button -->
+        <button type="submit" class="mt-gutter-xs w-full py-gutter-md rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 transition-opacity duration-state-change ease-state-change flex items-center justify-center gap-gutter-sm">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Sign In to WryxHub</span>
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+        </button>
+      </form>
+
+      <p data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-variant text-center">
+        New to WryxHub? <a href="#signup" data-design-text-token="label-lg" class="font-label text-label-lg text-dark-secondary hover:underline">Create an account</a>
+      </p>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('toggle-signin-pw');
+      var input = document.getElementById('signin-password');
+      if (btn && input) {
+        btn.addEventListener('click', function () {
+          var isPw = input.type === 'password';
+          input.type = isPw ? 'text' : 'password';
+          btn.querySelector('span').textContent = isPw ? 'visibility_off' : 'visibility';
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

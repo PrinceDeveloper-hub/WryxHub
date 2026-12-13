@@ -6,7 +6,7 @@ import Product from "@/pages/Product";
 import Pricing from "@/pages/Pricing";
 import About from "@/pages/About";
 import Contact from "@/pages/Contact";
-import FilebaseDemo from "@/pages/FilebaseDemo";
+import StorageDemo from "@/pages/StorageDemo";
 import Login from "@/pages/Login";
 import AdminLogin from "@/pages/admin/AdminLogin";
 import AdminLayout from "@/pages/admin/AdminLayout";
@@ -62,7 +62,7 @@ export default function App() {
       <Route path="/contact" element={<Contact />} />
       <Route path="/join" element={<Join />} />
       <Route path="/create" element={<Create />} />
-      <Route path="/filebase" element={<FilebaseDemo />} />
+      <Route path="/storage" element={<StorageDemo />} />
       <Route path="/login" element={<Login />} />
       <Route path="/admin/login" element={<AdminLogin />} />
 
