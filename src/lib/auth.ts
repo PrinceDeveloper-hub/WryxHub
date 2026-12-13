@@ -25,7 +25,7 @@ export function useAuth() {
   
   if (clerkPublishableKey) {
     // Clerk/Convex mode
-    const { isLoaded: clerkLoaded, isSignedIn, getToken } = useClerkAuth();
+    const { isLoaded: clerkLoaded, isSignedIn, getToken, signOut: clerkSignOut } = useClerkAuth();
     const { user } = useUser();
     const { isAuthenticated: convexAuthed } = useConvexAuth();
     const { signIn: clerkSignIn } = useSignIn();
@@ -53,7 +53,7 @@ export function useAuth() {
         }
       },
       signOut: async () => {
-        // Clerk sign out would be handled by Clerk's UI
+        await clerkSignOut();
       },
     };
   } else {

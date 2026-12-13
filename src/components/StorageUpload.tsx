@@ -1,6 +1,11 @@
 import { useState } from "react";
+<<<<<<< HEAD:src/components/StorageUpload.tsx
 import { useStorage, useUserFiles } from "@/lib/storage";
 import type { Id } from "../../convex/_generated/dataModel";
+=======
+import { useFilebase, useUserFiles } from "@/lib/filebase";
+import { analytics } from "@/lib/posthog";
+>>>>>>> 8eeef32642fb243a4d73dfb8b86b7ed5f2596293:src/components/FilebaseUpload.tsx
 import { Upload, Download, Trash2, FileText, Image, Video, Music, Loader2 } from "lucide-react";
 
 type StoredFile = {
@@ -25,7 +30,12 @@ export default function StorageUpload({ userId }: { userId: Id<"users"> }) {
     setError("");
 
     try {
+<<<<<<< HEAD:src/components/StorageUpload.tsx
       await uploadFile(userId, selectedFile);
+=======
+      await uploadFile(userId as any, selectedFile);
+      analytics.fileUpload(selectedFile.type, selectedFile.size);
+>>>>>>> 8eeef32642fb243a4d73dfb8b86b7ed5f2596293:src/components/FilebaseUpload.tsx
       setSelectedFile(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed. Check the Convex deployment.");
@@ -34,6 +44,7 @@ export default function StorageUpload({ userId }: { userId: Id<"users"> }) {
     }
   };
 
+<<<<<<< HEAD:src/components/StorageUpload.tsx
   const handleDelete = async (fileId: Id<"files">) => {
     setError("");
     try {
@@ -41,6 +52,17 @@ export default function StorageUpload({ userId }: { userId: Id<"users"> }) {
     } catch {
       setError("Could not delete the file.");
     }
+=======
+  const handleDelete = async (fileId: string, key: string) => {
+    await removeFile(userId as any, fileId as any, key);
+    analytics.track("file_deleted", { file_id: fileId });
+  };
+
+  const handleDownload = async (file: { fileName: string; contentType: string; key: string }) => {
+    const url = await getDownloadUrl(file.key);
+    window.open(url, "_blank", "noopener,noreferrer");
+    analytics.fileDownload(file.contentType);
+>>>>>>> 8eeef32642fb243a4d73dfb8b86b7ed5f2596293:src/components/FilebaseUpload.tsx
   };
 
   const getFileIcon = (contentType: string) => {
@@ -129,10 +151,14 @@ export default function StorageUpload({ userId }: { userId: Id<"users"> }) {
                 <button
                   className="rounded p-2 transition-colors hover:bg-accent disabled:opacity-40"
                   aria-label={`Download ${file.fileName}`}
+<<<<<<< HEAD:src/components/StorageUpload.tsx
                   disabled={!file.url}
                   onClick={() => {
                     if (file.url) window.open(file.url, "_blank", "noopener,noreferrer");
                   }}
+=======
+                  onClick={() => handleDownload(file)}
+>>>>>>> 8eeef32642fb243a4d73dfb8b86b7ed5f2596293:src/components/FilebaseUpload.tsx
                 >
                   <Download size={16} />
                 </button>

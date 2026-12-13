@@ -28,6 +28,7 @@
     "framer-motion": "^12.23.12",
     "livekit-server-sdk": "^2.20.2",
     "lucide-react": "^1.85.0",
+    "posthog-js": "^1.458.9",
     "radix-ui": "^1.8.4",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",

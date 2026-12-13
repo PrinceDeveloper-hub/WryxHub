@@ -1,4 +1,4 @@
-import { useState, type FormEvent, useEffect } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { AuthShell, GoogleButton } from "@/components/AuthShell";
@@ -22,6 +22,9 @@ export default function Login() {
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState("");
   const [mode, setMode] = useState<FormMode>("signin");
+
+  const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+  const isClerkMode = !!clerkPublishableKey;
 
   // Redirect if already signed in
   useEffect(() => {
@@ -119,6 +122,44 @@ export default function Login() {
       </>
     );
 
+  // Clerk mode: use Clerk's SignIn component
+  if (isClerkMode) {
+    return (
+      <AuthShell
+        eyebrow={eyebrowText}
+        title={titleText}
+        sub={isSignup
+          ? "One account for every room, call and decision your team makes."
+          : "Sign in to access your rooms, messages and meetings."}
+        points={isSignup
+          ? [
+              "Rooms for every project and every team",
+              "Go live without leaving the conversation",
+              "Hal writes the summary and assigns the follow-ups",
+            ]
+          : [
+              "All your conversations in one place",
+              "Audio, video and screen sharing built in",
+              "Search across every room you belong to",
+            ]
+        }
+        kicker={kickerText}
+        heading={titleText}
+        lead={leadText}
+        alt={altContent}
+      >
+        <GoogleButton />
+        <div className="auth-or">
+          <span>or</span>
+        </div>
+        <div className="auth-form">
+          <ClerkSignIn />
+        </div>
+      </AuthShell>
+    );
+  }
+
+  // LocalStorage mode: use custom form
   return (
     <AuthShell
       eyebrow={eyebrowText}
@@ -243,5 +284,41 @@ export default function Login() {
         )}
       </div>
     </AuthShell>
+  );
+}
+
+// Lazy load Clerk's SignIn component
+function ClerkSignIn() {
+  const [SignIn, setSignIn] = useState<React.ComponentType<any> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [params] = useSearchParams();
+
+  useEffect(() => {
+    import("@clerk/react").then((mod) => {
+      setSignIn(mod.SignIn);
+      setLoading(false);
+    });
+  }, []);
+
+  if (loading) {
+    return <div className="flex h-64 items-center justify-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" /></div>;
+  }
+
+  if (!SignIn) return null;
+
+  return (
+    <SignIn
+      routing="path"
+      signInUrl="/login"
+      signUpUrl="/login?mode=signup"
+      afterSignInUrl={params.get("next") || "/app"}
+      afterSignUpUrl="/app"
+      appearance={{
+        elements: {
+          formButtonPrimary: "btn-solid",
+          card: "auth-form",
+        },
+      }}
+    />
   );
 }
