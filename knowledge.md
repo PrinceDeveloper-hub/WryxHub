@@ -1,102 +1,73 @@
 # WryxHub — Project Knowledge
 
 ## What this is
-WryxHub is a communication and collaboration platform: conversations, communities (workspaces), voice/video meetings, and an admin console. It is in development; much of the signed-in UI still reads seeded mock data.
+WryxHub is a community and communication workspace UI (zones, chat, voice/video rooms, stream replays, music lounge, admin console). The app is a single-page React client. It keeps all data in the browser (`localStorage`, key `wryxhub_workspace_v3`) using seeded mock data, so it runs with no backend keys.
 
-- **Frontend**: React 19 + Vite 7 + React Router 7 + Tailwind CSS 4 (SPA, no SSR).
-- **Backend**: Convex (schema + queries/mutations/actions). Production auth is Clerk; local dev uses a localStorage mock.
+- **Frontend**: React 19 + Vite 7 + Tailwind CSS 4 + framer-motion.
+- **Backend**: none wired to the UI. A Convex schema/functions set still lives in `convex/` for later use, but no `src/` file imports it.
 - **Package manager**: pnpm (`pnpm-lock.yaml` is the lockfile; ignore `package-lock.json`).
+- There is no router. `activeScreen` in the app state picks the screen.
 
 ## Where code lives
 ```
 src/
-  main.tsx              # Entry. initTheme(), then picks a provider mode from env vars
-  App.tsx               # All routes + ProtectedRoute guard
-  index.css             # Tailwind 4 theme + design tokens + global CSS
-  pages/                # Public pages: Home, Product, Pricing, About, Contact, Login, Join, Create, StorageDemo
-  pages/app/            # Signed-in app: DashboardHome, Messages, Workspaces, CreateWorkspace, WorkspaceView,
-                        # Discover, Meetings, MeetingPlaceholder, Calendar, Settings, Profile
-  pages/admin/          # Admin: AdminLogin, AdminLayout, AdminOverview, AdminMembers, AdminRooms,
-                        # AdminModeration, AdminSettings
+  main.tsx                  # Mounts <App /> and imports index.css
+  App.tsx                   # Whole app: persisted state, music transport, screens, modals, toast
+  types.ts                  # All shared types (WorkspaceScreen, ChatMessage, MusicTrack, ...)
+  index.css                 # Tailwind 4 theme tokens, clay styling, fonts, scrollbar
+  data/mockData.ts          # Seeded zones, messages, crews, replays, tracks, admin data, IMAGES paths
+  views/                    # One file per screen
+    DashboardView, OverviewView, InboxView, DiscoverView, CrewView, StreamsLibraryView,
+    ReplayPlayerView, MusicView, VideoCallView, SettingsView, AuthView (sign in / sign up),
+    AdminViews (admin overview, users, moderation, streams)
   components/
-    ui/                 # shadcn-style primitives (Button, Input, Card, ...)
-    app/                # Dashboard shell: DashboardLayout, Sidebar, ChannelSidebar, RightPanel, MobileNav, BottomBar
-    chat/               # ChatInbox, ChatView (local mock-backed)
-    LocalAuthProvider.tsx
-    AuthShell.tsx, Hero.tsx, Navbar.tsx, ThemeToggle.tsx, StorageUpload.tsx, ...
-  lib/
-    auth.ts             # Unified useAuth() — Clerk/Convex OR localStorage session
-    session.ts          # Local demo session store (source of truth for guards and roles)
-    localAuth.ts        # Older localStorage user store used by LocalAuthProvider
-    convex.ts           # ConvexReactClient from VITE_CONVEX_URL
-    storage.ts          # Convex storage upload helper
-    theme.ts            # Theme init + persistence (light/dark)
-    chatStore.ts        # Seeded mock chat data
-    adminData.ts        # Seeded mock admin data
-    emails.ts, scroll.ts, utils.ts (cn)
-convex/
-  schema.ts             # All tables + indexes. Extend here first when adding data.
-  users/members/rooms/reports/settings/activities/files   # Admin + base tables
-  workspaces.ts, workspace.ts   # Workspace/community functions
-  messages.ts, admin.ts         # Messaging + admin functions
-  files.ts                      # Convex storage / file records
-  livekit.ts                    # LiveKit meeting token action
-  emails.ts, resend/send.ts     # Resend email (lazy init; dummy key fallback)
-  auth.config.ts, convex.config.ts
+    LeftSidebar, AdminLeftSidebar    # Navigation
+    TopHeader                        # Search bar, notifications, Start Meeting
+    Modals, ImagePickerModal         # Dialogs
+    ChangeableImage, SafeImage       # Images with edit affordance / fallback
+    Icon, MotionShell
+  utils/
+    workspaceLogic.ts    # Zones, messages, reactions, unread count
+    musicLogic.ts        # Queue, repeat, shuffle, next/previous track
+    musicEngine.ts       # Web Audio synth + HTMLAudio playback, EQ presets
+    imageLogic.ts        # Custom image resolution, presets
+    *.test.ts            # node:test unit tests (not wired to a script)
+  assets/images/*.jpg    # Avatars and banner art
+design/                    # Static HTML design mockups of each screen (reference only)
+convex/                    # Unused by the UI: schema, workspaces, messages, files, livekit, resend
 ```
 
-Schema tables: `users`, `members`, `rooms`, `reports`, `settings`, `activities`, `files`, `workspaces`, `workspaceMembers`, `channelCategories`, `channels`, `messages`, `messageReactions`, `conversations`, `conversationParticipants`, `dmMessages`, `voiceRooms`, `voiceRoomParticipants`, `meetings`, `meetingParticipants`, `meetingMessages`, `userPresence`, `notifications`, `pushSubscriptions`, `userSettings`, `blockedUsers`, `userReports`, `workspaceInvitations`.
+Images are referenced with root-relative URLs like `/src/assets/images/...` (see `IMAGES` in `src/data/mockData.ts`). Vite serves them in dev; a small plugin in `vite.config.ts` copies them into `dist/src/assets` on build. Keep that plugin.
 
 ## Commands
 ```bash
 pnpm install          # Install dependencies
-pnpm dev              # Vite dev server
+pnpm dev              # Vite dev server (port 5173, or the next free port)
 pnpm typecheck        # tsc -b  (the check to run after a change)
 pnpm build            # tsc -b && vite build
 pnpm preview          # Preview the production build
-
-npx convex dev        # Push schema/functions to the dev deployment
-npx convex push       # Push to the configured deployment
 ```
-No test runner or linter is installed. Verify changes with `pnpm typecheck` and by loading the page at `pnpm dev`.
+No lint script and no test runner is configured. Verify changes with `pnpm typecheck` and by opening the screen at `pnpm dev`.
 
-## Environment variables
-- `VITE_CONVEX_URL`, `VITE_CLERK_PUBLISHABLE_KEY` — client mode switch (see below).
-- Clerk: `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SECRET`, `CLERK_FRONTEND_API_URL`.
-- Filebase/S3: `FILEBASE_ACCESS_KEY`, `FILEBASE_SECRET_KEY`, `FILEBASE_BUCKET`.
-- Email: `RESEND_API_KEY`.
-- Meetings: `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_URL`.
-- `.env.example` is the template; `.env.local` holds local dev values and is not committed.
-
-## Auth modes (set by `src/main.tsx`)
-Reads `VITE_CONVEX_URL` and `VITE_CLERK_PUBLISHABLE_KEY`:
-1. neither set → `LocalAuthProvider` only (pure localStorage; no Convex queries).
-2. Convex only → `ConvexProviderWithClerk` with a local-auth adapter, plus `LocalAuthProvider`.
-3. both set → `ClerkProvider` + `ConvexProviderWithClerk`.
-
-`useAuth()` in `src/lib/auth.ts` gives components one shape for all modes. `ProtectedRoute` in `src/App.tsx` uses it; admin routes also require `user.role === "admin"`.
-
-## Local dev sign-in
-- `admin@admin.com` / `password` — admin role (can open `/admin`).
-- `user@user.com` / `User@123` — user role.
-- Session key: `wryxhub.session` in localStorage, owned by `src/lib/session.ts` (`useSession`, `signIn`, `signUp`, `signOut`).
-- Change credentials in `DEMO_CREDENTIALS` in `src/lib/session.ts` (and keep `localAuth.ts` and `Login.tsx` hints in sync).
+## Local data and sign-in
+- All state persists to `localStorage` under `wryxhub_workspace_v3`. Clear that key to reset the demo.
+- Sign-in and sign-up screens (`sign-in`, `sign-up` in `WorkspaceScreen`) are mock forms. Any name/handle is accepted; no real auth exists.
+- Demo sign-in form is prefilled with `trishit@wryxhub.gg`.
+- The UI is dark-only. `index.html` sets `class="dark"` on `<html>`, and the theme tokens live in `src/index.css` under `@theme`.
 
 ## Conventions
-- Import with the `@/` alias, never long `../..` chains.
-- TypeScript strict, `verbatimModuleSyntax`, `noUnusedLocals`, `noUnusedParameters`. Use `import type { X }`; avoid enums and parameter properties.
-- Style with Tailwind utilities plus CSS tokens in `src/index.css` (`--ink`, `--surface`, `--panel`, `--gut`, `--ease`, ...). Dark mode swaps token values on `:root`.
-- Reuse `src/components/ui/*` and `cn()` from `src/lib/utils.ts`.
-- Icons: `lucide-react`. Animation: `framer-motion` (do not add another animation library).
-- New routes go in `src/App.tsx`; signed-in pages nest under the `DashboardLayout` route.
-- Extend `convex/schema.ts` before adding Convex functions. Read `node_modules/convex/docs/what-to-use-when.md` before writing Convex code — the installed version differs from older docs.
-- Keep every screen working in local mock mode (no Convex, no Clerk).
+- Import relatively inside `src/` (`../types`, `./components/Icon`). The `@/` alias still points at `src/` if you prefer it.
+- TypeScript strict (`strict`, `noUnusedLocals`, `noUnusedParameters`). `verbatimModuleSyntax` is off because the ported code imports types in one statement; keep type imports valid either way.
+- Style with the Tailwind tokens defined in `src/index.css` (`--color-dark-*`, `--font-*`, `--text-*`, `--spacing-gutter-*`, `--radius-*`) plus the `.clay-*` shadow classes. Do not hard-code new colors.
+- Icons are Material Symbols names rendered by `src/components/Icon.tsx`, not an icon package.
+- Add a new screen by: extending `WorkspaceScreen` in `src/types.ts`, adding a `views/*.tsx` file, and branching on `state.activeScreen` in `src/App.tsx`.
+- Gate any new Convex work behind actual usage; do not add Convex calls to the UI without a running deployment.
 
 ## Gotchas
-- Two localStorage user stores exist: `wryxhub_auth` (`localAuth.ts`, used by `LocalAuthProvider`) and `wryxhub.session` (`session.ts`). Route guards trust `session.ts`. Do not branch on `localAuth` state.
-- `convex/auth.config.ts` has a placeholder domain; Convex rejects real Clerk tokens until it is replaced.
-- Much of the signed-in and admin UI reads seeded data (`src/lib/chatStore.ts`, `src/lib/adminData.ts`, `src/components/app/memberData.ts`). Do not describe it as real backend behavior.
-- `README.md` is UTF-16 encoded with icons that break `cat`; decode before editing. It also describes an outdated Node/Express/MySQL stack — the real stack is Convex. `IMPLEMENTATION_PLAN.md` is a plan, not a record of finished work.
-- `convex/resend/send.ts` falls back to a dummy Resend key so `pnpm typecheck` passes without `RESEND_API_KEY`.
-- Convex code must not import React or client-only modules; `src/` code must not import `convex/_generated/server`.
+- `src/App.tsx` is large (~1500 lines) and owns nearly all state. Most screens receive props from it; handlers live there too.
+- Persisted state is loaded once on start and saved on every change. A bad shape in `localStorage` can keep an old screen selected — reset the `wryxhub_workspace_v3` key when testing.
+- Music never autoplays; it starts paused to respect browser rules. The synth engine uses the Web Audio API and falls back to HTMLAudio for uploaded tracks.
+- Uploaded track audio uses `blob:` URLs, which break after reload; `sanitizePersistedTracks` strips them.
+- `README.md` is UTF-16 and describes an old Node/Express/MySQL stack, and `IMPLEMENTATION_PLAN.md` is an old plan. Do not treat either as current.
+- `convex/auth.config.ts` has a placeholder Clerk domain. Convex code is not used by the UI.
 - Windows dev shell is Git Bash. Use POSIX commands and forward-slash paths.

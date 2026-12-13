@@ -113,7 +113,6 @@ export class WryxMusicEngine {
 
   private stepTimer: number | null = null;
   private stepIndex = 0;
-  private activeProfile: MusicTrack['synthProfile'] = 'midnight-lofi';
   private volume = 0.72;
   private muted = false;
   private eqPreset: MusicEqPreset = 'flat';
@@ -215,7 +214,6 @@ export class WryxMusicEngine {
   public playTrack(track: MusicTrack, startAtSec = 0) {
     this.stopAll();
     this.isPlaying = true;
-    this.activeProfile = track.synthProfile;
 
     if (track.audioUrl) {
       this.currentAudioUrl = track.audioUrl;
