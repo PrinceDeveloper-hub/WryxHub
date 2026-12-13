@@ -6,6 +6,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { LocalAuthProvider, useLocalAuth } from "@/components/LocalAuthProvider";
+import { PostHogWrapper } from "@/lib/posthog";
 import { initTheme } from "@/lib/theme";
 import "./index.css";
 
@@ -40,7 +41,9 @@ function ConvexApp() {
     return (
       <ClerkProvider publishableKey={clerkPublishableKey}>
         <ConvexProviderWithClerk client={new ConvexReactClient(convexUrl)} useAuth={useClerkAuth}>
-          <App />
+          <PostHogWrapper>
+            <App />
+          </PostHogWrapper>
         </ConvexProviderWithClerk>
       </ClerkProvider>
     );
@@ -51,18 +54,22 @@ function ConvexApp() {
     // (e.g., for Filebase upload demo)
     return (
       <ConvexProviderWithClerk client={new ConvexReactClient(convexUrl)} useAuth={useLocalAuthForConvex}>
-        <LocalAuthProvider>
-          <App />
-        </LocalAuthProvider>
+        <PostHogWrapper>
+          <LocalAuthProvider>
+            <App />
+          </LocalAuthProvider>
+        </PostHogWrapper>
       </ConvexProviderWithClerk>
     );
   }
 
   // No Convex at all - pure localStorage mode
   return (
-    <LocalAuthProvider>
-      <App />
-    </LocalAuthProvider>
+    <PostHogWrapper>
+      <LocalAuthProvider>
+        <App />
+      </LocalAuthProvider>
+    </PostHogWrapper>
   );
 }
 

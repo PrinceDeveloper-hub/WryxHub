@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useFilebase, useUserFiles } from "@/lib/filebase";
+import { analytics } from "@/lib/posthog";
 import { Upload, Download, Trash2, FileText, Image, Video, Music, Loader2 } from "lucide-react";
 
 export default function FilebaseUpload({ userId }: { userId: string }) {
@@ -16,6 +17,7 @@ export default function FilebaseUpload({ userId }: { userId: string }) {
 
     try {
       await uploadFile(userId as any, selectedFile);
+      analytics.fileUpload(selectedFile.type, selectedFile.size);
       setSelectedFile(null);
     } catch (err: any) {
       setError(err.message || "Upload failed. Check the storage keys on the Convex deployment.");
@@ -26,6 +28,13 @@ export default function FilebaseUpload({ userId }: { userId: string }) {
 
   const handleDelete = async (fileId: string, key: string) => {
     await removeFile(userId as any, fileId as any, key);
+    analytics.track("file_deleted", { file_id: fileId });
+  };
+
+  const handleDownload = async (file: { fileName: string; contentType: string; key: string }) => {
+    const url = await getDownloadUrl(file.key);
+    window.open(url, "_blank", "noopener,noreferrer");
+    analytics.fileDownload(file.contentType);
   };
 
   const getFileIcon = (contentType: string) => {
@@ -114,17 +123,7 @@ export default function FilebaseUpload({ userId }: { userId: string }) {
                 <button
                   className="rounded p-2 transition-colors hover:bg-accent"
                   aria-label={`Download ${file.fileName}`}
-                  onClick={async () => {
-                    setError("");
-                    try {
-                      // Ask Convex for a signed link. The old handler called a
-                      // /api/filebase/download route that does not exist.
-                      const url = await getDownloadUrl(file.key);
-                      window.open(url, "_blank", "noopener,noreferrer");
-                    } catch {
-                      setError("Could not create a download link.");
-                    }
-                  }}
+                  onClick={() => handleDownload(file)}
                 >
                   <Download size={16} />
                 </button>
