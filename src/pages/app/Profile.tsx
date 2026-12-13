@@ -13,13 +13,18 @@ export default function Profile() {
   const { user, logout } = useLocalAuth();
   const theme = useTheme();
   const [editing, setEditing] = useState(false);
+  const [displayName, setDisplayName] = useState(user?.name || "");
   const [name, setName] = useState(user?.name || "");
   const [bio, setBio] = useState("");
   const [avatar, setAvatar] = useState<string | null>(null);
 
+  // Save now updates the card. Before, the button closed the form and threw the
+  // edit away, so the page looked like it ignored the user.
   const handleSave = () => {
+    const next = name.trim() || user?.name || "User";
+    setDisplayName(next);
+    setName(next);
     setEditing(false);
-    // In real app, save to Convex
   };
 
   const handleCancel = () => {
@@ -47,7 +52,7 @@ export default function Profile() {
                 "w-24 h-24 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-3xl font-bold overflow-hidden",
                 avatar && "bg-cover bg-center"
               )}>
-                {!avatar ? user?.name?.charAt(0).toUpperCase() ?? "U" : ""}
+                {!avatar ? (displayName || user?.name || "U").charAt(0).toUpperCase() : ""}
               </div>
               {editing && (
                 <label className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-accent flex items-center justify-center cursor-pointer hover:bg-accent/80">
@@ -87,7 +92,7 @@ export default function Profile() {
                       value={bio}
                       onChange={(e) => setBio(e.target.value)}
                       rows={3}
-                      className="w-full px-3 py-2 bg-field-bg border border-field-line rounded-lg text-sm outline-none focus:border-accent focus:ring-2 focus:ring-ring/20"
+                      className="w-full rounded-lg border border-[var(--field-line)] bg-[var(--field-bg)] px-3 py-2 text-sm text-foreground outline-none focus:border-accent focus:ring-2 focus:ring-ring/20"
                       placeholder="Tell others about yourself..."
                     />
                   </div>
@@ -98,7 +103,7 @@ export default function Profile() {
                 </div>
               ) : (
                 <div>
-                  <h2 className="text-2xl font-semibold">{user?.name ?? "User"}</h2>
+                  <h2 className="text-2xl font-semibold">{displayName || user?.name || "User"}</h2>
                   <p className="text-muted-foreground mt-1">{user?.email}</p>
                   {bio && <p className="mt-3 text-sm">{bio}</p>}
                   <Button variant="outline" className="mt-4 gap-2" onClick={() => setEditing(true)}>

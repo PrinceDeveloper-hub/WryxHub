@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Search, Globe, Users, Lock, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -79,7 +79,20 @@ const featuredWorkspaces = [
 
 export default function Discover() {
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  // The category cards link to ?category=Name, so the filter must live in the URL.
+  // Before, the state was local and those links did nothing.
+  const [params, setParams] = useSearchParams();
+  const categoryParam = params.get("category");
+  const selectedCategory = categories.some((cat) => cat.name === categoryParam)
+    ? categoryParam
+    : null;
+
+  const selectCategory = (name: string | null) => {
+    const next = new URLSearchParams(params);
+    if (name) next.set("category", name);
+    else next.delete("category");
+    setParams(next, { replace: true });
+  };
 
   const filteredWorkspaces = featuredWorkspaces.filter((w) => {
     const matchesSearch = w.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -98,8 +111,8 @@ export default function Discover() {
       </div>
 
       {/* Search and filters */}
-      <div className="flex flex-col sm:flex-row gap-4">
-        <div className="relative flex-1 max-w-md">
+      <div className="flex flex-col gap-3">
+        <div className="relative w-full max-w-sm">
           <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search communities..."
@@ -108,11 +121,11 @@ export default function Discover() {
             className="pl-10"
           />
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant={!selectedCategory ? "default" : "outline"}
             size="sm"
-            onClick={() => setSelectedCategory(null)}
+            onClick={() => selectCategory(null)}
             className="gap-1"
           >
             <Globe size={14} />
@@ -123,7 +136,7 @@ export default function Discover() {
               key={cat.name}
               variant={selectedCategory === cat.name ? "default" : "outline"}
               size="sm"
-              onClick={() => setSelectedCategory(cat.name)}
+              onClick={() => selectCategory(cat.name)}
               className="gap-1"
             >
               <span>{cat.icon}</span>

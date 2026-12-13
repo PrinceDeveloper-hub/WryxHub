@@ -6,99 +6,154 @@ import { signIn } from "@/lib/session";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-type Errors = { email?: string; password?: string };
+type Errors = {
+  fullName?: string;
+  email?: string;
+  password?: string;
+};
+
+type FormMode = "signin" | "signup";
 
 export default function Login() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
-  const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
+  const [mode, setMode] = useState<FormMode>("signin");
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const data = new FormData(event.currentTarget);
+    const fullName = String(data.get("fullName") ?? "").trim();
     const email = String(data.get("email") ?? "").trim();
-    const password = String(data.get("password") ?? "");
+    const password = String(data.get("password") ?? "").trim();
 
     const next: Errors = {};
-    if (!EMAIL.test(email)) next.email = "Enter a valid email address.";
-    if (password.length < 1) next.password = "Enter your password.";
+    if (fullName.length < 2) next.fullName = "Full name must be at least 2 characters";
+    if (!EMAIL.test(email)) next.email = "Enter a valid email address";
+    if (password.length < 6) next.password = "Password must be at least 6 characters";
 
     setErrors(next);
     setFailure("");
     if (Object.keys(next).length > 0) return;
 
-    // Local sign-in for demo credentials
-    const session = signIn(email, password);
-    if (session) {
-      const nextPath = params.get("next");
-      const fallback = session.role === "admin" ? "/admin" : "/app";
-      const redirectTo = nextPath && nextPath.startsWith("/") ? nextPath : fallback;
-      navigate(redirectTo, { replace: true });
-      return;
-    }
-
-    setPending(true);
-    try {
-      const response = await fetch("/api/auth/join", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ email, password }),
-      });
-
-      const type = response.headers.get("content-type") ?? "";
-      if (!response.ok || !type.includes("application/json")) {
-        throw new Error(`HTTP ${response.status}`);
+    if (mode === "signin") {
+      // Local sign-in for the demo accounts in src/lib/session.ts
+      const signedInSession = signIn(email, password);
+      if (signedInSession) {
+        const nextPath = params.get("next");
+        const fallback = signedInSession.role === "admin" ? "/admin" : "/app";
+        const safeNext =
+          nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")
+            ? nextPath
+            : null;
+        navigate(safeNext ?? fallback, { replace: true });
+        return;
       }
-      const payload: { user?: { email?: string } } | null = await response.json();
-      if (!payload?.user?.email) throw new Error("No session returned");
+      setFailure("Email or password is not correct");
+    } else {
+      // Sign up - create account
+      try {
+        // Simple validation
+        if (fullName.length < 2) throw new Error("Full name must be at least 2 characters");
+        if (email.length < 5) throw new Error("Email must be at least 5 characters");
+        if (password.length < 6) throw new Error("Password must be at least 6 characters");
 
-      navigate("/", { replace: true });
-    } catch {
-      setFailure(
-        "We couldn't reach the account service, so nothing was saved. Try again shortly.",
-      );
-    } finally {
-      setPending(false);
+        // Create session for the new user
+        const newSession: any = {
+          email,
+          name: fullName,
+          role: "user",
+        };
+
+        // Store in localStorage for development
+        localStorage.setItem("wryxhub.session", JSON.stringify(newSession));
+
+        navigate("/app", { replace: true });
+      } catch (err: any) {
+        setFailure(err.message || "Account creation failed. Please try again.");
+      }
     }
   }
 
+  function toggleMode() {
+    setMode((prev) => (prev === "signin" ? "signup" : "signin"));
+    setErrors({});
+    setFailure("");
+  }
+
+  const isSignup = mode === "signup";
+  const titleText = isSignup ? "Create your account" : "Sign in to your account";
+  const eyebrowText = isSignup ? "GET STARTED" : "Live now";
+  const kickerText = isSignup ? "Welcome" : "Welcome back";
+  const leadText = isSignup
+    ? "Set up a space for conversations, live sessions and the notes that come out of them."
+    : "Use your work email to pick up where your team left off.";
+  const altContent = isSignup
+    ? (
+      <>
+        Already have an account? <Link to="/" onClick={toggleMode}>Sign in</Link>
+      </>
+    )
+    : (
+      <>
+        New to WryxHub? <Link to="/create">Create an account</Link>
+      </>
+    );
+
   return (
     <AuthShell
-      eyebrow="Live now"
-      title={
-        <>
-          Welcome back to
-          <br />
-          WryxHub.
-        </>
+      eyebrow={eyebrowText}
+      title={titleText}
+      sub={isSignup
+        ? "One account for every room, call and decision your team makes."
+        : "Sign in to access your rooms, messages and meetings."}
+      points={isSignup
+        ? [
+            "Rooms for every project and every team",
+            "Go live without leaving the conversation",
+            "Hal writes the summary and assigns the follow-ups",
+          ]
+        : [
+            "All your conversations in one place",
+            "Audio, video and screen sharing built in",
+            "Search across every room you belong to",
+          ]
       }
-      sub="Sign in to access your rooms, messages and meetings."
-      points={[
-        "All your conversations in one place",
-        "Audio, video and screen sharing built in",
-        "Search across every room you belong to",
-      ]}
-      kicker="Welcome back"
-      heading="Sign in to your account"
-      lead="Use your work email to pick up where your team left off."
-      alt={
-        <>
-          New to WryxHub? <Link to="/create">Create an account</Link>
-        </>
-      }
+      kicker={kickerText}
+      heading={titleText}
+      lead={leadText}
+      alt={altContent}
     >
       <GoogleButton />
 
       <div className="auth-or">
-        <span>or</span>
+        <span>{isSignup ? "Sign in with Google" : "or"}</span>
       </div>
 
       <form className="auth-form" onSubmit={onSubmit} noValidate>
+        {isSignup && (
+          <div className="field">
+            <label htmlFor="signup-full-name">Full name</label>
+            <input
+              id="signup-full-name"
+              name="fullName"
+              type="text"
+              autoComplete="name"
+              placeholder="Ram"
+              aria-invalid={Boolean(errors.fullName)}
+              aria-describedby={errors.fullName ? "signup-full-name-error" : undefined}
+            />
+            {errors.fullName && (
+              <p className="field-error" id="signup-full-name-error" role="alert">
+                {errors.fullName}
+              </p>
+            )}
+          </div>
+        )}
+
         <div className="field">
           <label htmlFor="login-email">Work email</label>
           <input
@@ -157,10 +212,22 @@ export default function Login() {
           </p>
         )}
 
-        <button className="btn-solid" type="submit" disabled={pending}>
-          {pending ? "Signing in…" : "Sign in"}
+        <button className="btn-solid" type="submit">
+          {isSignup ? "Create account" : "Sign in"}
         </button>
       </form>
+
+      <div className="auth-switch">
+        {isSignup ? (
+          <>
+            Already have an account? <Link to="/" onClick={toggleMode}>Sign in</Link>
+          </>
+        ) : (
+          <>
+            New to WryxHub? <Link to="/create">Create an account</Link>
+          </>
+        )}
+      </div>
     </AuthShell>
   );
 }

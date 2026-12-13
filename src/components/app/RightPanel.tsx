@@ -1,211 +1,245 @@
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import {
-  Search,
-  Users,
-  Activity,
-  MoreHorizontal,
-} from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Activity, MoreHorizontal, Search, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ACTIVITY, MEMBERS, type Member } from "./memberData";
+import { InitialsAvatar } from "./InitialsAvatar";
 
-interface Member {
-  id: string;
-  name: string;
-  role: string;
-  status: "online" | "idle" | "dnd" | "offline";
-  avatar?: string;
-}
+type Tab = "members" | "activity" | "search";
 
-const mockMembers: Member[] = [
-  { id: "1", name: "Maya Okafor", role: "Owner", status: "online" },
-  { id: "2", name: "Dev Raman", role: "Admin", status: "online" },
-  { id: "3", name: "Kenji Mori", role: "Admin", status: "idle" },
-  { id: "4", name: "Lina Sørensen", role: "Member", status: "online" },
-  { id: "5", name: "Tobias Krantz", role: "Member", status: "dnd" },
-  { id: "6", name: "Priya Nair", role: "Member", status: "offline" },
-  { id: "7", name: "Ruth Adeyemi", role: "Member", status: "offline" },
-  { id: "8", name: "Sana Qureshi", role: "Member", status: "online" },
-  { id: "9", name: "Nina Horvat", role: "Member", status: "idle" },
-  { id: "10", name: "Marcus Bell", role: "Guest", status: "online" },
+const TABS: { id: Tab; label: string; icon: typeof Users }[] = [
+  { id: "members", label: "Members", icon: Users },
+  { id: "activity", label: "Activity", icon: Activity },
+  { id: "search", label: "Search", icon: Search },
 ];
 
-const mockActivity = [
-  { id: "1", actor: "Dev Raman", action: "Opened party", target: "Launch room", at: "2h ago" },
-  { id: "2", actor: "Kenji Mori", action: "Scheduled room", target: "Incident review", at: "4h ago" },
-  { id: "3", actor: "Maya Okafor", action: "Invited member", target: "ana@wryxhub.com", at: "2d ago" },
-  { id: "4", actor: "Maya Okafor", action: "Suspended member", target: "Jon Park", at: "12d ago" },
-  { id: "5", actor: "Kenji Mori", action: "Resolved report", target: "Repeated off-topic posts", at: "4d ago" },
-];
+const ROLE_STYLE: Record<Member["role"], string> = {
+  Owner: "border-app-cyan/40 bg-app-cyan/10 text-app-cyantext",
+  Admin: "border-app-accent/40 bg-app-accent/10 text-app-accenttext",
+  Member: "border-app-line bg-app-raised text-app-text2",
+  Guest: "border-app-line bg-app-raised text-app-text2",
+};
 
 export function RightPanel() {
-  const [activeTab, setActiveTab] = useState<"members" | "activity" | "search">("members");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [tab, setTab] = useState<Tab>("members");
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  const reduce = useReducedMotion();
 
-  const handleTabChange = (value: string) => {
-    setActiveTab(value as "members" | "activity" | "search");
-  };
+  const filtered = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    if (!term) return MEMBERS;
+    return MEMBERS.filter((member) =>
+      `${member.name} ${member.role}`.toLowerCase().includes(term),
+    );
+  }, [query]);
+
+  const online = filtered.filter((member) => member.status !== "offline");
+  const offline = filtered.filter((member) => member.status === "offline");
 
   return (
-    <aside className="w-80 flex flex-col bg-background border-l border-border hidden lg:flex">
+    <aside
+      className="hidden w-[300px] flex-shrink-0 flex-col border-l border-app-line bg-app-panel xl:flex"
+      aria-label="Workspace details"
+    >
       {/* Tabs */}
-      <div className="border-b border-border">
-        <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-          <TabsList className="grid w-full grid-cols-3 bg-transparent p-0">
-            <TabsTrigger value="members" className="px-2 py-1.5 text-xs">
-              <div className="flex items-center justify-center gap-1.5">
-                <Users size={13} />
-                <span>Members</span>
-              </div>
-            </TabsTrigger>
-            <TabsTrigger value="activity" className="px-2 py-1.5 text-xs">
-              <div className="flex items-center justify-center gap-1.5">
-                <Activity size={13} />
-                <span>Activity</span>
-              </div>
-            </TabsTrigger>
-            <TabsTrigger value="search" className="px-2 py-1.5 text-xs">
-              <div className="flex items-center justify-center gap-1.5">
-                <Search size={13} />
-                <span>Search</span>
-              </div>
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+      <div className="flex items-center gap-1 border-b border-app-line px-2 py-2">
+        {TABS.map(({ id, label, icon: Icon }) => {
+          const active = tab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setTab(id)}
+              aria-pressed={active}
+              className={cn(
+                "relative flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors",
+                active ? "text-app-text" : "text-app-muted hover:text-app-text",
+              )}
+            >
+              {active && (
+                <motion.span
+                  layoutId="right-panel-tab"
+                  transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 400, damping: 32 }}
+                  className="absolute inset-0 rounded-lg border border-app-accent/40 bg-app-accent/10"
+                />
+              )}
+              <Icon size={13} aria-hidden="true" className="relative" />
+              <span className="relative">{label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Tab Content */}
-      <div className="flex-1 overflow-hidden">
-        <TabsContent value="members" className="h-full flex flex-col">
-          <div className="p-3 border-b border-border">
-            <div className="relative">
-              <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <input
-                type="search"
-                placeholder="Filter members..."
-                className="w-full pl-8 pr-3 py-1.5 bg-accent border-0 rounded-lg text-sm outline-none focus:ring-2 focus:ring-ring"
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
+      <div className="flex min-h-0 flex-1 flex-col">
+        {tab === "members" && (
+          <>
+            <div className="border-b border-app-line p-3">
+              <div className="relative">
+                <Search
+                  size={14}
+                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-app-muted"
+                />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Filter members..."
+                  aria-label="Filter members"
+                  className="w-full rounded-lg border border-app-line bg-app-raised py-1.5 pl-8 pr-3 text-[13px] text-app-text placeholder:text-app-muted focus:border-app-accent/60 focus:outline-none focus:ring-2 focus:ring-app-accent/25"
+                />
+              </div>
+              <p className="mt-2 px-1 text-[11px] text-app-muted">
+                {filtered.length} of {MEMBERS.length} members · {online.length} online
+              </p>
             </div>
-          </div>
-          <ScrollArea className="flex-1">
-            <div className="p-3 space-y-2">
-              {mockMembers
-                .filter((m) =>
-                  m.name.toLowerCase().includes(searchQuery.toLowerCase())
-                )
-                .map((member) => (
-                  <MemberItem key={member.id} member={member} />
-                ))}
-            </div>
-          </ScrollArea>
-        </TabsContent>
 
-        <TabsContent value="activity" className="h-full flex flex-col">
-          <div className="p-3 border-b border-border">
-            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Recent Activity
-            </h3>
-          </div>
-          <ScrollArea className="flex-1">
-            <div className="p-3 space-y-3">
-              {mockActivity.map((item) => (
-                <ActivityItem key={item.id} item={item} />
-              ))}
-            </div>
-          </ScrollArea>
-        </TabsContent>
+            <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+              {filtered.length === 0 && (
+                <div className="px-3 py-12 text-center">
+                  <Users size={26} className="mx-auto mb-2 text-app-muted" />
+                  <p className="text-[13px] font-medium text-app-text">No members match</p>
+                  <p className="mt-1 text-[11px] text-app-muted">Try a different name or role.</p>
+                </div>
+              )}
 
-        <TabsContent value="search" className="h-full flex flex-col">
-          <div className="p-3 border-b border-border">
-            <div className="relative">
-              <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <input
-                type="search"
-                placeholder="Search messages, files, people..."
-                className="w-full pl-8 pr-3 py-1.5 bg-accent border-0 rounded-lg text-sm outline-none focus:ring-2 focus:ring-ring"
-              />
+              {online.length > 0 && (
+                <MemberGroup
+                  label={`Online — ${online.length}`}
+                  members={online}
+                  reduce={Boolean(reduce)}
+                />
+              )}
+              {offline.length > 0 && (
+                <MemberGroup
+                  label={`Offline — ${offline.length}`}
+                  members={offline}
+                  reduce={Boolean(reduce)}
+                />
+              )}
             </div>
-            <p className="text-xs text-muted-foreground mt-2">
-              Search across all channels and DMs
+          </>
+        )}
+
+        {tab === "activity" && (
+          <div className="min-h-0 flex-1 overflow-y-auto p-3">
+            <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-app-muted">
+              Recent activity
             </p>
+            <ol className="space-y-3">
+              {ACTIVITY.map((item, index) => (
+                <motion.li
+                  key={item.id}
+                  initial={reduce ? false : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.25, delay: index * 0.03 }}
+                  className="flex gap-2.5"
+                >
+                  <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-app-accent" />
+                  <div className="min-w-0">
+                    <p className="text-[13px] leading-snug text-app-text2">
+                      <span className="font-medium text-app-text">{item.actor}</span>{" "}
+                      {item.action}{" "}
+                      <span className="font-medium text-app-text">{item.target}</span>
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-app-muted">{item.at}</p>
+                  </div>
+                </motion.li>
+              ))}
+            </ol>
           </div>
-          <ScrollArea className="flex-1">
-            <div className="p-3">
-              <div className="text-center py-12 text-muted-foreground">
-                <Search size={32} className="mx-auto mb-3 opacity-30" />
-                <p className="text-sm">Start typing to search</p>
+        )}
+
+        {tab === "search" && (
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="border-b border-app-line p-3">
+              <div className="relative">
+                <Search
+                  size={14}
+                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-app-muted"
+                />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search messages, files, people..."
+                  aria-label="Search the workspace"
+                  className="w-full rounded-lg border border-app-line bg-app-raised py-1.5 pl-8 pr-3 text-[13px] text-app-text placeholder:text-app-muted focus:border-app-accent/60 focus:outline-none focus:ring-2 focus:ring-app-accent/25"
+                />
               </div>
             </div>
-          </ScrollArea>
-        </TabsContent>
+            <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
+              <div className="mb-3 grid h-12 w-12 place-items-center rounded-2xl border border-app-line bg-app-raised">
+                <Search size={20} className="text-app-muted" />
+              </div>
+              <p className="text-[13px] font-medium text-app-text">
+                {search ? "No results yet" : "Search the workspace"}
+              </p>
+              <p className="mt-1 text-[11px] text-app-muted">
+                {search
+                  ? "Try another word."
+                  : "Find messages, files and people across every channel and DM."}
+              </p>
+            </div>
+          </div>
+        )}
       </div>
     </aside>
   );
 }
 
-function MemberItem({ member }: { member: Member }) {
-  const statusColors = {
-    online: "bg-green-500",
-    idle: "bg-yellow-500",
-    dnd: "bg-red-500",
-    offline: "bg-gray-400",
-  };
-
-  const getInitials = (name: string) =>
-    name
-      .split(" ")
-      .map((p) => p[0])
-      .slice(0, 2)
-      .join("")
-      .toUpperCase();
-
+function MemberGroup({
+  label,
+  members,
+  reduce,
+}: {
+  label: string;
+  members: Member[];
+  reduce: boolean;
+}) {
   return (
-    <button
-      type="button"
-      className={cn(
-        "flex items-center gap-3 w-full px-2 py-2 rounded-lg hover:bg-accent transition-colors text-left",
-        "group"
-      )}
-    >
-      <div className="relative flex-shrink-0">
-        <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-sm font-medium">
-          {getInitials(member.name)}
-        </div>
-        <span
-          className={cn(
-            "absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-background",
-            statusColors[member.status]
-          )}
-        />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium truncate">{member.name}</p>
-        <p className="text-xs text-muted-foreground capitalize">{member.role}</p>
-      </div>
-      <button
-        type="button"
-        className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-accent opacity-0 group-hover:opacity-100 transition-opacity"
-        aria-label={`More options for ${member.name}`}
-      >
-        <MoreHorizontal size={14} />
-      </button>
-    </button>
-  );
-}
-
-function ActivityItem({ item }: { item: typeof mockActivity[0] }) {
-  return (
-    <div className="flex items-start gap-2.5">
-      <div className="w-1.5 h-1.5 rounded-full bg-primary mt-1.5 flex-shrink-0" />
-      <div className="flex-1 min-w-0">
-        <p className="text-sm">
-          <span className="font-medium">{item.actor}</span>{" "}
-          <span className="text-muted-foreground">{item.action.toLowerCase()}</span>{" "}
-          <span className="font-medium">{item.target}</span>
-        </p>
-        <p className="text-xs text-muted-foreground">{item.at}</p>
-      </div>
+    <div className="mb-3">
+      <p className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-app-muted">
+        {label}
+      </p>
+      <AnimatePresence initial={false}>
+        {members.map((member, index) => (
+          <motion.div
+            key={member.id}
+            layout
+            initial={reduce ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduce ? undefined : { opacity: 0, y: -4 }}
+            transition={{ duration: 0.22, delay: reduce ? 0 : index * 0.02 }}
+          >
+            <button
+              type="button"
+              className="group flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-app-hover"
+            >
+              <InitialsAvatar name={member.name} status={member.status} size="sm" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-medium text-app-text">
+                  {member.name}
+                </span>
+                <span className="block text-[10px] uppercase tracking-[0.12em] text-app-muted">
+                  {member.role}
+                </span>
+              </span>
+              <span
+                className={cn(
+                  "hidden rounded-full border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide group-hover:inline-flex",
+                  ROLE_STYLE[member.role],
+                )}
+              >
+                {member.role}
+              </span>
+              <span className="text-app-muted opacity-0 transition-opacity group-hover:opacity-100">
+                <MoreHorizontal size={14} />
+              </span>
+            </button>
+          </motion.div>
+        ))}
+      </AnimatePresence>
     </div>
   );
 }

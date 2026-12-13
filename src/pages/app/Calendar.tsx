@@ -14,15 +14,32 @@ interface Meeting {
   type: "scheduled" | "ended";
 }
 
+interface CalendarCell {
+  day: number;
+  isCurrentMonth: boolean;
+  date: string | null;
+}
+
 const today = new Date();
 const currentMonth = today.getMonth();
 const currentYear = today.getFullYear();
 
+function isoDate(year: number, month: number, day: number) {
+  return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+/** Date `days` from today, so the sample schedule always lands in the current month. */
+function dateOffset(days: number) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return isoDate(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
 const meetings: Meeting[] = [
-  { id: "1", title: "Weekly Team Sync", date: "2024-01-15", time: "14:00", duration: 30, type: "scheduled" },
-  { id: "2", title: "Design Critique", date: "2024-01-15", time: "16:00", duration: 45, type: "scheduled" },
-  { id: "3", title: "Incident Review", date: "2024-01-16", time: "10:00", duration: 60, type: "scheduled" },
-  { id: "4", title: "Launch Room", date: "2024-01-10", time: "10:00", duration: 135, type: "ended" },
+  { id: "1", title: "Weekly Team Sync", date: dateOffset(0), time: "14:00", duration: 30, type: "scheduled" },
+  { id: "2", title: "Design Critique", date: dateOffset(0), time: "16:00", duration: 45, type: "scheduled" },
+  { id: "3", title: "Incident Review", date: dateOffset(1), time: "10:00", duration: 60, type: "scheduled" },
+  { id: "4", title: "Launch Room", date: dateOffset(-3), time: "10:00", duration: 135, type: "ended" },
 ];
 
 function getDaysInMonth(year: number, month: number) {
@@ -46,25 +63,32 @@ export default function Calendar() {
   const firstDay = getFirstDayOfMonth(year, month);
   const prevMonthDays = getDaysInMonth(year, month === 0 ? 11 : month - 1);
 
-  const weeks = [];
-  let day = 1;
-  for (let i = 0; i < 6; i++) {
-    const week = [];
-    for (let j = 0; j < 7; j++) {
-      if (i === 0 && j < firstDay) {
-        week.push({ day: prevMonthDays - firstDay + j + 1, isCurrentMonth: false, date: null });
-      } else if (day > daysInMonth) {
-        week.push({ day: day - daysInMonth, isCurrentMonth: false, date: null });
-        day++;
-      } else {
-        const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-        week.push({ day, isCurrentMonth: true, date: dateStr });
-        day++;
-      }
+  // Build whole weeks: leading days from the previous month, the month itself,
+  // then trailing days of the next month. The old counter also bumped the day
+  // number for trailing cells, which produced wrong dates and short grids.
+  const weeks: CalendarCell[][] = [];
+  const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
+  for (let index = 0; index < totalCells; index += 1) {
+    if (index % 7 === 0) weeks.push([]);
+    const week = weeks[weeks.length - 1];
+    const cellDay = index - firstDay + 1;
+    if (cellDay < 1) {
+      week.push({ day: prevMonthDays + cellDay, isCurrentMonth: false, date: null });
+    } else if (cellDay > daysInMonth) {
+      week.push({ day: cellDay - daysInMonth, isCurrentMonth: false, date: null });
+    } else {
+      week.push({ day: cellDay, isCurrentMonth: true, date: isoDate(year, month, cellDay) });
     }
-    weeks.push(week);
-    if (day > daysInMonth) break;
   }
+
+  // One handler for both states: calling setYear inside a setMonth updater runs
+  // twice under StrictMode and skipped two months at a time in January.
+  const changeMonth = (delta: number) => {
+    const next = new Date(year, month + delta, 1);
+    setYear(next.getFullYear());
+    setMonth(next.getMonth());
+    setSelectedDate(null);
+  };
 
   const dayMeetings = (date: string) => meetings.filter(m => m.date === date);
 
@@ -88,11 +112,11 @@ export default function Calendar() {
       <Card>
         <CardContent className="p-4">
           <div className="flex items-center justify-between mb-6">
-            <Button variant="ghost" size="icon" onClick={() => setMonth(m => m === 0 ? (setYear(y => y - 1), 11) : m - 1)}>
+            <Button variant="ghost" size="icon" aria-label="Previous month" onClick={() => changeMonth(-1)}>
               <ChevronLeft size={20} />
             </Button>
             <h2 className="text-xl font-semibold">{getMonthName(month)} {year}</h2>
-            <Button variant="ghost" size="icon" onClick={() => setMonth(m => m === 11 ? (setYear(y => y + 1), 0) : m + 1)}>
+            <Button variant="ghost" size="icon" aria-label="Next month" onClick={() => changeMonth(1)}>
               <ChevronRight size={20} />
             </Button>
           </div>
@@ -115,7 +139,7 @@ export default function Calendar() {
                   day={day}
                   meetings={dayMeetings(day.date || "")}
                   isToday={day.isCurrentMonth && day.day === today.getDate() && month === currentMonth && year === currentYear}
-                  isSelected={selectedDate === day.date}
+                  isSelected={Boolean(day.date) && selectedDate === day.date}
                   onClick={() => day.isCurrentMonth && setSelectedDate(day.date || null)}
                 />
               ))
@@ -129,7 +153,7 @@ export default function Calendar() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              <span>Meetings on {new Date(selectedDate).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</span>
+              <span>Meetings on {new Date(`${selectedDate}T00:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</span>
               <Button size="sm" asChild>
                 <Link to="/app/meetings/new">
                   <Plus size={14} className="mr-1" />
@@ -167,7 +191,7 @@ export default function Calendar() {
 }
 
 function DayCell({ day, meetings, isToday, isSelected, onClick }: {
-  day: { day: number; isCurrentMonth: boolean; date: string | null };
+  day: CalendarCell;
   meetings: Meeting[];
   isToday: boolean;
   isSelected: boolean;
@@ -178,11 +202,11 @@ function DayCell({ day, meetings, isToday, isSelected, onClick }: {
       type="button"
       onClick={onClick}
       className={cn(
-        "relative aspect-square p-2 rounded-lg text-sm transition-colors",
-        "hover:bg-accent/50",
+        "relative min-h-[56px] rounded-lg border border-transparent p-2 text-left text-sm transition-colors sm:min-h-[72px]",
+        "hover:border-white/10 hover:bg-white/[0.05]",
         "focus:outline-none focus:ring-2 focus:ring-ring",
-        !day.isCurrentMonth && "text-muted-foreground/50",
-        isToday && "bg-primary/10 text-primary font-medium",
+        !day.isCurrentMonth && "text-muted-foreground/40",
+        isToday && "border-primary/30 bg-primary/10 font-medium text-primary",
         isSelected && "ring-2 ring-primary"
       )}
       disabled={!day.isCurrentMonth}
@@ -194,8 +218,8 @@ function DayCell({ day, meetings, isToday, isSelected, onClick }: {
             <div
               key={meeting.id}
               className={cn(
-                "h-1.5 rounded text-xs px-1 truncate",
-                meeting.type === "ended" ? "bg-gray-500" : "bg-primary"
+                "h-1 rounded text-xs px-1 truncate",
+                meeting.type === "ended" ? "bg-slate-500" : "bg-primary"
               )}
               title={meeting.title}
             />

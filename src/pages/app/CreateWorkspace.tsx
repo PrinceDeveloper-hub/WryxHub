@@ -1,18 +1,9 @@
-// @ts-ignore
-import { useState } from "react";
-// @ts-ignore
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-// @ts-ignore
 import { ArrowLeft, Globe, Lock, Image } from "lucide-react";
-// @ts-ignore
 import { cn } from "@/lib/utils";
-// @ts-ignore
 import { Button } from "@/components/ui/button";
-// @ts-ignore
 import { Input } from "@/components/ui/input";
-// @ts-ignore
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-// @ts-ignore
 import { Label } from "@/components/ui/label";
 
 export default function CreateWorkspace() {
@@ -30,7 +21,7 @@ export default function CreateWorkspace() {
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError("");
 
@@ -39,13 +30,19 @@ export default function CreateWorkspace() {
       return;
     }
 
+    if (!slug) {
+      setError("Add at least one letter or number to the name");
+      return;
+    }
+
     setLoading(true);
     // Simulate API call
     await new Promise((resolve) => setTimeout(resolve, 1000));
     setLoading(false);
 
-    // In real app, this would call Convex mutation
-    navigate(`/app/workspaces/new-workspace`, { replace: true });
+    // In real app, this would call Convex mutation. Use the slug the form previewed
+    // instead of a fixed "new-workspace" address.
+    navigate(`/app/workspaces/${slug}`, { replace: true });
   };
 
   return (
@@ -124,7 +121,7 @@ export default function CreateWorkspace() {
               onChange={(e) => setDescription(e.target.value)}
               placeholder="What's this workspace for?"
               rows={3}
-              className="w-full px-3 py-2 bg-field-bg border border-field-line rounded-lg text-sm outline-none focus:border-accent focus:ring-2 focus:ring-ring/20 transition-colors"
+              className="w-full rounded-lg border border-[var(--field-line)] bg-[var(--field-bg)] px-3 py-2 text-sm text-foreground outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-ring/20"
             />
           </div>
 

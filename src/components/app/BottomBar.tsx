@@ -1,38 +1,62 @@
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
 import {
+  Bell,
+  LogOut,
+  MessageSquare,
   Mic,
   MicOff,
+  Moon,
+  Settings,
+  Sun,
+  User,
   Video,
   VideoOff,
-  Settings,
-  User,
-  LogOut,
   Volume2,
   VolumeX,
-  MessageSquare,
-  Bell,
+  X,
 } from "lucide-react";
 import { useLocalAuth } from "@/components/LocalAuthProvider";
-import { useNavigate } from "react-router-dom";
+import { toggleTheme, useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { InitialsAvatar } from "./InitialsAvatar";
+import { ThemeSwitcher } from "./ThemeSwitcher";
+
+const STATUS_OPTIONS = [
+  { value: "online", label: "Online", color: "bg-emerald-500" },
+  { value: "idle", label: "Idle", color: "bg-amber-500" },
+  { value: "dnd", label: "Do Not Disturb", color: "bg-rose-500" },
+  { value: "offline", label: "Invisible", color: "bg-slate-400" },
+];
+
+type Menu = "user" | "notifications" | null;
 
 export function BottomBar() {
   const { user, logout } = useLocalAuth();
   const navigate = useNavigate();
-  const [expanded, setExpanded] = useState(false);
+  const reduce = useReducedMotion();
+  const theme = useTheme();
+  const [menu, setMenu] = useState<Menu>(null);
   const [micMuted, setMicMuted] = useState(true);
   const [deafened, setDeafened] = useState(false);
   const [camOn, setCamOn] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const [status, setStatus] = useState(STATUS_OPTIONS[0]);
+  const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setExpanded(false);
-      }
+    const onPointerDown = (event: MouseEvent) => {
+      if (barRef.current && !barRef.current.contains(event.target as Node)) setMenu(null);
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenu(null);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, []);
 
   const handleSignOut = () => {
@@ -40,189 +64,257 @@ export function BottomBar() {
     navigate("/join", { replace: true });
   };
 
-  const statusOptions = [
-    { value: "online", label: "Online", color: "bg-green-500" },
-    { value: "idle", label: "Idle", color: "bg-yellow-500" },
-    { value: "dnd", label: "Do Not Disturb", color: "bg-red-500" },
-    { value: "offline", label: "Invisible", color: "bg-gray-400" },
-  ];
+  const panelMotion = {
+    initial: reduce ? false : { opacity: 0, y: 10, scale: 0.98 },
+    animate: { opacity: 1, y: 0, scale: 1 },
+    exit: reduce ? undefined : { opacity: 0, y: 8, scale: 0.98 },
+    transition: { duration: 0.18, ease: [0.22, 0.7, 0.2, 1] as const },
+  };
 
   return (
-    <div
-      className={cn(
-        "fixed bottom-0 left-0 right-0 z-50 bg-background border-t border-border transition-all duration-300",
-        expanded ? "h-64" : "h-16"
-      )}
+    <footer
+      ref={barRef}
+      className="relative z-30 hidden flex-shrink-0 border-t border-app-line bg-app-panel lg:block"
       role="region"
       aria-label="User controls"
     >
-      {/* Main bar */}
-      <div className="flex items-center justify-between h-16 px-4">
-        {/* Left: User status & profile */}
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            className="relative w-9 h-9 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-medium text-sm flex-shrink-0"
-            onClick={() => setExpanded(!expanded)}
-            aria-expanded={expanded}
-            aria-label="User menu"
-          >
-            {user?.name?.charAt(0).toUpperCase() ?? "U"}
-            <span
-              className={cn(
-                "absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-background",
-                "bg-green-500"
-              )}
-            />
-          </button>
-          <div className="min-w-0 flex-1" hidden={expanded}>
-            <p className="text-sm font-medium truncate">{user?.name ?? "User"}</p>
-            <p className="text-xs text-muted-foreground truncate">Online</p>
-          </div>
-        </div>
+      <div className="flex h-16 items-center justify-between gap-3 px-3 xl:px-4">
+        {/* Identity */}
+        <button
+          type="button"
+          onClick={() => setMenu(menu === "user" ? null : "user")}
+          aria-expanded={menu === "user"}
+          aria-label="Open your profile menu"
+          className="flex min-w-0 items-center gap-2.5 rounded-xl border border-transparent px-1.5 py-1.5 text-left transition-colors hover:border-app-line hover:bg-app-hover"
+        >
+          <InitialsAvatar
+            name={user?.name ?? "User"}
+            status={status.value as "online" | "idle" | "dnd" | "offline"}
+            size="md"
+          />
+          <span className="hidden min-w-0 xl:block">
+            <span className="block truncate text-[13px] font-semibold text-app-text">
+              {user?.name ?? "User"}
+            </span>
+            <span className="block truncate text-[11px] text-app-text2">{status.label}</span>
+          </span>
+        </button>
 
-        {/* Center: Media controls */}
-        <div className="flex items-center gap-1">
+        {/* Media controls */}
+        <div className="flex items-center gap-1 rounded-2xl border border-app-line bg-app-raised p-1">
           <button
             type="button"
-            className={cn(
-              "p-2 rounded-lg transition-colors",
-              micMuted ? "bg-destructive/10 text-destructive" : "text-muted-foreground hover:bg-accent"
-            )}
-            onClick={() => setMicMuted(!micMuted)}
+            onClick={() => setMicMuted((value) => !value)}
             aria-label={micMuted ? "Unmute microphone" : "Mute microphone"}
             aria-pressed={micMuted}
+            title={micMuted ? "Unmute microphone" : "Mute microphone"}
+            className={cn(
+              "grid h-9 w-10 place-items-center rounded-xl transition-colors",
+              micMuted
+                ? "bg-app-danger/10 text-app-danger hover:bg-app-danger/20"
+                : "text-app-text2 hover:bg-app-hover hover:text-app-text",
+            )}
           >
-            {micMuted ? <MicOff size={18} /> : <Mic size={18} />}
+            {micMuted ? <MicOff size={17} /> : <Mic size={17} />}
           </button>
           <button
             type="button"
-            className={cn(
-              "p-2 rounded-lg transition-colors",
-              deafened ? "bg-destructive/10 text-destructive" : "text-muted-foreground hover:bg-accent"
-            )}
-            onClick={() => setDeafened(!deafened)}
+            onClick={() => setDeafened((value) => !value)}
             aria-label={deafened ? "Undeafen" : "Deafen"}
             aria-pressed={deafened}
+            title={deafened ? "Undeafen" : "Deafen"}
+            className={cn(
+              "grid h-9 w-10 place-items-center rounded-xl transition-colors",
+              deafened
+                ? "bg-app-danger/10 text-app-danger hover:bg-app-danger/20"
+                : "text-app-text2 hover:bg-app-hover hover:text-app-text",
+            )}
           >
-            {deafened ? <VolumeX size={18} /> : <Volume2 size={18} />}
+            {deafened ? <VolumeX size={17} /> : <Volume2 size={17} />}
           </button>
           <button
             type="button"
-            className={cn(
-              "p-2 rounded-lg transition-colors",
-              camOn ? "text-muted-foreground hover:bg-accent" : "bg-accent text-muted-foreground"
-            )}
-            onClick={() => setCamOn(!camOn)}
+            onClick={() => setCamOn((value) => !value)}
             aria-label={camOn ? "Turn off camera" : "Turn on camera"}
             aria-pressed={camOn}
+            title={camOn ? "Turn off camera" : "Turn on camera"}
+            className={cn(
+              "grid h-9 w-10 place-items-center rounded-xl transition-colors",
+              camOn
+                ? "bg-app-accent/15 text-app-accenttext hover:bg-app-accent/25"
+                : "text-app-text2 hover:bg-app-hover hover:text-app-text",
+            )}
           >
-            {camOn ? <Video size={18} /> : <VideoOff size={18} />}
+            {camOn ? <Video size={17} /> : <VideoOff size={17} />}
           </button>
         </div>
 
-        {/* Right: Quick actions */}
-        <div className="flex items-center gap-1">
+        {/* Shortcuts */}
+        <div className="flex items-center gap-0.5">
           <button
             type="button"
-            className="p-2 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+            className="app-icon-button"
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            title={theme === "dark" ? "Light mode" : "Dark mode"}
+            onClick={toggleTheme}
+          >
+            {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
+          <button
+            type="button"
+            className="app-icon-button"
             aria-label="Direct messages"
+            title="Direct messages"
+            onClick={() => navigate("/app/messages")}
           >
             <MessageSquare size={18} />
           </button>
           <button
             type="button"
-            className="p-2 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+            className={cn(
+              "app-icon-button",
+              menu === "notifications" && "bg-app-hover text-app-text",
+            )}
             aria-label="Notifications"
+            title="Notifications"
+            aria-expanded={menu === "notifications"}
+            onClick={() => setMenu(menu === "notifications" ? null : "notifications")}
           >
             <Bell size={18} />
           </button>
           <button
             type="button"
-            className="p-2 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+            className="app-icon-button"
             aria-label="Settings"
+            title="Settings"
+            onClick={() => navigate("/app/settings")}
           >
             <Settings size={18} />
           </button>
         </div>
       </div>
 
-      {/* Expanded panel */}
-      {expanded && (
-        <div
-          ref={dropdownRef}
-          className="px-4 pb-4 border-t border-border animate-slide-down"
-        >
-          <div className="flex items-center gap-3 pb-3 border-b border-border">
-            <div className="w-12 h-12 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-medium text-lg">
-              {user?.name?.charAt(0).toUpperCase() ?? "U"}
+      {/* User menu */}
+      <AnimatePresence>
+        {menu === "user" && (
+          <motion.div
+            {...panelMotion}
+            className="absolute bottom-full left-3 mb-2 w-80 origin-bottom-left overflow-hidden rounded-2xl border border-app-line bg-app-panel p-3 shadow-[0_30px_70px_-30px_rgba(0,0,0,0.45)]"
+            role="menu"
+            aria-label="Profile"
+          >
+            <div className="flex items-center gap-3 rounded-xl border border-app-line bg-app-raised p-3">
+              <InitialsAvatar
+                name={user?.name ?? "User"}
+                status={status.value as "online" | "idle" | "dnd" | "offline"}
+                size="lg"
+              />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-app-text">
+                  {user?.name ?? "User"}
+                </p>
+                <p className="truncate text-xs text-app-text2">{user?.email}</p>
+              </div>
             </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-medium truncate">{user?.name ?? "User"}</p>
-              <p className="text-sm text-muted-foreground truncate">{user?.email}</p>
+
+            <div className="mt-2 space-y-0.5">
+              <button
+                type="button"
+                role="menuitem"
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-app-text2 transition-colors hover:bg-app-hover hover:text-app-text"
+                onClick={() => {
+                  setMenu(null);
+                  navigate("/app/profile");
+                }}
+              >
+                <User size={16} /> Your Profile
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-app-text2 transition-colors hover:bg-app-hover hover:text-app-text"
+                onClick={() => {
+                  setMenu(null);
+                  navigate("/app/settings");
+                }}
+              >
+                <Settings size={16} /> Settings
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-app-danger transition-colors hover:bg-app-danger/10"
+                onClick={handleSignOut}
+              >
+                <LogOut size={16} /> Sign Out
+              </button>
             </div>
-          </div>
 
-          <div className="py-3 space-y-2">
-            <button
-              type="button"
-              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm hover:bg-accent transition-colors"
-            >
-              <User size={18} />
-              <span>Your Profile</span>
-            </button>
-            <button
-              type="button"
-              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm hover:bg-accent transition-colors"
-            >
-              <Settings size={18} />
-              <span>Settings</span>
-            </button>
-            <button
-              type="button"
-              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-destructive hover:bg-destructive/10 transition-colors"
-              onClick={handleSignOut}
-            >
-              <LogOut size={18} />
-              <span>Sign Out</span>
-            </button>
-          </div>
-
-          {/* Status picker */}
-          <div className="pt-3 border-t border-border">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-3 mb-2">
-              Set Status
-            </p>
-            <div className="grid grid-cols-2 gap-2 px-3">
-              {statusOptions.map((status) => (
-                <button
-                  key={status.value}
-                  type="button"
-                  className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:bg-accent transition-colors"
-                >
-                  <span className={cn("w-2 h-2 rounded-full", status.color)} />
-                  <span>{status.label}</span>
-                </button>
-              ))}
+            <div className="mt-2 border-t border-app-line pt-2">
+              <p className="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-app-muted">
+                Appearance
+              </p>
+              <ThemeSwitcher size="sm" />
             </div>
-          </div>
-        </div>
-      )}
 
-      {/* Expand/collapse indicator */}
-      <button
-        type="button"
-        onClick={() => setExpanded(!expanded)}
-        className="absolute top-1 left-1/2 -translate-x-1/2 w-8 h-1.5 bg-muted rounded-full flex items-center justify-center"
-        aria-label={expanded ? "Collapse" : "Expand"}
-      >
-        <div
-          className={cn(
-            "w-1.5 h-1.5 rounded-full bg-muted-foreground/50 transition-transform duration-200",
-            expanded && "translate-y-1.5 rotate-180"
-          )}
-        />
-      </button>
-    </div>
+            <div className="mt-2 border-t border-app-line pt-2">
+              <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-app-muted">
+                Set status
+              </p>
+              <div className="grid grid-cols-2 gap-1">
+                {STATUS_OPTIONS.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => setStatus(option)}
+                    className={cn(
+                      "flex items-center gap-2 rounded-lg px-3 py-1.5 text-[13px] transition-colors",
+                      status.value === option.value
+                        ? "bg-app-hover text-app-text"
+                        : "text-app-text2 hover:bg-app-hover hover:text-app-text",
+                    )}
+                  >
+                    <span className={cn("h-2 w-2 rounded-full", option.color)} />
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Notifications */}
+      <AnimatePresence>
+        {menu === "notifications" && (
+          <motion.div
+            {...panelMotion}
+            className="absolute bottom-full right-3 mb-2 w-72 origin-bottom-right rounded-2xl border border-app-line bg-app-panel p-3 shadow-[0_30px_70px_-30px_rgba(0,0,0,0.45)]"
+            role="dialog"
+            aria-label="Notifications"
+          >
+            <div className="flex items-center justify-between pb-2">
+              <p className="text-sm font-semibold text-app-text">Notifications</p>
+              <button
+                type="button"
+                className="app-icon-button"
+                aria-label="Close notifications"
+                onClick={() => setMenu(null)}
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <div className="rounded-xl border border-app-line bg-app-raised px-4 py-8 text-center">
+              <Bell size={20} className="mx-auto mb-2 text-app-muted" />
+              <p className="text-[13px] font-medium text-app-text">You are all caught up</p>
+              <p className="mt-1 text-[11px] text-app-muted">
+                New mentions and invites will show here.
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </footer>
   );
 }

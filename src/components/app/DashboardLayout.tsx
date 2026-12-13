@@ -1,23 +1,23 @@
 import { Outlet, Navigate, useLocation } from "react-router-dom";
+import { motion, useReducedMotion } from "framer-motion";
 import { Sidebar } from "./Sidebar";
-import { ChannelSidebar } from "./ChannelSidebar";
 import { RightPanel } from "./RightPanel";
 import { BottomBar } from "./BottomBar";
 import { MobileNav } from "./MobileNav";
 import { useLocalAuth } from "@/components/LocalAuthProvider";
-import { useTheme } from "@/lib/theme";
 
 export function DashboardLayout() {
   const { isLoaded, isSignedIn } = useLocalAuth();
-  const theme = useTheme();
   const location = useLocation();
+  const reduce = useReducedMotion();
+  const isMessages = location.pathname.startsWith("/app/messages");
 
   if (!isLoaded) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="app-shell flex min-h-screen items-center justify-center">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-          <p className="text-muted-foreground">Loading...</p>
+          <div className="h-11 w-11 animate-spin rounded-full border-2 border-[#3f7cff]/30 border-t-[#3f7cff]" />
+          <p className="text-sm text-[#8ea2c4]">Loading your workspace...</p>
         </div>
       </div>
     );
@@ -28,36 +28,35 @@ export function DashboardLayout() {
     return <Navigate to="/login" replace />;
   }
 
-  const isMobile = typeof window !== "undefined" && window.innerWidth < 1024;
-  const isAdmin = location.pathname.startsWith("/admin");
-  const isMessages = location.pathname.startsWith("/app/messages");
-  const showChannelSidebar = !isMobile && !isAdmin && !isMessages;
-
   return (
-    <div className={`min-h-screen bg-background ${theme === "dark" ? "dark" : ""}`} data-theme={theme}>
-      {/* Mobile bottom nav */}
-      <MobileNav />
+    <div className="app-shell flex h-screen flex-col overflow-hidden">
+      <div className="app-ambient" aria-hidden="true" />
 
-      <div className="flex h-screen overflow-hidden">
-        {/* Desktop Sidebar - hidden on mobile */}
-        {!isMobile && !isAdmin && <Sidebar />}
+      <div className="relative z-10 flex min-h-0 flex-1">
+        <Sidebar />
 
-        <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Desktop Channel Sidebar - hidden on mobile and in the chat inbox */}
-          {showChannelSidebar && <ChannelSidebar />}
-
-          {/* Main Content */}
-          <main className="flex-1 flex flex-col overflow-hidden min-w-0">
-            <Outlet />
+        <div className="flex min-w-0 flex-1">
+          <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+            <motion.div
+              key={location.pathname}
+              initial={reduce ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, ease: [0.22, 0.7, 0.2, 1] }}
+              className="flex h-full min-h-0 flex-col pb-16 lg:pb-0"
+            >
+              <Outlet />
+            </motion.div>
           </main>
 
-          {/* Right Panel - hidden on mobile and in the chat inbox */}
-          {!isMobile && !isAdmin && !isMessages && <RightPanel />}
+          {!isMessages && <RightPanel />}
         </div>
-
-        {/* Bottom Bar - hidden on mobile (uses MobileNav instead) */}
-        {!isMobile && !isAdmin && !isMessages && <BottomBar />}
       </div>
+
+      <div className="relative z-10">
+        <BottomBar />
+      </div>
+
+      <MobileNav />
     </div>
   );
 }

@@ -1,30 +1,43 @@
 import { useSyncExternalStore } from "react";
 
+/**
+ * One theme system for the whole site.
+ *
+ * `choice` is what the visitor picked ("light", "dark" or "system") and is
+ * persisted. `theme` is the resolved palette that the UI renders.
+ */
+
 export type Theme = "light" | "dark";
+export type ThemeChoice = Theme | "system";
 
 const STORAGE_KEY = "wryxhub.theme";
-const DARK_BG = "#080f1e";
+const DARK_BG = "#080f20";
 const LIGHT_BG = "#ffffff";
 
+let choice: ThemeChoice = "system";
 let current: Theme = "light";
+let loaded = false;
+
 const listeners = new Set<() => void>();
 
 function emit() {
   for (const listener of listeners) listener();
 }
 
-function readStored(): Theme | null {
+function readStored(): ThemeChoice {
   try {
     const value = localStorage.getItem(STORAGE_KEY);
-    return value === "light" || value === "dark" ? value : null;
+    if (value === "light" || value === "dark") return value;
   } catch {
-    return null;
+    /* storage can be unavailable in private mode */
   }
+  return "system";
 }
 
-function persist(theme: Theme) {
+function persist(next: ThemeChoice) {
   try {
-    localStorage.setItem(STORAGE_KEY, theme);
+    if (next === "system") localStorage.removeItem(STORAGE_KEY);
+    else localStorage.setItem(STORAGE_KEY, next);
   } catch {
     /* storage can be unavailable in private mode */
   }
@@ -36,6 +49,10 @@ function systemTheme(): Theme {
     : "light";
 }
 
+function resolve(next: ThemeChoice): Theme {
+  return next === "system" ? systemTheme() : next;
+}
+
 function apply(theme: Theme) {
   const root = document.documentElement;
   root.dataset.theme = theme;
@@ -45,49 +62,80 @@ function apply(theme: Theme) {
     ?.setAttribute("content", theme === "dark" ? DARK_BG : LIGHT_BG);
 }
 
-function set(theme: Theme, remember: boolean) {
-  current = theme;
-  apply(theme);
-  if (remember) persist(theme);
+function commit(nextChoice: ThemeChoice, remember: boolean) {
+  choice = nextChoice;
+  current = resolve(nextChoice);
+  loaded = true;
+  apply(current);
+  if (remember) persist(nextChoice);
   emit();
 }
 
-export function toggleTheme() {
-  set(current === "dark" ? "light" : "dark", true);
+/** Set a theme choice and apply it at once. */
+export function setThemeChoice(next: ThemeChoice) {
+  commit(next, true);
 }
 
-/** Apply the saved theme, or the system theme until the visitor picks one. */
+/** Flip between light and dark, and remember the result. */
+export function toggleTheme() {
+  setThemeChoice(current === "dark" ? "light" : "dark");
+}
+
+/**
+ * Apply the saved choice (or the system setting) and keep it in sync when the
+ * system theme or another tab changes. Called once before the app renders.
+ */
 export function initTheme() {
-  const stored = readStored();
-  set(stored ?? systemTheme(), stored !== null);
+  commit(readStored(), false);
 
   window
     .matchMedia?.("(prefers-color-scheme: dark)")
-    .addEventListener("change", (event) => {
-      if (readStored() === null) set(event.matches ? "dark" : "light", false);
+    .addEventListener("change", () => {
+      if (choice !== "system") return;
+      current = systemTheme();
+      apply(current);
+      emit();
     });
 
-  // Keep other open tabs in step when the theme is changed in one of them.
   window.addEventListener("storage", (event) => {
     if (event.key !== STORAGE_KEY) return;
-    set(
-      event.newValue === "light" || event.newValue === "dark"
-        ? event.newValue
-        : systemTheme(),
-      false,
-    );
+    commit(readStored(), false);
   });
 }
 
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function getTheme(): Theme {
+  if (!loaded) {
+    const stored = readStored();
+    choice = stored;
+    current = resolve(stored);
+    loaded = true;
+  }
+  return current;
+}
+
+function getChoice(): ThemeChoice {
+  if (!loaded) {
+    const stored = readStored();
+    choice = stored;
+    current = resolve(stored);
+    loaded = true;
+  }
+  return choice;
+}
+
+/** The resolved palette in use. */
 export function useTheme(): Theme {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    () => current,
-    () => "light" as Theme,
-  );
+  return useSyncExternalStore(subscribe, getTheme, () => "light" as Theme);
+}
+
+/** What the visitor picked: light, dark, or follow the system. */
+export function useThemeChoice(): ThemeChoice {
+  return useSyncExternalStore(subscribe, getChoice, () => "system" as ThemeChoice);
 }

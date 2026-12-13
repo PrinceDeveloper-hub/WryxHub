@@ -112,6 +112,31 @@ export function signIn(email: string, password: string): Session | null {
   return session;
 }
 
+/** Creates a new user account and returns a session. */
+export function signUp(email: string, password: string, name: string): Session | null {
+  const normalizedEmail = email.trim().toLowerCase();
+  
+  // Simple validation
+  if (normalizedEmail.length < 5) return null;
+  if (password.length < 6) return null;
+  if (name.trim().length < 2) return null;
+  
+  // Create session for the new user
+  const session: Session = {
+    email: normalizedEmail,
+    name: name.trim(),
+    role: "user" as const,
+    issuedAt: Date.now(),
+  };
+
+  current = session;
+  loaded = true;
+  persist(session);
+  emit();
+  return session;
+}
+
+
 export function signOut() {
   current = null;
   loaded = true;

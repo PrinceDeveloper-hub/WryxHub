@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import {
   User,
   Bell,
@@ -7,8 +7,6 @@ import {
   Palette,
   Mic,
   Key,
-  Moon,
-  Sun,
   Monitor,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -17,7 +15,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { useTheme, toggleTheme } from "@/lib/theme";
+import { ThemeSwitcher } from "@/components/app/ThemeSwitcher";
 import { useLocalAuth } from "@/components/LocalAuthProvider";
 
 const settingsSections = [
@@ -31,8 +29,9 @@ const settingsSections = [
 
 export default function Settings() {
   const { user } = useLocalAuth();
-  const theme = useTheme();
-  const [activeSection] = useState(settingsSections[0].id);
+  const { section: sectionParam } = useParams<{ section?: string }>();
+  const activeSection =
+    settingsSections.find((item) => item.id === sectionParam)?.id ?? settingsSections[0].id;
   const [settings, setSettings] = useState<{
     emailNotifications: boolean;
     pushNotifications: boolean;
@@ -129,7 +128,7 @@ export default function Settings() {
 
               <Card>
                 <CardContent className="pt-6">
-                  {renderSectionContent(section.id, settings, setSettings, theme, user)}
+                  {renderSectionContent(section.id, settings, setSettings, user)}
                 </CardContent>
               </Card>
             </div>
@@ -163,7 +162,6 @@ function renderSectionContent(
   id: string,
   settings: any,
   setSettings: React.Dispatch<React.SetStateAction<any>>,
-  theme: "light" | "dark",
   user: any
 ) {
   const updateSetting = (key: string, value: any) => {
@@ -198,7 +196,7 @@ function renderSectionContent(
               <textarea
                 id="bio"
                 rows={3}
-                className="w-full px-3 py-2 bg-field-bg border border-field-line rounded-lg text-sm outline-none focus:border-accent focus:ring-2 focus:ring-ring/20"
+                className="w-full px-3 py-2 bg-[var(--field-bg)] text-foreground border border-[var(--field-line)] rounded-lg text-sm outline-none focus:border-accent focus:ring-2 focus:ring-ring/20"
                 placeholder="Tell others about yourself..."
               />
             </div>
@@ -284,7 +282,7 @@ function renderSectionContent(
               <select
                 value={settings.allowDMsFrom}
                 onChange={(e) => updateSetting("allowDMsFrom", e.target.value)}
-                className="w-full px-3 py-2 bg-field-bg border border-field-line rounded-lg text-sm outline-none focus:border-accent focus:ring-2 focus:ring-ring/20"
+                className="w-full px-3 py-2 bg-[var(--field-bg)] text-foreground border border-[var(--field-line)] rounded-lg text-sm outline-none focus:border-accent focus:ring-2 focus:ring-ring/20"
               >
                 <option value="everyone">Everyone</option>
                 <option value="workspace_members">Workspace Members Only</option>
@@ -306,41 +304,11 @@ function renderSectionContent(
       return (
         <div className="space-y-6">
           <div>
-            <h3 className="font-medium mb-4">Theme</h3>
-            <div className="grid grid-cols-3 gap-3">
-              {(["light", "dark", "system"] as const).map((t) => {
-                const isActive = t === "system" ? theme === "dark" || theme === "light" : theme === t;
-                return (
-                  <button
-                    key={t}
-                    onClick={() => toggleTheme()}
-                    className={cn(
-                      "relative p-4 rounded-lg border-2 transition-colors text-left",
-                      isActive ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"
-                    )}
-                  >
-                    <div className="flex items-center gap-3">
-                      {t === "light" && <Sun size={24} className={isActive ? "text-primary" : "text-muted-foreground"} />}
-                      {t === "dark" && <Moon size={24} className={isActive ? "text-primary" : "text-muted-foreground"} />}
-                      {t === "system" && <Monitor size={24} className={isActive ? "text-primary" : "text-muted-foreground"} />}
-                      <div>
-                        <p className="font-medium capitalize">{t}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {t === "system" ? "Matches your system setting" : `${t.charAt(0).toUpperCase() + t.slice(1)} mode`}
-                        </p>
-                      </div>
-                    </div>
-                    {isActive && (
-                      <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-primary flex items-center justify-center">
-                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3">
-                          <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            <h3 className="font-medium mb-1">Theme</h3>
+            <p className="text-sm text-muted-foreground mb-4">
+              Light, dark, or follow your system. Your choice is saved on this device.
+            </p>
+            <ThemeSwitcher />
           </div>
 
           <div className="border-t border-border pt-6">
@@ -366,7 +334,7 @@ function renderSectionContent(
                     <select
                       value={settings[item.key]}
                       onChange={(e) => updateSetting(item.key, e.target.value)}
-                      className="px-3 py-1.5 bg-field-bg border border-field-line rounded-lg text-sm outline-none focus:border-accent focus:ring-2 focus:ring-ring/20"
+                      className="px-3 py-1.5 bg-[var(--field-bg)] text-foreground border border-[var(--field-line)] rounded-lg text-sm outline-none focus:border-accent focus:ring-2 focus:ring-ring/20"
                     >
                       {item.options.map((opt) => (
                         <option key={opt} value={opt}>{opt.charAt(0).toUpperCase() + opt.slice(1)}</option>
@@ -391,7 +359,7 @@ function renderSectionContent(
                   <p className="font-medium">Camera</p>
                   <p className="text-sm text-muted-foreground">Select your video input device</p>
                 </div>
-                <select className="w-64 px-3 py-1.5 bg-field-bg border border-field-line rounded-lg text-sm outline-none focus:border-accent focus:ring-2 focus:ring-ring/20">
+                <select className="w-64 px-3 py-1.5 bg-[var(--field-bg)] text-foreground border border-[var(--field-line)] rounded-lg text-sm outline-none focus:border-accent focus:ring-2 focus:ring-ring/20">
                   <option>FaceTime HD Camera (Built-in)</option>
                   <option>Logitech C920</option>
                 </select>
@@ -417,7 +385,7 @@ function renderSectionContent(
                   <p className="font-medium">Microphone</p>
                   <p className="text-sm text-muted-foreground">Select your audio input device</p>
                 </div>
-                <select className="w-64 px-3 py-1.5 bg-field-bg border border-field-line rounded-lg text-sm outline-none focus:border-accent focus:ring-2 focus:ring-ring/20">
+                <select className="w-64 px-3 py-1.5 bg-[var(--field-bg)] text-foreground border border-[var(--field-line)] rounded-lg text-sm outline-none focus:border-accent focus:ring-2 focus:ring-ring/20">
                   <option>MacBook Pro Microphone</option>
                   <option>Blue Yeti</option>
                   <option>AirPods Pro</option>
@@ -441,7 +409,7 @@ function renderSectionContent(
                   <p className="font-medium">Output Device</p>
                   <p className="text-sm text-muted-foreground">Select where audio plays</p>
                 </div>
-                <select className="w-64 px-3 py-1.5 bg-field-bg border border-field-line rounded-lg text-sm outline-none focus:border-accent focus:ring-2 focus:ring-ring/20">
+                <select className="w-64 px-3 py-1.5 bg-[var(--field-bg)] text-foreground border border-[var(--field-line)] rounded-lg text-sm outline-none focus:border-accent focus:ring-2 focus:ring-ring/20">
                   <option>MacBook Pro Speakers</option>
                   <option>AirPods Pro</option>
                   <option>External Monitor</option>
@@ -474,7 +442,7 @@ function renderSectionContent(
                     <select
                       value={settings[item.key]}
                       onChange={(e) => updateSetting(item.key, e.target.value)}
-                      className="w-48 px-3 py-1.5 bg-field-bg border border-field-line rounded-lg text-sm outline-none focus:border-accent focus:ring-2 focus:ring-ring/20"
+                      className="w-48 px-3 py-1.5 bg-[var(--field-bg)] text-foreground border border-[var(--field-line)] rounded-lg text-sm outline-none focus:border-accent focus:ring-2 focus:ring-ring/20"
                     >
                       {item.options.map((opt) => (
                         <option key={opt} value={opt}>{opt}</option>

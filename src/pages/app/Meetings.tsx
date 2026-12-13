@@ -55,9 +55,9 @@ const upcomingMeetings = [
 ];
 
 const instantMeetingOptions = [
-  { label: "Start instant meeting", description: "Create a meeting right now", icon: Video },
-  { label: "Schedule for later", description: "Plan a meeting for a future time", icon: Calendar },
-  { label: "Share meeting link", description: "Copy a link to invite others", icon: Clock },
+  { label: "Start instant meeting", description: "Create a meeting right now", icon: Video, to: "/app/meetings/instant" },
+  { label: "Schedule for later", description: "Plan a meeting for a future time", icon: Calendar, to: "/app/meetings/new" },
+  { label: "Share meeting link", description: "Copy a link to invite others", icon: Clock, to: "/app/meetings/new" },
 ];
 
 export default function Meetings() {
@@ -97,7 +97,7 @@ export default function Meetings() {
             className="h-24 flex-col items-start gap-2 text-left"
             asChild
           >
-            <Link to={`/app/meetings/${opt.label === "Start instant meeting" ? "instant" : opt.label === "Schedule for later" ? "new" : "share"}`}>
+            <Link to={opt.to}>
               <opt.icon size={24} className="text-primary" />
               <span className="font-medium">{opt.label}</span>
               <span className="text-sm text-muted-foreground">{opt.description}</span>

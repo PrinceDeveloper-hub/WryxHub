@@ -57,8 +57,19 @@ export function LocalAuthProvider({ children }: { children: ReactNode }) {
 
 export function useLocalAuth() {
   const context = useContext(LocalAuthContext);
-  if (!context) {
-    throw new Error("useLocalAuth must be used within a LocalAuthProvider");
-  }
-  return context;
+  // The Convex/Clerk branch of main.tsx does not mount LocalAuthProvider. Read the
+  // same session store directly there so the app shell never crashes on a hook
+  // that is only wrapped in the local-dev branch.
+  const session = useSession();
+  const fallbackUser = useMemo(() => toLocalUser(session), [session]);
+
+  if (context) return context;
+
+  return {
+    user: fallbackUser,
+    isLoaded: true,
+    isSignedIn: session !== null,
+    login: async (email: string, password: string) => signIn(email, password) !== null,
+    logout: signOut,
+  };
 }

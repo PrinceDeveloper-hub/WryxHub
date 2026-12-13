@@ -134,9 +134,9 @@ const CHATS: Record<string, ChatMeta> = {
   },
 };
 
-function seedMessages(chatId: string): ChatMessage[] {
+function seedMessages(chatId: string, chatName: string): ChatMessage[] {
   const base = Date.now() - 60 * 60 * 1000;
-  const senderName = CHATS[chatId]?.name ?? "Sarah Johnson";
+  const senderName = chatName;
   return [
     {
       id: "m1",
@@ -221,11 +221,21 @@ function uid() {
 }
 
 export function ChatView() {
-  const { chatId = "1" } = useParams<{ chatId: string }>();
+  // The route is /app/messages/:conversationId, so read that exact param. Using a
+  // different name silently opened the first conversation for every chat.
+  const { conversationId } = useParams<{ conversationId: string }>();
+  const chatId = conversationId ?? "";
   const navigate = useNavigate();
-  const chat: ChatMeta = CHATS[chatId] ?? CHATS["1"];
+  const summary = getChat(chatId);
+  const chat: ChatMeta = CHATS[chatId] ?? {
+    id: chatId || "1",
+    name: summary?.name ?? "Conversation",
+    isGroup: summary?.isGroup ?? false,
+    avatar: summary?.avatar,
+    online: summary?.online ?? "Direct message",
+  };
 
-  const [messages, setMessages] = useState<ChatMessage[]>(() => seedMessages(chatId));
+  const [messages, setMessages] = useState<ChatMessage[]>(() => seedMessages(chatId, chat.name));
   const [draft, setDraft] = useState("");
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showAttachMenu, setShowAttachMenu] = useState(false);
@@ -248,15 +258,16 @@ export function ChatView() {
   const videoInputRef = useRef<HTMLInputElement>(null);
   const docInputRef = useRef<HTMLInputElement>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const objectUrls = useRef<string[]>([]);
 
   useEffect(() => {
-    setMessages(seedMessages(chatId));
+    setMessages(seedMessages(chatId, chat.name));
     setSelectionMode(false);
     setSelectedIds([]);
     setReplyingTo(null);
     setEditingMessageId(null);
     setDraft("");
-  }, [chatId]);
+  }, [chatId, chat.name]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -276,8 +287,11 @@ export function ChatView() {
 
   useEffect(() => {
     const pending = timers.current;
+    const urls = objectUrls.current;
     return () => {
       pending.forEach(clearTimeout);
+      // Attachment previews are blob URLs; free them when the chat closes.
+      urls.forEach((url) => URL.revokeObjectURL(url));
     };
   }, []);
 
@@ -435,10 +449,12 @@ export function ChatView() {
   function handleFiles(files: FileList | null, kind: "image" | "video" | "document") {
     if (!files || files.length === 0) return;
     const file = files[0];
+    const mediaUrl = URL.createObjectURL(file);
+    objectUrls.current.push(mediaUrl);
     pushMessage({
       content: kind === "document" ? "" : file.name,
       type: kind,
-      mediaUrl: URL.createObjectURL(file),
+      mediaUrl,
       mediaName: file.name,
       mediaSize: file.size,
     });

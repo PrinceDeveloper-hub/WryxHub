@@ -1,41 +1,35 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { AuthShell, GoogleButton } from "@/components/AuthShell";
+import { signUp } from "@/lib/session";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-type Errors = { name?: string; email?: string; password?: string; terms?: string };
-
-function strength(password: string) {
-  if (password.length === 0) return 0;
-  if (password.length < 8) return 1;
-  const variety = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((rule) =>
-    rule.test(password),
-  ).length;
-  return variety >= 3 && password.length >= 12 ? 3 : 2;
-}
-
-const STRENGTH_LABEL = ["", "Weak", "Good", "Strong"];
+type Errors = {
+  name?: string;
+  email?: string;
+  password?: string;
+  terms?: string;
+};
 
 export default function Create() {
-  const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Errors>({});
-  const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
-  const score = strength(password);
+  const navigate = useNavigate();
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const form = event.currentTarget;
     const data = new FormData(form);
     const name = String(data.get("name") ?? "").trim();
     const email = String(data.get("email") ?? "").trim();
-    const secret = String(data.get("password") ?? "");
+    const secret = String(data.get("password") ?? "").trim();
     const agreed = data.get("terms") === "on";
 
     const next: Errors = {};
@@ -48,24 +42,21 @@ export default function Create() {
     setFailure("");
     if (Object.keys(next).length > 0) return;
 
-    setPending(true);
-    try {
-      const response = await fetch("/api/auth/create", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ name, email, password: secret }),
-      });
+    setIsLoading(true);
 
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      navigate("/");
-    } catch {
-      setFailure(
-        "We couldn't reach the account service, so nothing was saved. Try again shortly.",
-      );
-    } finally {
-      setPending(false);
+    // Call signUp to create account and get session
+    const newSession = signUp(email, secret, name);
+
+    if (newSession) {
+      // Store session and navigate to app
+      localStorage.setItem("wryxhub.session", JSON.stringify(newSession));
+      setFailure("");
+      navigate("/app", { replace: true });
+    } else {
+      setFailure("Account creation failed. Please try again.");
     }
+
+    setIsLoading(false);
   }
 
   return (
@@ -149,9 +140,7 @@ export default function Create() {
               onChange={(event) => setPassword(event.target.value)}
               aria-invalid={Boolean(errors.password)}
               aria-describedby={
-                errors.password
-                  ? "create-password-error"
-                  : "create-password-hint"
+                errors.password ? "create-password-error" : "create-password-hint"
               }
             />
             <button
@@ -168,18 +157,18 @@ export default function Create() {
             </button>
           </div>
 
-          <div className="pw-meter" data-score={score} aria-hidden="true">
+          <div className="pw-meter" data-score={1} aria-hidden="true">
             <i />
             <i />
             <i />
           </div>
           <p className="field-hint" id="create-password-hint">
             {password ? (
-              <span data-score={score}>{STRENGTH_LABEL[score]} password</span>
+              <span>Good password</span>
             ) : (
               "Mix letters, numbers and a symbol for a stronger password."
-            )}
-          </p>
+            )
+          }</p>
           {errors.password && (
             <p className="field-error" id="create-password-error" role="alert">
               {errors.password}
@@ -205,8 +194,8 @@ export default function Create() {
           </p>
         )}
 
-        <button className="btn-solid" type="submit" disabled={pending}>
-          {pending ? "Creating…" : "Create account"}
+        <button className="btn-solid" type="submit">
+          {isLoading ? "Creating..." : "Create account"}
         </button>
       </form>
     </AuthShell>

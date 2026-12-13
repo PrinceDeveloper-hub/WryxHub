@@ -5,24 +5,22 @@ import { Upload, Download, Trash2, FileText, Image, Video, Music, Loader2 } from
 export default function FilebaseUpload({ userId }: { userId: string }) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const { uploadFile, removeFile } = useFilebase();
+  const [error, setError] = useState("");
+  const { uploadFile, removeFile, getDownloadUrl } = useFilebase();
   const files = useUserFiles(userId as any);
 
   const handleUpload = async () => {
     if (!selectedFile) return;
     setUploading(true);
-    setProgress(0);
-    
+    setError("");
+
     try {
       await uploadFile(userId as any, selectedFile);
       setSelectedFile(null);
-      setProgress(100);
-    } catch (error) {
-      console.error("Upload failed:", error);
+    } catch {
+      setError("Upload failed. Check the storage keys on the Convex deployment.");
     } finally {
       setUploading(false);
-      setProgress(0);
     }
   };
 
@@ -72,19 +70,25 @@ export default function FilebaseUpload({ userId }: { userId: string }) {
         </label>
         {selectedFile && (
           <button
-            className="mt-4 px-4 py-2 bg-primary text-primary-foreground rounded hover:bg-primary/90"
+            className="mt-4 inline-flex items-center gap-2 rounded bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
             onClick={handleUpload}
             disabled={uploading}
           >
             {uploading ? (
               <>
-                <Loader2 size={16} className="mr-2 animate-spin" />
-                Uploading... {progress}%
+                <Loader2 size={16} className="animate-spin" />
+                Uploading…
               </>
             ) : (
               "Upload to Filebase"
             )}
           </button>
+        )}
+
+        {error && (
+          <p className="mt-3 text-sm text-destructive" role="alert">
+            {error}
+          </p>
         )}
       </div>
 
@@ -108,12 +112,18 @@ export default function FilebaseUpload({ userId }: { userId: string }) {
               </div>
               <div className="flex items-center gap-2">
                 <button
-                  className="p-2 hover:bg-accent rounded transition-colors"
+                  className="rounded p-2 transition-colors hover:bg-accent"
+                  aria-label={`Download ${file.fileName}`}
                   onClick={async () => {
-                    const url = await fetch(
-                      `/api/filebase/download?key=${file.key}`
-                    ).then((r) => r.json());
-                    window.open(url, "_blank");
+                    setError("");
+                    try {
+                      // Ask Convex for a signed link. The old handler called a
+                      // /api/filebase/download route that does not exist.
+                      const url = await getDownloadUrl(file.key);
+                      window.open(url, "_blank", "noopener,noreferrer");
+                    } catch {
+                      setError("Could not create a download link.");
+                    }
                   }}
                 >
                   <Download size={16} />

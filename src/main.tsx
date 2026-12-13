@@ -6,7 +6,12 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { LocalAuthProvider } from "@/components/LocalAuthProvider";
+import { initTheme } from "@/lib/theme";
 import "./index.css";
+
+// Apply the saved (or system) theme before the first render, so React state and
+// the document always agree and no light frame flashes at dark-mode visitors.
+initTheme();
 
 const convexUrl = import.meta.env.VITE_CONVEX_URL;
 const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;

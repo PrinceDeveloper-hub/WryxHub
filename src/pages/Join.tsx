@@ -13,10 +13,9 @@ export default function Join() {
   const [params] = useSearchParams();
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
-  const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const data = new FormData(event.currentTarget);
@@ -31,41 +30,20 @@ export default function Join() {
     setFailure("");
     if (Object.keys(next).length > 0) return;
 
-    // Temporary local admin sign-in; everything else still needs the API.
-    if (signIn(email, password)) {
+    // Temporary local sign-in. There is no account service in this build, so a
+    // refused sign-in means the credentials are wrong.
+    const session = signIn(email, password);
+    if (session) {
       const next = params.get("next");
-      navigate(next && next.startsWith("/") ? next : "/admin", {
+      // Reject "//host" style values: they leave the site.
+      const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : null;
+      navigate(safeNext ?? (session.role === "admin" ? "/admin" : "/app"), {
         replace: true,
       });
       return;
     }
 
-    setPending(true);
-    try {
-      const response = await fetch("/api/auth/join", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ email, password }),
-      });
-
-      // A dev server can answer unknown routes with the app shell, so a 200
-      // alone is not proof of a session. Require a JSON session payload.
-      const type = response.headers.get("content-type") ?? "";
-      if (!response.ok || !type.includes("application/json")) {
-        throw new Error(`HTTP ${response.status}`);
-      }
-      const payload: { user?: { email?: string } } | null = await response.json();
-      if (!payload?.user?.email) throw new Error("No session returned");
-
-      navigate("/", { replace: true });
-    } catch {
-      setFailure(
-        "We couldn't reach the account service, so nothing was saved. Try again shortly.",
-      );
-    } finally {
-      setPending(false);
-    }
+    setFailure("Email or password is not correct.");
   }
 
   return (
@@ -158,8 +136,8 @@ export default function Join() {
           </p>
         )}
 
-        <button className="btn-solid" type="submit" disabled={pending}>
-          {pending ? "Joining…" : "Join"}
+        <button className="btn-solid" type="submit">
+          Join
         </button>
       </form>
     </AuthShell>

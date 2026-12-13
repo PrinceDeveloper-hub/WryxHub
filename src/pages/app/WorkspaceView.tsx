@@ -1,20 +1,43 @@
-// @ts-ignore
-import React, { useState } from "react";
-// @ts-ignore
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-// @ts-ignore
-import { Hash, Mic, Megaphone, Search, Settings, MoreHorizontal } from "lucide-react";
-// @ts-ignore
+import { Hash, Megaphone, Mic, MoreHorizontal, Search, Send, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
-// @ts-ignore
 import { Button } from "@/components/ui/button";
-// @ts-ignore
 import { ScrollArea } from "@/components/ui/scroll-area";
-// @ts-ignore
-import { Card, CardContent } from "@/components/ui/card";
 
-const mockChannels = [
-  { id: "ch1", name: "general", type: "text", category: "GENERAL", unread: 3, active: true },
+type ChannelKind = "text" | "voice" | "announcement";
+
+interface Channel {
+  id: string;
+  name: string;
+  type: ChannelKind;
+  category: string;
+  unread: number;
+  isPrivate?: boolean;
+}
+
+interface WorkspaceMessage {
+  id: string;
+  sender: string;
+  content: string;
+  time: string;
+  own: boolean;
+  avatar?: string;
+}
+
+const WORKSPACE_NAMES: Record<string, string> = {
+  "1": "WryxHub HQ",
+  "2": "Design Team",
+  "3": "Frontend Engineers",
+  "4": "React Developers",
+  "5": "TypeScript Tips",
+  "6": "Remote Workers",
+};
+
+const CATEGORIES = ["GENERAL", "VOICE CHANNELS", "PROJECTS"];
+
+const mockChannels: Channel[] = [
+  { id: "ch1", name: "general", type: "text", category: "GENERAL", unread: 3 },
   { id: "ch2", name: "random", type: "text", category: "GENERAL", unread: 0 },
   { id: "ch3", name: "announcements", type: "announcement", category: "GENERAL", unread: 1 },
   { id: "ch4", name: "General Voice", type: "voice", category: "VOICE CHANNELS", unread: 0 },
@@ -24,136 +47,229 @@ const mockChannels = [
   { id: "ch8", name: "design", type: "text", category: "PROJECTS", unread: 0, isPrivate: true },
 ];
 
-const mockMessages = [
-  { id: "1", sender: "Maya Okafor", content: "Welcome to the general channel! This is where we discuss all things WryxHub.", time: "9:00 AM", own: false, avatar: "MO" },
-  { id: "2", sender: "Dev Raman", content: "Thanks for setting this up. Looking forward to collaborating!", time: "9:15 AM", own: false, avatar: "DR" },
-  { id: "3", sender: "You", content: "Excited to be here! 🎉", time: "9:20 AM", own: true },
-  { id: "4", sender: "Lina Sørensen", content: "Don't forget the design review at 3pm today.", time: "10:30 AM", own: false, avatar: "LS" },
+const seedMessages: WorkspaceMessage[] = [
+  {
+    id: "1",
+    sender: "Maya Okafor",
+    content: "Welcome to the general channel! This is where we discuss all things WryxHub.",
+    time: "9:00 AM",
+    own: false,
+    avatar: "MO",
+  },
+  {
+    id: "2",
+    sender: "Dev Raman",
+    content: "Thanks for setting this up. Looking forward to collaborating!",
+    time: "9:15 AM",
+    own: false,
+    avatar: "DR",
+  },
+  {
+    id: "3",
+    sender: "You",
+    content: "Excited to be here! 🎉",
+    time: "9:20 AM",
+    own: true,
+  },
+  {
+    id: "4",
+    sender: "Lina Sørensen",
+    content: "Don't forget the design review at 3pm today.",
+    time: "10:30 AM",
+    own: false,
+    avatar: "LS",
+  },
 ];
 
+function channelIcon(type: ChannelKind) {
+  if (type === "voice") return <Mic size={15} />;
+  if (type === "announcement") return <Megaphone size={15} />;
+  return <Hash size={15} />;
+}
+
 export default function WorkspaceView() {
-  const { workspaceId } = useParams();
-  const [activeChannelId] = useState("ch1");
-  const [message, setMessage] = useState("");
-  const messagesEndRef = React.useRef<HTMLDivElement>(null);
+  const { workspaceId } = useParams<{ workspaceId: string }>();
+  const [activeChannelId, setActiveChannelId] = useState("ch1");
+  const [messages, setMessages] = useState<WorkspaceMessage[]>(seedMessages);
+  const [draft, setDraft] = useState("");
+  const bottomRef = useRef<HTMLDivElement>(null);
 
-  const activeChannel = mockChannels.find(c => c.id === activeChannelId);
+  const workspaceName = (workspaceId && WORKSPACE_NAMES[workspaceId]) || "Workspace";
+  const activeChannel = mockChannels.find((channel) => channel.id === activeChannelId);
 
-  React.useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [message, activeChannelId]);
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ block: "end" });
+  }, [messages.length, activeChannelId]);
 
-  // workspaceId is available via useParams for future use
-  void workspaceId;
+  function sendMessage() {
+    const text = draft.trim();
+    if (!text) return;
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `local-${Date.now()}`,
+        sender: "You",
+        content: text,
+        time: new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+        own: true,
+      },
+    ]);
+    setDraft("");
+  }
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden">
-      {/* This page uses the DashboardLayout which provides sidebar, etc. */}
-      {/* The channel content area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Channel header */}
-        <header className="flex items-center justify-between h-16 px-4 border-b border-border">
-          <div className="flex items-center gap-3">
+    <div className="flex min-h-0 flex-1 overflow-hidden">
+      {/* Channel rail */}
+      <aside className="hidden w-56 flex-shrink-0 flex-col border-r border-app-line bg-app-panel md:flex">
+        <div className="flex h-16 flex-col justify-center border-b border-app-line px-4">
+          <p className="truncate text-[13px] font-semibold text-app-text">{workspaceName}</p>
+          <p className="text-[11px] text-app-muted">Community canvas</p>
+        </div>
+        <nav className="min-h-0 flex-1 overflow-y-auto px-2 py-3" aria-label="Channels">
+          {CATEGORIES.map((category) => (
+            <div key={category} className="mb-3">
+              <p className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-app-muted">
+                {category}
+              </p>
+              {mockChannels
+                .filter((channel) => channel.category === category)
+                .map((channel) => {
+                  const active = channel.id === activeChannelId;
+                  return (
+                    <button
+                      key={channel.id}
+                      type="button"
+                      onClick={() => setActiveChannelId(channel.id)}
+                      aria-current={active ? "true" : undefined}
+                      className={cn(
+                        "app-nav-item w-full",
+                        active && "bg-app-accent/12 text-app-text",
+                      )}
+                    >
+                      <span className="flex-shrink-0 text-app-muted">{channelIcon(channel.type)}</span>
+                      <span className="truncate">{channel.name}</span>
+                      {channel.unread > 0 && (
+                        <span className="ml-auto grid h-4 min-w-4 place-items-center rounded-full bg-app-accent px-1 text-[10px] font-semibold text-white">
+                          {channel.unread}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+            </div>
+          ))}
+        </nav>
+      </aside>
+
+      {/* Channel content */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-16 flex-shrink-0 items-center justify-between border-b border-app-line px-4">
+          <div className="flex min-w-0 items-center gap-3">
             {activeChannel && (
               <>
-                <div className={cn(
-                  "w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0",
-                  activeChannel.type === "voice" && "bg-green-500/10 text-green-500",
-                  activeChannel.type === "announcement" && "bg-yellow-500/10 text-yellow-500",
-                  activeChannel.type === "text" && "bg-primary/10 text-primary"
-                )}>
-                  {activeChannel.type === "voice" ? <Mic size={18} /> : activeChannel.type === "announcement" ? <Megaphone size={18} /> : <Hash size={18} />}
-                </div>
-                <div>
-                  <p className="font-medium">#{activeChannel?.name}</p>
-                  <p className="text-xs text-muted-foreground">{activeChannel?.category}</p>
+                <span
+                  className={cn(
+                    "grid h-8 w-8 flex-shrink-0 place-items-center rounded-lg",
+                    activeChannel.type === "voice" && "bg-emerald-500/10 text-emerald-500",
+                    activeChannel.type === "announcement" && "bg-amber-500/10 text-amber-500",
+                    activeChannel.type === "text" && "bg-app-accent/10 text-app-accenttext",
+                  )}
+                >
+                  {channelIcon(activeChannel.type)}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-[14px] font-semibold text-app-text">
+                    {activeChannel.type === "voice" ? activeChannel.name : `#${activeChannel.name}`}
+                  </p>
+                  <p className="truncate text-[11px] text-app-muted">{activeChannel.category}</p>
                 </div>
               </>
             )}
           </div>
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon"><Search size={18} /></Button>
-            <Button variant="ghost" size="icon"><Settings size={18} /></Button>
-            <Button variant="ghost" size="icon"><MoreHorizontal size={18} /></Button>
+            <Button variant="ghost" size="icon" aria-label="Search channel">
+              <Search size={18} />
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Channel settings">
+              <Settings size={18} />
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="More channel actions">
+              <MoreHorizontal size={18} />
+            </Button>
           </div>
         </header>
 
-        {/* Messages */}
-        <div className="flex-1 overflow-hidden">
-          <ScrollArea className="h-full p-4 space-y-4">
-            {mockMessages.map((msg) => (
-              <MessageItem key={msg.id} message={msg} />
+        <ScrollArea className="min-h-0 flex-1 p-4">
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+            {messages.map((message) => (
+              <MessageItem key={message.id} message={message} />
             ))}
-            <div ref={messagesEndRef} />
-          </ScrollArea>
-        </div>
+            <div ref={bottomRef} />
+          </div>
+        </ScrollArea>
 
-        {/* Message input */}
-        <div className="p-4 border-t border-border">
-          <div className="flex items-end gap-2">
-            <Button variant="outline" size="icon" className="h-10">
-              <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="17 8 12 3 7 8" />
-                <line x1="12" y1="3" x2="12" y2="15" />
-              </svg>
-            </Button>
-            <div className="flex-1 relative">
+        <div className="flex-shrink-0 border-t border-app-line p-4">
+          <form
+            className="mx-auto flex w-full max-w-3xl items-end gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              sendMessage();
+            }}
+          >
+            <div className="relative flex-1">
               <textarea
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                placeholder={`Message #${activeChannel?.name}`}
-                className="w-full min-h-[44px] max-h-40 px-4 py-2 pr-12 bg-accent border-0 rounded-xl text-sm resize-none outline-none focus:ring-2 focus:ring-ring"
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    sendMessage();
+                  }
+                }}
+                placeholder={`Message #${activeChannel?.name ?? "channel"}`}
+                aria-label="Message"
+                className="min-h-[44px] max-h-40 w-full resize-none rounded-xl border border-[var(--field-line)] bg-[var(--field-bg)] px-4 py-2 text-sm text-foreground outline-none focus:border-accent focus:ring-2 focus:ring-ring"
                 rows={1}
               />
             </div>
-            <Button variant="outline" size="icon" className="h-10">
-              <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
+            <Button type="submit" className="h-10" disabled={!draft.trim()} aria-label="Send message">
+              <Send size={18} />
             </Button>
-            <Button
-              disabled={!message.trim()}
-              className="h-10"
-              onClick={() => { setMessage(""); }}
-            >
-              <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <line x1="22" y1="2" x2="11" y2="13" />
-                <polygon points="22 2 15 22 11 13 2 9 22 2" />
-              </svg>
-            </Button>
-          </div>
+          </form>
         </div>
       </div>
     </div>
   );
 }
 
-function MessageItem({ message }: { message: typeof mockMessages[0] }) {
+function MessageItem({ message }: { message: WorkspaceMessage }) {
   return (
     <div className={cn("flex gap-2", message.own && "flex-row-reverse")}>
       {!message.own && (
-        <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-medium flex-shrink-0">
-          {message.avatar}
+        <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground">
+          {message.avatar ?? message.sender.charAt(0)}
         </div>
       )}
-      <div className={cn("flex flex-col max-w-[70%]", message.own && "items-end")}>
-        {!message.own && <p className="text-xs text-muted-foreground ml-1 mb-1">{message.sender}</p>}
-        <div className={cn(
-          "px-4 py-2 rounded-2xl text-sm",
-          message.own
-            ? "bg-primary text-primary-foreground rounded-tr-sm"
-            : "bg-accent rounded-tl-sm"
-        )}>
+      <div className={cn("flex max-w-[70%] flex-col", message.own && "items-end")}>
+        {!message.own && (
+          <p className="mb-1 ml-1 text-xs text-muted-foreground">{message.sender}</p>
+        )}
+        <div
+          className={cn(
+            "rounded-2xl px-4 py-2 text-sm",
+            message.own
+              ? "rounded-tr-sm bg-primary text-primary-foreground"
+              : "rounded-tl-sm bg-accent",
+          )}
+        >
           {message.content}
         </div>
-        <p className={cn("text-xs text-muted-foreground mt-1 px-1", message.own ? "mr-1" : "ml-1")}>
+        <p className={cn("mt-1 px-1 text-xs text-muted-foreground", message.own ? "mr-1" : "ml-1")}>
           {message.time}
         </p>
       </div>
       {message.own && (
-        <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-medium flex-shrink-0">
+        <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground">
           Y
         </div>
       )}

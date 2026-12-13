@@ -101,33 +101,51 @@ export default function Workspaces() {
   );
 }
 
+function hueOf(name: string) {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) % 360;
+  return hash;
+}
+
+/**
+ * Community canvas card: a cover band carries the workspace identity, so a
+ * space reads as a place first and a row of metadata second.
+ */
 function WorkspaceCard({ workspace }: { workspace: typeof myWorkspaces[0] }) {
+  const hue = hueOf(workspace.name);
+
   return (
-    <Link to={`/app/workspaces/${workspace.id}`} className="block">
-      <Card className="h-full transition-shadow hover:shadow-lg">
-        <CardHeader className="pb-2">
-          <div className="flex items-start justify-between">
-            <div className="w-12 h-12 rounded-xl bg-primary flex items-center justify-center text-primary-foreground font-bold text-lg">
-              {workspace.avatar}
-            </div>
-            <div className="flex items-center gap-1">
-              {workspace.isPublic ? (
-                <Globe size={16} className="text-muted-foreground" aria-label="Public workspace" />
-              ) : (
-                <Lock size={16} className="text-muted-foreground" aria-label="Private workspace" />
-              )}
-            </div>
-          </div>
-          <CardTitle className="mt-2">{workspace.name}</CardTitle>
+    <Link to={`/app/workspaces/${workspace.id}`} className="group block h-full">
+      <Card className="h-full overflow-hidden transition-shadow hover:shadow-lg">
+        <div
+          className="relative h-20"
+          style={{
+            backgroundImage: `linear-gradient(120deg, hsl(${hue} 70% 52%) 0%, hsl(${(hue + 40) % 360} 62% 38%) 100%)`,
+          }}
+          aria-hidden="true"
+        >
+          <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_80%_-30%,rgba(255,255,255,0.4),transparent_60%)]" />
+          <span className="absolute right-3 top-3 grid h-7 w-7 place-items-center rounded-lg bg-white/15 text-white backdrop-blur-sm">
+            {workspace.isPublic ? <Globe size={14} /> : <Lock size={14} />}
+          </span>
+          <span className="absolute -bottom-6 left-4 grid h-12 w-12 place-items-center rounded-2xl border-2 border-card bg-card text-sm font-bold text-foreground shadow-sm">
+            {workspace.avatar}
+          </span>
+        </div>
+        <CardHeader className="px-4 pb-1 pt-8">
+          <CardTitle className="text-lg font-semibold">{workspace.name}</CardTitle>
         </CardHeader>
-        <CardContent className="pt-0">
-          <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{workspace.description}</p>
+        <CardContent className="px-4 pb-4 pt-0">
+          <p className="mb-3 line-clamp-2 text-sm text-muted-foreground">{workspace.description}</p>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1 text-sm text-muted-foreground">
               <Users size={14} />
               <span>{workspace.memberCount} members</span>
             </div>
-            <ChevronRight size={16} className="text-muted-foreground" />
+            <ChevronRight
+              size={16}
+              className="text-muted-foreground transition-transform group-hover:translate-x-0.5"
+            />
           </div>
         </CardContent>
       </Card>

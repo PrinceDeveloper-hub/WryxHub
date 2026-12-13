@@ -1,8 +1,15 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
-import { randomBytes } from "crypto";
 
-const generateInviteCode = () => randomBytes(6).toString("hex").toUpperCase();
+// This module runs in the default Convex runtime, where the Node "crypto" module
+// is not available. Use the Web Crypto API instead.
+const generateInviteCode = () => {
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase();
+};
 
 // ============ Queries =================
 

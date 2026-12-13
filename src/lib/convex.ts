@@ -1,5 +1,9 @@
 import { ConvexReactClient } from "convex/react";
 
-const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string);
+// The client throws when the URL is empty. Keep the module importable without a
+// deployment so a stray import cannot crash the dev build.
+const url = import.meta.env.VITE_CONVEX_URL;
+
+const convex = url ? new ConvexReactClient(url) : null;
 
 export { convex };

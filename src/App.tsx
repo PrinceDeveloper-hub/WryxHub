@@ -25,13 +25,18 @@ import Meetings from "@/pages/app/Meetings";
 import Calendar from "@/pages/app/Calendar";
 import Settings from "@/pages/app/Settings";
 import Profile from "@/pages/app/Profile";
+import MeetingPlaceholder from "@/pages/app/MeetingPlaceholder";
 import { useSession } from "@/lib/session";
 
 function ProtectedRoute({ children, requireAdmin = false }: { children: React.ReactNode; requireAdmin?: boolean }) {
   const session = useSession();
   const location = useLocation();
   
-  if (!session) return <Navigate to="/login" replace state={{ from: location }} />;
+  if (!session) {
+    // Keep the page the visitor asked for so sign-in can return them to it.
+    const next = `${location.pathname}${location.search}`;
+    return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
+  }
   
   if (requireAdmin && session.role !== "admin") {
     return <Navigate to="/app" replace />;
@@ -73,9 +78,9 @@ export default function App() {
         <Route path="/app/workspaces/:workspaceId" element={<WorkspaceView />} />
         <Route path="/app/discover" element={<Discover />} />
         <Route path="/app/meetings" element={<Meetings />} />
-        <Route path="/app/meetings/new" element={<div>New Meeting</div>} />
-        <Route path="/app/meetings/instant" element={<div>Instant Meeting</div>} />
-        <Route path="/app/meetings/:meetingId" element={<div>Meeting Details</div>} />
+        <Route path="/app/meetings/new" element={<MeetingPlaceholder mode="new" />} />
+        <Route path="/app/meetings/instant" element={<MeetingPlaceholder mode="instant" />} />
+        <Route path="/app/meetings/:meetingId" element={<MeetingPlaceholder mode="detail" />} />
         <Route path="/app/calendar" element={<Calendar />} />
         <Route path="/app/settings" element={<Settings />} />
         <Route path="/app/settings/:section" element={<Settings />} />
