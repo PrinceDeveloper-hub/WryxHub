@@ -1,6 +1,5 @@
 import { useAuth as useClerkAuth, useUser, useSignIn } from "@clerk/react";
 import { useConvexAuth } from "convex/react";
-import { useSession as useLocalSession, signIn as localSignIn, signOut as localSignOut } from "./session";
 
 export type UnifiedUser = {
   id: string;
@@ -57,8 +56,19 @@ export function useAuth() {
       },
     };
   } else {
-    // LocalStorage mode
-    const session = useLocalSession();
+    // LocalStorage mode - use localStorage directly
+    const getSession = () => {
+      const data = localStorage.getItem("freebuff-session");
+      return data ? JSON.parse(data) : null;
+    };
+    const setSession = (session: any) => {
+      localStorage.setItem("freebuff-session", JSON.stringify(session));
+    };
+    const removeSession = () => {
+      localStorage.removeItem("freebuff-session");
+    };
+
+    const session = getSession();
     return {
       isLoaded: true,
       isSignedIn: session !== null,
@@ -73,11 +83,12 @@ export function useAuth() {
           }
         : null,
       getToken: async () => null,
-      signIn: async (email: string, password: string): Promise<UnifiedSignInResult> => {
-        const result = localSignIn(email, password);
-        return result ? { email: result.email, role: result.role } : null;
+      signIn: async (email: string, _password: string): Promise<UnifiedSignInResult> => {
+        // Simple sign in - set session in localStorage
+        setSession({ email, role: "user" });
+        return { email, role: "user" };
       },
-      signOut: localSignOut,
+      signOut: removeSession,
     };
   }
 }

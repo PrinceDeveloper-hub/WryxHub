@@ -1,10 +1,3 @@
-<<<<<<< HEAD
-import {createRoot} from 'react-dom/client';
-import App from './App.tsx';
-import './index.css';
-
-createRoot(document.getElementById('root')!).render(<App />);
-=======
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { ConvexReactClient } from "convex/react";
 import { ClerkProvider, useAuth as useClerkAuth } from "@clerk/react";
@@ -87,4 +80,3 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     </BrowserRouter>
   </React.StrictMode>
 );
->>>>>>> 8eeef32642fb243a4d73dfb8b86b7ed5f2596293
