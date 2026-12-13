@@ -6,19 +6,24 @@ export function useFilebase() {
   const uploadUrl = useAction(api.filebase.generateUploadUrl);
   const downloadUrl = useAction(api.filebase.generateDownloadUrl);
   const deleteFile = useAction(api.filebase.deleteFile);
-  const storeMetadata = useMutation(api.filebaseMutations.storeFileMetadata);
-  const deleteMetadata = useMutation(api.filebaseMutations.deleteFileMetadata);
+  const storeMetadata = useMutation(api.filebaseDb.storeFileMetadata);
+  const deleteMetadata = useMutation(api.filebaseDb.deleteFileMetadata);
 
   return {
     async uploadFile(userId: Id<"users">, file: File) {
       const key = `${userId}/${Date.now()}-${file.name}`;
       const url = await uploadUrl({ key, contentType: file.type });
       
-      await fetch(url, {
+      const response = await fetch(url, {
         method: "PUT",
         body: file,
         headers: { "Content-Type": file.type },
       });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Upload failed (${response.status}): ${errorText}`);
+      }
 
       await storeMetadata({
         userId,
@@ -44,7 +49,7 @@ export function useFilebase() {
 
 export function useUserFiles(userId?: Id<"users">) {
   return useQuery(
-    api.filebaseMutations.getUserFiles,
+    api.filebaseDb.getUserFiles,
     userId ? { userId } : "skip"
   );
 }

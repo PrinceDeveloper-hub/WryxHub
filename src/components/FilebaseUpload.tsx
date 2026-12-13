@@ -17,8 +17,8 @@ export default function FilebaseUpload({ userId }: { userId: string }) {
     try {
       await uploadFile(userId as any, selectedFile);
       setSelectedFile(null);
-    } catch {
-      setError("Upload failed. Check the storage keys on the Convex deployment.");
+    } catch (err: any) {
+      setError(err.message || "Upload failed. Check the storage keys on the Convex deployment.");
     } finally {
       setUploading(false);
     }

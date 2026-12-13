@@ -8,6 +8,7 @@ import About from "@/pages/About";
 import Contact from "@/pages/Contact";
 import FilebaseDemo from "@/pages/FilebaseDemo";
 import Login from "@/pages/Login";
+import AdminLogin from "@/pages/admin/AdminLogin";
 import AdminLayout from "@/pages/admin/AdminLayout";
 import AdminOverview from "@/pages/admin/AdminOverview";
 import AdminMembers from "@/pages/admin/AdminMembers";
@@ -26,19 +27,24 @@ import Calendar from "@/pages/app/Calendar";
 import Settings from "@/pages/app/Settings";
 import Profile from "@/pages/app/Profile";
 import MeetingPlaceholder from "@/pages/app/MeetingPlaceholder";
-import { useSession } from "@/lib/session";
+import { useAuth } from "@/lib/auth";
 
 function ProtectedRoute({ children, requireAdmin = false }: { children: React.ReactNode; requireAdmin?: boolean }) {
-  const session = useSession();
+  const { isLoaded, isSignedIn, user } = useAuth();
   const location = useLocation();
   
-  if (!session) {
-    // Keep the page the visitor asked for so sign-in can return them to it.
-    const next = `${location.pathname}${location.search}`;
-    return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
+  if (!isLoaded) {
+    return <div className="flex h-screen items-center justify-center">Loading...</div>;
   }
   
-  if (requireAdmin && session.role !== "admin") {
+  if (!isSignedIn) {
+    // Keep the page the visitor asked for so sign-in can return them to it.
+    const next = `${location.pathname}${location.search}`;
+    const loginPath = requireAdmin ? "/admin/login" : "/login";
+    return <Navigate to={`${loginPath}?next=${encodeURIComponent(next)}`} replace />;
+  }
+  
+  if (requireAdmin && user?.role !== "admin") {
     return <Navigate to="/app" replace />;
   }
   
@@ -58,6 +64,7 @@ export default function App() {
       <Route path="/create" element={<Create />} />
       <Route path="/filebase" element={<FilebaseDemo />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/admin/login" element={<AdminLogin />} />
 
       {/* Admin routes */}
       <Route path="/admin" element={<ProtectedRoute requireAdmin><AdminLayout /></ProtectedRoute>}>

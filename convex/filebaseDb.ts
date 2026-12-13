@@ -1,6 +1,27 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 
+export const createDemoUser = mutation({
+  args: { email: v.string(), name: v.string() },
+  handler: async (ctx, args) => {
+    // Try to find existing user by email
+    const existing = await ctx.db
+      .query("users")
+      .withIndex("by_email", (q) => q.eq("email", args.email))
+      .unique();
+    
+    if (existing) return existing._id;
+    
+    // Create new user
+    return await ctx.db.insert("users", {
+      email: args.email,
+      name: args.name,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+  },
+});
+
 export const storeFileMetadata = mutation({
   args: {
     userId: v.id("users"),

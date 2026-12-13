@@ -9,7 +9,7 @@ import {
   Users,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { signOut, useSession } from "@/lib/session";
+import { useAuth } from "@/lib/auth";
 import { useAdminData } from "@/lib/adminData";
 
 const NAV = [
@@ -44,26 +44,30 @@ const TITLES: Record<string, { title: string; note: string }> = {
 };
 
 export default function AdminLayout() {
-  const session = useSession();
+  const { isLoaded, isSignedIn, user, signOut } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { settings, reports } = useAdminData();
 
-  if (!session || session.role !== "admin") {
+  if (!isLoaded) {
+    return <div className="flex h-screen items-center justify-center">Loading...</div>;
+  }
+
+  if (!isSignedIn || user?.role !== "admin") {
     return <Navigate to="/join?next=/admin" replace />;
   }
 
   const openReports = reports.filter((report) => report.state !== "Resolved").length;
   const page = TITLES[pathname] ?? TITLES["/admin"];
-  const initials = session.name
-    .split(" ")
+  const initials = user?.name
+    ?.split(" ")
     .map((part) => part[0])
     .slice(0, 2)
-    .join("");
+    .join("") ?? "U";
 
   function handleSignOut() {
     signOut();
-    navigate("/join", { replace: true });
+    navigate("/admin/login", { replace: true });
   }
 
   return (
@@ -112,8 +116,8 @@ export default function AdminLayout() {
               {initials}
             </span>
             <span className="ad-user-text">
-              <span className="ad-user-name">{session.name}</span>
-              <span className="ad-user-mail">{session.email}</span>
+              <span className="ad-user-name">{user?.name ?? "User"}</span>
+              <span className="ad-user-mail">{user?.email ?? ""}</span>
             </span>
           </div>
 

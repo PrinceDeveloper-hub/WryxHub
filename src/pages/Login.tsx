@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { AuthShell, GoogleButton } from "@/components/AuthShell";
-import { signIn } from "@/lib/session";
+import { useAuth } from "@/lib/auth";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -15,6 +15,7 @@ type Errors = {
 type FormMode = "signin" | "signup";
 
 export default function Login() {
+  const { isLoaded, isSignedIn, signIn: authSignIn } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [showPassword, setShowPassword] = useState(false);
@@ -22,7 +23,28 @@ export default function Login() {
   const [failure, setFailure] = useState("");
   const [mode, setMode] = useState<FormMode>("signin");
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  // Redirect if already signed in
+  useEffect(() => {
+    if (isLoaded && isSignedIn) {
+      const next = params.get("next");
+      const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/app";
+      navigate(safeNext, { replace: true });
+    }
+  }, [isLoaded, isSignedIn, navigate, params]);
+
+  if (!isLoaded) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+      </div>
+    );
+  }
+
+  if (isSignedIn) {
+    return null;
+  }
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const data = new FormData(event.currentTarget);
@@ -40,37 +62,31 @@ export default function Login() {
     if (Object.keys(next).length > 0) return;
 
     if (mode === "signin") {
-      // Local sign-in for the demo accounts in src/lib/session.ts
-      const signedInSession = signIn(email, password);
-      if (signedInSession) {
+      const signedIn = await authSignIn(email, password);
+      if (signedIn) {
         const nextPath = params.get("next");
-        const fallback = signedInSession.role === "admin" ? "/admin" : "/app";
-        const safeNext =
-          nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")
-            ? nextPath
-            : null;
+        const fallback = signedIn?.role === "admin" ? "/admin" : "/app";
+        const safeNext = nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")
+          ? nextPath
+          : null;
         navigate(safeNext ?? fallback, { replace: true });
         return;
       }
       setFailure("Email or password is not correct");
     } else {
-      // Sign up - create account
       try {
-        // Simple validation
         if (fullName.length < 2) throw new Error("Full name must be at least 2 characters");
         if (email.length < 5) throw new Error("Email must be at least 5 characters");
         if (password.length < 6) throw new Error("Password must be at least 6 characters");
 
         // Create session for the new user
-        const newSession: any = {
+        const newSession = {
           email,
           name: fullName,
-          role: "user",
+          role: "user" as const,
         };
 
-        // Store in localStorage for development
         localStorage.setItem("wryxhub.session", JSON.stringify(newSession));
-
         navigate("/app", { replace: true });
       } catch (err: any) {
         setFailure(err.message || "Account creation failed. Please try again.");
@@ -182,9 +198,7 @@ export default function Login() {
               autoComplete="current-password"
               placeholder="Your password"
               aria-invalid={Boolean(errors.password)}
-              aria-describedby={
-                errors.password ? "login-password-error" : undefined
-              }
+              aria-describedby={errors.password ? "login-password-error" : undefined}
             />
             <button
               type="button"

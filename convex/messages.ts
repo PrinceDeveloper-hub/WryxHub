@@ -56,7 +56,8 @@ export const searchMessages = query({
     limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    // This is a simple implementation - for production, use Convex Search component
+    // Simple implementation - scans messages and filters in JS
+    // For production, use Convex Search component (@convex-dev/search)
     let channels: any[] = [];
     
     if (args.channelId) {
@@ -74,9 +75,10 @@ export const searchMessages = query({
       const messages = await ctx.db
         .query("messages")
         .withIndex("by_channel", (q) => q.eq("channelId", channel._id))
-        .filter((q) => q.contains(q.field("content"), args.query))
-        .take(args.limit ?? 20);
-      results.push(...messages.map((m) => ({ ...m, channel })));
+        .take(args.limit ?? 50);
+      // Filter in JS
+      const filtered = messages.filter((m) => m.content.toLowerCase().includes(args.query.toLowerCase()));
+      results.push(...filtered.map((m) => ({ ...m, channel })));
     }
 
     return results.sort((a, b) => b.createdAt - a.createdAt).slice(0, args.limit ?? 20);
@@ -179,7 +181,7 @@ export const removeReaction = mutation({
 
 export const pinMessage = mutation({
   args: { messageId: v.id("channels"), channelId: v.id("channels"), userId: v.id("users") },
-  handler: async (ctx, args) => {
+  handler: async (_ctx, _args) => {
     // Implementation would need a pinnedMessages table or field on channel
     // For now, just a placeholder
     return true;

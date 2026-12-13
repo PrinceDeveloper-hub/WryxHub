@@ -11,9 +11,12 @@
 import type * as admin from "../admin.js";
 import type * as emails from "../emails.js";
 import type * as filebase from "../filebase.js";
-import type * as filebaseMutations from "../filebaseMutations.js";
+import type * as filebaseDb from "../filebaseDb.js";
+import type * as livekit from "../livekit.js";
+import type * as messages from "../messages.js";
 import type * as resend_send from "../resend/send.js";
 import type * as workspace from "../workspace.js";
+import type * as workspaces from "../workspaces.js";
 
 import type {
   ApiFromModules,
@@ -25,9 +28,12 @@ declare const fullApi: ApiFromModules<{
   admin: typeof admin;
   emails: typeof emails;
   filebase: typeof filebase;
-  filebaseMutations: typeof filebaseMutations;
+  filebaseDb: typeof filebaseDb;
+  livekit: typeof livekit;
+  messages: typeof messages;
   "resend/send": typeof resend_send;
   workspace: typeof workspace;
+  workspaces: typeof workspaces;
 }>;
 
 /**
