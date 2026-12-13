@@ -5,6 +5,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
+import { LocalAuthProvider } from "@/components/LocalAuthProvider";
 import "./index.css";
 
 const convexUrl = import.meta.env.VITE_CONVEX_URL;
@@ -12,7 +13,12 @@ const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
 function ConvexApp() {
   if (!convexUrl || !clerkPublishableKey) {
-    return <App />;
+    // Development mode: use localStorage-based auth
+    return (
+      <LocalAuthProvider>
+        <App />
+      </LocalAuthProvider>
+    );
   }
 
   return (

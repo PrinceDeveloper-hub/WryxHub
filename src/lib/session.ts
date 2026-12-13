@@ -10,15 +10,21 @@ import { useSyncExternalStore } from "react";
  * docs/ROADMAP.md.
  */
 
-export const ADMIN_EMAIL = "admin@admin.com";
-const ADMIN_PASSWORD = "password";
+// Demo credentials:
+// - admin@admin.com / password (admin role)
+// - user@user.com / User@123 (user role)
+
+const DEMO_CREDENTIALS = {
+  "admin@admin.com": { password: "password", name: "Admin User", role: "admin" as const },
+  "user@user.com": { password: "User@123", name: "Test User", role: "user" as const },
+};
 
 const STORAGE_KEY = "wryxhub.session";
 
 export type Session = {
   email: string;
   name: string;
-  role: "admin";
+  role: "admin" | "user";
   issuedAt: number;
 };
 
@@ -36,7 +42,7 @@ function isSession(value: unknown): value is Session {
   return (
     typeof candidate.email === "string" &&
     typeof candidate.name === "string" &&
-    candidate.role === "admin" &&
+    (candidate.role === "admin" || candidate.role === "user") &&
     typeof candidate.issuedAt === "number"
   );
 }
@@ -87,13 +93,15 @@ if (typeof window !== "undefined") {
 
 /** Returns the new session, or null when the credentials do not match. */
 export function signIn(email: string, password: string): Session | null {
-  const matchesEmail = email.trim().toLowerCase() === ADMIN_EMAIL;
-  if (!matchesEmail || password !== ADMIN_PASSWORD) return null;
+  const normalizedEmail = email.trim().toLowerCase();
+  const credentials = DEMO_CREDENTIALS[normalizedEmail as keyof typeof DEMO_CREDENTIALS];
+  
+  if (!credentials || credentials.password !== password) return null;
 
   const session: Session = {
-    email: ADMIN_EMAIL,
-    name: "Maya Okafor",
-    role: "admin",
+    email: normalizedEmail,
+    name: credentials.name,
+    role: credentials.role,
     issuedAt: Date.now(),
   };
 
