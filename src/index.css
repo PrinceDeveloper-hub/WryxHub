@@ -232,4 +232,168 @@
   text-rendering: optimizeLegibility;
 }
 
+/* Filled variant used by the guest marketing pages. */
+@utility material-symbols-filled {
+  font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24;
+}
 
+/* ------------------------------------------------------------------ */
+/* Guest marketing pages (Launchpad, Manifesto, Arsenal, Signal)      */
+/* ------------------------------------------------------------------ */
+
+/* Dual-theme ambient canvas: daylight porcelain vs midnight slate. */
+.wryx-canvas {
+  background-color: #faf8ff;
+  color: #161b2d;
+  background-image:
+    radial-gradient(900px circle at 12% -5%, rgba(124, 58, 237, 0.08), transparent 60%),
+    radial-gradient(760px circle at 88% 8%, rgba(87, 223, 254, 0.14), transparent 55%),
+    radial-gradient(840px circle at 50% 105%, rgba(16, 185, 129, 0.06), transparent 60%);
+  background-attachment: fixed;
+}
+
+.dark .wryx-canvas {
+  background-color: #0e1225;
+  color: #dee1fb;
+  background-image:
+    radial-gradient(900px circle at 12% -5%, rgba(124, 58, 237, 0.14), transparent 60%),
+    radial-gradient(760px circle at 88% 8%, rgba(76, 215, 246, 0.08), transparent 55%),
+    radial-gradient(840px circle at 50% 105%, rgba(78, 222, 163, 0.05), transparent 60%);
+}
+
+/* Light-theme clay surfaces for the guest pages. The scoped selectors win
+   over the dark-only @utility clay-* rules used by the app shell. */
+.wryx-guest .clay-panel {
+  border: 1px solid rgba(123, 116, 135, 0.2);
+  box-shadow: 0 18px 38px rgba(45, 36, 92, 0.09), 0 4px 12px rgba(22, 27, 45, 0.05),
+    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.96), inset -3px -4px 12px rgba(196, 188, 224, 0.38);
+}
+
+.dark .wryx-guest .clay-panel {
+  border: 1px solid rgba(149, 141, 161, 0.16);
+  box-shadow: 0 18px 40px rgba(3, 5, 14, 0.72), inset 1px 1px 0 rgba(210, 187, 255, 0.16),
+    inset -3px -4px 12px rgba(4, 6, 16, 0.75);
+}
+
+.wryx-guest .clay-card {
+  border: 1px solid rgba(123, 116, 135, 0.18);
+  box-shadow: 0 10px 24px rgba(45, 36, 92, 0.08), 0 2px 6px rgba(22, 27, 45, 0.04),
+    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.96), inset -2px -3px 8px rgba(196, 188, 224, 0.34);
+}
+
+.dark .wryx-guest .clay-card {
+  border: 1px solid rgba(149, 141, 161, 0.14);
+  box-shadow: 0 10px 24px rgba(3, 5, 14, 0.6), inset 1px 1px 0 rgba(210, 187, 255, 0.18),
+    inset -2px -3px 8px rgba(4, 6, 16, 0.65);
+}
+
+.wryx-guest .clay-pill {
+  border: 1px solid rgba(123, 116, 135, 0.2);
+  box-shadow: 0 4px 12px rgba(45, 36, 92, 0.07), inset 1px 1px 0 rgba(255, 255, 255, 0.98),
+    inset -2px -2px 5px rgba(196, 188, 224, 0.32);
+}
+
+.dark .wryx-guest .clay-pill {
+  border: 1px solid rgba(149, 141, 161, 0.14);
+  box-shadow: 0 6px 14px rgba(3, 5, 14, 0.5), inset 1px 1px 0 rgba(255, 255, 255, 0.14),
+    inset -2px -2px 6px rgba(4, 6, 16, 0.6);
+}
+
+.wryx-guest .clay-inset {
+  border: 1px solid rgba(188, 178, 214, 0.65);
+  box-shadow: inset 3px 4px 10px rgba(45, 36, 92, 0.08),
+    inset -1.5px -1.5px 0 rgba(255, 255, 255, 0.92);
+}
+
+.dark .wryx-guest .clay-inset {
+  border: 1px solid rgba(74, 68, 85, 0.45);
+  box-shadow: inset 3px 4px 10px rgba(3, 5, 14, 0.85), inset -1px -1px 0 rgba(210, 187, 255, 0.1);
+}
+
+.wryx-guest .clay-btn-primary {
+  box-shadow: 0 6px 18px rgba(99, 14, 212, 0.26), 0 3px 0 #5b21b6,
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+.dark .wryx-guest .clay-btn-primary {
+  box-shadow: 0 6px 18px rgba(124, 58, 237, 0.42), 0 3px 0 #4c1d95,
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.perspective-stage {
+  perspective: 1100px;
+}
+
+.tilt-3d {
+  transform-style: preserve-3d;
+  transition: transform 180ms ease-out;
+  will-change: transform;
+}
+
+.layer-3d-pop {
+  transform: translateZ(22px);
+}
+
+@keyframes wryx-float-3d {
+  0%,
+  100% {
+    transform: translateY(0px) rotateX(1deg) rotateY(-1deg);
+  }
+  50% {
+    transform: translateY(-8px) rotateX(-1deg) rotateY(1.5deg);
+  }
+}
+
+.float-3d {
+  animation: wryx-float-3d 6s ease-in-out infinite;
+  transform-style: preserve-3d;
+}
+
+/* Seamless infinite auto-scroll marquee tracks (compositor only). */
+@keyframes wryx-marquee-left {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes wryx-marquee-right {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.wryx-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+}
+
+.wryx-marquee-left {
+  animation-name: wryx-marquee-left;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.wryx-marquee-right {
+  animation-name: wryx-marquee-right;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .float-3d,
+  .wryx-marquee-left,
+  .wryx-marquee-right {
+    animation: none;
+  }
+
+  .tilt-3d {
+    transition: none;
+  }
+}

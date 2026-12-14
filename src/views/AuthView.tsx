@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { IMAGES } from '../data/mockData';
 import { WorkspaceScreen, ZoneItem } from '../types';
 import { resolveCustomImage } from '../utils/imageLogic';
-import { ChangeableImage } from '../components/ChangeableImage';
+import { SafeImage } from '../components/SafeImage';
 import { Icon } from '../components/Icon';
 
 interface AuthViewProps {
@@ -13,8 +13,6 @@ interface AuthViewProps {
   onSelectZone: (zoneId: string) => void;
   authHeroImage?: string;
   partyImage?: string;
-  onChangeAuthHero?: () => void;
-  onChangePartyImage?: () => void;
   onSwitchMode: (screen: WorkspaceScreen) => void;
   onCompleteAuth: (displayName?: string, handle?: string, starterZones?: string[]) => void;
   onShowToast: (msg: string) => void;
@@ -34,8 +32,6 @@ export const AuthView: React.FC<AuthViewProps> = ({
   onSelectZone,
   authHeroImage,
   partyImage,
-  onChangeAuthHero,
-  onChangePartyImage,
   onSwitchMode,
   onCompleteAuth,
   onShowToast,
@@ -155,17 +151,14 @@ export const AuthView: React.FC<AuthViewProps> = ({
               )}
             </AnimatePresence>
 
-            <ChangeableImage
-              src={resolveCustomImage(partyImage, IMAGES.parties3d)}
-              alt="3D gaming squad in a neon lounge"
-              fallbackIcon="sports_esports"
-              editLabel="Change onboarding artwork"
-              buttonPosition="top-right"
-              compact
-              wrapperClassName="rounded-2xl bg-dark-surface-container-lowest clay-inset overflow-hidden"
-              className="w-full h-56 object-cover"
-              onEdit={() => onChangePartyImage?.()}
-            />
+            <div className="rounded-2xl bg-dark-surface-container-lowest clay-inset overflow-hidden">
+              <SafeImage
+                src={resolveCustomImage(partyImage, IMAGES.parties3d)}
+                alt="3D gaming squad in a neon lounge"
+                fallbackIcon="sports_esports"
+                className="w-full h-56 object-cover"
+              />
+            </div>
 
             <div className="flex flex-col gap-gutter-md">
               <h1 className="font-headline text-headline-lg text-dark-on-surface text-balance">
@@ -431,17 +424,14 @@ export const AuthView: React.FC<AuthViewProps> = ({
           </div>
 
           <div className="rounded-2xl bg-dark-surface-container-lowest clay-inset p-gutter-md flex items-center justify-center overflow-hidden">
-            <ChangeableImage
-              src={resolveCustomImage(authHeroImage, IMAGES.authHero3d)}
-              alt="3D WryxHub gaming headset, holographic chat bubbles, and controller diorama"
-              fallbackIcon="sports_esports"
-              editLabel="Change showcase artwork"
-              buttonPosition="top-right"
-              compact
-              wrapperClassName="w-full max-w-xs aspect-square rounded-xl overflow-hidden"
-              className="w-full h-full object-cover"
-              onEdit={() => onChangeAuthHero?.()}
-            />
+            <div className="w-full max-w-xs aspect-square rounded-xl overflow-hidden">
+              <SafeImage
+                src={resolveCustomImage(authHeroImage, IMAGES.authHero3d)}
+                alt="3D WryxHub gaming headset, holographic chat bubbles, and controller diorama"
+                fallbackIcon="sports_esports"
+                className="w-full h-full object-cover"
+              />
+            </div>
           </div>
 
           <div className="flex flex-col gap-gutter-sm">
