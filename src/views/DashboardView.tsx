@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChatMessage, UserSettings, WorkspaceScreen, ZoneItem } from '../types';
 import { CHANNEL_SHORTCUTS, IMAGES } from '../data/mockData';
@@ -9,6 +9,10 @@ import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
 import { SafeImage } from '../components/SafeImage';
 import { TopHeader } from '../components/TopHeader';
+import { StudySectionTabs, type StudySection } from '../components/study/StudySectionTabs';
+import { StudyFileHub } from '../components/study/StudyFileHub';
+import { StudyTutor } from '../components/study/StudyTutor';
+import { StudyCenter } from '../components/study/StudyCenter';
 
 interface DashboardViewProps {
   activeZone: ZoneItem;
@@ -19,7 +23,12 @@ interface DashboardViewProps {
   notificationCount: number;
   onClearNotifications: () => void;
   userSettings: UserSettings;
-  onSendMessage: (channelId: string, text: string) => void;
+  onSendMessage: (
+    channelId: string,
+    text: string,
+    attachmentImage?: string,
+    replyTo?: ChatMessage['replyTo']
+  ) => void;
   onAttachImage: (channelId: string) => void;
   onChangeZoneImage: (zoneId: string) => void;
   onChangePartyImage: () => void;
@@ -51,8 +60,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onShowToast,
 }) => {
   const [activeChannel, setActiveChannel] = useState('general');
+  // Study Zone only: chat, files, AI Tutor or Study Center.
+  const [studySection, setStudySection] = useState<StudySection>('chat');
   const [draft, setDraft] = useState('');
   const [emojiMenuOpen, setEmojiMenuOpen] = useState(false);
+  const [replyTarget, setReplyTarget] = useState<ChatMessage | null>(null);
+  const feedRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  // True while the reader is at (or near) the newest message. New messages
+  // then follow; someone reading older messages keeps their place.
+  const stickToBottomRef = useRef(true);
+
+  // The reply affordance is scoped to the Study zone so every other zone keeps
+  // its existing chat behavior.
+  const isStudyZone = activeZone.id === 'study';
 
   const zoneMessages = filterChannelMessages(
     messages,
@@ -62,12 +83,73 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
   const onlineMembers = activeZone.members?.filter((member) => member.online).length ?? activeZone.onlineMembers ?? 0;
 
+  // Clear a pending reply when the user changes zone or channel.
+  useEffect(() => {
+    setReplyTarget(null);
+    setStudySection('chat');
+  }, [activeZone.id, activeChannel]);
+
+  const handleFeedScroll = () => {
+    const feed = feedRef.current;
+    if (!feed) return;
+    stickToBottomRef.current = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 96;
+  };
+
+  // Keep the newest message in view, but only when the feed is already at the
+  // bottom. This keeps the scrolling inside the feed, never the whole page.
+  useEffect(() => {
+    const feed = feedRef.current;
+    if (!feed || !stickToBottomRef.current) return;
+    const frame = window.requestAnimationFrame(() => {
+      feed.scrollTop = feed.scrollHeight;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [zoneMessages.length, activeZone.id, activeChannel]);
+
+  // Keep the newest message visible when the window or zoom changes, but only
+  // if the reader was already following the conversation.
+  useEffect(() => {
+    const onResize = () => {
+      const feed = feedRef.current;
+      if (!feed || !stickToBottomRef.current) return;
+      feed.scrollTop = feed.scrollHeight;
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // A new zone or channel starts at its newest message.
+  useEffect(() => {
+    stickToBottomRef.current = true;
+    const feed = feedRef.current;
+    if (!feed) return;
+    const frame = window.requestAnimationFrame(() => {
+      feed.scrollTop = feed.scrollHeight;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeZone.id, activeChannel]);
+
   const handleSend = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!draft.trim()) return;
-    onSendMessage(activeChannel, draft.trim());
+    const replyTo = replyTarget
+      ? {
+          messageId: replyTarget.id,
+          authorName: replyTarget.authorName,
+          text: replyTarget.text,
+        }
+      : undefined;
+    // Sending always shows the new message at the bottom of the feed.
+    stickToBottomRef.current = true;
+    onSendMessage(activeChannel, draft.trim(), undefined, replyTo);
     setDraft('');
+    setReplyTarget(null);
     setEmojiMenuOpen(false);
+  };
+
+  const startReply = (message: ChatMessage) => {
+    setReplyTarget(message);
+    inputRef.current?.focus();
   };
 
   const quickEmojis = ['waving_hand', 'rocket_launch', 'local_fire_department', 'favorite', 'auto_awesome'];
@@ -75,7 +157,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   return (
     <>
       {/* 2. CENTER MAIN WORKSPACE */}
-      <MotionMain className="flex flex-col gap-gutter-md min-w-0">
+      <MotionMain className="flex flex-col gap-gutter-md min-w-0 min-h-0 lg:overflow-hidden">
         <TopHeader
           searchPlaceholder="Search anything..."
           searchQuery={searchQuery}
@@ -87,9 +169,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         />
 
         {/* Horizontal Channel Shortcut Row */}
+        {!(isStudyZone && studySection !== 'chat') && (
         <nav
           aria-label="Channel shortcuts"
-          className="rounded-2xl bg-dark-surface-container-low clay-card px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-xs overflow-x-auto"
+          className="shrink-0 rounded-2xl bg-dark-surface-container-low clay-card px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-xs overflow-x-auto"
         >
           {CHANNEL_SHORTCUTS.map((ch) => {
             const isSelected = activeChannel === ch.id;
@@ -123,15 +206,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <span className="font-label text-label-md">More</span>
           </button>
         </nav>
+        )}
 
         {/* Main Chat & Welcome Container */}
         <section
           aria-label={`${activeZone.name} channel feed`}
-          className="flex-1 flex flex-col justify-between rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-xl gap-gutter-lg"
+          className="flex-1 min-h-0 flex flex-col rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-xl gap-gutter-lg overflow-hidden"
         >
-          <div className="flex flex-col gap-gutter-xl">
+          <div className="flex-1 min-h-0 flex flex-col gap-gutter-xl">
             {/* Welcome Banner with 3D Hashtag Illustration */}
-            <div className="rounded-2xl bg-gradient-to-r from-sky-pastel via-lavender-glow to-lilac-pastel clay-card p-gutter-lg flex flex-col sm:flex-row items-start sm:items-center gap-gutter-xl">
+            <div className="shrink-0 rounded-2xl bg-gradient-to-r from-sky-pastel via-lavender-glow to-lilac-pastel clay-card p-gutter-lg flex flex-col sm:flex-row items-start sm:items-center gap-gutter-xl">
               <ChangeableImage
                 src={resolveCustomImage(activeZone.bannerImage, IMAGES.hashtag3d)}
                 alt={`${activeZone.name} zone banner illustration`}
@@ -163,8 +247,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
 
-            {/* Chat Feed */}
-            <div className="flex flex-col gap-gutter-lg">
+            {isStudyZone && (
+              <StudySectionTabs value={studySection} onChange={setStudySection} />
+            )}
+
+            {isStudyZone && studySection !== 'chat' ? (
+              <div className="flex-1 min-h-0 flex flex-col">
+                {studySection === 'files' && <StudyFileHub onShowToast={onShowToast} />}
+                {studySection === 'tutor' && <StudyTutor onShowToast={onShowToast} />}
+                {studySection === 'center' && <StudyCenter onShowToast={onShowToast} />}
+              </div>
+            ) : (
+            <div
+              ref={feedRef}
+              onScroll={handleFeedScroll}
+              className="flex-1 min-h-0 flex flex-col gap-gutter-lg overflow-y-auto overscroll-contain pr-1"
+            >
               {zoneMessages.length === 0 ? (
                 <div className="p-gutter-xl rounded-2xl bg-dark-surface-container clay-card text-center flex flex-col items-center gap-gutter-sm">
                   <Icon name="forum" size={28} className="text-dark-secondary" />
@@ -217,6 +315,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           {msg.timestamp}
                         </time>
                       </div>
+
+                      {msg.replyTo && (
+                        <div className="max-w-md rounded-lg border-l-2 border-dark-secondary/70 bg-dark-surface-container/70 px-gutter-md py-gutter-xs">
+                          <div className="flex items-center gap-gutter-xs">
+                            <Icon name="reply" size={13} className="text-dark-secondary shrink-0" />
+                            <span className="font-label text-label-sm text-dark-secondary">
+                              {msg.replyTo.authorName}
+                            </span>
+                          </div>
+                          <p className="font-body text-body-sm text-dark-on-surface-variant truncate">
+                            {msg.replyTo.text}
+                          </p>
+                        </div>
+                      )}
 
                       {msg.text && (
                         <p className="font-body text-body-lg text-dark-on-surface flex flex-wrap items-center gap-1.5">
@@ -306,15 +418,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           ))}
                         </div>
                       )}
+
+                      {isStudyZone && !msg.isApp && (
+                        <button
+                          type="button"
+                          onClick={() => startReply(msg)}
+                          aria-label={`Reply to ${msg.authorName}`}
+                          className="self-start inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full text-dark-on-surface-variant hover:text-dark-secondary hover:bg-dark-surface-container transition-colors duration-150"
+                        >
+                          <Icon name="reply" size={14} />
+                          <span className="font-label text-label-sm">Reply</span>
+                        </button>
+                      )}
                     </div>
                   </motion.article>
                 ))
               )}
             </div>
+            )}
           </div>
 
-          {/* Bottom Message Composer */}
-          <div className="pt-gutter-md border-t border-dark-outline-variant/50 relative">
+          {!(isStudyZone && studySection !== 'chat') && (
+          <div className="shrink-0 pt-gutter-md border-t border-dark-outline-variant/50 relative">
             <AnimatePresence>
               {emojiMenuOpen && (
                 <motion.div
@@ -342,6 +467,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               )}
             </AnimatePresence>
 
+            {replyTarget && (
+              <div className="mb-gutter-sm flex items-center justify-between gap-gutter-sm rounded-xl bg-dark-surface-container px-gutter-md py-gutter-xs border border-dark-outline-variant/40">
+                <div className="min-w-0">
+                  <span className="font-label text-label-sm text-dark-secondary">
+                    Replying to {replyTarget.authorName}
+                  </span>
+                  <p className="font-body text-body-sm text-dark-on-surface-variant truncate">
+                    {replyTarget.text}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReplyTarget(null)}
+                  aria-label="Cancel reply"
+                  className="w-7 h-7 rounded-lg hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-on-surface flex items-center justify-center shrink-0 transition-colors duration-150"
+                >
+                  <Icon name="close" size={16} />
+                </button>
+              </div>
+            )}
+
             <form
               onSubmit={handleSend}
               className="flex items-center justify-between gap-gutter-sm p-gutter-sm rounded-2xl bg-dark-surface-container-lowest clay-inset"
@@ -357,6 +503,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </button>
 
               <input
+                ref={inputRef}
                 type="text"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
@@ -402,13 +549,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </form>
           </div>
+          )}
         </section>
       </MotionMain>
 
       {/* 3. FULL-HEIGHT RIGHT SIDEBAR — PARTIES */}
       <MotionAside
         aria-label={`Parties and ${activeZone.name} zone info`}
-        className="flex flex-col gap-gutter-lg rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg"
+        className="min-h-0 flex flex-col gap-gutter-lg overflow-y-auto overscroll-contain rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg"
       >
         <div className="flex items-center justify-between">
           <h2 className="font-headline text-headline-md text-dark-on-surface">Parties</h2>

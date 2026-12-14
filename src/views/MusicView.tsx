@@ -170,6 +170,8 @@ export const MusicView: React.FC<MusicViewProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     setFormError(null);
+    // Release the previous preview blob so repeated picks do not leak memory.
+    if (newAudioUrl.startsWith('blob:')) URL.revokeObjectURL(newAudioUrl);
     const objectUrl = URL.createObjectURL(file);
     setNewAudioUrl(objectUrl);
     setUploadedFileName(file.name);
@@ -535,6 +537,18 @@ export const MusicView: React.FC<MusicViewProps> = ({
                 aria-valuemax={activeTrack.durationSec}
                 aria-valuenow={Math.floor(currentTimeSec)}
                 tabIndex={0}
+                onKeyDown={(e) => {
+                  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+                  e.preventDefault();
+                  const step = e.shiftKey ? 15 : 5;
+                  const next =
+                    e.key === 'Home'
+                      ? 0
+                      : e.key === 'End'
+                      ? activeTrack.durationSec
+                      : currentTimeSec + (e.key === 'ArrowRight' ? step : -step);
+                  onSeek(Math.max(0, Math.min(activeTrack.durationSec, next)));
+                }}
                 onClick={handleTimelineClick}
                 className="relative flex-1 h-3 rounded-full bg-dark-surface-container-lowest clay-inset overflow-hidden cursor-pointer"
               >

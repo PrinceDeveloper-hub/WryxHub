@@ -24,9 +24,16 @@ interface AuthViewProps {
   onCompleteAuth: (displayName?: string, handle?: string, starterZones?: string[]) => void;
   onShowToast: (msg: string) => void;
   /** Real sign-in. Returns an error message, or null on success. */
-  onSubmitSignIn?: (email: string, password: string) => Promise<string | null>;
+  onSubmitSignIn?: (
+    email: string,
+    password: string,
+    remember: boolean
+  ) => Promise<string | null>;
   /** Real sign-up. Returns an error message, or null on success. */
-  onSubmitSignUp?: (payload: AuthSubmitResult) => Promise<string | null>;
+  onSubmitSignUp?: (
+    payload: AuthSubmitResult,
+    remember: boolean
+  ) => Promise<string | null>;
 }
 
 const STARTER_ZONE_OPTIONS = [
@@ -88,7 +95,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
       return;
     }
     setBusy(true);
-    const message = await onSubmitSignIn(email.trim(), password);
+    const message = await onSubmitSignIn(email.trim(), password, keepSignedIn);
     setBusy(false);
     if (message) setError(message);
   };
@@ -106,12 +113,15 @@ export const AuthView: React.FC<AuthViewProps> = ({
       return;
     }
     setBusy(true);
-    const message = await onSubmitSignUp({
-      fullName: fullName.trim(),
-      gamertag: gamertag.trim(),
-      email: signupEmail.trim(),
-      password: signupPassword,
-    });
+    const message = await onSubmitSignUp(
+      {
+        fullName: fullName.trim(),
+        gamertag: gamertag.trim(),
+        email: signupEmail.trim(),
+        password: signupPassword,
+      },
+      keepSignedIn
+    );
     setBusy(false);
     if (message) setError(message);
   };
@@ -556,7 +566,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
             {/* Email */}
             <div className="flex flex-col gap-gutter-xs">
               <label htmlFor="signin-email" className="font-label text-label-md text-dark-on-surface">
-                Email or Gamertag
+                Email
               </label>
               <div className="relative">
                 <Icon
@@ -584,7 +594,9 @@ export const AuthView: React.FC<AuthViewProps> = ({
                 <button
                   type="button"
                   onClick={() =>
-                    onShowToast(`Password reset link sent to ${email || 'your inbox'}.`)
+                    onShowToast(
+                      'Email reset is not available in this local demo. Use the demo accounts shown on the sign-in page.'
+                    )
                   }
                   className="font-label text-label-sm text-dark-secondary hover:underline"
                 >

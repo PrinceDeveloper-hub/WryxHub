@@ -10,7 +10,16 @@ interface ModalWrapperProps {
   children: React.ReactNode;
 }
 
-const ModalWrapper: React.FC<ModalWrapperProps> = ({ title, onClose, children }) => (
+const ModalWrapper: React.FC<ModalWrapperProps> = ({ title, onClose, children }) => {
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  return (
   <motion.div
     initial={{ opacity: 0 }}
     animate={{ opacity: 1 }}
@@ -44,7 +53,8 @@ const ModalWrapper: React.FC<ModalWrapperProps> = ({ title, onClose, children })
       {children}
     </motion.div>
   </motion.div>
-);
+  );
+};
 
 export interface CreateZonePayload {
   name: string;

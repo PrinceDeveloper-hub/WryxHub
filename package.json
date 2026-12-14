@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "test": "tsx --test src/utils/*.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",
@@ -25,8 +26,11 @@
     "convex": "^1.51.2",
     "date-fns": "^4.4.0",
     "framer-motion": "^12.23.12",
+    "jszip": "^3.10.2",
     "livekit-server-sdk": "^2.20.2",
     "lucide-react": "^1.85.0",
+    "mammoth": "^1.13.1",
+    "pdf-parse": "1.1.1",
     "posthog-js": "^1.458.9",
     "radix-ui": "^1.8.4",
     "react": "^19.1.1",
@@ -38,10 +42,12 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.13",
     "@types/node": "^24.7.0",
+    "@types/pdf-parse": "^1.1.5",
     "@types/react": "^19.1.16",
     "@types/react-dom": "^19.1.9",
     "@vitejs/plugin-react": "^5.0.4",
     "tailwindcss": "^4.1.13",
+    "tsx": "^4.23.16",
     "typescript": "~5.9.2",
     "vite": "^7.1.7"
   },

@@ -18,6 +18,8 @@ interface SettingsViewProps {
   onStartMeeting: () => void;
   onNavigate: (screen: WorkspaceScreen) => void;
   onShowToast: (msg: string) => void;
+  onSignOut: () => void;
+  userEmail: string | null;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -31,6 +33,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onStartMeeting,
   onNavigate,
   onShowToast,
+  onSignOut,
+  userEmail,
 }) => {
   const [editingProfile, setEditingProfile] = useState(false);
   const [draftName, setDraftName] = useState(settings.displayName);
@@ -209,12 +213,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 Session &amp; Security
               </span>
               <span className="font-body text-body-sm text-dark-on-surface-variant">
-                Signed in as trishit@wryxhub.gg on Desktop
+                Signed in as {userEmail ?? "this account"} on Desktop
               </span>
             </div>
             <button
               type="button"
-              onClick={() => onNavigate('sign-in')}
+              onClick={onSignOut}
               className="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-xl bg-dark-error-container text-dark-on-error-container clay-btn-danger hover:opacity-95 transition-opacity whitespace-nowrap shrink-0"
             >
               <Icon name="logout" size={18} />

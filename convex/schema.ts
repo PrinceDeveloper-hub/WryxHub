@@ -103,194 +103,206 @@ export default defineSchema({
     createdAt: v.number(),
   }).index("by_user", ["userId"]),
 
-  // ============ App Communication Tables ============
-  // These tables mirror the shapes the UI actually renders (see src/types.ts):
-  // ZoneItem, ChatMessage, InboxMessage, CallParticipant and DiscoverCrew.
+  // ============ New Communication Tables ============
 
-  // Zones shown in the left sidebar.
-  zones: defineTable({
-    externalId: v.string(),
+  // Workspaces/Communities
+  workspaces: defineTable({
     name: v.string(),
-    icon: v.string(),
-    iconColorClass: v.string(),
-    onlineMembers: v.number(),
-    messageCount: v.number(),
-    description: v.string(),
-    shieldOn: v.optional(v.boolean()),
-    bitrate: v.optional(v.string()),
-    bannerImage: v.optional(v.string()),
-    position: v.number(),
-  })
-    .index("by_external_id", ["externalId"])
-    .index("by_position", ["position"]),
-
-  // Zone channel messages (Dashboard, Crew lobby, Dev zone).
-  chatMessages: defineTable({
-    externalId: v.string(),
-    zoneId: v.string(),
-    channelId: v.string(),
-    authorName: v.string(),
-    authorAvatar: v.optional(v.string()),
-    authorInitials: v.optional(v.string()),
-    authorRingClass: v.optional(v.string()),
-    isApp: v.optional(v.boolean()),
-    appIcon: v.optional(v.string()),
-    text: v.string(),
-    inlineIcon: v.optional(v.string()),
-    inlineIconColorClass: v.optional(v.string()),
-    inlineSuffix: v.optional(v.string()),
-    timestamp: v.string(),
-    reactions: v.array(
-      v.object({
-        id: v.string(),
-        icon: v.string(),
-        iconColorClass: v.string(),
-        count: v.number(),
-        reacted: v.boolean(),
-      }),
-    ),
-    meetingCard: v.optional(
-      v.object({
-        title: v.string(),
-        schedule: v.string(),
-        description: v.string(),
-        attending: v.number(),
-      }),
-    ),
-    attachmentImage: v.optional(v.string()),
-    createdAt: v.number(),
-    editedAt: v.optional(v.number()),
-    deletedAt: v.optional(v.number()),
-  })
-    .index("by_external_id", ["externalId"])
-    .index("by_zone_channel", ["zoneId", "channelId"])
-    .index("by_created", ["createdAt"]),
-
-  // Discoverable crews.
-  crews: defineTable({
-    externalId: v.string(),
-    name: v.string(),
-    category: v.union(v.literal("esports"), v.literal("rpg"), v.literal("indie")),
-    members: v.number(),
-    online: v.number(),
-    image: v.string(),
-    joined: v.boolean(),
+    slug: v.string(),
     description: v.optional(v.string()),
-    featured: v.optional(v.boolean()),
-  })
-    .index("by_external_id", ["externalId"])
-    .index("by_joined", ["joined"]),
-
-  // Crew roster entries.
-  crewMembers: defineTable({
-    crewExternalId: v.string(),
-    memberName: v.string(),
-    role: v.string(),
-    joinedAt: v.number(),
-  })
-    .index("by_crew", ["crewExternalId"])
-    .index("by_crew_member", ["crewExternalId", "memberName"]),
-
-  // Inbox threads: 1:1 direct messages ("dm") and created groups ("clan").
-  inboxThreads: defineTable({
-    externalId: v.string(),
-    kind: v.union(v.literal("dm"), v.literal("clan")),
-    title: v.string(),
-    avatar: v.optional(v.string()),
-    initials: v.optional(v.string()),
-    ringClass: v.optional(v.string()),
-    isBot: v.optional(v.boolean()),
-    botIcon: v.optional(v.string()),
-    tag: v.optional(v.union(v.literal("Party Invite"), v.literal("@Mention"), v.literal("Direct"))),
-    tagStyleClass: v.optional(v.string()),
-    category: v.union(v.literal("mentions"), v.literal("invites"), v.literal("direct")),
-    channelLabel: v.string(),
-    summary: v.string(),
-    lastMessageAt: v.number(),
-    unreadCount: v.number(),
-    muted: v.boolean(),
-    members: v.array(
-      v.object({
-        name: v.string(),
-        avatar: v.optional(v.string()),
-        initials: v.optional(v.string()),
-        role: v.optional(v.string()),
-      }),
-    ),
+    image: v.optional(v.string()),
+    ownerId: v.id("users"),
+    isPublic: v.boolean(),
+    requireApproval: v.boolean(),
     createdAt: v.number(),
     updatedAt: v.number(),
-  })
-    .index("by_external_id", ["externalId"])
-    .index("by_kind", ["kind"])
-    .index("by_last_message", ["lastMessageAt"]),
+  }).index("by_slug", ["slug"]).index("by_owner", ["ownerId"]),
 
-  // Messages inside an inbox thread, oldest first.
-  inboxMessages: defineTable({
-    threadId: v.id("inboxThreads"),
-    authorName: v.string(),
-    authorAvatar: v.optional(v.string()),
-    authorInitials: v.optional(v.string()),
-    text: v.string(),
-    kind: v.union(v.literal("text"), v.literal("system"), v.literal("call")),
-    callKind: v.optional(v.union(v.literal("voice"), v.literal("video"))),
-    callStatus: v.optional(
-      v.union(v.literal("started"), v.literal("ended"), v.literal("missed")),
-    ),
-    timestamp: v.string(),
+  // Workspace members
+  workspaceMembers: defineTable({
+    workspaceId: v.id("workspaces"),
+    userId: v.id("users"),
+    role: v.union(v.literal("Owner"), v.literal("Admin"), v.literal("Member"), v.literal("Guest")),
+    status: v.union(v.literal("Active"), v.literal("Invited"), v.literal("Suspended")),
+    joinedAt: v.number(),
+    notificationPrefs: v.object({
+      allMessages: v.boolean(),
+      mentionsOnly: v.boolean(),
+      none: v.boolean(),
+    }),
+  }).index("by_workspace", ["workspaceId"]).index("by_user", ["userId"]).index("by_workspace_user", ["workspaceId", "userId"]),
+
+  // Channel categories
+  channelCategories: defineTable({
+    workspaceId: v.id("workspaces"),
+    name: v.string(),
+    position: v.number(),
+    createdAt: v.number(),
+  }).index("by_workspace", ["workspaceId"]),
+
+  // Channels
+  channels: defineTable({
+    workspaceId: v.id("workspaces"),
+    name: v.string(),
+    description: v.optional(v.string()),
+    type: v.union(v.literal("text"), v.literal("voice"), v.literal("announcement"), v.literal("forum")),
+    categoryId: v.optional(v.id("channelCategories")),
+    position: v.number(),
+    isPrivate: v.boolean(),
+    createdBy: v.id("users"),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_workspace", ["workspaceId"]).index("by_category", ["categoryId"]),
+
+  // Messages
+  messages: defineTable({
+    channelId: v.id("channels"),
+    userId: v.id("users"),
+    content: v.string(),
+    type: v.union(v.literal("default"), v.literal("reply"), v.literal("system")),
+    replyTo: v.optional(v.id("messages")),
+    attachments: v.array(v.object({
+      url: v.string(),
+      name: v.string(),
+      type: v.string(),
+      size: v.number(),
+    })),
     editedAt: v.optional(v.number()),
     deletedAt: v.optional(v.number()),
     createdAt: v.number(),
-  })
-    .index("by_thread", ["threadId"])
-    .index("by_thread_created", ["threadId", "createdAt"]),
+  }).index("by_channel", ["channelId"]).index("by_channel_created", ["channelId", "createdAt"]).index("by_user", ["userId"]),
 
-  // One row per voice/video call session (1:1, clan or party room).
-  callRooms: defineTable({
-    clientKey: v.string(),
-    kind: v.union(v.literal("voice"), v.literal("video")),
-    scope: v.union(v.literal("direct"), v.literal("clan"), v.literal("party")),
-    title: v.string(),
-    threadExternalId: v.optional(v.string()),
-    livekitRoomName: v.string(),
-    status: v.union(v.literal("ringing"), v.literal("live"), v.literal("ended")),
-    startedBy: v.string(),
-    startedAt: v.number(),
-    endedAt: v.optional(v.number()),
-  })
-    .index("by_client_key", ["clientKey"])
-    .index("by_status", ["status"])
-    .index("by_livekit_room", ["livekitRoomName"]),
+  // Message reactions
+  messageReactions: defineTable({
+    messageId: v.id("messages"),
+    userId: v.id("users"),
+    emoji: v.string(),
+    createdAt: v.number(),
+  }).index("by_message", ["messageId"]).index("by_message_user_emoji", ["messageId", "userId", "emoji"]),
 
-  // Who was invited to / joined a call.
-  callParticipants: defineTable({
-    callRoomId: v.id("callRooms"),
+  // Direct message conversations
+  conversations: defineTable({
+    type: v.union(v.literal("dm"), v.literal("group")),
+    name: v.optional(v.string()),
+    image: v.optional(v.string()),
+    createdBy: v.id("users"),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_user", ["createdBy"]),
+
+  // Conversation participants
+  conversationParticipants: defineTable({
+    conversationId: v.id("conversations"),
+    userId: v.id("users"),
+    joinedAt: v.number(),
+    lastReadAt: v.optional(v.number()),
+  }).index("by_conversation", ["conversationId"]).index("by_user", ["userId"]).index("by_conversation_user", ["conversationId", "userId"]),
+
+  // DM messages
+  dmMessages: defineTable({
+    conversationId: v.id("conversations"),
+    userId: v.id("users"),
+    content: v.string(),
+    type: v.union(v.literal("default"), v.literal("reply"), v.literal("system")),
+    replyTo: v.optional(v.id("dmMessages")),
+    attachments: v.array(v.object({
+      url: v.string(),
+      name: v.string(),
+      type: v.string(),
+      size: v.number(),
+    })),
+    editedAt: v.optional(v.number()),
+    deletedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  }).index("by_conversation", ["conversationId"]).index("by_conversation_created", ["conversationId", "createdAt"]).index("by_user", ["userId"]),
+
+  // Voice rooms (persistent Discord-style)
+  voiceRooms: defineTable({
+    workspaceId: v.id("workspaces"),
+    channelId: v.optional(v.id("channels")),
     name: v.string(),
-    avatar: v.optional(v.string()),
-    initials: v.optional(v.string()),
-    role: v.union(v.literal("host"), v.literal("guest")),
-    status: v.union(
-      v.literal("invited"),
-      v.literal("joined"),
-      v.literal("left"),
-      v.literal("declined"),
-    ),
+    type: v.union(v.literal("persistent"), v.literal("ad-hoc")),
+    maxParticipants: v.optional(v.number()),
+    isPrivate: v.boolean(),
+    createdBy: v.id("users"),
+    livekitRoomName: v.string(),
+    createdAt: v.number(),
+    endedAt: v.optional(v.number()),
+  }).index("by_workspace", ["workspaceId"]).index("by_channel", ["channelId"]),
+
+  // Voice room participants (real-time presence)
+  voiceRoomParticipants: defineTable({
+    voiceRoomId: v.id("voiceRooms"),
+    userId: v.id("users"),
+    joinedAt: v.number(),
+    leftAt: v.optional(v.number()),
+    isMuted: v.boolean(),
+    isDeafened: v.boolean(),
+    isSpeaking: v.boolean(),
+    volume: v.number(),
+  }).index("by_voice_room", ["voiceRoomId"]).index("by_user", ["userId"]),
+
+  // Meetings (scheduled and instant)
+  meetings: defineTable({
+    workspaceId: v.optional(v.id("workspaces")),
+    channelId: v.optional(v.id("channels")),
+    conversationId: v.optional(v.id("conversations")),
+    title: v.string(),
+    description: v.optional(v.string()),
+    hostId: v.id("users"),
+    scheduledStart: v.optional(v.number()),
+    scheduledEnd: v.optional(v.number()),
+    actualStart: v.optional(v.number()),
+    actualEnd: v.optional(v.number()),
+    livekitRoomName: v.string(),
+    settings: v.object({
+      waitingRoom: v.boolean(),
+      autoRecord: v.boolean(),
+      allowScreenShare: v.boolean(),
+      allowChat: v.boolean(),
+      allowReactions: v.boolean(),
+      muteOnEntry: v.boolean(),
+    }),
+    status: v.union(v.literal("scheduled"), v.literal("live"), v.literal("ended"), v.literal("cancelled")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_workspace", ["workspaceId"]).index("by_host", ["hostId"]).index("by_status", ["status"]).index("by_livekit_room", ["livekitRoomName"]),
+
+  // Meeting participants
+  meetingParticipants: defineTable({
+    meetingId: v.id("meetings"),
+    userId: v.id("users"),
+    role: v.union(v.literal("host"), v.literal("cohost"), v.literal("participant")),
+    joinedAt: v.optional(v.number()),
+    leftAt: v.optional(v.number()),
     isMuted: v.boolean(),
     isCameraOn: v.boolean(),
     isScreenSharing: v.boolean(),
-    joinedAt: v.optional(v.number()),
-    leftAt: v.optional(v.number()),
-  })
-    .index("by_call", ["callRoomId"])
-    .index("by_call_name", ["callRoomId", "name"]),
+    handRaised: v.boolean(),
+    handRaisedAt: v.optional(v.number()),
+  }).index("by_meeting", ["meetingId"]).index("by_user", ["userId"]).index("by_meeting_user", ["meetingId", "userId"]),
 
-  // In-call chat.
-  callMessages: defineTable({
-    callRoomId: v.id("callRooms"),
-    authorName: v.string(),
-    authorAvatar: v.optional(v.string()),
-    text: v.string(),
+  // Meeting chat messages
+  meetingMessages: defineTable({
+    meetingId: v.id("meetings"),
+    userId: v.id("users"),
+    content: v.string(),
+    type: v.union(v.literal("default"), v.literal("system")),
     createdAt: v.number(),
-  }).index("by_call_created", ["callRoomId", "createdAt"]),
+  }).index("by_meeting", ["meetingId"]).index("by_meeting_created", ["meetingId", "createdAt"]),
+
+  // User presence
+  userPresence: defineTable({
+    userId: v.id("users"),
+    status: v.union(v.literal("online"), v.literal("idle"), v.literal("dnd"), v.literal("offline")),
+    customStatus: v.optional(v.string()),
+    customStatusExpiresAt: v.optional(v.number()),
+    lastActiveAt: v.number(),
+    clientInfo: v.optional(v.object({
+      platform: v.string(),
+      appVersion: v.string(),
+    })),
+  }).index("by_user", ["userId"]).index("by_status", ["status"]),
 
   // Notifications
   notifications: defineTable({
@@ -377,8 +389,8 @@ export default defineSchema({
   userReports: defineTable({
     reporterId: v.id("users"),
     reportedUserId: v.optional(v.id("users")),
-    reportedMessageId: v.optional(v.id("chatMessages")),
-    reportedInboxMessageId: v.optional(v.id("inboxMessages")),
+    reportedMessageId: v.optional(v.id("messages")),
+    reportedDmMessageId: v.optional(v.id("dmMessages")),
     reason: v.string(),
     severity: v.union(v.literal("High"), v.literal("Medium"), v.literal("Low")),
     category: v.union(v.literal("harassment"), v.literal("spam"), v.literal("inappropriate"), v.literal("impersonation"), v.literal("other")),
@@ -387,4 +399,224 @@ export default defineSchema({
     resolvedAt: v.optional(v.number()),
     createdAt: v.number(),
   }).index("by_reporter", ["reporterId"]).index("by_reported_user", ["reportedUserId"]).index("by_state", ["state"]).index("by_severity", ["severity"]),
+
+  // ============ Zones ============
+
+  // A zone is an independent space with its own slug, data and members.
+  zones: defineTable({
+    workspaceId: v.string(),
+    name: v.string(),
+    slug: v.string(),
+    description: v.optional(v.string()),
+    icon: v.string(),
+    visibility: v.union(v.literal("public"), v.literal("private")),
+    createdBy: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    archivedAt: v.optional(v.number()),
+  })
+    .index("by_workspace", ["workspaceId"])
+    .index("by_workspace_slug", ["workspaceId", "slug"])
+    .index("by_slug", ["slug"])
+    .index("by_creator", ["createdBy"]),
+
+  // Membership and per-zone role. Owner and Admin may manage the zone.
+  zoneMembers: defineTable({
+    zoneId: v.id("zones"),
+    userId: v.string(),
+    role: v.union(v.literal("Owner"), v.literal("Admin"), v.literal("Member")),
+    joinedAt: v.number(),
+  })
+    .index("by_zone", ["zoneId"])
+    .index("by_zone_user", ["zoneId", "userId"])
+    .index("by_user", ["userId"]),
+
+  // Shareable invites for private zones.
+  zoneInvitations: defineTable({
+    zoneId: v.id("zones"),
+    email: v.optional(v.string()),
+    code: v.string(),
+    role: v.union(v.literal("Admin"), v.literal("Member")),
+    invitedBy: v.string(),
+    maxUses: v.optional(v.number()),
+    uses: v.number(),
+    expiresAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_zone", ["zoneId"])
+    .index("by_code", ["code"])
+    .index("by_email", ["email"]),
+
+  // Zone conversations. Queries on this table are live subscriptions.
+  zoneMessages: defineTable({
+    zoneId: v.id("zones"),
+    channelId: v.string(),
+    authorId: v.string(),
+    content: v.string(),
+    replyTo: v.optional(v.id("zoneMessages")),
+    editedAt: v.optional(v.number()),
+    deletedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_zone", ["zoneId"])
+    .index("by_zone_created", ["zoneId", "createdAt"])
+    .index("by_zone_channel_created", ["zoneId", "channelId", "createdAt"])
+    .index("by_author", ["authorId"]),
+
+  zoneMessageReactions: defineTable({
+    messageId: v.id("zoneMessages"),
+    userId: v.string(),
+    emoji: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_message", ["messageId"])
+    .index("by_message_user_emoji", ["messageId", "userId", "emoji"]),
+
+  // ============ Study Zone ============
+
+  // Study material uploaded by a signed-in member. The file bytes live in
+  // Convex storage; this row keeps the metadata and the Study category.
+  studyFiles: defineTable({
+    zoneSlug: v.string(),
+    uploaderEmail: v.string(),
+    uploaderName: v.string(),
+    uploaderAvatar: v.optional(v.string()),
+    storageId: v.id("_storage"),
+    sha256: v.optional(v.string()),
+    fileName: v.string(),
+    contentType: v.string(),
+    size: v.number(),
+    category: v.union(
+      v.literal("Lecture Notes"),
+      v.literal("Assignments"),
+      v.literal("Question Papers"),
+      v.literal("Presentations"),
+      v.literal("Reference Books"),
+      v.literal("Other Resources"),
+    ),
+    textStatus: v.optional(
+      v.union(
+        v.literal("pending"),
+        v.literal("ready"),
+        v.literal("unsupported"),
+        v.literal("failed"),
+      ),
+    ),
+    createdAt: v.number(),
+  })
+    .index("by_zone_created", ["zoneSlug", "createdAt"])
+    .index("by_uploader", ["uploaderEmail"]),
+
+  // Extracted text chunks, used as the AI Tutor's document context.
+  studyFileChunks: defineTable({
+    fileId: v.id("studyFiles"),
+    chunkIndex: v.number(),
+    text: v.string(),
+    page: v.optional(v.number()),
+  }).index("by_file", ["fileId", "chunkIndex"]),
+
+  studyConversations: defineTable({
+    ownerEmail: v.string(),
+    zoneSlug: v.string(),
+    title: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_owner_updated", ["ownerEmail", "updatedAt"]),
+
+  studyMessages: defineTable({
+    conversationId: v.id("studyConversations"),
+    role: v.union(v.literal("user"), v.literal("assistant")),
+    content: v.string(),
+    citations: v.optional(
+      v.array(
+        v.object({
+          fileName: v.string(),
+          page: v.optional(v.number()),
+          snippet: v.string(),
+        }),
+      ),
+    ),
+    createdAt: v.number(),
+  }).index("by_conversation_created", ["conversationId", "createdAt"]),
+
+  // Server-side usage log for the AI rate limit.
+  studyAiUsage: defineTable({
+    ownerEmail: v.string(),
+    kind: v.union(v.literal("tutor"), v.literal("quiz")),
+    createdAt: v.number(),
+  }).index("by_owner_kind_created", ["ownerEmail", "kind", "createdAt"]),
+
+  studyQuizzes: defineTable({
+    ownerEmail: v.string(),
+    title: v.string(),
+    source: v.string(),
+    difficulty: v.union(v.literal("easy"), v.literal("medium"), v.literal("hard")),
+    questions: v.array(
+      v.object({
+        type: v.union(
+          v.literal("multiple-choice"),
+          v.literal("true-false"),
+          v.literal("short-answer"),
+        ),
+        prompt: v.string(),
+        options: v.array(v.string()),
+        answer: v.string(),
+        explanation: v.string(),
+      }),
+    ),
+    createdAt: v.number(),
+  }).index("by_owner_created", ["ownerEmail", "createdAt"]),
+
+  studyQuizAttempts: defineTable({
+    quizId: v.id("studyQuizzes"),
+    ownerEmail: v.string(),
+    score: v.number(),
+    total: v.number(),
+    answers: v.array(
+      v.object({
+        questionIndex: v.number(),
+        response: v.string(),
+        correct: v.boolean(),
+        correctAnswer: v.string(),
+        explanation: v.string(),
+      }),
+    ),
+    createdAt: v.number(),
+  })
+    .index("by_owner_created", ["ownerEmail", "createdAt"])
+    .index("by_quiz", ["quizId"]),
+
+  studyGoals: defineTable({
+    ownerEmail: v.string(),
+    subject: v.string(),
+    topic: v.string(),
+    deadline: v.number(),
+    createdAt: v.number(),
+  }).index("by_owner_created", ["ownerEmail", "createdAt"]),
+
+  studyTasks: defineTable({
+    goalId: v.id("studyGoals"),
+    ownerEmail: v.string(),
+    title: v.string(),
+    kind: v.union(v.literal("topic"), v.literal("revision")),
+    dueAt: v.optional(v.number()),
+    completed: v.boolean(),
+    completedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_goal", ["goalId"])
+    .index("by_owner_completed", ["ownerEmail", "completed"]),
+
+  // Workspace invitations
+  workspaceInvitations: defineTable({
+    workspaceId: v.id("workspaces"),
+    email: v.optional(v.string()),
+    code: v.string(),
+    role: v.union(v.literal("Admin"), v.literal("Member"), v.literal("Guest")),
+    invitedBy: v.id("users"),
+    maxUses: v.optional(v.number()),
+    uses: v.number(),
+    expiresAt: v.optional(v.number()),
+    createdAt: v.number(),
+  }).index("by_workspace", ["workspaceId"]).index("by_code", ["code"]).index("by_email", ["email"]),
 });
