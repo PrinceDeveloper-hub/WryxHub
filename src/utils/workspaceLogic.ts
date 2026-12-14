@@ -99,5 +99,8 @@ export function toggleMessageReaction(
 }
 
 export function countUnreadInbox(items: InboxMessage[]): number {
-  return items.reduce((acc, item) => acc + (item.unread ? 1 : 0), 0);
+  return items.reduce(
+    (acc, item) => acc + (item.unread && !item.muted ? 1 : 0),
+    0
+  );
 }

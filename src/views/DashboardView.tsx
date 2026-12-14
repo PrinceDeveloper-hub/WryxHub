@@ -81,7 +81,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     activeChannel,
     searchQuery
   );
-  const onlineMembers = activeZone.members.filter((member) => member.online).length;
+  const onlineMembers = activeZone.members?.filter((member) => member.online).length ?? activeZone.onlineMembers ?? 0;
 
   // Clear a pending reply when the user changes zone or channel.
   useEffect(() => {
@@ -700,7 +700,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           <ul className="flex flex-col gap-gutter-xs">
-            {activeZone.members.map((member) => (
+            {activeZone.members?.map((member) => (
               <li
                 key={member.id}
                 className="flex items-center justify-between px-gutter-sm py-gutter-xs rounded-lg hover:bg-dark-surface-container transition-colors"

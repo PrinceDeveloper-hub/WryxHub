@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { IMAGES } from '../data/mockData';
-import { UserSettings, WorkspaceScreen } from '../types';
+import { CallParticipant, UserSettings, WorkspaceScreen } from '../types';
 import { formatCallTimer } from '../utils/workspaceLogic';
 import { resolveCustomImage } from '../utils/imageLogic';
 import { Icon } from '../components/Icon';
@@ -20,8 +20,20 @@ interface CallMessage {
 
 interface VideoCallViewProps {
   roomTitle: string;
+  callKind: 'voice' | 'video';
+  participants: CallParticipant[];
   screenShareImage: string;
   userSettings: UserSettings;
+  /** Chat lines streamed from Convex for the active call room. */
+  remoteMessages?: CallMessage[];
+  /** Persist an in-call chat message. */
+  onSendChat?: (text: string) => void;
+  /** Persist local mic/camera/screen-share changes for the call roster. */
+  onMediaChange?: (patch: {
+    isMuted?: boolean;
+    isCameraOn?: boolean;
+    isScreenSharing?: boolean;
+  }) => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   notificationCount: number;
@@ -56,10 +68,21 @@ const INITIAL_CALL_MESSAGES: CallMessage[] = [
   },
 ];
 
+const DEFAULT_CALL_PARTICIPANTS: CallParticipant[] = [
+  { id: 'p-riya', name: 'Riya Sharma', avatar: IMAGES.avatarRiya },
+  { id: 'p-aarav', name: 'Aarav', avatar: IMAGES.avatarAarav },
+  { id: 'p-meera', name: 'Meera Nair', initials: 'MN' },
+];
+
 export const VideoCallView: React.FC<VideoCallViewProps> = ({
   roomTitle,
+  callKind,
+  participants,
   screenShareImage,
   userSettings,
+  remoteMessages,
+  onSendChat,
+  onMediaChange,
   searchQuery,
   onSearchChange,
   notificationCount,
@@ -70,13 +93,15 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
   onShowToast,
 }) => {
   const userAvatar = resolveCustomImage(userSettings.avatarUrl, IMAGES.avatarTrishit);
-  const [elapsedSec, setElapsedSec] = useState(24 * 60 + 18);
-  const [layoutMode, setLayoutMode] = useState<'screen' | 'grid'>('screen');
+  const roster = participants.length > 0 ? participants : DEFAULT_CALL_PARTICIPANTS;
+  const isVideoCall = callKind === 'video';
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [layoutMode, setLayoutMode] = useState<'screen' | 'grid'>(isVideoCall ? 'screen' : 'grid');
   const [pinned, setPinned] = useState(false);
   const [expandedStage, setExpandedStage] = useState(false);
   const [micOn, setMicOn] = useState(true);
-  const [camOn, setCamOn] = useState(true);
-  const [sharing, setSharing] = useState(true);
+  const [camOn, setCamOn] = useState(isVideoCall);
+  const [sharing, setSharing] = useState(isVideoCall);
   const [recording, setRecording] = useState(false);
   const [rightTab, setRightTab] = useState<'chat' | 'people'>('chat');
   const [callMessages, setCallMessages] = useState<CallMessage[]>(INITIAL_CALL_MESSAGES);
@@ -91,11 +116,22 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
 
   const formatTimer = formatCallTimer;
 
+  const remoteSignature = remoteMessages?.length
+    ? `${remoteMessages.length}:${remoteMessages[remoteMessages.length - 1].id}`
+    : '';
+
+  // Merge chat lines persisted by Convex into the local call transcript.
+  useEffect(() => {
+    if (!remoteMessages?.length) return;
+    setCallMessages(remoteMessages);
+  }, [remoteSignature]);
+
   const handleSendCallMessage = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!draft.trim()) return;
     const now = new Date();
     const ts = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const text = draft.trim();
     setCallMessages((prev) => [
       ...prev,
       {
@@ -103,9 +139,10 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
         authorName: userSettings.displayName,
         avatar: userAvatar,
         timestamp: ts,
-        text: draft.trim(),
+        text,
       },
     ]);
+    onSendChat?.(text);
     setDraft('');
   };
 
@@ -144,9 +181,11 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
               <h1 className="font-title text-title-md text-dark-on-surface truncate">
                 {roomTitle}
               </h1>
-              <span className="font-mono text-mono-sm text-dark-secondary shrink-0">
-                1080p · 60fps
-              </span>
+              {isVideoCall && (
+                <span className="font-mono text-mono-sm text-dark-secondary shrink-0">
+                  1080p · 60fps
+                </span>
+              )}
               {recording && (
                 <span className="px-gutter-sm py-0.5 rounded-full bg-dark-error-container text-dark-on-error-container font-label text-label-sm shrink-0">
                   REC
@@ -293,62 +332,50 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
               </div>
             </article>
 
-            {/* Tile 2: Riya Sharma */}
-            <article className="relative rounded-xl bg-dark-surface-container clay-card p-gutter-md flex flex-col items-center justify-center gap-gutter-sm">
-              <div className="relative">
-                <SafeImage
-                  src={IMAGES.avatarRiya}
-                  alt="Riya Sharma"
-                  fallbackText="RS"
-                  className={`rounded-full object-cover ring-2 ring-dark-secondary/60 ${
-                    layoutMode === 'grid' || !sharing ? 'w-20 h-20' : 'w-16 h-16'
-                  }`}
-                />
-              </div>
-              <div className="w-full flex items-center justify-between gap-gutter-xs pt-gutter-xs">
-                <span className="font-label text-label-md text-dark-on-surface truncate">
-                  Riya Sharma
-                </span>
-                <Icon name="mic" size={16} className="text-dark-secondary" />
-              </div>
-            </article>
-
-            {/* Tile 3: Aarav */}
-            <article className="relative rounded-xl bg-dark-surface-container clay-card p-gutter-md flex flex-col items-center justify-center gap-gutter-sm">
-              <div className="relative">
-                <SafeImage
-                  src={IMAGES.avatarAarav}
-                  alt="Aarav"
-                  fallbackText="AA"
-                  className={`rounded-full object-cover ring-2 ring-dark-primary/50 ${
-                    layoutMode === 'grid' || !sharing ? 'w-20 h-20' : 'w-16 h-16'
-                  }`}
-                />
-              </div>
-              <div className="w-full flex items-center justify-between gap-gutter-xs pt-gutter-xs">
-                <span className="font-label text-label-md text-dark-on-surface truncate">
-                  Aarav
-                </span>
-                <Icon name="mic_off" size={16} className="text-dark-error" />
-              </div>
-            </article>
-
-            {/* Tile 4: Meera Nair */}
-            <article className="relative rounded-xl bg-dark-surface-container clay-card p-gutter-md flex flex-col items-center justify-center gap-gutter-sm">
-              <div
-                className={`rounded-full bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center clay-pill ${
-                  layoutMode === 'grid' || !sharing ? 'w-20 h-20' : 'w-16 h-16'
-                }`}
-              >
-                <span className="font-headline text-headline-md">MN</span>
-              </div>
-              <div className="w-full flex items-center justify-between gap-gutter-xs pt-gutter-xs">
-                <span className="font-label text-label-md text-dark-on-surface truncate">
-                  Meera Nair
-                </span>
-                <Icon name="headphones" size={16} className="text-dark-on-surface-variant" />
-              </div>
-            </article>
+            {/* Participant tiles from the active call roster */}
+            {roster.map((participant) => {
+              const initials =
+                participant.initials ??
+                participant.name
+                  .split(' ')
+                  .map((part) => part[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase();
+              return (
+                <article
+                  key={participant.id}
+                  className="relative rounded-xl bg-dark-surface-container clay-card p-gutter-md flex flex-col items-center justify-center gap-gutter-sm"
+                >
+                  <div className="relative">
+                    {participant.avatar ? (
+                      <SafeImage
+                        src={participant.avatar}
+                        alt={participant.name}
+                        fallbackText={initials}
+                        className={`rounded-full object-cover ring-2 ring-dark-secondary/60 ${
+                          layoutMode === 'grid' || !sharing ? 'w-20 h-20' : 'w-16 h-16'
+                        }`}
+                      />
+                    ) : (
+                      <div
+                        className={`rounded-full bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center clay-pill ${
+                          layoutMode === 'grid' || !sharing ? 'w-20 h-20' : 'w-16 h-16'
+                        }`}
+                      >
+                        <span className="font-headline text-headline-md">{initials}</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="w-full flex items-center justify-between gap-gutter-xs pt-gutter-xs">
+                    <span className="font-label text-label-md text-dark-on-surface truncate">
+                      {participant.name}
+                    </span>
+                    <Icon name="mic" size={16} className="text-dark-secondary" />
+                  </div>
+                </article>
+              );
+            })}
           </div>
 
           {/* 3D Tactile Call Control Dock */}
@@ -362,7 +389,11 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
               {/* Mic */}
               <button
                 type="button"
-                onClick={() => setMicOn((prev) => !prev)}
+                onClick={() => {
+                  const next = !micOn;
+                  setMicOn(next);
+                  onMediaChange?.({ isMuted: !next });
+                }}
                 aria-label={micOn ? 'Mute microphone' : 'Unmute microphone'}
                 className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-xl transition-colors whitespace-nowrap shrink-0 ${
                   micOn
@@ -383,7 +414,11 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
               {/* Camera */}
               <button
                 type="button"
-                onClick={() => setCamOn((prev) => !prev)}
+                onClick={() => {
+                  const next = !camOn;
+                  setCamOn(next);
+                  onMediaChange?.({ isCameraOn: next });
+                }}
                 aria-label={camOn ? 'Turn off camera' : 'Turn on camera'}
                 className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container clay-pill text-dark-on-surface hover:bg-dark-surface-container-high transition-colors whitespace-nowrap shrink-0"
               >
@@ -400,7 +435,11 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
               {/* Active Screen Share */}
               <button
                 type="button"
-                onClick={() => setSharing((prev) => !prev)}
+                onClick={() => {
+                  const next = !sharing;
+                  setSharing(next);
+                  onMediaChange?.({ isScreenSharing: next });
+                }}
                 aria-label={sharing ? 'Stop screen sharing' : 'Start screen sharing'}
                 className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-xl transition-opacity whitespace-nowrap shrink-0 ${
                   sharing
@@ -479,7 +518,7 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
             <h2 className="font-headline text-headline-md text-dark-on-surface">Call Room</h2>
             <span className="px-gutter-sm py-0.5 rounded-full bg-dark-surface-container clay-pill">
               <span className="font-label text-label-sm text-dark-tertiary tabular-nums">
-                4 Active
+                {roster.length + 1} Active
               </span>
             </span>
           </div>
@@ -506,7 +545,9 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
                   : 'text-dark-on-surface-variant hover:text-dark-on-surface'
               }`}
             >
-              <span className="font-label text-label-md tabular-nums">People (4)</span>
+              <span className="font-label text-label-md tabular-nums">
+                People ({roster.length + 1})
+              </span>
             </button>
           </div>
 
@@ -516,7 +557,9 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
               <span className="font-label text-label-md uppercase tracking-wider text-dark-on-surface-variant">
                 In Call
               </span>
-              <span className="font-label text-label-sm text-dark-secondary">Voice + Video</span>
+              <span className="font-label text-label-sm text-dark-secondary">
+                {isVideoCall ? 'Voice + Video' : 'Voice only'}
+              </span>
             </div>
             <ul className="flex flex-col gap-gutter-xs">
               <li className="flex items-center justify-between py-1">
@@ -540,55 +583,45 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
                   />
                 </div>
               </li>
-              <li className="flex items-center justify-between py-1">
-                <div className="flex items-center gap-gutter-sm min-w-0">
-                  <SafeImage
-                    src={IMAGES.avatarRiya}
-                    alt="Riya Sharma"
-                    fallbackText="RS"
-                    className="w-7 h-7 rounded-full object-cover shrink-0"
-                  />
-                  <span className="font-label text-label-md text-dark-on-surface truncate">
-                    Riya Sharma
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5 text-dark-on-surface-variant shrink-0">
-                  <Icon name="videocam" size={15} className="text-dark-primary" />
-                  <Icon name="mic" size={15} className="text-dark-secondary" />
-                </div>
-              </li>
-              <li className="flex items-center justify-between py-1">
-                <div className="flex items-center gap-gutter-sm min-w-0">
-                  <SafeImage
-                    src={IMAGES.avatarAarav}
-                    alt="Aarav"
-                    fallbackText="AA"
-                    className="w-7 h-7 rounded-full object-cover shrink-0"
-                  />
-                  <span className="font-label text-label-md text-dark-on-surface truncate">
-                    Aarav
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5 text-dark-on-surface-variant shrink-0">
-                  <Icon name="videocam" size={15} className="text-dark-primary" />
-                  <Icon name="mic_off" size={15} className="text-dark-error" />
-                </div>
-              </li>
-              {rightTab === 'people' && (
-                <li className="flex items-center justify-between py-1">
-                  <div className="flex items-center gap-gutter-sm min-w-0">
-                    <div className="w-7 h-7 rounded-full bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center shrink-0">
-                      <span className="font-label text-label-sm">MN</span>
+              {roster.map((participant) => {
+                const initials =
+                  participant.initials ??
+                  participant.name
+                    .split(' ')
+                    .map((part) => part[0])
+                    .join('')
+                    .slice(0, 2)
+                    .toUpperCase();
+                return (
+                  <li key={participant.id} className="flex items-center justify-between py-1">
+                    <div className="flex items-center gap-gutter-sm min-w-0">
+                      {participant.avatar ? (
+                        <SafeImage
+                          src={participant.avatar}
+                          alt={participant.name}
+                          fallbackText={initials}
+                          className="w-7 h-7 rounded-full object-cover shrink-0"
+                        />
+                      ) : (
+                        <div className="w-7 h-7 rounded-full bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center shrink-0">
+                          <span className="font-label text-label-sm">{initials}</span>
+                        </div>
+                      )}
+                      <span className="font-label text-label-md text-dark-on-surface truncate">
+                        {participant.name}
+                      </span>
                     </div>
-                    <span className="font-label text-label-md text-dark-on-surface truncate">
-                      Meera Nair
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-dark-on-surface-variant shrink-0">
-                    <Icon name="headphones" size={15} />
-                  </div>
-                </li>
-              )}
+                    <div className="flex items-center gap-1.5 text-dark-on-surface-variant shrink-0">
+                      <Icon
+                        name={isVideoCall ? 'videocam' : 'headphones'}
+                        size={15}
+                        className="text-dark-primary"
+                      />
+                      <Icon name="mic" size={15} className="text-dark-secondary" />
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </article>
 

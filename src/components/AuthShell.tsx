@@ -6,10 +6,11 @@ interface AuthShellProps {
   title: string;
   sub: string;
   points?: string[];
-  kicker: string;
-  heading: string;
+  /** Optional caption for the rule under the form (hidden when omitted). */
+  kicker?: string;
+  heading?: string;
   lead: string;
-  alt: React.ReactNode;
+  alt?: React.ReactNode;
   children?: React.ReactNode;
 }
 
@@ -80,14 +81,22 @@ export const AuthShell = ({
 
             <div className="mt-gutter-xl">{children}</div>
 
-            <div className="mt-gutter-lg flex items-center gap-gutter-md text-label-md text-dark-outline">
-              <span className="h-px flex-1 bg-dark-outline-variant/50" />
-              <span>{kicker}</span>
-              <span className="h-px flex-1 bg-dark-outline-variant/50" />
-            </div>
-            <p className="mt-gutter-md text-body-sm text-dark-outline">{heading}</p>
+            {(kicker || heading) && (
+              <>
+                <div className="mt-gutter-lg flex items-center gap-gutter-md text-label-md text-dark-outline">
+                  <span className="h-px flex-1 bg-dark-outline-variant/50" />
+                  <span>{kicker}</span>
+                  <span className="h-px flex-1 bg-dark-outline-variant/50" />
+                </div>
+                {heading && (
+                  <p className="mt-gutter-md text-body-sm text-dark-outline">{heading}</p>
+                )}
+              </>
+            )}
 
-            <div className="mt-gutter-lg text-body-sm text-dark-on-surface-variant">{alt}</div>
+            {alt && (
+              <div className="mt-gutter-lg text-body-sm text-dark-on-surface-variant">{alt}</div>
+            )}
           </div>
         </section>
       </div>
@@ -95,3 +104,21 @@ export const AuthShell = ({
   );
 };
 
+export const GoogleButton: React.ComponentType = ({ className, ...rest }: any) => (
+  <button
+    type="button"
+    className={
+      className ||
+      "flex w-full items-center justify-center gap-gutter-sm rounded-full border border-dark-outline-variant bg-dark-surface-container px-gutter-lg py-gutter-md text-label-lg text-dark-on-surface transition-colors hover:bg-dark-surface-container-high focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary"
+    }
+    {...rest}
+  >
+    <span
+      aria-hidden="true"
+      className="flex h-5 w-5 items-center justify-center rounded-full bg-white font-display text-label-md text-[#4285F4]"
+    >
+      G
+    </span>
+    Continue with Google
+  </button>
+);

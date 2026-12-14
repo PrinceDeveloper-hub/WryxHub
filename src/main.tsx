@@ -1,7 +1,9 @@
+﻿import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
+import { ClerkProvider, useAuth as useClerkAuth } from "@clerk/react";
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import App from "./App";
 import Login from "./pages/Login";
 import AdminLogin from "./pages/AdminLogin";
@@ -11,10 +13,12 @@ import { LaunchpadPage } from "./pages/guest/LaunchpadPage";
 import { ManifestoPage } from "./pages/guest/ManifestoPage";
 import { ArsenalPage } from "./pages/guest/ArsenalPage";
 import { SignalPage } from "./pages/guest/SignalPage";
-import { useAuth } from "./lib/auth";
 import { LocalAuthProvider, useLocalAuth } from "@/components/LocalAuthProvider";
+import { ConvexBackendProviders } from "@/lib/backendConvex";
 import { PostHogWrapper } from "@/lib/posthog";
 import { initTheme } from "@/lib/theme";
+import { useAuth } from "@/lib/auth";
+import { convexClient } from "@/lib/convexClient";
 import type { WorkspaceScreen } from "@/types";
 import "./index.css";
 
@@ -22,11 +26,7 @@ import "./index.css";
 // the document always agree and no light frame flashes at dark-mode visitors.
 initTheme();
 
-const convexUrl = import.meta.env.VITE_CONVEX_URL;
-
-// One client for the whole app. Creating it inside the JSX would build a new
-// client on every render and open extra websockets.
-const convexClient = convexUrl ? new ConvexReactClient(convexUrl) : null;
+const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
 // Adapter so Convex can read the localStorage auth. It must be used *inside*
 // LocalAuthProvider (see LocalConvexProvider below).
@@ -55,19 +55,43 @@ function LocalConvexProvider({
 }
 
 function AppProviders({ children }: { children: React.ReactNode }) {
+  // Clerk is the source of truth whenever a publishable key exists, with or
+  // without Convex, because `useAuth()` is the Clerk adapter in that build.
+  if (clerkPublishableKey && convexClient) {
+    return (
+      <ClerkProvider publishableKey={clerkPublishableKey}>
+        <ConvexProviderWithClerk client={convexClient} useAuth={useClerkAuth}>
+          <ConvexBackendProviders>
+            <PostHogWrapper>{children}</PostHogWrapper>
+          </ConvexBackendProviders>
+        </ConvexProviderWithClerk>
+      </ClerkProvider>
+    );
+  }
+
+  if (clerkPublishableKey) {
+    return (
+      <ClerkProvider publishableKey={clerkPublishableKey}>
+        <PostHogWrapper>{children}</PostHogWrapper>
+      </ClerkProvider>
+    );
+  }
+
   if (convexClient) {
-    // Local auth plus Convex for queries/actions. LocalAuthProvider must be the
-    // outer component: the Convex adapter hook reads its context.
+    // LocalStorage auth with Convex for queries/actions. LocalAuthProvider must
+    // be the outer component: the Convex adapter hook reads its context.
     return (
       <LocalAuthProvider>
         <LocalConvexProvider client={convexClient}>
-          <PostHogWrapper>{children}</PostHogWrapper>
+          <ConvexBackendProviders>
+            <PostHogWrapper>{children}</PostHogWrapper>
+          </ConvexBackendProviders>
         </LocalConvexProvider>
       </LocalAuthProvider>
     );
   }
 
-  // No Convex configured - pure localStorage mode.
+  // No Convex at all - pure localStorage mode
   return (
     <PostHogWrapper>
       <LocalAuthProvider>{children}</LocalAuthProvider>
@@ -90,43 +114,40 @@ function WorkspaceRoute({ admin = false }: { admin?: boolean }) {
   return <App initialScreen={initialScreen} />;
 }
 
-/** /app/zones/:zoneSlug opens that zone's own page. */
-function ZoneRoute() {
-  const { zoneSlug } = useParams<{ zoneSlug: string }>();
-  return <App initialScreen="dashboard" initialZoneSlug={zoneSlug} />;
+function AuthLoading() {
+  return (
+    <div className="flex h-screen items-center justify-center">
+      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+    </div>
+  );
 }
 
-/** Guests are sent to the login page; signed-in users reach the workspace. */
-function RequireAuth({ children }: { children: React.ReactNode }) {
-  const { isLoaded, isSignedIn } = useAuth();
+/** Sends signed-out visitors to /login (and non-admins away from /admin). */
+function RequireAuth({
+  admin = false,
+  children,
+}: {
+  admin?: boolean;
+  children: React.ReactNode;
+}) {
+  const { isLoaded, isSignedIn, user } = useAuth();
   const { pathname, search } = useLocation();
-  if (!isLoaded) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
-      </div>
-    );
-  }
-  if (!isSignedIn) {
-    // Keep the deep link so sign-in returns the visitor to the same page.
-    const next = `${pathname}${search}`;
-    return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
-  }
-  return <>{children}</>;
-}
 
-/** Admin screens require a signed-in admin; members are sent to the app. */
-function RequireAdmin({ children }: { children: React.ReactNode }) {
-  const { isLoaded, isSignedIn, role } = useAuth();
-  if (!isLoaded) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
-      </div>
-    );
+  if (!isLoaded) return <AuthLoading />;
+
+  if (!isSignedIn) {
+    const next = encodeURIComponent(`${pathname}${search}`);
+    return <Navigate to={`/login?next=${next}`} replace />;
   }
-  if (!isSignedIn) return <Navigate to="/admin/login" replace />;
-  if (role !== "admin") return <Navigate to="/app" replace />;
+
+  // The Clerk user object trails the signed-in flag by a tick; wait for it so
+  // admin routes don't bounce a real admin to /admin/login.
+  if (admin && !user) return <AuthLoading />;
+
+  if (admin && user?.role !== "admin") {
+    return <Navigate to="/admin/login" replace />;
+  }
+
   return <>{children}</>;
 }
 
@@ -143,36 +164,38 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
             <Route path="/signal" element={<SignalPage />} />
           </Route>
 
-          {/* Signed-in app opens the General zone by default */}
+          {/* Signed-in app */}
           <Route
             path="/app"
             element={
               <RequireAuth>
-                <Navigate to="/app/zones/general" replace />
+                <WorkspaceRoute />
               </RequireAuth>
             }
           />
           <Route
-            path="/app/zones/:zoneSlug"
+            path="/app"
             element={
               <RequireAuth>
-                <ZoneRoute />
+                <WorkspaceRoute />
               </RequireAuth>
             }
           />
-          <Route path="/login" element={<Login />} />
           <Route path="/admin/login" element={<AdminLogin />} />
           <Route
             path="/admin/*"
             element={
-              <RequireAdmin>
+              <RequireAuth admin>
                 <WorkspaceRoute admin />
-              </RequireAdmin>
+              </RequireAuth>
             }
           />
+          {/* Our own forms drive Clerk headlessly, so no extra step URLs. */}
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Login />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </AppProviders>
     </BrowserRouter>
-  </React.StrictMode>
+  </React.StrictMode>,
 );

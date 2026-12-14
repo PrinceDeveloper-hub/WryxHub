@@ -16,11 +16,11 @@ import {
   INITIAL_SETTINGS,
   INITIAL_ZONES,
 } from './data/mockData';
-import { STUDY_STARTER_MESSAGES, STUDY_STARTER_SEED_VERSION } from './data/studyStarter';
 import {
   ActiveStreamRelay,
   AdminUser,
   AuditLogEntry,
+  CallParticipant,
   ChatMessage,
   CreatorProfile,
   CustomImageSlots,
@@ -45,17 +45,11 @@ import {
 } from './utils/workspaceLogic';
 import {
   DEMO_OWNER_EMAIL,
-  canAccessZone,
   canManageZone,
   createZone,
-  findZoneBySlug,
-  normalizeZone,
-  removeZoneMessages,
   validateZoneName,
-  visibleZones,
   zoneActivityMessage,
 } from './utils/zoneLogic';
-import { useAuth } from './lib/auth';
 import { resolveCustomImage } from './utils/imageLogic';
 import {
   createCustomTrack,
@@ -65,6 +59,8 @@ import {
   toggleQueueTrack,
 } from './utils/musicLogic';
 import { wryxMusicEngine } from './utils/musicEngine';
+import { useBackend } from './lib/backend';
+import { useAuth } from './lib/auth';
 import { LeftSidebar } from './components/LeftSidebar';
 import { AdminLeftSidebar } from './components/AdminLeftSidebar';
 import {
@@ -90,49 +86,7 @@ import { AdminViews } from './views/AdminViews';
 import { MusicView } from './views/MusicView';
 import { DevZoneView } from './views/DevZoneView';
 
-const STORAGE_KEY = 'wryxhub_workspace_v3';
-
-/** Makes message ids unique even when two sends share a millisecond. */
-let localMessageSeq = 0;
-
-/** Warns once instead of on every keystroke when storage cannot save. */
-let storageWarningShown = false;
-
-const ADMIN_PATH_SCREENS: Record<string, WorkspaceScreen> = {
-  '/admin': 'admin-overview',
-  '/admin/users': 'admin-users',
-  '/admin/moderation': 'admin-moderation',
-  '/admin/streams': 'admin-streams',
-};
-
-/** Keeps the address bar in step with the screen without a full reload. */
-function syncUrl(path: string, mode: 'push' | 'replace' = 'push') {
-  if (typeof window === 'undefined') return;
-  if (window.location.pathname === path) return;
-  window.history[mode === 'push' ? 'pushState' : 'replaceState'](null, '', path);
-}
-
-function zonePath(slug: string) {
-  return `/app/zones/${encodeURIComponent(slug)}`;
-}
-
-/** Repairs zones saved by older builds and removes duplicate slugs. */
-function normalizeZoneList(zones: ZoneItem[]): ZoneItem[] {
-  const repaired: ZoneItem[] = [];
-  for (const zone of zones) repaired.push(normalizeZone(zone, repaired));
-
-  const used = new Set<string>();
-  return repaired.map((zone) => {
-    let slug = zone.slug;
-    let suffix = 2;
-    while (used.has(slug)) {
-      slug = `${zone.slug}-${suffix}`;
-      suffix += 1;
-    }
-    used.add(slug);
-    return slug === zone.slug ? zone : { ...zone, slug };
-  });
-}
+const STORAGE_KEY = 'wryxhub_workspace_v4';
 
 const VIBE_DEFAULT_COVERS: Record<MusicVibe, string> = {
   lofi: IMAGES.musicCoverLofi,
@@ -153,6 +107,9 @@ interface PersistedState {
   activeZoneId: string;
   activeReplayId: string;
   activeCallRoom: string;
+  activeCallKind: 'voice' | 'video';
+  activeCallParticipants: CallParticipant[];
+  activeCallKey: string;
   zones: ZoneItem[];
   messages: ChatMessage[];
   inbox: InboxMessage[];
@@ -175,31 +132,6 @@ interface PersistedState {
   musicVolume: number;
   musicEq: MusicEqPreset;
   musicSquadSync: boolean;
-  /** Version of the Study starter thread already added to this workspace. */
-  studyStarterSeedVersion: number;
-}
-
-/**
- * Drops messages that an older build marked as local Study samples. They were
- * never real activity, so they must not appear now that the labels are gone.
- */
-function stripRetiredSampleMessages(messages: ChatMessage[]): ChatMessage[] {
-  return messages.filter((message) => !(message as { isDemo?: boolean }).isDemo);
-}
-
-/**
- * Adds the Study starter thread once. It only appends missing ids, so real
- * messages and anything already in the workspace stay untouched.
- */
-function withStudyStarters(state: PersistedState): PersistedState {
-  if (state.studyStarterSeedVersion >= STUDY_STARTER_SEED_VERSION) return state;
-  const knownIds = new Set(state.messages.map((message) => message.id));
-  const additions = STUDY_STARTER_MESSAGES.filter((message) => !knownIds.has(message.id));
-  return {
-    ...state,
-    messages: [...state.messages, ...additions],
-    studyStarterSeedVersion: STUDY_STARTER_SEED_VERSION,
-  };
 }
 
 function sanitizePersistedTracks(tracks?: MusicTrack[]): MusicTrack[] {
@@ -215,9 +147,6 @@ function loadInitialState(): PersistedState {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PersistedState>;
       const loadedTracks = sanitizePersistedTracks(parsed.musicTracks);
-      const loadedMessages = stripRetiredSampleMessages(
-        Array.isArray(parsed.messages) ? parsed.messages : []
-      );
       const validActiveTrackId = loadedTracks.some((t) => t.id === parsed.activeTrackId)
         ? (parsed.activeTrackId as string)
         : loadedTracks[0].id;
@@ -226,9 +155,16 @@ function loadInitialState(): PersistedState {
         activeZoneId: parsed.activeZoneId || 'general',
         activeReplayId: parsed.activeReplayId || 'rep-1',
         activeCallRoom: parsed.activeCallRoom || 'General · Arena Sync',
-        zones: normalizeZoneList(parsed.zones?.length ? parsed.zones : INITIAL_ZONES),
-        messages: loadedMessages.length ? loadedMessages : INITIAL_MESSAGES,
-        inbox: parsed.inbox?.length ? parsed.inbox : INITIAL_INBOX,
+        activeCallKind: parsed.activeCallKind === 'voice' ? 'voice' : 'video',
+        activeCallParticipants: Array.isArray(parsed.activeCallParticipants)
+          ? parsed.activeCallParticipants
+          : [],
+        activeCallKey: parsed.activeCallKey || '',
+        zones: parsed.zones?.length ? parsed.zones : INITIAL_ZONES,
+        messages: parsed.messages?.length ? parsed.messages : INITIAL_MESSAGES,
+        // The inbox is demo content: always reseed it so conversations from
+        // INITIAL_INBOX render immediately instead of stale persisted threads.
+        inbox: INITIAL_INBOX,
         crews: parsed.crews?.length ? parsed.crews : INITIAL_CREWS,
         creators: parsed.creators?.length ? parsed.creators : INITIAL_CREATORS,
         replays: parsed.replays?.length ? parsed.replays : INITIAL_REPLAYS,
@@ -262,10 +198,6 @@ function loadInitialState(): PersistedState {
             ? parsed.musicEq
             : 'flat',
         musicSquadSync: parsed.musicSquadSync !== false,
-        studyStarterSeedVersion:
-          typeof parsed.studyStarterSeedVersion === 'number'
-            ? parsed.studyStarterSeedVersion
-            : 0,
       };
     }
   } catch {
@@ -276,7 +208,10 @@ function loadInitialState(): PersistedState {
     activeZoneId: 'general',
     activeReplayId: 'rep-1',
     activeCallRoom: 'General · Arena Sync',
-    zones: normalizeZoneList(INITIAL_ZONES),
+    activeCallKind: 'video',
+    activeCallParticipants: [],
+    activeCallKey: '',
+    zones: INITIAL_ZONES,
     messages: INITIAL_MESSAGES,
     inbox: INITIAL_INBOX,
     crews: INITIAL_CREWS,
@@ -298,21 +233,11 @@ function loadInitialState(): PersistedState {
     musicVolume: 0.72,
     musicEq: 'flat',
     musicSquadSync: true,
-    studyStarterSeedVersion: 0,
   };
 }
 
-export function App({
-  initialScreen,
-  initialZoneSlug,
-}: {
-  initialScreen?: WorkspaceScreen;
-  initialZoneSlug?: string;
-}) {
-  const { user, signOut } = useAuth();
-  const currentUserEmail = user?.email ?? null;
-  const [state, setState] = useState<PersistedState>(() => withStudyStarters(loadInitialState()));
-  const [routeZoneSlug, setRouteZoneSlug] = useState<string | null>(initialZoneSlug ?? null);
+export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
+  const [state, setState] = useState<PersistedState>(loadInitialState);
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileZonesOpen, setMobileZonesOpen] = useState(false);
@@ -327,6 +252,78 @@ export function App({
   const [musicTimeSec, setMusicTimeSec] = useState(0);
   const [musicMuted, setMusicMuted] = useState(false);
 
+  // Live Convex bridge (disabled when VITE_CONVEX_URL is not configured).
+  const backend = useBackend();
+  const { user, signOut } = useAuth();
+  const currentUserEmail = user?.email ?? null;
+  const backendInbox = backend.inboxThreads?.length ? backend.inboxThreads : undefined;
+
+  // Signatures keep the hydration effects from re-running on every render while
+  // still reacting to real changes streamed from Convex.
+  const inboxSignature =
+    backend.inboxThreads
+      ?.map(
+        (thread) =>
+          `${thread.id}:${thread.replies.length}:${thread.summary}:${thread.unread ? 1 : 0}`
+      )
+      .join('|') ?? '';
+  const chatSignature = backend.chatMessages?.length
+    ? `${backend.chatMessages.length}:${
+        backend.chatMessages[backend.chatMessages.length - 1].id
+      }`
+    : '';
+  const crewSignature =
+    backend.crews?.map((crew) => `${crew.id}:${crew.joined ? 1 : 0}:${crew.members}`).join('|') ??
+    '';
+
+  // Seed an empty deployment with the demo content once both tables are known.
+  const backendBootstrapRef = useRef(false);
+  useEffect(() => {
+    if (!backend.enabled || backendBootstrapRef.current) return;
+    if (
+      backend.inboxThreads === undefined ||
+      backend.zones === undefined ||
+      backend.chatMessages === undefined
+    ) {
+      return;
+    }
+    backendBootstrapRef.current = true;
+    if (backend.inboxThreads.length === 0) {
+      backend.actions.seedInbox(INITIAL_INBOX);
+    }
+    if (backend.zones.length === 0 && backend.chatMessages.length === 0) {
+      backend.actions.seedChat(INITIAL_ZONES, INITIAL_MESSAGES, INITIAL_CREWS);
+    }
+  }, [backend.enabled, backend.inboxThreads, backend.zones, backend.chatMessages]);
+
+  // Hydrate the local demo state from Convex so messages survive reloads and
+  // stay in sync across tabs.
+  useEffect(() => {
+    const remote = backend.inboxThreads;
+    if (!remote?.length) return;
+    setState((prev) => ({ ...prev, inbox: remote }));
+  }, [inboxSignature]);
+
+  useEffect(() => {
+    const remote = backend.chatMessages;
+    if (!remote?.length) return;
+    setState((prev) => ({ ...prev, messages: remote }));
+  }, [chatSignature]);
+
+  useEffect(() => {
+    const remote = backend.crews;
+    if (!remote?.length) return;
+    setState((prev) => ({ ...prev, crews: remote }));
+  }, [crewSignature]);
+
+  // Keep the call subscription pointed at the call room that is on screen.
+  useEffect(() => {
+    if (!backend.enabled) return;
+    backend.actions.setActiveCall(
+      state.activeScreen === 'video-call' ? state.activeCallKey || null : null
+    );
+  }, [backend.enabled, state.activeScreen, state.activeCallKey]);
+
   // Deep links such as /admin/users open that screen on mount.
   useEffect(() => {
     if (!initialScreen) return;
@@ -334,53 +331,6 @@ export function App({
       prev.activeScreen === initialScreen ? prev : { ...prev, activeScreen: initialScreen }
     );
   }, [initialScreen]);
-
-  // A zone URL opens that zone's own page on mount and on refresh.
-  useEffect(() => {
-    if (!initialZoneSlug) return;
-    setState((prev) => {
-      const zone = findZoneBySlug(prev.zones, initialZoneSlug);
-      return {
-        ...prev,
-        activeScreen: 'dashboard',
-        activeZoneId: zone ? zone.id : prev.activeZoneId,
-      };
-    });
-  }, [initialZoneSlug]);
-
-  // Back and forward buttons follow the address bar.
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const applyPath = () => {
-      const path = window.location.pathname;
-      const zoneMatch = path.match(/^\/app\/zones\/([^/]+)\/?$/);
-      if (zoneMatch) {
-        const slug = zoneMatch[1];
-        setRouteZoneSlug(slug);
-        setState((prev) => {
-          const zone = findZoneBySlug(prev.zones, slug);
-          return {
-            ...prev,
-            activeScreen: 'dashboard',
-            activeZoneId: zone ? zone.id : prev.activeZoneId,
-          };
-        });
-        return;
-      }
-      if (path === '/admin' || path.startsWith('/admin/')) {
-        const screen = ADMIN_PATH_SCREENS[path] ?? 'admin-overview';
-        setRouteZoneSlug(null);
-        setState((prev) => ({ ...prev, activeScreen: screen }));
-        return;
-      }
-      if (path === '/app' || path === '/') {
-        setRouteZoneSlug(null);
-        setState((prev) => ({ ...prev, activeScreen: 'dashboard' }));
-      }
-    };
-    window.addEventListener('popstate', applyPath);
-    return () => window.removeEventListener('popstate', applyPath);
-  }, []);
 
   useEffect(() => {
     try {
@@ -390,14 +340,7 @@ export function App({
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(serializableState));
     } catch {
-      // A full or blocked storage would silently drop new messages and images,
-      // so say it once instead of failing without a sign.
-      if (!storageWarningShown) {
-        storageWarningShown = true;
-        console.warn(
-          'WryxHub could not save workspace state. Storage is full or blocked, so recent changes may not survive a refresh.'
-        );
-      }
+      // Ignore storage quota errors
     }
   }, [state]);
 
@@ -410,20 +353,17 @@ export function App({
   const showToast = (msg: string) => setToast(msg);
 
   const navigate = (screen: WorkspaceScreen) => {
-    // Admin screens belong to /admin and to admin accounts only.
-    if (screen.startsWith('admin-') && user?.role !== 'admin') {
-      showToast('The admin console needs an admin account.');
-      return;
-    }
     setSearchQuery('');
     setMobileNavOpen(false);
     setMobileZonesOpen(false);
-    setRouteZoneSlug(null);
     setState((prev) => ({ ...prev, activeScreen: screen }));
     // Keep the address bar in step with the screen so refresh and back/forward
     // links point at the same place.
-    if (!screen.startsWith('sign-')) {
-      syncUrl(screen.startsWith('admin-') ? '/admin' : '/app', 'replace');
+    if (typeof window !== 'undefined' && !screen.startsWith('sign-')) {
+      const nextPath = screen.startsWith('admin-') ? '/admin' : '/app';
+      if (window.location.pathname !== nextPath) {
+        window.history.replaceState(null, '', nextPath);
+      }
     }
   };
 
@@ -431,54 +371,29 @@ export function App({
     setSearchQuery('');
     setMobileNavOpen(false);
     setMobileZonesOpen(false);
-    const zone = state.zones.find((candidate) => candidate.id === zoneId);
-    if (!zone) {
-      showToast('Zone not found.');
-      return;
+    setState((prev) => {
+      const zone = prev.zones.find((z) => z.id === zoneId);
+      // The Dev zone opens the WryxOS virtual machine instead of the chat view.
+      const opensDevVm =
+        zoneId === 'dev' || zone?.name.trim().toLowerCase() === 'dev';
+      return {
+        ...prev,
+        activeZoneId: zoneId,
+        activeScreen: opensDevVm ? 'dev-zone' : 'dashboard',
+      };
+    });
+    if (typeof window !== 'undefined' && window.location.pathname !== '/app') {
+      window.history.replaceState(null, '', '/app');
     }
-    if (!canAccessZone(zone, currentUserEmail)) {
-      showToast(`${zone.name} is a private zone.`);
-      return;
-    }
-    if (zone.archivedAt) {
-      showToast(`${zone.name} is archived. Restore it in Manage.`);
-      return;
-    }
-    setRouteZoneSlug(zone.slug);
-    setState((prev) => ({
-      ...prev,
-      activeZoneId: zone.id,
-      activeScreen: 'dashboard',
-    }));
-    syncUrl(zonePath(zone.slug));
   };
 
-  const routeZone = routeZoneSlug ? findZoneBySlug(state.zones, routeZoneSlug) : null;
-  const routeZoneAllowed =
-    routeZone !== null && !routeZone.archivedAt && canAccessZone(routeZone, currentUserEmail);
-  const routeZoneBlocked = routeZoneSlug !== null && !routeZoneAllowed;
-  // The zone screen owns the viewport on desktop: the sidebars stay put and
-  // only the chat feed scrolls. Other screens keep normal page scrolling.
-  const dashboardLayoutLocked = state.activeScreen === 'dashboard' && !routeZoneBlocked;
-  const zoneUnavailableReason: 'missing' | 'private' | 'archived' | null = !routeZoneBlocked
-    ? null
-    : !routeZone
-    ? 'missing'
-    : routeZone.archivedAt
-    ? 'archived'
-    : 'private';
   const activeZone =
-    (routeZoneAllowed ? routeZone : null) ||
-    state.zones.find((candidate) => candidate.id === state.activeZoneId) ||
-    state.zones[0];
-  const currentZoneId = activeZone.id;
-  const sidebarZones = visibleZones(state.zones, currentUserEmail);
-  const sidebarActiveZoneId = routeZoneSlug ? routeZone?.id ?? '' : state.activeZoneId;
+    state.zones.find((z) => z.id === state.activeZoneId) || state.zones[0];
   const activeReplay =
     state.replays.find((r) => r.id === state.activeReplayId) || state.replays[0];
   const activeTrack =
     state.musicTracks.find((t) => t.id === state.activeTrackId) || state.musicTracks[0];
-  const unreadInboxCount = countUnreadInbox(state.inbox);
+  const unreadInboxCount = countUnreadInbox(backendInbox ?? state.inbox);
   const userAvatar = resolveCustomImage(state.settings.avatarUrl, IMAGES.avatarTrishit);
   const isAdminScreen =
     state.activeScreen === 'admin-overview' ||
@@ -565,21 +480,19 @@ export function App({
 
   useEffect(() => {
     if (!isMusicPlaying || !activeTrack) return;
-    const duration = activeTrack.durationSec;
     const timer = window.setInterval(() => {
       if (wryxMusicEngine.getIsUsingHtmlAudio()) return;
-      // Clamp at the end; the effect below advances once. A timer inside a
-      // state updater would fire twice in StrictMode and skip a track.
-      setMusicTimeSec((prev) => Math.min(duration, prev + 1));
+      setMusicTimeSec((prev) => {
+        const next = prev + 1;
+        if (next >= activeTrack.durationSec) {
+          window.setTimeout(() => handleAdvanceTrack(true), 0);
+          return 0;
+        }
+        return next;
+      });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [isMusicPlaying, activeTrack]);
-
-  useEffect(() => {
-    if (!isMusicPlaying || !activeTrack) return;
-    if (musicTimeSec < activeTrack.durationSec) return;
-    handleAdvanceTrack(true);
-  }, [musicTimeSec, isMusicPlaying, activeTrack, handleAdvanceTrack]);
+  }, [isMusicPlaying, activeTrack, handleAdvanceTrack]);
 
   const handleSelectTrack = (trackId: string, autoPlay = true) => {
     const target = state.musicTracks.find((t) => t.id === trackId);
@@ -694,18 +607,12 @@ export function App({
     showToast(`Now playing "${created.title}"!`);
   };
 
-  const handleSendMessage = (
-    channelId: string,
-    text: string,
-    attachmentImage?: string,
-    replyTo?: ChatMessage['replyTo']
-  ) => {
+  const handleSendMessage = (channelId: string, text: string, attachmentImage?: string) => {
     const now = new Date();
     const timestamp = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    localMessageSeq += 1;
     const newMessage: ChatMessage = {
-      id: `m-${Date.now()}-${localMessageSeq}`,
-      zoneId: currentZoneId,
+      id: `m-${Date.now()}`,
+      zoneId: state.activeZoneId,
       channelId,
       authorName: state.settings.displayName,
       authorAvatar: userAvatar,
@@ -714,15 +621,16 @@ export function App({
       text,
       attachmentImage,
       reactions: [],
-      replyTo,
     };
     setState((prev) => ({
       ...prev,
       messages: [...prev.messages, newMessage],
       zones: prev.zones.map((z) =>
-        z.id === currentZoneId ? { ...z, messageCount: z.messageCount + 1 } : z
+        z.id === prev.activeZoneId ? { ...z, messageCount: z.messageCount + 1 } : z
       ),
     }));
+
+    if (backend.enabled) backend.actions.sendChatMessage(newMessage);
   };
 
   const handleToggleReaction = (messageId: string, reactionId: string) => {
@@ -730,6 +638,7 @@ export function App({
       ...prev,
       messages: toggleMessageReaction(prev.messages, messageId, reactionId),
     }));
+    if (backend.enabled) backend.actions.toggleReaction(messageId, reactionId);
   };
 
   const handleCreateZone = (payload: CreateZonePayload): string | null => {
@@ -749,7 +658,7 @@ export function App({
       state.zones,
       String(Date.now()).slice(-3)
     );
-    const welcomeMsg = zoneActivityMessage(
+    const welcomeMsg: ChatMessage = zoneActivityMessage(
       newZone,
       state.settings.displayName,
       userAvatar,
@@ -764,8 +673,10 @@ export function App({
       activeZoneId: newZone.id,
       activeScreen: 'dashboard',
     }));
-    setRouteZoneSlug(newZone.slug);
-    syncUrl(zonePath(newZone.slug));
+    if (backend.enabled) {
+      backend.actions.createZone(newZone);
+      backend.actions.sendChatMessage(welcomeMsg);
+    }
     showToast(`Zone "${newZone.name}" created!`);
     return null;
   };
@@ -818,15 +729,7 @@ export function App({
           : candidate
       ),
     }));
-
-    if (archived && routeZoneSlug === zone.slug) {
-      setRouteZoneSlug('general');
-      setState((prev) => ({ ...prev, activeZoneId: 'general', activeScreen: 'dashboard' }));
-      syncUrl(zonePath('general'), 'replace');
-    }
-    showToast(
-      archived ? `Archived "${zone.name}".` : `Restored "${zone.name}".`
-    );
+    showToast(archived ? `Archived "${zone.name}".` : `Restored "${zone.name}".`);
   };
 
   const handleDeleteZone = (zoneId: string) => {
@@ -842,36 +745,66 @@ export function App({
     }
 
     setState((prev) => {
-      const next = removeZoneSafely(prev.zones, prev.activeZoneId, zoneId);
+      const next = removeZoneSafely(prev.zones, zoneId, prev.activeZoneId);
       return {
         ...prev,
         zones: next.zones,
-        messages: removeZoneMessages(prev.messages, zoneId),
+        messages: prev.messages.filter((message) => message.zoneId !== zoneId),
         activeZoneId: next.activeZoneId,
       };
     });
-
-    if (routeZoneSlug === zone.slug) {
-      // Land on a zone this user can still open: never an archived or private
-      // zone that would only show the unavailable screen.
-      const remaining = state.zones.filter((candidate) => candidate.id !== zoneId);
-      const fallback = visibleZones(remaining, currentUserEmail)[0] ?? remaining[0];
-      const fallbackSlug = fallback?.slug ?? 'general';
-      setRouteZoneSlug(fallbackSlug);
-      if (fallback) {
-        setState((prev) => ({ ...prev, activeZoneId: fallback.id }));
-      }
-      syncUrl(zonePath(fallbackSlug), 'replace');
-    }
+    if (backend.enabled) backend.actions.deleteZone(zoneId);
     showToast(`Removed "${zone.name}" and its messages.`);
   };
 
-  const handleStartCall = (roomTitle?: string) => {
+  const handleSignOut = () => {
+    // Clerk resolves asynchronously; the local session clears synchronously.
+    void Promise.resolve(signOut()).finally(() => {
+      window.location.assign('/login');
+    });
+  };
+
+  const handleStartCall = (
+    roomTitle?: string,
+    options?: {
+      kind?: 'voice' | 'video';
+      participants?: CallParticipant[];
+      threadId?: string;
+      scope?: 'direct' | 'clan' | 'party';
+    }
+  ) => {
+    const kind = options?.kind ?? 'video';
+    const title = roomTitle || `${activeZone.name} · Arena Sync`;
+    const participants = options?.participants ?? [];
+    const clientKey = `call-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
     setState((prev) => ({
       ...prev,
-      activeCallRoom: roomTitle || `${activeZone.name} · Arena Sync`,
+      activeCallRoom: title,
+      activeCallKind: kind,
+      activeCallParticipants: participants,
+      activeCallKey: clientKey,
       activeScreen: 'video-call',
     }));
+
+    if (backend.enabled) {
+      backend.actions.startCall(
+        {
+          clientKey,
+          kind,
+          scope: options?.scope ?? (options?.threadId ? 'direct' : 'party'),
+          title,
+          threadId: options?.threadId,
+          participants: participants.map((participant) => ({
+            name: participant.name,
+            avatar: participant.avatar,
+            initials: participant.initials,
+          })),
+        },
+        state.settings.displayName
+      );
+      backend.actions.setActiveCall(clientKey);
+    }
   };
 
   // --- Changeable Image Handlers ---
@@ -1112,13 +1045,7 @@ export function App({
 
   return (
     <MotionConfig reducedMotion="user">
-      <div
-        className={`w-full min-h-dvh flex flex-col gap-gutter-md p-gutter-md items-stretch ${
-          dashboardLayoutLocked
-            ? 'lg:h-dvh lg:min-h-0 lg:overflow-hidden lg:grid lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[276px_1fr_320px]'
-            : 'lg:grid lg:grid-cols-[276px_1fr_320px]'
-        }`}
-      >
+      <div className="min-h-screen w-full flex flex-col lg:grid lg:grid-cols-[276px_1fr_320px] gap-gutter-md p-gutter-md items-stretch">
         {/* Mobile Header Bar for Small Viewports — Click WryxHub logo/text to toggle Zones */}
         <div className="lg:hidden flex flex-col gap-gutter-sm">
           <div className="flex items-center justify-between rounded-2xl bg-dark-surface-container-low clay-panel px-gutter-lg py-gutter-sm">
@@ -1181,8 +1108,8 @@ export function App({
                   </button>
                 </div>
                 <div className="grid grid-cols-2 gap-gutter-sm">
-                  {sidebarZones.map((zone) => {
-                    const isActive = zone.id === sidebarActiveZoneId;
+                  {state.zones.map((zone) => {
+                    const isActive = zone.id === state.activeZoneId;
                     return (
                       <button
                         key={zone.id}
@@ -1221,15 +1148,15 @@ export function App({
         </div>
 
         {/* 1. LEFT SIDEBAR (Responsive Drawer on Mobile, Persistent on Desktop) */}
-        <div className={`${mobileNavOpen ? 'block' : 'hidden'} lg:block lg:min-h-0`}>
+        <div className={`${mobileNavOpen ? 'block' : 'hidden'} lg:block`}>
           {isAdminScreen ? (
             <AdminLeftSidebar
               activeScreen={state.activeScreen}
               openModCount={openModCount}
               membersCountLabel="14.8K"
               userSettings={state.settings}
-              zones={sidebarZones}
-              activeZoneId={sidebarActiveZoneId}
+              zones={state.zones}
+              activeZoneId={state.activeZoneId}
               onSelectZone={selectZone}
               onOpenCreateZone={() => setModal('create-zone')}
               onOpenManageZones={() => setModal('manage-zones')}
@@ -1237,8 +1164,8 @@ export function App({
             />
           ) : (
             <LeftSidebar
-              zones={sidebarZones}
-              activeZoneId={sidebarActiveZoneId}
+              zones={state.zones}
+              activeZoneId={state.activeZoneId}
               activeScreen={state.activeScreen}
               unreadInboxCount={unreadInboxCount}
               userSettings={state.settings}
@@ -1257,24 +1184,13 @@ export function App({
                 }));
                 showToast(`Status updated to ${status}`);
               }}
-              onSignOut={() => {
-                void signOut();
-              }}
+              onSignOut={handleSignOut}
             />
           )}
         </div>
 
         {/* 2 & 3. CENTER WORKSPACE + RIGHT SIDEBAR PER SCREEN */}
-        {state.activeScreen === 'dashboard' && routeZoneBlocked && (
-          <ZoneUnavailable
-            reason={zoneUnavailableReason}
-            slug={routeZoneSlug ?? ''}
-            onOpenGeneral={() => selectZone('general')}
-            onCreateZone={() => setModal('create-zone')}
-          />
-        )}
-
-        {state.activeScreen === 'dashboard' && !routeZoneBlocked && (
+        {state.activeScreen === 'dashboard' && (
           <DashboardView
             activeZone={activeZone}
             partyCardImage={state.customImages.partyCard}
@@ -1287,9 +1203,7 @@ export function App({
               showToast('Notifications cleared.');
             }}
             userSettings={state.settings}
-            onSendMessage={(ch, text, attachmentImage, replyTo) =>
-              handleSendMessage(ch, text, attachmentImage, replyTo)
-            }
+            onSendMessage={(ch, text) => handleSendMessage(ch, text)}
             onAttachImage={openAttachImagePicker}
             onChangeZoneImage={openZoneImagePicker}
             onChangePartyImage={openPartyImagePicker}
@@ -1322,7 +1236,9 @@ export function App({
 
         {state.activeScreen === 'inbox' && (
           <InboxView
-            items={state.inbox}
+            items={backendInbox ?? state.inbox}
+            currentUserName={state.settings.displayName}
+            currentUserAvatar={userAvatar}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             notificationCount={state.notificationCount}
@@ -1330,13 +1246,44 @@ export function App({
               setState((prev) => ({ ...prev, notificationCount: 0 }));
               showToast('Notifications cleared.');
             }}
-            onMarkRead={(id) =>
+            onMarkRead={(id) => {
               setState((prev) => ({
                 ...prev,
                 inbox: prev.inbox.map((i) => (i.id === id ? { ...i, unread: false } : i)),
-              }))
-            }
+              }));
+              if (backend.enabled) backend.actions.markInboxRead(id);
+            }}
+            onToggleMute={(id, muted) => {
+              if (backend.enabled) backend.actions.setInboxMuted(id, muted);
+            }}
+            onCall={(target, kind) => {
+              const participants: CallParticipant[] = target.isGroup
+                ? (target.members ?? []).map((member, index) => ({
+                    id: `call-${target.id}-${index}`,
+                    name: member.name,
+                    avatar: member.avatar,
+                    initials: member.initials,
+                  }))
+                : [
+                    {
+                      id: `call-${target.id}`,
+                      name: target.senderName,
+                      avatar: target.senderAvatar,
+                      initials: target.senderInitials,
+                    },
+                  ];
+              handleStartCall(
+                `${target.senderName} · ${kind === 'video' ? 'Video' : 'Voice'} Call`,
+                {
+                  kind,
+                  participants,
+                  threadId: target.id,
+                  scope: target.isGroup ? 'clan' : 'direct',
+                }
+              );
+            }}
             onReply={(id, text) => {
+              const authorName = state.settings.displayName;
               setState((prev) => ({
                 ...prev,
                 inbox: prev.inbox.map((i) =>
@@ -1344,11 +1291,13 @@ export function App({
                     ? {
                         ...i,
                         unread: false,
+                        summary: text,
                         replies: [
                           ...i.replies,
                           {
                             id: `rep-${Date.now()}`,
-                            author: prev.settings.displayName,
+                            author: authorName,
+                            authorAvatar: userAvatar,
                             text,
                             timestamp: 'Just now',
                           },
@@ -1357,6 +1306,9 @@ export function App({
                     : i
                 ),
               }));
+              if (backend.enabled) {
+                backend.actions.sendInboxMessage(id, authorName, text, userAvatar);
+              }
               showToast('Reply sent!');
             }}
             onStartMeeting={() => handleStartCall('Crystal Citadel Raid')}
@@ -1384,6 +1336,7 @@ export function App({
                   c.id === crewId ? { ...c, joined: !c.joined } : c
                 ),
               }));
+              if (backend.enabled) backend.actions.toggleCrewJoin(crewId);
               if (target) {
                 showToast(target.joined ? `Left ${target.name}` : `Joined ${target.name}!`);
               }
@@ -1583,8 +1536,35 @@ export function App({
         {state.activeScreen === 'video-call' && (
           <VideoCallView
             roomTitle={state.activeCallRoom}
+            callKind={state.activeCallKind}
+            participants={state.activeCallParticipants}
             screenShareImage={state.customImages.screenShare}
             userSettings={state.settings}
+            remoteMessages={backend.activeCallMessages?.map((line) => ({
+              id: line.id,
+              authorName: line.authorName,
+              avatar: line.authorAvatar,
+              timestamp: line.timestamp,
+              text: line.text,
+            }))}
+            onSendChat={(text) => {
+              if (backend.enabled) {
+                backend.actions.sendCallMessage(
+                  state.activeCallKey,
+                  state.settings.displayName,
+                  text
+                );
+              }
+            }}
+            onMediaChange={(patch) => {
+              if (backend.enabled && state.activeCallKey) {
+                backend.actions.setCallMedia(
+                  state.activeCallKey,
+                  state.settings.displayName,
+                  patch
+                );
+              }
+            }}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             notificationCount={state.notificationCount}
@@ -1594,6 +1574,10 @@ export function App({
             }}
             onChangeScreenShare={openScreenShareImagePicker}
             onEndCall={() => {
+              if (backend.enabled && state.activeCallKey) {
+                backend.actions.endCall(state.activeCallKey);
+                backend.actions.setActiveCall(null);
+              }
               navigate('dashboard');
               showToast('Left voice & screen share call.');
             }}
@@ -1617,11 +1601,6 @@ export function App({
             onStartMeeting={() => handleStartCall('General · Arena Sync')}
             onNavigate={navigate}
             onShowToast={showToast}
-            userEmail={currentUserEmail}
-            onSignOut={() => {
-              void signOut();
-              showToast('Signed out.');
-            }}
           />
         )}
 
@@ -1812,56 +1791,6 @@ export function App({
         </AnimatePresence>
       </div>
     </MotionConfig>
-  );
-}
-
-function ZoneUnavailable({
-  reason,
-  slug,
-  onOpenGeneral,
-  onCreateZone,
-}: {
-  reason: 'missing' | 'private' | 'archived' | null;
-  slug: string;
-  onOpenGeneral: () => void;
-  onCreateZone: () => void;
-}) {
-  const isPrivate = reason === 'private';
-  const isArchived = reason === 'archived';
-  return (
-    <div className="lg:col-span-2 flex items-center justify-center min-w-0">
-      <section className="w-full max-w-lg rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-xl flex flex-col items-center text-center gap-gutter-md">
-        <span className="w-14 h-14 rounded-2xl bg-dark-surface-container-high clay-pill flex items-center justify-center text-dark-secondary">
-          <Icon name={isPrivate ? 'lock' : isArchived ? 'archive' : 'search_off'} size={26} />
-        </span>
-        <h1 className="font-headline text-headline-lg text-dark-on-surface">
-          {isPrivate ? 'This zone is private' : isArchived ? 'This zone is archived' : 'Zone not found'}
-        </h1>
-        <p className="font-body text-body-md text-dark-on-surface-variant text-pretty">
-          {isPrivate
-            ? `Only invited members can open /app/zones/${slug}. Ask a zone admin for access.`
-            : isArchived
-            ? 'Restore this zone from Manage Your Zones to open it again.'
-            : `There is no zone at /app/zones/${slug}. It may have been renamed or deleted.`}
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-gutter-sm">
-          <button
-            type="button"
-            onClick={onOpenGeneral}
-            className="px-gutter-lg py-gutter-sm rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary font-label text-label-md"
-          >
-            Open General Zone
-          </button>
-          <button
-            type="button"
-            onClick={onCreateZone}
-            className="px-gutter-lg py-gutter-sm rounded-xl bg-dark-surface-container clay-pill font-label text-label-md text-dark-on-surface-variant"
-          >
-            Create Zone
-          </button>
-        </div>
-      </section>
-    </div>
   );
 }
 
