@@ -137,13 +137,36 @@ export async function mountRustApp(
   root: HTMLElement,
   options: MountOptions = {}
 ): Promise<() => void> {
-  const response = await fetch('/wryxos_web.wasm');
-  if (!response.ok) {
-    throw new Error(`Failed to load /wryxos_web.wasm (${response.status})`);
+  // Try to load wasm-pack generated module first (wryxos_web.js)
+  let exports: WryxWasmExports;
+  
+  try {
+    // Try loading the wasm-pack generated module
+    const response = await fetch('/wryxos_web.js');
+    if (response.ok) {
+      const module = await response.text();
+      eval(module);
+      // The wasm-pack module registers itself globally
+      if (typeof window !== 'undefined' && (window as any).wryxos_web) {
+        exports = (window as any).wryxos_web;
+      } else {
+        throw new Error('Module not found on window');
+      }
+    } else {
+      throw new Error('Module not found');
+    }
+  } catch {
+    // Fallback: load raw WASM binary
+    const response = await fetch('/wryxos_web.wasm');
+    if (!response.ok) {
+      throw new Error(`Failed to load /wryxos_web.wasm (${response.status})`);
+    }
+    const wasmBytes = await response.arrayBuffer();
+    const { instance } = await WebAssembly.instantiate(wasmBytes, {});
+    exports = instance.exports as WryxWasmExports;
   }
-  const wasmBytes = await response.arrayBuffer();
-  const { instance } = await WebAssembly.instantiate(wasmBytes, {});
-  const runtime = new RustWasmRuntime(instance.exports as WryxWasmExports);
+  
+  const runtime = new RustWasmRuntime(exports);
 
   let initialDark = true;
   try {

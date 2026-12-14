@@ -26,6 +26,15 @@ export default defineConfig({
             force: true,
           });
         }
+        // Also copy wryxos WASM if it exists in public
+        const publicWasm = path.resolve(__dirname, "public/wryxos_web.wasm");
+        const publicWasmJs = path.resolve(__dirname, "public/wryxos_web.js");
+        if (fs.existsSync(publicWasm)) {
+          fs.cpSync(publicWasm, path.resolve(distDir, "wryxos_web.wasm"), { force: true });
+        }
+        if (fs.existsSync(publicWasmJs)) {
+          fs.cpSync(publicWasmJs, path.resolve(distDir, "wryxos_web.js"), { force: true });
+        }
       },
     },
   ],
@@ -41,4 +50,6 @@ export default defineConfig({
       ignored: ["**/.tmp-chrome/**", "**/.tmp-*/**"],
     },
   },
+  // Ensure WASM files are served correctly
+  assetsInclude: ["**/*.wasm"],
 });
