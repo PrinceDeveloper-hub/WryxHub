@@ -36,13 +36,20 @@ import {
   UserSettings,
   WorkspaceScreen,
   ZoneItem,
+  ZoneVisibility,
 } from './types';
 import {
   countUnreadInbox,
-  createZoneRecord,
   removeZoneSafely,
   toggleMessageReaction,
 } from './utils/workspaceLogic';
+import {
+  DEMO_OWNER_EMAIL,
+  canManageZone,
+  createZone,
+  validateZoneName,
+  zoneActivityMessage,
+} from './utils/zoneLogic';
 import { resolveCustomImage } from './utils/imageLogic';
 import {
   createCustomTrack,
@@ -59,6 +66,7 @@ import { AdminLeftSidebar } from './components/AdminLeftSidebar';
 import {
   CreatePartyModal,
   CreateZoneModal,
+  CreateZonePayload,
   InfoActionModal,
   ManageZonesModal,
 } from './components/Modals';
@@ -246,7 +254,8 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
 
   // Live Convex bridge (disabled when VITE_CONVEX_URL is not configured).
   const backend = useBackend();
-  const { signOut } = useAuth();
+  const { user, signOut } = useAuth();
+  const currentUserEmail = user?.email ?? null;
   const backendInbox = backend.inboxThreads?.length ? backend.inboxThreads : undefined;
 
   // Signatures keep the hydration effects from re-running on every render while
@@ -632,18 +641,31 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
     if (backend.enabled) backend.actions.toggleReaction(messageId, reactionId);
   };
 
-  const handleCreateZone = (name: string, icon: string, description: string) => {
-    const newZone = createZoneRecord(name, icon, description, String(Date.now()).slice(-3));
-    const welcomeMsg: ChatMessage = {
-      id: `m-init-${Date.now()}`,
-      zoneId: newZone.id,
-      channelId: 'general',
-      authorName: state.settings.displayName,
-      authorAvatar: userAvatar,
-      timestamp: 'Just now',
-      text: `Created the ${newZone.name} zone! Ready for squad syncs.`,
-      reactions: [],
-    };
+  const handleCreateZone = (payload: CreateZonePayload): string | null => {
+    const nameError = validateZoneName(payload.name, state.zones);
+    if (nameError) return nameError;
+
+    const newZone = createZone(
+      {
+        name: payload.name,
+        icon: payload.icon,
+        description: payload.description,
+        visibility: payload.visibility,
+        createdBy: currentUserEmail ?? DEMO_OWNER_EMAIL,
+        createdByName: user?.name,
+        members: [],
+      },
+      state.zones,
+      String(Date.now()).slice(-3)
+    );
+    const welcomeMsg: ChatMessage = zoneActivityMessage(
+      newZone,
+      state.settings.displayName,
+      userAvatar,
+      `Created the ${newZone.name} zone! Ready for squad syncs.`,
+      'Just now'
+    );
+
     setState((prev) => ({
       ...prev,
       zones: [...prev.zones, newZone],
@@ -656,19 +678,83 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
       backend.actions.sendChatMessage(welcomeMsg);
     }
     showToast(`Zone "${newZone.name}" created!`);
+    return null;
+  };
+
+  const handleUpdateZone = (
+    zoneId: string,
+    patch: { name: string; description: string; visibility: ZoneVisibility }
+  ): string | null => {
+    const targetZone = state.zones.find((candidate) => candidate.id === zoneId);
+    if (!targetZone || !canManageZone(targetZone, currentUserEmail)) {
+      return 'You do not have permission to edit this zone.';
+    }
+    const nameError = validateZoneName(patch.name, state.zones, zoneId);
+    if (nameError) return nameError;
+
+    setState((prev) => ({
+      ...prev,
+      zones: prev.zones.map((zone) =>
+        zone.id === zoneId
+          ? {
+              ...zone,
+              name: patch.name.trim(),
+              description:
+                patch.description.trim() || `Collaborative space for ${patch.name.trim()}.`,
+              visibility: patch.visibility,
+            }
+          : zone
+      ),
+    }));
+    showToast('Zone details updated.');
+    return null;
+  };
+
+  const handleArchiveZone = (zoneId: string, archived: boolean) => {
+    const zone = state.zones.find((candidate) => candidate.id === zoneId);
+    if (!zone || !canManageZone(zone, currentUserEmail)) {
+      showToast('You do not have permission to change this zone.');
+      return;
+    }
+    if (archived && zoneId === 'general') {
+      showToast('The General zone cannot be archived.');
+      return;
+    }
+
+    setState((prev) => ({
+      ...prev,
+      zones: prev.zones.map((candidate) =>
+        candidate.id === zoneId
+          ? { ...candidate, archivedAt: archived ? Date.now() : undefined }
+          : candidate
+      ),
+    }));
+    showToast(archived ? `Archived "${zone.name}".` : `Restored "${zone.name}".`);
   };
 
   const handleDeleteZone = (zoneId: string) => {
+    const zone = state.zones.find((candidate) => candidate.id === zoneId);
+    if (!zone) return;
+    if (zoneId === 'general') {
+      showToast('The General zone cannot be removed.');
+      return;
+    }
+    if (!canManageZone(zone, currentUserEmail)) {
+      showToast('You do not have permission to remove this zone.');
+      return;
+    }
+
     setState((prev) => {
       const next = removeZoneSafely(prev.zones, zoneId, prev.activeZoneId);
       return {
         ...prev,
         zones: next.zones,
+        messages: prev.messages.filter((message) => message.zoneId !== zoneId),
         activeZoneId: next.activeZoneId,
       };
     });
     if (backend.enabled) backend.actions.deleteZone(zoneId);
-    showToast('Zone removed from sidebar.');
+    showToast(`Removed "${zone.name}" and its messages.`);
   };
 
   const handleSignOut = () => {
@@ -1642,6 +1728,7 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
         <AnimatePresence>
           {modal === 'create-zone' && (
             <CreateZoneModal
+              zones={state.zones}
               onClose={() => setModal(null)}
               onCreate={handleCreateZone}
             />
@@ -1651,8 +1738,11 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
             <ManageZonesModal
               zones={state.zones}
               activeZoneId={state.activeZoneId}
+              currentUserEmail={currentUserEmail}
               onSelectZone={selectZone}
               onDeleteZone={handleDeleteZone}
+              onUpdateZone={handleUpdateZone}
+              onArchiveZone={handleArchiveZone}
               onClose={() => setModal(null)}
             />
           )}

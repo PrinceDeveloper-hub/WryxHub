@@ -7,6 +7,7 @@ import type {
   InboxMessage,
   MeetingCardData,
   ZoneItem,
+  ZoneVisibility,
 } from '../types';
 import {
   BackendContext,
@@ -14,6 +15,7 @@ import {
   type BackendActions,
   type BackendBridge,
 } from './backend';
+import { DEMO_OWNER_EMAIL, createZoneMembers, slugifyZoneName } from '../utils/zoneLogic';
 
 function fire(promise: Promise<unknown> | void) {
   if (!promise) return;
@@ -188,14 +190,20 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const zones = useMemo<ZoneItem[] | undefined>(() => {
     if (!zoneRows) return undefined;
-    return zoneRows.map((zone) => ({
+    return zoneRows.map((zone): ZoneItem => ({
       id: zone.externalId,
+      // The deployment stores the display fields only, so rebuild the
+      // access fields the UI needs from the seeded demo workspace.
+      slug: slugifyZoneName(zone.name) || zone.externalId,
       name: zone.name,
       icon: zone.icon,
       iconColorClass: zone.iconColorClass,
       onlineMembers: zone.onlineMembers,
       messageCount: zone.messageCount,
       description: zone.description,
+      visibility: 'public' as ZoneVisibility,
+      createdBy: DEMO_OWNER_EMAIL,
+      members: createZoneMembers([['trishit', 'Owner']]),
       shieldOn: zone.shieldOn,
       bitrate: zone.bitrate,
       bannerImage: zone.bannerImage,
