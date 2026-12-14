@@ -157,7 +157,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   return (
     <>
       {/* 2. CENTER MAIN WORKSPACE */}
-      <MotionMain className="flex flex-col gap-gutter-md min-w-0 min-h-0 lg:overflow-hidden">
+      <MotionMain className="h-full flex flex-col min-w-0 min-h-0 lg:overflow-hidden">
         <TopHeader
           searchPlaceholder="Search anything..."
           searchQuery={searchQuery}
@@ -211,7 +211,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {/* Main Chat & Welcome Container */}
         <section
           aria-label={`${activeZone.name} channel feed`}
-          className="flex-1 min-h-0 flex flex-col rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-xl gap-gutter-lg overflow-hidden"
+          className="flex-1 min-h-0 flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-xl gap-gutter-lg"
         >
           <div className="flex-1 min-h-0 flex flex-col gap-gutter-xl">
             {/* Welcome Banner with 3D Hashtag Illustration */}

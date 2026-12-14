@@ -1,10 +1,26 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { IMAGES } from '../data/mockData';
-import { CallParticipant, UserSettings, WorkspaceScreen } from '../types';
+import type {
+  CallParticipant,
+  JitsiRoomConfig,
+  UserSettings,
+  WatchPartyState,
+  WorkspaceScreen,
+} from '../types';
+import type { CallIdentity } from '../lib/backend';
+import {
+  setJitsiAudioMuted,
+  setJitsiVideoMuted,
+  toggleJitsiHand,
+  toggleJitsiScreenShare,
+  type JitsiMeetingApi,
+} from '../lib/calling/jitsi';
 import { formatCallTimer } from '../utils/workspaceLogic';
 import { resolveCustomImage } from '../utils/imageLogic';
 import { Icon } from '../components/Icon';
+import { JitsiStage } from '../components/calling/JitsiStage';
+import { WatchPartyPanel } from '../components/calling/WatchPartyPanel';
 import { MotionAside, MotionMain } from '../components/MotionShell';
 import { SafeImage } from '../components/SafeImage';
 import { TopHeader } from '../components/TopHeader';
@@ -22,8 +38,14 @@ interface VideoCallViewProps {
   roomTitle: string;
   callKind: 'voice' | 'video';
   participants: CallParticipant[];
-  screenShareImage: string;
   userSettings: UserSettings;
+  callClientKey: string;
+  caller: CallIdentity;
+  jitsiConfig?: JitsiRoomConfig | null;
+  watchPartyEnabled: boolean;
+  watchParty?: WatchPartyState | null;
+  canControlWatchParty: boolean;
+  canEndForAll: boolean;
   /** Chat lines streamed from Convex for the active call room. */
   remoteMessages?: CallMessage[];
   /** Persist an in-call chat message. */
@@ -34,39 +56,26 @@ interface VideoCallViewProps {
     isCameraOn?: boolean;
     isScreenSharing?: boolean;
   }) => void;
+  onHeartbeat?: () => void;
+  onCallJoined?: () => void;
+  onRefreshJitsiConfig?: () => Promise<JitsiRoomConfig | null>;
+  onCopyInviteLink: () => void;
+  onStartWatchParty: (sourceUrl: string, sourceTitle: string) => Promise<boolean>;
+  onControlWatchParty: (patch: {
+    isPlaying?: boolean;
+    positionSeconds?: number;
+    playbackRate?: number;
+  }) => Promise<boolean>;
+  onEndWatchParty: () => Promise<boolean>;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   notificationCount: number;
   onClearNotifications: () => void;
-  onChangeScreenShare: () => void;
   onEndCall: () => void;
+  onEndCallForAll: () => void;
   onNavigate: (screen: WorkspaceScreen) => void;
   onShowToast: (msg: string) => void;
 }
-
-const INITIAL_CALL_MESSAGES: CallMessage[] = [
-  {
-    id: 'cm1',
-    authorName: 'Riya Sharma',
-    avatar: IMAGES.avatarRiya,
-    timestamp: '4:34 PM',
-    text: 'That cyber-arena lighting pass looks super crisp on the shared screen!',
-  },
-  {
-    id: 'cm2',
-    authorName: 'Aarav',
-    avatar: IMAGES.avatarAarav,
-    timestamp: '4:35 PM',
-    text: "60fps stream is locked in. Let's review the HUD telemetry next.",
-  },
-  {
-    id: 'cm3',
-    authorName: 'Meera Nair',
-    initials: 'MN',
-    timestamp: '4:36 PM',
-    text: 'Recording notes in the Design zone doc!',
-  },
-];
 
 const DEFAULT_CALL_PARTICIPANTS: CallParticipant[] = [
   { id: 'p-riya', name: 'Riya Sharma', avatar: IMAGES.avatarRiya },
@@ -74,21 +83,43 @@ const DEFAULT_CALL_PARTICIPANTS: CallParticipant[] = [
   { id: 'p-meera', name: 'Meera Nair', initials: 'MN' },
 ];
 
+const initialsFor = (name: string, provided?: string) =>
+  provided ??
+  name
+    .split(' ')
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
 export const VideoCallView: React.FC<VideoCallViewProps> = ({
   roomTitle,
   callKind,
   participants,
-  screenShareImage,
   userSettings,
+  callClientKey,
+  caller,
+  jitsiConfig,
+  watchPartyEnabled,
+  watchParty,
+  canControlWatchParty,
+  canEndForAll,
   remoteMessages,
   onSendChat,
   onMediaChange,
+  onHeartbeat,
+  onCallJoined,
+  onRefreshJitsiConfig,
+  onCopyInviteLink,
+  onStartWatchParty,
+  onControlWatchParty,
+  onEndWatchParty,
   searchQuery,
   onSearchChange,
   notificationCount,
   onClearNotifications,
-  onChangeScreenShare,
   onEndCall,
+  onEndCallForAll,
   onNavigate,
   onShowToast,
 }) => {
@@ -97,15 +128,24 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
   const isVideoCall = callKind === 'video';
   const [elapsedSec, setElapsedSec] = useState(0);
   const [layoutMode, setLayoutMode] = useState<'screen' | 'grid'>(isVideoCall ? 'screen' : 'grid');
-  const [pinned, setPinned] = useState(false);
-  const [expandedStage, setExpandedStage] = useState(false);
-  const [micOn, setMicOn] = useState(true);
-  const [camOn, setCamOn] = useState(isVideoCall);
-  const [sharing, setSharing] = useState(isVideoCall);
-  const [recording, setRecording] = useState(false);
-  const [rightTab, setRightTab] = useState<'chat' | 'people'>('chat');
-  const [callMessages, setCallMessages] = useState<CallMessage[]>(INITIAL_CALL_MESSAGES);
+  const [micOn, setMicOn] = useState(!jitsiConfig?.startWithAudioMuted);
+  const [camOn, setCamOn] = useState(isVideoCall && !jitsiConfig?.startWithVideoMuted);
+  const [sharing, setSharing] = useState(false);
+  const [mediaStatus, setMediaStatus] = useState<'connecting' | 'live' | 'error'>(
+    jitsiConfig?.configured ? 'connecting' : 'error',
+  );
+  const [jitsiError, setJitsiError] = useState<string | null>(null);
+  const [rightTab, setRightTab] = useState<'chat' | 'people' | 'watch'>('chat');
+  const [callMessages, setCallMessages] = useState<CallMessage[]>([]);
   const [draft, setDraft] = useState('');
+
+  const jitsiApiRef = useRef<JitsiMeetingApi | null>(null);
+  const heartbeatRef = useRef(onHeartbeat);
+  const refreshRef = useRef(onRefreshJitsiConfig);
+  const joinedRef = useRef(onCallJoined);
+  heartbeatRef.current = onHeartbeat;
+  refreshRef.current = onRefreshJitsiConfig;
+  joinedRef.current = onCallJoined;
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -114,31 +154,61 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
     return () => window.clearInterval(timer);
   }, []);
 
-  const formatTimer = formatCallTimer;
+  useEffect(() => {
+    if (!jitsiConfig?.roomName) return;
+    setMicOn(!jitsiConfig.startWithAudioMuted);
+    setCamOn(!jitsiConfig.startWithVideoMuted && callKind === 'video');
+    setSharing(false);
+    setMediaStatus(jitsiConfig.configured ? 'connecting' : 'error');
+    setJitsiError(
+      jitsiConfig.configured
+        ? null
+        : jitsiConfig.reason === 'jitsi-secret-missing'
+          ? 'JITSI_JWT_SECRET is missing from the Convex deployment.'
+          : 'Set JITSI_DOMAIN and JITSI_JWT_SECRET in Convex to enable call media.',
+    );
+  }, [
+    callKind,
+    jitsiConfig?.configured,
+    jitsiConfig?.reason,
+    jitsiConfig?.roomName,
+    jitsiConfig?.startWithAudioMuted,
+    jitsiConfig?.startWithVideoMuted,
+  ]);
+
+  // Convex presence heartbeat plus short-lived JWT refresh. Refreshing the
+  // token does not remount Jitsi, so an active call keeps its media session.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      heartbeatRef.current?.();
+      const expiresAt = jitsiConfig?.expiresAt;
+      if (expiresAt && Date.now() / 1000 >= expiresAt - 600) {
+        void refreshRef.current?.();
+      }
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [jitsiConfig?.expiresAt]);
 
   const remoteSignature = remoteMessages?.length
     ? `${remoteMessages.length}:${remoteMessages[remoteMessages.length - 1].id}`
     : '';
 
-  // Merge chat lines persisted by Convex into the local call transcript.
   useEffect(() => {
     if (!remoteMessages?.length) return;
     setCallMessages(remoteMessages);
   }, [remoteSignature]);
 
-  const handleSendCallMessage = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!draft.trim()) return;
-    const now = new Date();
-    const ts = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const handleSendCallMessage = (event: React.FormEvent) => {
+    event.preventDefault();
     const text = draft.trim();
+    if (!text) return;
     setCallMessages((prev) => [
       ...prev,
       {
-        id: `cm-${Date.now()}`,
+        id: `cm-local-${Date.now()}`,
         authorName: userSettings.displayName,
         avatar: userAvatar,
-        timestamp: ts,
+        timestamp: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
         text,
       },
     ]);
@@ -146,16 +216,46 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
     setDraft('');
   };
 
+  const toggleMic = () => {
+    const next = !micOn;
+    setMicOn(next);
+    if (jitsiApiRef.current) setJitsiAudioMuted(jitsiApiRef.current, !next);
+    onMediaChange?.({ isMuted: !next });
+  };
+
+  const toggleCamera = () => {
+    const next = !camOn;
+    setCamOn(next);
+    if (jitsiApiRef.current) setJitsiVideoMuted(jitsiApiRef.current, !next);
+    onMediaChange?.({ isCameraOn: next });
+  };
+
+  const toggleScreenShare = () => {
+    const next = !sharing;
+    setLayoutMode(next ? 'screen' : layoutMode);
+    if (jitsiApiRef.current) toggleJitsiScreenShare(jitsiApiRef.current);
+    setSharing(next);
+    onMediaChange?.({ isScreenSharing: next });
+  };
+
   const visibleMessages = callMessages.filter(
-    (m) =>
+    (message) =>
       !searchQuery.trim() ||
-      m.text.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      m.authorName.toLowerCase().includes(searchQuery.toLowerCase())
+      message.text.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      message.authorName.toLowerCase().includes(searchQuery.toLowerCase()),
   );
+
+  const activeCount = roster.filter((person) => person.status !== 'left').length + 1;
+  const mediaLabel =
+    mediaStatus === 'live'
+      ? 'Connected'
+      : mediaStatus === 'connecting'
+        ? 'Connecting'
+        : 'Media unavailable';
 
   return (
     <>
-      {/* 2. CENTER MAIN WORKSPACE — ACTIVE VIDEO CALL & SCREEN SHARE */}
+      {/* 2. CENTER MAIN WORKSPACE — ACTIVE JITSI CALL */}
       <MotionMain className="flex flex-col gap-gutter-md min-w-0">
         <TopHeader
           searchPlaceholder="Search anything..."
@@ -164,9 +264,9 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
           notificationCount={notificationCount}
           onClearNotifications={onClearNotifications}
           onOpenMembers={() => setRightTab('people')}
-          onStartMeeting={() => {}}
+          onStartMeeting={() => onNavigate('dashboard')}
           inCall
-          callTimer={formatTimer(elapsedSec)}
+          callTimer={formatCallTimer(elapsedSec)}
           onEndCall={onEndCall}
         />
 
@@ -181,31 +281,39 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
               <h1 className="font-title text-title-md text-dark-on-surface truncate">
                 {roomTitle}
               </h1>
-              {isVideoCall && (
-                <span className="font-mono text-mono-sm text-dark-secondary shrink-0">
-                  1080p · 60fps
+              {jitsiConfig?.configured && (
+                <span className="font-mono text-mono-sm text-dark-secondary shrink-0 truncate">
+                  {jitsiConfig.domain}
                 </span>
               )}
-              {recording && (
-                <span className="px-gutter-sm py-0.5 rounded-full bg-dark-error-container text-dark-on-error-container font-label text-label-sm shrink-0">
-                  REC
-                </span>
-              )}
+              <span
+                className={`px-gutter-sm py-0.5 rounded-full font-label text-label-sm shrink-0 ${
+                  mediaStatus === 'live'
+                    ? 'bg-dark-tertiary-container text-dark-on-tertiary-container'
+                    : mediaStatus === 'connecting'
+                      ? 'bg-dark-secondary-container text-dark-on-secondary-container'
+                      : 'bg-dark-error-container text-dark-on-error-container'
+                }`}
+              >
+                {mediaLabel}
+              </span>
             </div>
           </div>
 
           <div className="flex items-center gap-gutter-sm shrink-0">
             <button
               type="button"
-              onClick={() => setLayoutMode('screen')}
+              onClick={toggleScreenShare}
               className={`inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-full transition-colors whitespace-nowrap shrink-0 ${
-                layoutMode === 'screen'
+                sharing
                   ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
                   : 'bg-dark-surface-container text-dark-on-surface-variant clay-pill hover:bg-dark-surface-container-high hover:text-dark-on-surface'
               }`}
             >
               <Icon name="present_to_all" size={15} />
-              <span className="font-label text-label-md">Screen Share</span>
+              <span className="font-label text-label-md">
+                {sharing ? 'Stop Sharing' : 'Screen Share'}
+              </span>
             </button>
             <button
               type="button"
@@ -224,74 +332,71 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
 
         {/* Main Call & Screen Share Stage */}
         <section
-          aria-label="Active screen share and video participants"
+          aria-label="Active Jitsi call and participant roster"
           className="flex-1 flex flex-col justify-between rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg gap-gutter-md"
         >
-          {/* Primary Screen Share Viewport */}
-          {layoutMode === 'screen' && sharing && (
-            <div className="relative rounded-2xl bg-dark-surface-container-lowest clay-card overflow-hidden">
-              <SafeImage
-                src={resolveCustomImage(screenShareImage, IMAGES.screenSharePreview)}
-                alt={`${userSettings.displayName} sharing 3D arena level editor screen`}
-                fallbackIcon="screen_share"
-                className={`w-full object-cover transition-all duration-200 ${
-                  expandedStage ? 'h-[460px]' : 'h-[360px]'
-                }`}
-              />
-
-              {/* Top-Left Presenter Badge */}
-              <div className="absolute top-3 left-3 inline-flex items-center gap-gutter-sm px-gutter-md py-1.5 rounded-full bg-dark-surface-container-lowest/90 border border-dark-secondary/40 clay-pill">
-                <Icon name="screen_share" size={16} className="text-dark-secondary" />
-                <span className="font-label text-label-md text-dark-on-surface">
-                  {userSettings.displayName} is sharing screen
+          <div className="relative rounded-2xl bg-dark-surface-container-lowest clay-card overflow-hidden">
+            {jitsiConfig?.configured ? (
+              <div className={jitsiConfig.kind === 'video' && layoutMode === 'screen' ? 'h-[360px]' : 'h-[300px]'}>
+                <JitsiStage
+                  config={jitsiConfig}
+                  caller={caller}
+                  apiRef={jitsiApiRef}
+                  onJoined={() => {
+                    setMediaStatus('live');
+                    joinedRef.current?.();
+                  }}
+                  onLeft={() => setMediaStatus('error')}
+                  onAudioChanged={(muted) => {
+                    setMicOn(!muted);
+                    onMediaChange?.({ isMuted: muted });
+                  }}
+                  onCameraChanged={(enabled) => {
+                    setCamOn(enabled);
+                    onMediaChange?.({ isCameraOn: enabled });
+                  }}
+                  onScreenShareChanged={(active) => {
+                    setSharing(active);
+                    if (active) setLayoutMode('screen');
+                    onMediaChange?.({ isScreenSharing: active });
+                  }}
+                  onConnectionChanged={(connected) =>
+                    setMediaStatus(connected ? 'live' : 'connecting')
+                  }
+                  onError={(message) => {
+                    setJitsiError(message);
+                    setMediaStatus('error');
+                    onShowToast(message);
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="h-[300px] flex flex-col items-center justify-center gap-gutter-sm px-gutter-lg text-center">
+                <Icon name="wifi_off" size={26} className="text-dark-error" />
+                <span className="font-title text-title-md text-dark-on-surface">
+                  Call media is not configured
+                </span>
+                <span className="font-body text-body-sm text-dark-on-surface-variant max-w-md">
+                  {jitsiError ??
+                    'Set JITSI_DOMAIN and JITSI_JWT_SECRET on the Convex deployment to enable real audio and video.'}
                 </span>
               </div>
+            )}
 
-              {/* Top-Right Stage Controls */}
-              <div className="absolute top-3 right-3 flex items-center gap-gutter-xs">
-                <button
-                  type="button"
-                  onClick={onChangeScreenShare}
-                  aria-label="Change shared screen image"
-                  className="inline-flex items-center gap-1 px-2.5 h-9 rounded-xl bg-dark-surface-container-lowest/90 clay-pill text-dark-on-surface hover:bg-dark-primary-container hover:text-dark-on-primary-container transition-colors"
-                >
-                  <Icon name="photo_camera" size={16} />
-                  <span className="font-label text-label-sm">Change Screen</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPinned((p) => !p);
-                    onShowToast(pinned ? 'Screen share unpinned.' : 'Screen share pinned to stage.');
-                  }}
-                  aria-label="Pin screen share"
-                  className={`w-9 h-9 rounded-xl bg-dark-surface-container-lowest/90 clay-pill flex items-center justify-center transition-colors ${
-                    pinned ? 'text-dark-primary' : 'text-dark-on-surface hover:text-dark-secondary'
-                  }`}
-                >
-                  <Icon name="push_pin" size={18} filled={pinned} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setExpandedStage((e) => !e)}
-                  aria-label="Fullscreen screen share"
-                  className="w-9 h-9 rounded-xl bg-dark-surface-container-lowest/90 clay-pill text-dark-on-surface hover:text-dark-secondary flex items-center justify-center transition-colors"
-                >
-                  <Icon name={expandedStage ? 'fullscreen_exit' : 'fullscreen'} size={18} />
-                </button>
-              </div>
+            <div className="absolute top-3 left-3 inline-flex items-center gap-gutter-sm px-gutter-md py-1.5 rounded-full bg-dark-surface-container-lowest/90 border border-dark-secondary/40 clay-pill pointer-events-none">
+              <Icon name={isVideoCall ? 'videocam' : 'headphones'} size={15} className="text-dark-secondary" />
+              <span className="font-label text-label-md text-dark-on-surface">
+                {isVideoCall ? 'Video call' : 'Voice channel'} · {callClientKey.slice(0, 14)}
+              </span>
             </div>
-          )}
+          </div>
 
-          {/* Participant Video Tiles Row */}
+          {/* Participant roster row; Jitsi renders real video in the stage above. */}
           <div
             className={`grid gap-gutter-md ${
-              layoutMode === 'grid' || !sharing
-                ? 'grid-cols-1 sm:grid-cols-2 flex-1'
-                : 'grid-cols-2 xl:grid-cols-4'
+              layoutMode === 'grid' ? 'grid-cols-1 sm:grid-cols-2 flex-1' : 'grid-cols-2 xl:grid-cols-4'
             }`}
           >
-            {/* Tile 1: Trishit Karmakar */}
             <article
               className={`relative rounded-xl bg-dark-surface-container clay-card p-gutter-md flex flex-col items-center justify-center gap-gutter-sm ${
                 micOn ? 'ring-2 ring-online/70' : ''
@@ -307,13 +412,13 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
                     alt={userSettings.displayName}
                     fallbackText="TK"
                     className={`rounded-full object-cover ring-2 ring-online ${
-                      layoutMode === 'grid' || !sharing ? 'w-20 h-20' : 'w-14 h-14'
+                      layoutMode === 'grid' ? 'w-20 h-20' : 'w-14 h-14'
                     }`}
                   />
                 ) : (
                   <div
                     className={`rounded-full bg-dark-surface-container-highest text-dark-on-surface flex items-center justify-center ${
-                      layoutMode === 'grid' || !sharing ? 'w-20 h-20' : 'w-14 h-14'
+                      layoutMode === 'grid' ? 'w-20 h-20' : 'w-14 h-14'
                     }`}
                   >
                     <Icon name="videocam_off" size={24} className="text-dark-on-surface-variant" />
@@ -322,7 +427,7 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
               </div>
               <div className="w-full flex items-center justify-between gap-gutter-xs pt-gutter-xs">
                 <span className="font-label text-label-md text-dark-on-surface truncate">
-                  Trishit (You)
+                  {userSettings.displayName} (You)
                 </span>
                 <Icon
                   name={micOn ? 'mic' : 'mic_off'}
@@ -332,21 +437,22 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
               </div>
             </article>
 
-            {/* Participant tiles from the active call roster */}
             {roster.map((participant) => {
-              const initials =
-                participant.initials ??
-                participant.name
-                  .split(' ')
-                  .map((part) => part[0])
-                  .join('')
-                  .slice(0, 2)
-                  .toUpperCase();
+              const initials = initialsFor(participant.name, participant.initials);
               return (
                 <article
                   key={participant.id}
-                  className="relative rounded-xl bg-dark-surface-container clay-card p-gutter-md flex flex-col items-center justify-center gap-gutter-sm"
+                  className={`relative rounded-xl bg-dark-surface-container clay-card p-gutter-md flex flex-col items-center justify-center gap-gutter-sm ${
+                    participant.status === 'joined' ? 'ring-2 ring-online/50' : ''
+                  }`}
                 >
+                  {participant.status && participant.status !== 'joined' && (
+                    <span className="absolute top-2 right-2 px-gutter-sm py-0.5 rounded-full bg-dark-surface-container-highest">
+                      <span className="font-label text-label-sm text-dark-on-surface-variant capitalize">
+                        {participant.status}
+                      </span>
+                    </span>
+                  )}
                   <div className="relative">
                     {participant.avatar ? (
                       <SafeImage
@@ -354,13 +460,13 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
                         alt={participant.name}
                         fallbackText={initials}
                         className={`rounded-full object-cover ring-2 ring-dark-secondary/60 ${
-                          layoutMode === 'grid' || !sharing ? 'w-20 h-20' : 'w-16 h-16'
+                          layoutMode === 'grid' ? 'w-20 h-20' : 'w-16 h-16'
                         }`}
                       />
                     ) : (
                       <div
                         className={`rounded-full bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center clay-pill ${
-                          layoutMode === 'grid' || !sharing ? 'w-20 h-20' : 'w-16 h-16'
+                          layoutMode === 'grid' ? 'w-20 h-20' : 'w-16 h-16'
                         }`}
                       >
                         <span className="font-headline text-headline-md">{initials}</span>
@@ -371,7 +477,16 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
                     <span className="font-label text-label-md text-dark-on-surface truncate">
                       {participant.name}
                     </span>
-                    <Icon name="mic" size={16} className="text-dark-secondary" />
+                    <div className="flex items-center gap-1 shrink-0">
+                      {participant.isScreenSharing && (
+                        <Icon name="screen_share" size={15} className="text-dark-secondary" />
+                      )}
+                      <Icon
+                        name={participant.isMuted ? 'mic_off' : 'mic'}
+                        size={16}
+                        className={participant.isMuted ? 'text-dark-error' : 'text-online'}
+                      />
+                    </div>
                   </div>
                 </article>
               );
@@ -386,14 +501,9 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
               transition={{ type: 'spring', stiffness: 320, damping: 26 }}
               className="inline-flex flex-wrap items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-2xl bg-dark-surface-container-lowest clay-inset"
             >
-              {/* Mic */}
               <button
                 type="button"
-                onClick={() => {
-                  const next = !micOn;
-                  setMicOn(next);
-                  onMediaChange?.({ isMuted: !next });
-                }}
+                onClick={toggleMic}
                 aria-label={micOn ? 'Mute microphone' : 'Unmute microphone'}
                 className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-xl transition-colors whitespace-nowrap shrink-0 ${
                   micOn
@@ -401,24 +511,13 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
                     : 'bg-dark-error-container text-dark-on-error-container clay-btn-danger'
                 }`}
               >
-                <Icon
-                  name={micOn ? 'mic' : 'mic_off'}
-                  size={18}
-                  className={micOn ? 'text-online' : ''}
-                />
-                <span className="font-label text-label-md">
-                  {micOn ? 'Mic On' : 'Muted'}
-                </span>
+                <Icon name={micOn ? 'mic' : 'mic_off'} size={18} className={micOn ? 'text-online' : ''} />
+                <span className="font-label text-label-md">{micOn ? 'Mic On' : 'Muted'}</span>
               </button>
 
-              {/* Camera */}
               <button
                 type="button"
-                onClick={() => {
-                  const next = !camOn;
-                  setCamOn(next);
-                  onMediaChange?.({ isCameraOn: next });
-                }}
+                onClick={toggleCamera}
                 aria-label={camOn ? 'Turn off camera' : 'Turn on camera'}
                 className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container clay-pill text-dark-on-surface hover:bg-dark-surface-container-high transition-colors whitespace-nowrap shrink-0"
               >
@@ -427,19 +526,12 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
                   size={18}
                   className={camOn ? 'text-dark-primary' : 'text-dark-error'}
                 />
-                <span className="font-label text-label-md">
-                  {camOn ? 'Camera' : 'Cam Off'}
-                </span>
+                <span className="font-label text-label-md">{camOn ? 'Camera' : 'Cam Off'}</span>
               </button>
 
-              {/* Active Screen Share */}
               <button
                 type="button"
-                onClick={() => {
-                  const next = !sharing;
-                  setSharing(next);
-                  onMediaChange?.({ isScreenSharing: next });
-                }}
+                onClick={toggleScreenShare}
                 aria-label={sharing ? 'Stop screen sharing' : 'Start screen sharing'}
                 className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-xl transition-opacity whitespace-nowrap shrink-0 ${
                   sharing
@@ -448,41 +540,21 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
                 }`}
               >
                 <Icon name={sharing ? 'stop_screen_share' : 'screen_share'} size={18} />
-                <span className="font-label text-label-md">
-                  {sharing ? 'Sharing' : 'Share Screen'}
-                </span>
+                <span className="font-label text-label-md">{sharing ? 'Sharing' : 'Share Screen'}</span>
               </button>
 
-              {/* Reactions */}
-              <button
-                type="button"
-                onClick={() => onShowToast('Sent squad hype reaction to call!')}
-                aria-label="Send reaction"
-                className="w-10 h-10 rounded-xl bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:text-dark-secondary flex items-center justify-center transition-colors"
-              >
-                <Icon name="sentiment_satisfied" size={18} />
-              </button>
-
-              {/* Record */}
               <button
                 type="button"
                 onClick={() => {
-                  setRecording((r) => !r);
-                  onShowToast(
-                    recording
-                      ? 'Saved call replay to Replay Vault (1080p 60fps).'
-                      : 'Started 60fps cloud call recording.'
-                  );
+                  if (jitsiApiRef.current) toggleJitsiHand(jitsiApiRef.current);
+                  onShowToast('Toggled your hand in Jitsi.');
                 }}
-                aria-label="Record session"
-                className={`w-10 h-10 rounded-xl bg-dark-surface-container clay-pill flex items-center justify-center transition-colors ${
-                  recording ? 'text-dark-error ring-1 ring-dark-error/60' : 'text-dark-on-surface-variant hover:text-dark-error'
-                }`}
+                aria-label="Raise hand"
+                className="w-10 h-10 rounded-xl bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:text-dark-secondary flex items-center justify-center transition-colors"
               >
-                <Icon name="radio_button_checked" size={18} filled />
+                <Icon name="front_hand" size={18} />
               </button>
 
-              {/* Audio/Video Settings */}
               <button
                 type="button"
                 onClick={() => onNavigate('settings')}
@@ -492,7 +564,17 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
                 <Icon name="tune" size={18} />
               </button>
 
-              {/* Leave Call */}
+              {canEndForAll && (
+                <button
+                  type="button"
+                  onClick={onEndCallForAll}
+                  className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-xl bg-dark-error text-dark-on-error clay-btn-danger hover:opacity-95 transition-opacity whitespace-nowrap shrink-0"
+                >
+                  <Icon name="no_meeting_room" size={17} />
+                  <span className="font-label text-label-md">End for all</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={onEndCall}
@@ -513,18 +595,16 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
         className="flex flex-col justify-between gap-gutter-md rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg"
       >
         <div className="flex flex-col gap-gutter-lg">
-          {/* Sidebar Header */}
           <div className="flex items-center justify-between">
             <h2 className="font-headline text-headline-md text-dark-on-surface">Call Room</h2>
             <span className="px-gutter-sm py-0.5 rounded-full bg-dark-surface-container clay-pill">
               <span className="font-label text-label-sm text-dark-tertiary tabular-nums">
-                {roster.length + 1} Active
+                {activeCount} Active
               </span>
             </span>
           </div>
 
-          {/* Tabs: Call Chat / Participants */}
-          <div className="grid grid-cols-2 gap-gutter-xs p-1 rounded-xl bg-dark-surface-container-lowest clay-inset">
+          <div className="grid grid-cols-3 gap-gutter-xs p-1 rounded-xl bg-dark-surface-container-lowest clay-inset">
             <button
               type="button"
               onClick={() => setRightTab('chat')}
@@ -534,7 +614,7 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
                   : 'text-dark-on-surface-variant hover:text-dark-on-surface'
               }`}
             >
-              <span className="font-label text-label-md">Call Chat</span>
+              <span className="font-label text-label-md">Chat</span>
             </button>
             <button
               type="button"
@@ -545,183 +625,199 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
                   : 'text-dark-on-surface-variant hover:text-dark-on-surface'
               }`}
             >
-              <span className="font-label text-label-md tabular-nums">
-                People ({roster.length + 1})
-              </span>
+              <span className="font-label text-label-md">People</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRightTab('watch')}
+              className={`py-1.5 rounded-lg text-center transition-colors ${
+                rightTab === 'watch'
+                  ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
+                  : 'text-dark-on-surface-variant hover:text-dark-on-surface'
+              }`}
+            >
+              <span className="font-label text-label-md">Watch</span>
             </button>
           </div>
 
-          {/* In-Call Quick Roster Card */}
-          <article className="p-gutter-md rounded-2xl bg-dark-surface-container clay-card flex flex-col gap-gutter-sm">
-            <div className="flex items-center justify-between">
-              <span className="font-label text-label-md uppercase tracking-wider text-dark-on-surface-variant">
-                In Call
-              </span>
-              <span className="font-label text-label-sm text-dark-secondary">
-                {isVideoCall ? 'Voice + Video' : 'Voice only'}
-              </span>
-            </div>
-            <ul className="flex flex-col gap-gutter-xs">
-              <li className="flex items-center justify-between py-1">
-                <div className="flex items-center gap-gutter-sm min-w-0">
-                  <SafeImage
-                    src={userAvatar}
-                    alt={userSettings.displayName}
-                    fallbackText="TK"
-                    className="w-7 h-7 rounded-full object-cover shrink-0"
-                  />
-                  <span className="font-label text-label-md text-dark-on-surface truncate">
-                    {userSettings.displayName}
+          {rightTab === 'watch' ? (
+            <WatchPartyPanel
+              enabled={watchPartyEnabled}
+              canControl={canControlWatchParty}
+              party={watchParty}
+              onStart={onStartWatchParty}
+              onControl={onControlWatchParty}
+              onEnd={onEndWatchParty}
+              onToast={onShowToast}
+            />
+          ) : (
+            <>
+              <article className="p-gutter-md rounded-2xl bg-dark-surface-container clay-card flex flex-col gap-gutter-sm">
+                <div className="flex items-center justify-between">
+                  <span className="font-label text-label-md uppercase tracking-wider text-dark-on-surface-variant">
+                    In Call
+                  </span>
+                  <span className="font-label text-label-sm text-dark-secondary">
+                    {isVideoCall ? 'Voice + Video' : 'Voice only'}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 text-dark-secondary shrink-0">
-                  {sharing && <Icon name="screen_share" size={15} />}
-                  <Icon
-                    name={micOn ? 'mic' : 'mic_off'}
-                    size={15}
-                    className={micOn ? 'text-online' : 'text-dark-error'}
-                  />
-                </div>
-              </li>
-              {roster.map((participant) => {
-                const initials =
-                  participant.initials ??
-                  participant.name
-                    .split(' ')
-                    .map((part) => part[0])
-                    .join('')
-                    .slice(0, 2)
-                    .toUpperCase();
-                return (
-                  <li key={participant.id} className="flex items-center justify-between py-1">
+                <ul className="flex flex-col gap-gutter-xs">
+                  <li className="flex items-center justify-between py-1">
                     <div className="flex items-center gap-gutter-sm min-w-0">
-                      {participant.avatar ? (
-                        <SafeImage
-                          src={participant.avatar}
-                          alt={participant.name}
-                          fallbackText={initials}
-                          className="w-7 h-7 rounded-full object-cover shrink-0"
-                        />
-                      ) : (
-                        <div className="w-7 h-7 rounded-full bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center shrink-0">
-                          <span className="font-label text-label-sm">{initials}</span>
-                        </div>
-                      )}
+                      <SafeImage
+                        src={userAvatar}
+                        alt={userSettings.displayName}
+                        fallbackText="TK"
+                        className="w-7 h-7 rounded-full object-cover shrink-0"
+                      />
                       <span className="font-label text-label-md text-dark-on-surface truncate">
-                        {participant.name}
+                        {userSettings.displayName}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-dark-on-surface-variant shrink-0">
+                    <div className="flex items-center gap-1.5 text-dark-secondary shrink-0">
+                      {sharing && <Icon name="screen_share" size={15} />}
                       <Icon
-                        name={isVideoCall ? 'videocam' : 'headphones'}
+                        name={micOn ? 'mic' : 'mic_off'}
                         size={15}
-                        className="text-dark-primary"
+                        className={micOn ? 'text-online' : 'text-dark-error'}
                       />
-                      <Icon name="mic" size={15} className="text-dark-secondary" />
                     </div>
                   </li>
-                );
-              })}
-            </ul>
-          </article>
+                  {roster.map((participant) => (
+                    <li key={participant.id} className="flex items-center justify-between py-1">
+                      <div className="flex items-center gap-gutter-sm min-w-0">
+                        {participant.avatar ? (
+                          <SafeImage
+                            src={participant.avatar}
+                            alt={participant.name}
+                            fallbackText={initialsFor(participant.name, participant.initials)}
+                            className="w-7 h-7 rounded-full object-cover shrink-0"
+                          />
+                        ) : (
+                          <div className="w-7 h-7 rounded-full bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center shrink-0">
+                            <span className="font-label text-label-sm">
+                              {initialsFor(participant.name, participant.initials)}
+                            </span>
+                          </div>
+                        )}
+                        <span className="font-label text-label-md text-dark-on-surface truncate">
+                          {participant.name}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-dark-on-surface-variant shrink-0">
+                        {participant.isScreenSharing && (
+                          <Icon name="screen_share" size={15} className="text-dark-secondary" />
+                        )}
+                        <Icon
+                          name={participant.isMuted ? 'mic_off' : 'mic'}
+                          size={15}
+                          className={participant.isMuted ? 'text-dark-error' : 'text-online'}
+                        />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </article>
 
-          {/* Live Call Messages */}
-          {rightTab === 'chat' ? (
-            <div className="flex flex-col gap-gutter-md">
-              <h3 className="font-label text-label-md uppercase tracking-wider text-dark-on-surface-variant px-gutter-xs">
-                Live Messages
-              </h3>
-
-              {visibleMessages.map((msg) => (
-                <article key={msg.id} className="flex items-start gap-gutter-sm">
-                  {msg.avatar ? (
-                    <SafeImage
-                      src={msg.avatar}
-                      alt={msg.authorName}
-                      fallbackText={msg.authorName.slice(0, 2).toUpperCase()}
-                      className="w-8 h-8 rounded-full object-cover shrink-0"
-                    />
-                  ) : (
-                    <div className="w-8 h-8 rounded-full bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center shrink-0">
-                      <span className="font-label text-label-sm">{msg.initials || 'MN'}</span>
-                    </div>
-                  )}
-                  <div className="p-gutter-sm rounded-xl bg-dark-surface-container clay-card flex-1 min-w-0">
-                    <div className="flex items-baseline justify-between gap-gutter-xs">
-                      <span className="font-label text-label-md text-dark-on-surface truncate">
-                        {msg.authorName}
-                      </span>
-                      <time className="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums shrink-0">
-                        {msg.timestamp}
-                      </time>
-                    </div>
-                    <p className="font-body text-body-sm text-dark-on-surface-variant mt-0.5">
-                      {msg.text}
+              {rightTab === 'chat' ? (
+                <div className="flex flex-col gap-gutter-md">
+                  <h3 className="font-label text-label-md uppercase tracking-wider text-dark-on-surface-variant px-gutter-xs">
+                    Live Messages
+                  </h3>
+                  {visibleMessages.length === 0 ? (
+                    <p className="font-body text-body-sm text-dark-on-surface-variant px-gutter-xs">
+                      No call messages yet.
                     </p>
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="p-gutter-md rounded-2xl bg-dark-surface-container clay-card flex flex-col gap-gutter-sm">
-              <span className="font-label text-label-md text-dark-on-surface">
-                Relay Health · AP-South-1
-              </span>
-              <span className="font-mono text-mono-sm text-dark-tertiary tabular-nums">
-                14 ms RTT · 0.0% Packet Loss
-              </span>
+                  ) : (
+                    visibleMessages.map((message) => (
+                      <article key={message.id} className="flex items-start gap-gutter-sm">
+                        {message.avatar ? (
+                          <SafeImage
+                            src={message.avatar}
+                            alt={message.authorName}
+                            fallbackText={initialsFor(message.authorName, message.initials)}
+                            className="w-8 h-8 rounded-full object-cover shrink-0"
+                          />
+                        ) : (
+                          <div className="w-8 h-8 rounded-full bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center shrink-0">
+                            <span className="font-label text-label-sm">
+                              {initialsFor(message.authorName, message.initials)}
+                            </span>
+                          </div>
+                        )}
+                        <div className="p-gutter-sm rounded-xl bg-dark-surface-container clay-card flex-1 min-w-0">
+                          <div className="flex items-baseline justify-between gap-gutter-xs">
+                            <span className="font-label text-label-md text-dark-on-surface truncate">
+                              {message.authorName}
+                            </span>
+                            <time className="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums shrink-0">
+                              {message.timestamp}
+                            </time>
+                          </div>
+                          <p className="font-body text-body-sm text-dark-on-surface-variant mt-0.5">
+                            {message.text}
+                          </p>
+                        </div>
+                      </article>
+                    ))
+                  )}
+                </div>
+              ) : (
+                <div className="p-gutter-md rounded-2xl bg-dark-surface-container clay-card flex flex-col gap-gutter-sm">
+                  <span className="font-label text-label-md text-dark-on-surface">
+                    Jitsi connection
+                  </span>
+                  <span className="font-mono text-mono-sm text-dark-tertiary">
+                    {mediaLabel}
+                    {jitsiConfig?.configured ? ` · ${jitsiConfig.domain}` : ''}
+                  </span>
+                  {jitsiError && (
+                    <span className="font-body text-body-sm text-dark-error">{jitsiError}</span>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+          {rightTab !== 'watch' && (
+            <div className="pt-gutter-sm border-t border-dark-outline-variant/50">
+              <form
+                onSubmit={handleSendCallMessage}
+                className="flex items-center gap-gutter-xs p-gutter-xs rounded-xl bg-dark-surface-container-lowest clay-inset"
+              >
+                <input
+                  type="text"
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  placeholder="Message in call..."
+                  aria-label="Message in call"
+                  className="flex-1 min-w-0 bg-transparent border-0 px-gutter-sm py-1.5 font-body text-body-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-0"
+                />
+                <button
+                  type="button"
+                  onClick={() => setDraft((prev) => `${prev}👍`)}
+                  aria-label="Add emoji"
+                  className="w-8 h-8 rounded-lg hover:bg-dark-surface-container text-dark-on-surface-variant hover:text-dark-secondary flex items-center justify-center shrink-0 transition-colors"
+                >
+                  <Icon name="sentiment_satisfied" size={18} />
+                </button>
+                <button
+                  type="submit"
+                  aria-label="Send call message"
+                  className="w-8 h-8 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 flex items-center justify-center shrink-0 transition-opacity"
+                >
+                  <Icon name="send" size={16} />
+                </button>
+              </form>
               <button
                 type="button"
-                onClick={() => onShowToast('Copied call invite link to clipboard!')}
-                className="w-full py-gutter-xs rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary font-label text-label-md"
+                onClick={onCopyInviteLink}
+                className="mt-gutter-xs w-full py-gutter-xs rounded-xl bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm"
               >
                 Copy Invite Link
               </button>
             </div>
           )}
-        </div>
-
-        {/* Quick Call Chat Composer */}
-        <div className="pt-gutter-sm border-t border-dark-outline-variant/50">
-          <form
-            onSubmit={handleSendCallMessage}
-            className="flex items-center gap-gutter-xs p-gutter-xs rounded-xl bg-dark-surface-container-lowest clay-inset"
-          >
-            <input
-              type="text"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder="Message in call..."
-              aria-label="Message in call"
-              className="flex-1 min-w-0 bg-transparent border-0 px-gutter-sm py-1.5 font-body text-body-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-0"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                setCallMessages((prev) => [
-                  ...prev,
-                  {
-                    id: `cm-${Date.now()}`,
-                    authorName: userSettings.displayName,
-                    avatar: userAvatar,
-                    timestamp: 'Now',
-                    text: 'LFG! Clean play!',
-                  },
-                ]);
-              }}
-              aria-label="Insert emoji"
-              className="w-8 h-8 rounded-lg hover:bg-dark-surface-container text-dark-on-surface-variant hover:text-dark-secondary flex items-center justify-center shrink-0 transition-colors"
-            >
-              <Icon name="sentiment_satisfied" size={18} />
-            </button>
-            <button
-              type="submit"
-              aria-label="Send call message"
-              className="w-8 h-8 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 flex items-center justify-center shrink-0 transition-opacity"
-            >
-              <Icon name="send" size={16} />
-            </button>
-          </form>
         </div>
       </MotionAside>
     </>

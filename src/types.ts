@@ -9,6 +9,7 @@ export type WorkspaceScreen =
   | 'music'
   | 'dev-zone'
   | 'video-call'
+  | 'direct-call'
   | 'settings'
   | 'admin-overview'
   | 'admin-users'
@@ -99,8 +100,82 @@ export interface InboxMember {
 export interface CallParticipant {
   id: string;
   name: string;
+  email?: string;
   avatar?: string;
   initials?: string;
+  status?: 'invited' | 'joined' | 'left' | 'declined';
+  isMuted?: boolean;
+  isCameraOn?: boolean;
+  isScreenSharing?: boolean;
+}
+
+export type CallScope = 'direct' | 'clan' | 'party' | 'voice-channel';
+
+export interface IncomingCall {
+  clientKey: string;
+  title: string;
+  kind: 'voice' | 'video';
+  scope: CallScope;
+  startedBy: string;
+  startedAt: number;
+  threadId?: string;
+  zoneId?: string;
+}
+
+export interface VoiceChannelPresence {
+  zoneId: string;
+  name: string;
+  email?: string;
+  avatar?: string;
+  isMuted: boolean;
+  isDeafened: boolean;
+  isCameraOn: boolean;
+  isScreenSharing: boolean;
+  callClientKey?: string;
+}
+
+export interface WatchPartyState {
+  clientKey: string;
+  sourceUrl: string;
+  /** Server-validated embed URL; never a raw user-entered string. */
+  embedUrl: string;
+  sourceKind: 'youtube' | 'vimeo' | 'video';
+  sourceTitle: string;
+  isPlaying: boolean;
+  positionSeconds: number;
+  playbackRate: number;
+  hostName: string;
+  canControl: boolean;
+  status: 'active' | 'ended';
+  updatedAt: number;
+}
+
+export interface JitsiRoomConfig {
+  configured: boolean;
+  domain: string | null;
+  roomName: string;
+  token: string | null;
+  expiresAt: number | null;
+  startWithAudioMuted: boolean;
+  startWithVideoMuted: boolean;
+  kind: 'voice' | 'video';
+  title: string;
+  callClientKey: string;
+  role: 'host' | 'guest';
+  reason?: string | null;
+}
+
+export interface ActiveCallInfo {
+  clientKey: string;
+  title: string;
+  kind: 'voice' | 'video';
+  scope: CallScope;
+  status: 'ringing' | 'live' | 'ended';
+  role: 'host' | 'guest';
+  participantStatus: 'invited' | 'joined' | 'left' | 'declined';
+  startedBy: string;
+  threadId?: string;
+  zoneId?: string;
 }
 
 export interface InboxMessage {

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { IMAGES } from '../data/mockData';
-import { InboxMessage, WorkspaceScreen } from '../types';
+import { InboxMessage, VoiceChannelPresence, WorkspaceScreen, ZoneItem } from '../types';
 import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
 import { SafeImage } from '../components/SafeImage';
@@ -35,6 +35,10 @@ interface InboxViewProps {
   onStartMeeting: () => void;
   onNavigate: (screen: WorkspaceScreen) => void;
   onShowToast: (msg: string) => void;
+  /** Zones are shown as read-only voice-channel presence in the Clan panel. */
+  zones: ZoneItem[];
+  /** Live voice-channel presence from Convex (one row per zone with joined users). */
+  voicePresence?: VoiceChannelPresence[];
 }
 
 export const InboxView: React.FC<InboxViewProps> = ({
@@ -52,6 +56,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
   onStartMeeting,
   onNavigate,
   onShowToast,
+  zones,
+  voicePresence = [],
 }) => {
   const [selectedId, setSelectedId] = useState<string>(items[0]?.id ?? '');
   const [draft, setDraft] = useState('');
@@ -72,7 +78,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
   }, [mutedSignature]);
 
   const query = searchQuery.trim().toLowerCase();
-  const conversations = items.filter(    (item) =>
+  const conversations = items.filter(
+    (item) =>
       !query ||
       item.senderName.toLowerCase().includes(query) ||
       item.summary.toLowerCase().includes(query) ||
@@ -86,6 +93,32 @@ export const InboxView: React.FC<InboxViewProps> = ({
   const directThreads = conversations.filter((item) => !item.isGroup);
   const isCurrentUser = (author: string) =>
     author.trim().toLocaleLowerCase() === currentUserName.trim().toLocaleLowerCase();
+
+  // Read-only roster for the compact Clan sidebar: DM contacts plus clan members.
+  const onlineMembers: { name: string; avatar?: string; initials?: string }[] = [];
+  const seenMembers = new Set<string>();
+  const addOnlineMember = (name: string, avatar?: string, initials?: string) => {
+    const key = name.trim().toLocaleLowerCase();
+    if (!name || key === currentUserName.trim().toLocaleLowerCase() || seenMembers.has(key)) return;
+    seenMembers.add(key);
+    onlineMembers.push({ name, avatar, initials });
+  };
+  directThreads.forEach((item) =>
+    addOnlineMember(
+      item.senderName,
+      item.senderAvatar ?? DEMO_PROFILE_AVATARS[item.senderName],
+      item.senderInitials
+    )
+  );
+  clans.forEach((item) =>
+    (item.members ?? []).forEach((member) =>
+      addOnlineMember(
+        member.name,
+        member.avatar ?? DEMO_PROFILE_AVATARS[member.name],
+        member.initials
+      )
+    )
+  );
 
   const handleSelect = (id: string) => {
     setSelectedId(id);
@@ -180,28 +213,47 @@ export const InboxView: React.FC<InboxViewProps> = ({
   ) => (
     <div
       key={key}
-      className={`flex max-w-[85%] gap-gutter-sm items-end ${mine ? 'self-start' : 'self-end'}`}
+      className={`flex gap-gutter-sm items-end ${mine ? 'justify-end' : 'justify-start'}`}
     >
-      {mine &&
-        renderBubbleAvatar(author, currentUserAvatar || authorAvatar, authorInitials, 'primary')}
+      {!mine && (
+        <span className="shrink-0">
+          {renderBubbleAvatar(
+            author,
+            authorAvatar ?? DEMO_PROFILE_AVATARS[author],
+            authorInitials,
+            'secondary'
+          )}
+        </span>
+      )}
       <div
-        className="p-gutter-sm rounded-xl clay-inset bg-dark-surface-container-lowest flex flex-col gap-0.5 max-w-full"
+        className={`p-gutter-sm rounded-xl clay-inset flex flex-col gap-0.5 max-w-[65%] ${
+          mine
+            ? 'bg-dark-primary-container text-dark-on-primary-container'
+            : 'bg-dark-surface-container-lowest text-dark-on-surface'
+        }`}
       >
-        <div className="flex items-center justify-between gap-gutter-sm">
-          <span className="font-label text-label-sm text-dark-secondary">{author}</span>
-          <span className="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">
-            {timestamp}
-          </span>
-        </div>
-        <p className="font-body text-body-sm text-dark-on-surface">{text}</p>
-      </div>
-      {!mine &&
-        renderBubbleAvatar(
-          author,
-          authorAvatar ?? DEMO_PROFILE_AVATARS[author],
-          authorInitials,
-          'secondary'
+        {!mine && (
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <span className="font-label text-label-sm text-dark-secondary">{author}</span>
+            <span className="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">
+              {timestamp}
+            </span>
+          </div>
         )}
+        <p className="font-body text-body-sm">{text}</p>
+        {mine && (
+          <div className="flex items-center justify-end gap-gutter-sm">
+            <span className="font-mono text-mono-sm text-dark-on-primary-container/70 tabular-nums">
+              {timestamp}
+            </span>
+          </div>
+        )}
+      </div>
+      {mine && (
+        <span className="shrink-0">
+          {renderBubbleAvatar(author, currentUserAvatar || authorAvatar, authorInitials, 'primary')}
+        </span>
+      )}
     </div>
   );
 
@@ -235,257 +287,264 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
   return (
     <>
-    <MotionMain className="flex flex-col gap-gutter-md min-w-0">
-      <TopHeader
-        searchPlaceholder="Search conversations..."
-        searchQuery={searchQuery}
-        onSearchChange={onSearchChange}
-        notificationCount={notificationCount}
-        onClearNotifications={onClearNotifications}
-        onOpenMembers={() => onNavigate('crew')}
-        onStartMeeting={onStartMeeting}
-      />
+      <MotionMain className="h-full flex flex-col min-w-0 overflow-hidden">
+        <TopHeader
+          compact
+          searchPlaceholder="Search conversations..."
+          searchQuery={searchQuery}
+          onSearchChange={onSearchChange}
+          notificationCount={notificationCount}
+          onClearNotifications={onClearNotifications}
+          onOpenMembers={() => onNavigate('crew')}
+          onStartMeeting={onStartMeeting}
+        />
 
-      <section
-        aria-label="Direct messages"
-        className="flex-1 min-h-0 flex flex-col gap-gutter-md rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg"
-      >
-        <div className="flex items-center justify-between gap-gutter-sm">
-          <h1 className="font-headline text-headline-lg text-dark-on-surface">Inbox</h1>
-        </div>
+        <section
+          aria-label="Direct messages"
+          className="flex-1 min-h-0 flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
+        >
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <h1 className="font-headline text-headline-lg text-dark-on-surface">Inbox</h1>
+          </div>
 
-        {/* Groups: avatar stacked on name (vertical layout) */}
-        <div className="flex items-start gap-gutter-md overflow-x-auto rounded-2xl bg-dark-surface-container-lowest clay-inset p-gutter-md">
-          {directThreads.map((item) => {
-            const isSelected = selectedItem?.id === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelect(item.id)}
-                aria-pressed={isSelected}
-                title={item.senderName}
-                className="flex flex-col items-center gap-1 shrink-0 group"
-              >
-                <span
-                  className={`relative rounded-2xl p-0.5 transition-colors ${
-                    isSelected
-                      ? 'ring-2 ring-dark-secondary'
-                      : 'ring-0 group-hover:ring-2 group-hover:ring-dark-outline-variant/60'
-                  }`}
+          {/* Compact horizontal recent/recently online avatar row */}
+          <div
+            aria-label="Recent direct messages"
+            className="flex items-center gap-gutter-sm overflow-x-auto rounded-2xl bg-dark-surface-container-lowest clay-inset p-gutter-sm"
+          >
+            {directThreads.map((item) => {
+              const isSelected = selectedItem?.id === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelect(item.id)}
+                  aria-pressed={isSelected}
+                  title={item.senderName}
+                  className="flex flex-col items-center gap-0.5 shrink-0 group"
                 >
-                  {renderAvatar(item, 'w-14 h-14', 'rounded-2xl')}
-                  {item.unread && !mutedIds.includes(item.id) && (
-                    <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-dark-secondary ring-2 ring-dark-surface-container-lowest" />
-                  )}
-                </span>
-                <span
-                  className={`font-label text-label-sm max-w-[64px] truncate ${
-                    isSelected ? 'text-dark-on-surface' : 'text-dark-on-surface-variant'
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-gutter-xs">
-                    <span className="w-1.5 h-1.5 rounded-full bg-online" aria-hidden="true" />
-                    {item.senderName.split(' ')[0]}
+                  <span
+                    className={`relative rounded-xl p-0.5 transition-colors ${
+                      isSelected
+                        ? 'ring-2 ring-dark-secondary'
+                        : 'ring-0 group-hover:ring-2 group-hover:ring-dark-outline-variant/60'
+                    }`}
+                  >
+                    {renderAvatar(item, 'w-11 h-11', 'rounded-xl')}
+                    {item.unread && !mutedIds.includes(item.id) && (
+                      <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-dark-secondary ring-2 ring-dark-surface-container-lowest" />
+                    )}
                   </span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                  <span
+                    className={`font-label text-label-sm max-w-[60px] truncate ${
+                      isSelected ? 'text-dark-on-surface' : 'text-dark-on-surface-variant'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-gutter-xs">
+                      <span className="w-1.5 h-1.5 rounded-full bg-online" aria-hidden="true" />
+                      {item.senderName.split(' ')[0]}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
-        {/* Active conversation header */}
-        {selectedItem && (
-          <div className="flex items-center gap-gutter-sm pb-gutter-sm border-b border-dark-outline-variant/40">
-            {renderAvatar(selectedItem, 'w-9 h-9')}
-            <div className="flex-1 min-w-0 flex flex-col">
-              <span className="font-title text-title-md text-dark-on-surface truncate">
-                {selectedItem.senderName}
-              </span>
-              <span className="inline-flex items-center gap-gutter-xs">
-                <span className="w-2 h-2 rounded-full bg-online" aria-hidden="true" />
-                <span className="font-label text-label-sm text-dark-on-surface-variant">
-                  Active now
-                </span>
-                {mutedIds.includes(selectedItem.id) && (
-                  <Icon
-                    name="notifications_off"
-                    size={12}
-                    className="text-dark-on-surface-variant"
-                  />
-                )}
-              </span>
-            </div>
+          {/* Active conversation thread — expands across center pane */}
+          <div className="flex-1 min-h-0 flex flex-col gap-gutter-sm">
+              {/* Active conversation header */}
+              {selectedItem && (
+                <div className="flex items-center gap-gutter-sm pb-gutter-sm border-b border-dark-outline-variant/40">
+                  {renderAvatar(selectedItem, 'w-9 h-9')}
+                  <div className="flex-1 min-w-0 flex flex-col">
+                    <span className="font-title text-title-md text-dark-on-surface truncate">
+                      {selectedItem.senderName}
+                    </span>
+                    <span className="inline-flex items-center gap-gutter-xs">
+                      <span className="w-2 h-2 rounded-full bg-online" aria-hidden="true" />
+                      <span className="font-label text-label-sm text-dark-on-surface-variant">
+                        Active now
+                      </span>
+                      {mutedIds.includes(selectedItem.id) && (
+                        <Icon
+                          name="notifications_off"
+                          size={12}
+                          className="text-dark-on-surface-variant"
+                        />
+                      )}
+                    </span>
+                  </div>
 
-            <div className="relative flex items-center gap-gutter-xs shrink-0">
-              <button
-                type="button"
-                onClick={handleVoiceCall}
-                aria-label="Start voice call"
-                title="Voice call"
-                className="w-8 h-8 rounded-lg bg-dark-surface-container clay-pill text-dark-secondary hover:text-dark-on-surface flex items-center justify-center"
-              >
-                <Icon name="call" size={16} />
-              </button>
-              <button
-                type="button"
-                onClick={handleVideoCall}
-                aria-label="Start video call"
-                title="Video call"
-                className="w-8 h-8 rounded-lg bg-dark-surface-container clay-pill text-dark-secondary hover:text-dark-on-surface flex items-center justify-center"
-              >
-                <Icon name="videocam" size={16} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setMenuOpen((open) => !open)}
-                aria-label="Conversation options"
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-                className="w-8 h-8 rounded-lg bg-dark-surface-container clay-pill text-dark-secondary hover:text-dark-on-surface flex items-center justify-center"
-              >
-                <Icon name="more_vert" size={16} />
-              </button>
+                  <div className="relative flex items-center gap-gutter-xs shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleVoiceCall}
+                      aria-label="Start voice call"
+                      title="Voice call"
+                      className="w-8 h-8 rounded-lg bg-dark-surface-container clay-pill text-dark-secondary hover:text-dark-on-surface flex items-center justify-center"
+                    >
+                      <Icon name="call" size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleVideoCall}
+                      aria-label="Start video call"
+                      title="Video call"
+                      className="w-8 h-8 rounded-lg bg-dark-surface-container clay-pill text-dark-secondary hover:text-dark-on-surface flex items-center justify-center"
+                    >
+                      <Icon name="videocam" size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMenuOpen((open) => !open)}
+                      aria-label="Conversation options"
+                      aria-haspopup="menu"
+                      aria-expanded={menuOpen}
+                      className="w-8 h-8 rounded-lg bg-dark-surface-container clay-pill text-dark-secondary hover:text-dark-on-surface flex items-center justify-center"
+                    >
+                      <Icon name="more_vert" size={16} />
+                    </button>
 
-              {menuOpen && (
-                <div
-                  role="menu"
-                  aria-label="Conversation options"
-                  className="absolute right-0 top-full mt-1 z-30 w-52 p-gutter-xs rounded-xl bg-dark-surface-container-high clay-panel shadow-lg flex flex-col"
-                >
-                  <button
-                    role="menuitem"
-                    type="button"
-                    onClick={handleMarkRead}
-                    className="w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-lg hover:bg-dark-surface-container text-left"
-                  >
-                    <Icon name="done_all" size={16} className="text-dark-on-surface-variant" />
-                    <span className="font-label text-label-md text-dark-on-surface">
-                      Mark as read
-                    </span>
-                  </button>
-                  <button
-                    role="menuitem"
-                    type="button"
-                    onClick={() => {
-                      toggleMute(selectedItem.id);
-                      setMenuOpen(false);
-                    }}
-                    className="w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-lg hover:bg-dark-surface-container text-left"
-                  >
-                    <Icon
-                      name={mutedIds.includes(selectedItem.id) ? 'notifications' : 'notifications_off'}
-                      size={16}
-                      className="text-dark-on-surface-variant"
-                    />
-                    <span className="font-label text-label-md text-dark-on-surface">
-                      {mutedIds.includes(selectedItem.id)
-                        ? 'Unmute conversation'
-                        : 'Mute conversation'}
-                    </span>
-                  </button>
-                  <button
-                    role="menuitem"
-                    type="button"
-                    onClick={handleVoiceCall}
-                    className="w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-lg hover:bg-dark-surface-container text-left"
-                  >
-                    <Icon name="call" size={16} className="text-dark-on-surface-variant" />
-                    <span className="font-label text-label-md text-dark-on-surface">
-                      Voice call
-                    </span>
-                  </button>
-                  <button
-                    role="menuitem"
-                    type="button"
-                    onClick={handleVideoCall}
-                    className="w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-lg hover:bg-dark-surface-container text-left"
-                  >
-                    <Icon name="videocam" size={16} className="text-dark-on-surface-variant" />
-                    <span className="font-label text-label-md text-dark-on-surface">
-                      Video call
-                    </span>
-                  </button>
+                    {menuOpen && (
+                      <div
+                        role="menu"
+                        aria-label="Conversation options"
+                        className="absolute right-0 top-full mt-1 z-30 w-52 p-gutter-xs rounded-xl bg-dark-surface-container-high clay-panel shadow-lg flex flex-col"
+                      >
+                        <button
+                          role="menuitem"
+                          type="button"
+                          onClick={handleMarkRead}
+                          className="w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-lg hover:bg-dark-surface-container text-left"
+                        >
+                          <Icon name="done_all" size={16} className="text-dark-on-surface-variant" />
+                          <span className="font-label text-label-md text-dark-on-surface">
+                            Mark as read
+                          </span>
+                        </button>
+                        <button
+                          role="menuitem"
+                          type="button"
+                          onClick={() => {
+                            toggleMute(selectedItem.id);
+                            setMenuOpen(false);
+                          }}
+                          className="w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-lg hover:bg-dark-surface-container text-left"
+                        >
+                          <Icon
+                            name={mutedIds.includes(selectedItem.id) ? 'notifications' : 'notifications_off'}
+                            size={16}
+                            className="text-dark-on-surface-variant"
+                          />
+                          <span className="font-label text-label-md text-dark-on-surface">
+                            {mutedIds.includes(selectedItem.id)
+                              ? 'Unmute conversation'
+                              : 'Mute conversation'}
+                          </span>
+                        </button>
+                        <button
+                          role="menuitem"
+                          type="button"
+                          onClick={handleVoiceCall}
+                          className="w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-lg hover:bg-dark-surface-container text-left"
+                        >
+                          <Icon name="call" size={16} className="text-dark-on-surface-variant" />
+                          <span className="font-label text-label-md text-dark-on-surface">
+                            Voice call
+                          </span>
+                        </button>
+                        <button
+                          role="menuitem"
+                          type="button"
+                          onClick={handleVideoCall}
+                          className="w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-lg hover:bg-dark-surface-container text-left"
+                        >
+                          <Icon name="videocam" size={16} className="text-dark-on-surface-variant" />
+                          <span className="font-label text-label-md text-dark-on-surface">
+                            Video call
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
+
+              {/* Conversation thread — full-width with proper left/right alignment */}
+              <div ref={threadRef} className="flex-1 min-h-0 flex flex-col overflow-y-auto px-gutter-md">
+                {selectedItem ? (
+                  <div className="flex w-full flex-col gap-gutter-xs">
+                    {renderBubble(
+                      `${selectedItem.id}-message`,
+                      selectedItem.detailAuthor ?? selectedItem.senderName,
+                      selectedItem.timestamp,
+                      selectedItem.detailText,
+                      isCurrentUser(selectedItem.detailAuthor ?? selectedItem.senderName),
+                      isCurrentUser(selectedItem.detailAuthor ?? selectedItem.senderName)
+                        ? currentUserAvatar
+                        : selectedItem.detailAvatar ?? selectedItem.senderAvatar,
+                      selectedItem.detailInitials ?? selectedItem.senderInitials
+                    )}
+                    {selectedItem.replies.map((rep) =>
+                      renderBubble(
+                        rep.id,
+                        rep.author,
+                        rep.timestamp,
+                        rep.text,
+                        isCurrentUser(rep.author),
+                        isCurrentUser(rep.author)
+                          ? currentUserAvatar
+                          : rep.authorAvatar ?? selectedItem.senderAvatar,
+                        rep.authorInitials
+                      )
+                    )}
+                  </div>
+                ) : (
+                  <p className="font-body text-body-md text-dark-on-surface-variant">
+                    No conversations yet.
+                  </p>
+                )}
+              </div>
+
+              {/* Message composer — structure unchanged */}
+              <div className="mt-auto w-full max-w-3xl mx-auto">
+                <form
+                  onSubmit={handleSendMessage}
+                  className="flex items-center gap-gutter-xs p-gutter-xs rounded-xl bg-dark-surface-container-lowest clay-inset"
+                >
+                  <input
+                    type="text"
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    placeholder={
+                      selectedItem ? `Message ${selectedItem.senderName.split(' ')[0]}...` : 'Select a user...'
+                    }
+                    aria-label="Message"
+                    disabled={!selectedItem}
+                    className="flex-1 min-w-0 bg-transparent border-0 px-gutter-sm py-1.5 font-body text-body-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-0 disabled:cursor-not-allowed"
+                  />
+                  <button
+                    type="submit"
+                    aria-label="Send message"
+                    disabled={!selectedItem || !draft.trim()}
+                    className="w-8 h-8 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary flex items-center justify-center shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Icon name="send" size={16} />
+                  </button>
+                </form>
+              </div>
             </div>
-          </div>
-        )}
+          </section>
+      </MotionMain>
 
-        {/* Conversation thread */}
-        <div ref={threadRef} className="flex-1 min-h-0 flex flex-col gap-gutter-sm overflow-y-auto">
-          {selectedItem ? (
-            <div className="flex flex-col gap-gutter-sm">
-              {renderBubble(
-                `${selectedItem.id}-message`,
-                selectedItem.detailAuthor ?? selectedItem.senderName,
-                selectedItem.timestamp,
-                selectedItem.detailText,
-                isCurrentUser(selectedItem.detailAuthor ?? selectedItem.senderName),
-                isCurrentUser(selectedItem.detailAuthor ?? selectedItem.senderName)
-                  ? currentUserAvatar
-                  : selectedItem.detailAvatar ?? selectedItem.senderAvatar,
-                selectedItem.detailInitials ?? selectedItem.senderInitials
-              )}
-              {selectedItem.replies.map((rep) =>
-                renderBubble(
-                  rep.id,
-                  rep.author,
-                  rep.timestamp,
-                  rep.text,
-                  isCurrentUser(rep.author),
-                  isCurrentUser(rep.author)
-                    ? currentUserAvatar
-                    : rep.authorAvatar ?? selectedItem.senderAvatar,
-                  rep.authorInitials
-                )
-              )}
-            </div>
-          ) : (
-            <p className="font-body text-body-md text-dark-on-surface-variant">
-              No conversations yet.
-            </p>
-          )}
-        </div>
-
-        {/* Message composer */}
-        <div className="mt-auto">
-          <form
-            onSubmit={handleSendMessage}
-            className="flex items-center gap-gutter-xs p-gutter-xs rounded-xl bg-dark-surface-container-lowest clay-inset"
-          >
-            <input
-              type="text"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder={
-                selectedItem ? `Message ${selectedItem.senderName.split(' ')[0]}...` : 'Select a user...'
-              }
-              aria-label="Message"
-              disabled={!selectedItem}
-              className="flex-1 min-w-0 bg-transparent border-0 px-gutter-sm py-1.5 font-body text-body-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-0 disabled:cursor-not-allowed"
-            />
-            <button
-              type="submit"
-              aria-label="Send message"
-              disabled={!selectedItem || !draft.trim()}
-              className="w-8 h-8 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary flex items-center justify-center shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Icon name="send" size={16} />
-            </button>
-          </form>
-        </div>
-      </section>
-    </MotionMain>
-
-      {/* RIGHT PANEL — created groups with avatars */}
+      {/* RIGHT PANEL — clans, voice channels, online members */}
       <MotionAside
         aria-label="Created groups"
-        className="flex flex-col gap-gutter-md rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg"
+        className="h-full flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
       >
         <h2 className="font-headline text-headline-md text-dark-on-surface">Clan</h2>
 
-        <div className="flex-1 min-h-0 flex flex-col gap-gutter-xs overflow-y-auto">
+        <div className="flex flex-col gap-gutter-xs">
           {clans.length === 0 && (
             <p className="font-body text-body-sm text-dark-on-surface-variant">
               No clans created yet.
@@ -500,14 +559,14 @@ export const InboxView: React.FC<InboxViewProps> = ({
                 type="button"
                 onClick={() => handleSelect(item.id)}
                 aria-pressed={isSelected}
-                className={`w-full flex items-center gap-gutter-sm p-gutter-sm rounded-xl text-left transition-colors ${
+                className={`w-full flex items-center gap-gutter-sm p-gutter-xs rounded-xl text-left transition-colors ${
                   isSelected
                     ? 'bg-dark-surface-container-high clay-pill'
                     : 'hover:bg-dark-surface-container'
                 }`}
               >
                 <span className="relative shrink-0">
-                  {renderAvatar(item, 'w-10 h-10')}
+                  {renderAvatar(item, 'w-9 h-9')}
                   {item.unread && !mutedIds.includes(item.id) && (
                     <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-dark-secondary ring-2 ring-dark-surface-container-low" />
                   )}
@@ -518,10 +577,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                       isSelected ? 'text-dark-on-surface' : 'text-dark-on-surface-variant'
                     }`}
                   >
-                    <span className="inline-flex items-center gap-gutter-xs">
-                      <span className="w-1.5 h-1.5 rounded-full bg-online" aria-hidden="true" />
-                      {item.senderName}
-                    </span>
+                    {item.senderName}
                   </span>
                   <span className="font-body text-body-sm text-dark-on-surface-variant truncate">
                     {item.summary}
@@ -530,6 +586,61 @@ export const InboxView: React.FC<InboxViewProps> = ({
               </button>
             );
           })}
+        </div>
+
+        <div className="pt-gutter-sm border-t border-dark-outline-variant/40 flex flex-col gap-gutter-xs">
+          <h3 className="font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant">
+            Active Voice Channels
+          </h3>
+          {voicePresence.length > 0 ? (
+            // Group by zoneId and show count
+            Object.entries(
+              voicePresence.reduce((acc, p) => {
+                acc[p.zoneId] = (acc[p.zoneId] || 0) + 1;
+                return acc;
+              }, {} as Record<string, number>)
+            ).map(([zoneId, count]) => {
+              const zone = zones.find((z) => z.id === zoneId);
+              return (
+                <div
+                  key={zoneId}
+                  className="flex items-center gap-gutter-xs px-gutter-xs py-1 rounded-lg bg-dark-surface-container-lowest clay-inset"
+                >
+                  <Icon name={zone?.icon || 'headphones'} size={14} className="text-dark-secondary shrink-0" />
+                  <span className="font-label text-label-md text-dark-on-surface truncate flex-1">
+                    {zone?.name || zoneId}
+                  </span>
+                  <span className="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">
+                    {count}
+                  </span>
+                </div>
+              );
+            })
+          ) : (
+            <p className="font-body text-body-sm text-dark-on-surface-variant px-gutter-xs py-gutter-xs">
+              No active voice channels
+            </p>
+          )}
+        </div>
+
+        <div className="pt-gutter-sm border-t border-dark-outline-variant/40 flex flex-col gap-gutter-xs">
+          <h3 className="font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant">
+            Online Clan Members
+          </h3>
+          {onlineMembers.slice(0, 6).map((member) => (
+            <div key={member.name} className="flex items-center gap-gutter-xs min-w-0">
+              <SafeImage
+                src={member.avatar ?? ''}
+                alt={member.name}
+                fallbackText={member.initials || member.name.slice(0, 2).toUpperCase()}
+                className="w-7 h-7 rounded-full object-cover shrink-0"
+              />
+              <span className="font-body text-body-sm text-dark-on-surface truncate">
+                {member.name}
+              </span>
+              <span className="w-1.5 h-1.5 rounded-full bg-online shrink-0" aria-hidden="true" />
+            </div>
+          ))}
         </div>
       </MotionAside>
     </>

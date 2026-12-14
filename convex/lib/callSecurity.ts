@@ -1,0 +1,227 @@
+import type { MutationCtx, QueryCtx } from "../_generated/server";
+import type { Id } from "../_generated/dataModel";
+
+/**
+ * Shared authorization helpers for calls, voice channels and Watch Party.
+ *
+ * Clerk deployments get a verified identity from the Convex token. The local
+ * demo has no Convex token, so callers are still checked against server-stored
+ * thread members / call participants; client-provided roles are never trusted.
+ */
+
+export type SecureCtx = {
+  db: QueryCtx["db"];
+  auth: QueryCtx["auth"];
+};
+
+export type WriteSecureCtx = {
+  db: MutationCtx["db"];
+  auth: MutationCtx["auth"];
+};
+
+export type Caller = {
+  name: string;
+  email?: string;
+  userId?: Id<"users">;
+  authenticated: boolean;
+};
+
+function normalize(value?: string | null) {
+  return (value ?? "").trim().toLocaleLowerCase();
+}
+
+export function sameName(a?: string | null, b?: string | null) {
+  return Boolean(a && b && normalize(a) === normalize(b));
+}
+
+export async function resolveCaller(
+  ctx: SecureCtx,
+  provided: { name?: string; email?: string },
+): Promise<Caller | null> {
+  const identity = await ctx.auth.getUserIdentity();
+  const identityEmail = normalize(identity?.email) || undefined;
+  const suppliedEmail = normalize(provided.email) || undefined;
+  // A verified Convex identity always wins over a client-supplied email.
+  const email = identityEmail ?? suppliedEmail;
+  const fallbackName =
+    (provided.name ?? identity?.name ?? identity?.nickname ?? "").trim() ||
+    (email ? email.split("@")[0] : "");
+
+  if (!fallbackName && !email) return null;
+
+  const [allUsers, allMembers] = await Promise.all([
+    ctx.db.query("users").collect(),
+    ctx.db.query("members").collect(),
+  ]);
+  const localPart = email?.split("@")[0];
+  const matchesIdentity = (record: { name: string; email: string }) =>
+    Boolean(
+      (email && normalize(record.email) === email) ||
+        sameName(record.name, fallbackName) ||
+        sameName(record.email.split("@")[0], fallbackName) ||
+        (localPart && sameName(record.name, localPart)),
+    );
+
+  const user = allUsers.find(matchesIdentity) ?? null;
+  const member = allMembers.find(matchesIdentity) ?? null;
+  const registryHasUsers = allUsers.length > 0 || allMembers.length > 0;
+
+  // In a configured deployment a caller must be a known workspace user/member
+  // unless their Convex identity is present. An empty registry means the
+  // unauthenticated local demo, where call membership still gates access.
+  const verified = Boolean(identity || user || member || !registryHasUsers);
+  if (!verified) return null;
+
+  // Prefer the server-stored identity so invite/presence matching cannot be
+  // bypassed by changing the display name in the client.
+  const name = (user?.name ?? member?.name ?? fallbackName).trim();
+  return {
+    name,
+    email: user?.email ?? member?.email ?? email,
+    userId: user?._id,
+    authenticated: Boolean(identity),
+  };
+}
+
+/** Zone voice channels are open to verified workspace identities by default. */
+export async function assertZoneAccess(
+  ctx: SecureCtx,
+  zoneExternalId: string,
+  caller: Caller,
+) {
+  const zone = await ctx.db
+    .query("zones")
+    .withIndex("by_external_id", (q) => q.eq("externalId", zoneExternalId))
+    .unique();
+  if (!zone) throw new Error("Voice channel not found");
+
+  const allowed = (zone as { voiceAllowedEmails?: string[] }).voiceAllowedEmails;
+  if (allowed?.length && !(caller.email && allowed.includes(normalize(caller.email)))) {
+    throw new Error("You do not have access to this voice channel");
+  }
+  return zone;
+}
+
+export async function assertThreadMember(
+  ctx: SecureCtx,
+  threadExternalId: string,
+  caller: Caller,
+) {
+  const thread = await ctx.db
+    .query("inboxThreads")
+    .withIndex("by_external_id", (q) => q.eq("externalId", threadExternalId))
+    .unique();
+  if (!thread) throw new Error("Conversation not found");
+
+  const callerEmailLocal = caller.email?.split("@")[0];
+  const isMember = thread.members.some(
+    (member) =>
+      sameName(member.name, caller.name) ||
+      sameName(member.name, callerEmailLocal) ||
+      (caller.email ? normalize(member.name).includes(normalize(caller.email)) : false),
+  );
+  if (!isMember) throw new Error("You are not a member of this conversation");
+  return thread;
+}
+
+export async function assertInviteesAllowed(
+  ctx: SecureCtx,
+  threadExternalId: string | undefined,
+  participants: { name: string }[],
+) {
+  if (!threadExternalId) return;
+  const thread = await ctx.db
+    .query("inboxThreads")
+    .withIndex("by_external_id", (q) => q.eq("externalId", threadExternalId))
+    .unique();
+  if (!thread) throw new Error("Conversation not found");
+
+  const allowed = new Set(thread.members.map((member) => normalize(member.name)));
+  for (const person of participants) {
+    if (!allowed.has(normalize(person.name))) {
+      throw new Error(`${person.name} is not a member of this conversation`);
+    }
+  }
+}
+
+export async function getCallParticipants(
+  ctx: SecureCtx,
+  callRoomId: Id<"callRooms">,
+) {
+  return await ctx.db
+    .query("callParticipants")
+    .withIndex("by_call", (q) => q.eq("callRoomId", callRoomId))
+    .collect();
+}
+
+export async function assertCallParticipant(
+  ctx: SecureCtx,
+  callRoomId: Id<"callRooms">,
+  caller: Caller,
+) {
+  const participants = await getCallParticipants(ctx, callRoomId);
+  const callerEmailLocal = caller.email?.split("@")[0];
+  const match = participants.find(
+    (participant) =>
+      (caller.email && participant.email && normalize(participant.email) === caller.email) ||
+      sameName(participant.name, caller.name) ||
+      sameName(participant.name, callerEmailLocal),
+  );
+  if (!match) throw new Error("You are not a participant in this call");
+  return { participants, participant: match };
+}
+
+export function assertHost(caller: Caller, hostName: string, role: string) {
+  if (role !== "host" && !sameName(hostName, caller.name)) {
+    throw new Error("Only the call host can perform this action");
+  }
+}
+
+export async function findUserByEmailOrName(
+  ctx: SecureCtx,
+  email?: string,
+  name?: string,
+) {
+  const normalizedEmail = normalize(email);
+  if (normalizedEmail) {
+    const byEmail = await ctx.db
+      .query("users")
+      .withIndex("by_email", (q) => q.eq("email", normalizedEmail))
+      .unique();
+    if (byEmail) return byEmail;
+  }
+  const normalizedName = normalize(name);
+  if (!normalizedName) return null;
+  const users = await ctx.db.query("users").collect();
+  return (
+    users.find((user) =>
+      sameName(user.name, normalizedName) ||
+      sameName(user.email.split("@")[0], normalizedName),
+    ) ?? null
+  );
+}
+
+export async function notifyByEmailOrName(
+  ctx: WriteSecureCtx,
+  recipient: { email?: string; name?: string },
+  title: string,
+  body: string,
+  data?: unknown,
+  type:
+    | "call_incoming"
+    | "call_missed"
+    | "invite"
+    | "message" =
+    "call_incoming",
+) {
+  const user = await findUserByEmailOrName(ctx, recipient.email, recipient.name);
+  if (!user) return;
+  await ctx.db.insert("notifications", {
+    userId: user._id,
+    type,
+    title,
+    body,
+    data,
+    createdAt: Date.now(),
+  });
+}

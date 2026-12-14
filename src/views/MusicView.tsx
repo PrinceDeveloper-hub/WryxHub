@@ -215,7 +215,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
   return (
     <>
       {/* 2. CENTER MAIN WORKSPACE — MUSIC LOUNGE */}
-      <MotionMain className="flex flex-col gap-gutter-md min-w-0">
+      <MotionMain className="h-full flex flex-col min-w-0 overflow-hidden">
         <TopHeader
           searchPlaceholder="Search tracks, artists, albums, or vibes..."
           searchQuery={searchQuery}
@@ -226,8 +226,8 @@ export const MusicView: React.FC<MusicViewProps> = ({
           onStartMeeting={onStartMeeting}
         />
 
-        {/* Vibe / Playlist Filter Row */}
-        <div className="rounded-2xl bg-dark-surface-container-low clay-card px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-sm">
+        {/* Vibe / Playlist Filter Row - tighter */}
+        <div className="rounded-xl bg-dark-surface-container-low clay-card px-gutter-md py-2 flex flex-wrap items-center justify-between gap-gutter-xs">
           <div
             className="flex items-center gap-gutter-xs overflow-x-auto"
             role="tablist"
@@ -249,7 +249,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
                 role="tab"
                 aria-selected={filter === tab.id}
                 onClick={() => setFilter(tab.id)}
-                className={`inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-full shrink-0 whitespace-nowrap transition-colors ${
+                className={`inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-full shrink-0 whitespace-nowrap transition-colors ${
                   filter === tab.id
                     ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
                     : 'bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface'
@@ -257,10 +257,10 @@ export const MusicView: React.FC<MusicViewProps> = ({
               >
                 <Icon
                   name={tab.icon}
-                  size={15}
+                  size={13}
                   className={filter === tab.id ? '' : tab.color}
                 />
-                <span className="font-label text-label-md">{tab.label}</span>
+                <span className="font-label text-label-sm">{tab.label}</span>
               </button>
             ))}
           </div>
@@ -268,19 +268,19 @@ export const MusicView: React.FC<MusicViewProps> = ({
           <button
             type="button"
             onClick={() => setAddFormOpen((prev) => !prev)}
-            className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-xl bg-dark-secondary-container text-dark-on-secondary-container clay-pill hover:opacity-90 transition-opacity shrink-0 whitespace-nowrap"
+            className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-lg bg-dark-secondary-container text-dark-on-secondary-container clay-pill hover:opacity-90 transition-opacity shrink-0 whitespace-nowrap"
           >
-            <Icon name={addFormOpen ? 'close' : 'add_circle'} size={16} />
-            <span className="font-label text-label-md">
+            <Icon name={addFormOpen ? 'close' : 'add_circle'} size={14} />
+            <span className="font-label text-label-sm">
               {addFormOpen ? 'Close Form' : 'Add Track'}
             </span>
           </button>
         </div>
 
-        {/* Main Music Lounge Panel */}
+        {/* Main Music Lounge Panel - tighter */}
         <section
           aria-label="Squad Music Lounge and player"
-          className="flex-1 flex flex-col gap-gutter-md rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg"
+          className="flex-1 min-h-0 flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
         >
           {/* Optional Add Custom Track / Upload Audio Drawer */}
           <AnimatePresence initial={false}>
@@ -291,7 +291,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
                 exit={{ opacity: 0, height: 0, y: -8 }}
                 transition={{ type: 'spring', stiffness: 360, damping: 30 }}
                 onSubmit={handleCreateTrack}
-                className="overflow-hidden rounded-2xl bg-dark-surface-container clay-card p-gutter-md flex flex-col gap-gutter-md border border-dark-secondary/35"
+                className="overflow-hidden rounded-xl bg-dark-surface-container clay-card p-3.5 flex flex-col gap-gutter-sm border border-dark-secondary/35"
               >
                 <div className="flex items-center justify-between">
                   <div>
@@ -425,10 +425,10 @@ export const MusicView: React.FC<MusicViewProps> = ({
             )}
           </AnimatePresence>
 
-          {/* Now Playing 3D Stage */}
-          <article className="rounded-2xl bg-gradient-to-r from-sky-pastel via-lavender-glow to-lilac-pastel clay-card p-gutter-lg flex flex-col gap-gutter-md">
-            <div className="flex flex-col md:flex-row items-start md:items-center gap-gutter-lg">
-              {/* Changeable Square Album Cover */}
+          {/* Now Playing 3D Stage - tighter */}
+          <article className="rounded-xl bg-gradient-to-r from-sky-pastel via-lavender-glow to-lilac-pastel clay-card p-3.5 flex flex-col gap-gutter-sm">
+            <div className="flex flex-col md:flex-row items-start md:items-center gap-gutter-md">
+              {/* Changeable Square Album Cover - smaller */}
               <ChangeableImage
                 src={activeTrack.coverImage}
                 alt={`${activeTrack.title} album cover`}
@@ -436,7 +436,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
                 editLabel={`Change ${activeTrack.title} album cover`}
                 buttonPosition="bottom-right"
                 compact
-                wrapperClassName="w-36 h-36 rounded-2xl overflow-hidden shrink-0 clay-card ring-2 ring-dark-primary/40"
+                wrapperClassName="w-28 h-28 rounded-xl overflow-hidden shrink-0 clay-card ring-2 ring-dark-primary/40"
                 className="w-full h-full object-cover"
                 onEdit={() => onChangeTrackCover(activeTrack.id)}
               />
@@ -482,10 +482,10 @@ export const MusicView: React.FC<MusicViewProps> = ({
                   </p>
                 </div>
 
-                {/* Live Animated Spectrum Visualizer */}
+                {/* Live Animated Spectrum Visualizer - tighter */}
                 <div
                   aria-hidden="true"
-                  className="h-10 px-gutter-md rounded-xl bg-dark-surface-container-lowest/75 clay-inset flex items-end justify-between gap-1.5 py-2"
+                  className="h-8 px-gutter-sm rounded-lg bg-dark-surface-container-lowest/75 clay-inset flex items-end justify-between gap-1 py-1.5"
                 >
                   {VISUALIZER_BASE.map((baseHeight, idx) => (
                     <motion.span
@@ -525,9 +525,9 @@ export const MusicView: React.FC<MusicViewProps> = ({
               </div>
             </div>
 
-            {/* Seekable Timeline Scrubber */}
-            <div className="flex items-center gap-gutter-md">
-              <span className="font-mono text-mono-sm text-dark-secondary tabular-nums w-10">
+            {/* Seekable Timeline Scrubber - tighter */}
+            <div className="flex items-center gap-gutter-sm">
+              <span className="font-mono text-mono-sm text-dark-secondary tabular-nums w-8">
                 {formatTrackDuration(currentTimeSec)}
               </span>
               <div
@@ -550,33 +550,33 @@ export const MusicView: React.FC<MusicViewProps> = ({
                   onSeek(Math.max(0, Math.min(activeTrack.durationSec, next)));
                 }}
                 onClick={handleTimelineClick}
-                className="relative flex-1 h-3 rounded-full bg-dark-surface-container-lowest clay-inset overflow-hidden cursor-pointer"
+                className="relative flex-1 h-2 rounded-full bg-dark-surface-container-lowest clay-inset overflow-hidden cursor-pointer"
               >
                 <div
                   style={{ width: `${progressPct}%` }}
                   className="h-full rounded-full bg-gradient-to-r from-dark-primary-container via-dark-secondary to-dark-tertiary transition-all duration-150"
                 />
               </div>
-              <span className="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums w-10 text-right">
+              <span className="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums w-8 text-right">
                 {formatTrackDuration(activeTrack.durationSec)}
               </span>
             </div>
 
-            {/* Transport & Volume Control Dock */}
-            <div className="flex flex-wrap items-center justify-between gap-gutter-md pt-gutter-xs border-t border-dark-outline-variant/40">
+            {/* Transport & Volume Control Dock - tighter */}
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm pt-2 border-t border-dark-outline-variant/40">
               {/* Left: Like & Queue */}
               <div className="flex items-center gap-gutter-xs">
                 <button
                   type="button"
                   onClick={() => onToggleLike(activeTrack.id)}
                   aria-label={activeTrack.liked ? 'Remove from favorites' : 'Add to favorites'}
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
                     activeTrack.liked
                       ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
                       : 'bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:text-dark-primary'
                   }`}
                 >
-                  <Icon name="favorite" size={18} filled={activeTrack.liked} />
+                  <Icon name="favorite" size={16} filled={activeTrack.liked} />
                 </button>
                 <button
                   type="button"
@@ -586,13 +586,13 @@ export const MusicView: React.FC<MusicViewProps> = ({
                       ? 'Remove current track from queue'
                       : 'Add current track to queue'
                   }
-                  className={`inline-flex items-center gap-1 px-gutter-sm h-10 rounded-xl transition-colors ${
+                  className={`inline-flex items-center gap-1 px-gutter-xs h-8 rounded-lg transition-colors ${
                     queueIds.includes(activeTrack.id)
                       ? 'bg-dark-secondary-container text-dark-on-secondary-container clay-pill'
                       : 'bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:text-dark-secondary'
                   }`}
                 >
-                  <Icon name="queue_music" size={18} />
+                  <Icon name="queue_music" size={16} />
                   <span className="font-label text-label-sm hidden sm:inline">
                     {queueIds.includes(activeTrack.id) ? 'Queued' : 'Queue'}
                   </span>
@@ -600,28 +600,28 @@ export const MusicView: React.FC<MusicViewProps> = ({
               </div>
 
               {/* Center: Shuffle, Prev, Play/Pause, Next, Repeat */}
-              <div className="flex items-center gap-gutter-sm">
+              <div className="flex items-center gap-gutter-xs">
                 <button
                   type="button"
                   onClick={onToggleShuffle}
                   aria-label="Toggle shuffle"
                   aria-pressed={shuffle}
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
                     shuffle
                       ? 'bg-dark-secondary-container text-dark-on-secondary-container clay-pill'
                       : 'bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:text-dark-on-surface'
                   }`}
                 >
-                  <Icon name="shuffle" size={18} />
+                  <Icon name="shuffle" size={16} />
                 </button>
 
                 <button
                   type="button"
                   onClick={onPrevTrack}
                   aria-label="Previous track"
-                  className="w-10 h-10 rounded-xl bg-dark-surface-container clay-pill text-dark-on-surface hover:bg-dark-surface-container-high flex items-center justify-center transition-colors"
+                  className="w-9 h-9 rounded-lg bg-dark-surface-container clay-pill text-dark-on-surface hover:bg-dark-surface-container-high flex items-center justify-center transition-colors"
                 >
-                  <Icon name="skip_previous" size={22} filled />
+                  <Icon name="skip_previous" size={20} filled />
                 </button>
 
                 <motion.button
@@ -630,31 +630,31 @@ export const MusicView: React.FC<MusicViewProps> = ({
                   whileTap={{ scale: 0.94 }}
                   onClick={onTogglePlay}
                   aria-label={isPlaying ? 'Pause music' : 'Play music'}
-                  className="w-12 h-12 rounded-2xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 flex items-center justify-center transition-opacity"
+                  className="w-10 h-10 rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 flex items-center justify-center transition-opacity"
                 >
-                  <Icon name={isPlaying ? 'pause' : 'play_arrow'} size={26} filled />
+                  <Icon name={isPlaying ? 'pause' : 'play_arrow'} size={22} filled />
                 </motion.button>
 
                 <button
                   type="button"
                   onClick={onNextTrack}
                   aria-label="Next track"
-                  className="w-10 h-10 rounded-xl bg-dark-surface-container clay-pill text-dark-on-surface hover:bg-dark-surface-container-high flex items-center justify-center transition-colors"
+                  className="w-9 h-9 rounded-lg bg-dark-surface-container clay-pill text-dark-on-surface hover:bg-dark-surface-container-high flex items-center justify-center transition-colors"
                 >
-                  <Icon name="skip_next" size={22} filled />
+                  <Icon name="skip_next" size={20} filled />
                 </button>
 
                 <button
                   type="button"
                   onClick={onCycleRepeat}
                   aria-label={`Repeat mode: ${repeat}`}
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
                     repeat !== 'off'
                       ? 'bg-dark-secondary-container text-dark-on-secondary-container clay-pill'
                       : 'bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:text-dark-on-surface'
                   }`}
                 >
-                  <Icon name={repeat === 'one' ? 'repeat_one' : 'repeat'} size={18} />
+                  <Icon name={repeat === 'one' ? 'repeat_one' : 'repeat'} size={16} />
                 </button>
               </div>
 
@@ -664,11 +664,11 @@ export const MusicView: React.FC<MusicViewProps> = ({
                   type="button"
                   onClick={onToggleMute}
                   aria-label={muted ? 'Unmute audio' : 'Mute audio'}
-                  className="w-9 h-9 rounded-xl bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:text-dark-secondary flex items-center justify-center transition-colors"
+                  className="w-8 h-8 rounded-lg bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:text-dark-secondary flex items-center justify-center transition-colors"
                 >
                   <Icon
                     name={muted || volume === 0 ? 'volume_off' : volume < 0.5 ? 'volume_down' : 'volume_up'}
-                    size={18}
+                    size={16}
                   />
                 </button>
                 <input
@@ -678,19 +678,19 @@ export const MusicView: React.FC<MusicViewProps> = ({
                   value={muted ? 0 : Math.round(volume * 100)}
                   onChange={(e) => onVolumeChange(Number(e.target.value) / 100)}
                   aria-label="Music volume"
-                  className="w-24 accent-violet-500 cursor-pointer"
+                  className="w-20 accent-violet-500 cursor-pointer"
                 />
               </div>
             </div>
           </article>
 
-          {/* Track Library List */}
-          <div className="flex items-center justify-between pt-gutter-xs">
-            <div className="flex items-center gap-gutter-sm">
-              <h2 className="font-headline text-headline-md text-dark-on-surface">
+          {/* Track Library List - tighter */}
+          <div className="flex items-center justify-between pt-1">
+            <div className="flex items-center gap-gutter-xs">
+              <h2 className="font-headline text-headline-sm text-dark-on-surface">
                 Squad Track Library
               </h2>
-              <span className="px-gutter-sm py-0.5 rounded-full bg-dark-surface-container clay-pill">
+              <span className="px-gutter-xs py-0.5 rounded-full bg-dark-surface-container clay-pill">
                 <span className="font-mono text-mono-sm text-dark-secondary tabular-nums">
                   {filteredTracks.length} Tracks
                 </span>
@@ -701,11 +701,11 @@ export const MusicView: React.FC<MusicViewProps> = ({
             </span>
           </div>
 
-          <div className="flex flex-col gap-gutter-sm">
+          <div className="flex flex-col gap-gutter-xs">
             {filteredTracks.length === 0 ? (
-              <div className="p-gutter-xl rounded-2xl bg-dark-surface-container clay-card text-center flex flex-col items-center gap-gutter-xs">
-                <Icon name="music_off" size={28} className="text-dark-secondary" />
-                <p className="font-title text-title-md text-dark-on-surface">
+              <div className="p-3.5 rounded-xl bg-dark-surface-container clay-card text-center flex flex-col items-center gap-gutter-xs">
+                <Icon name="music_off" size={22} className="text-dark-secondary" />
+                <p className="font-title text-title-sm text-dark-on-surface">
                   No matching tracks found
                 </p>
                 <p className="font-body text-body-sm text-dark-on-surface-variant">
@@ -722,25 +722,25 @@ export const MusicView: React.FC<MusicViewProps> = ({
                     key={track.id}
                     whileHover={{ y: -1 }}
                     onClick={() => onSelectTrack(track.id, true)}
-                    className={`p-gutter-sm rounded-2xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-md cursor-pointer transition-all ${
+                    className={`p-2.5 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm cursor-pointer transition-all ${
                       isCurrent
                         ? 'ring-2 ring-dark-primary/75 bg-dark-surface-container-high/80'
                         : 'hover:bg-dark-surface-container-high/60'
                     }`}
                   >
-                    <div className="flex items-center gap-gutter-md min-w-0 flex-1">
+                    <div className="flex items-center gap-gutter-sm min-w-0 flex-1">
                       <div className="relative shrink-0">
                         <SafeImage
                           src={track.coverImage}
                           alt={`${track.title} cover`}
                           fallbackIcon="music_note"
-                          className="w-12 h-12 rounded-xl object-cover"
+                          className="w-10 h-10 rounded-lg object-cover"
                         />
                         {isCurrent && (
                           <span className="absolute inset-0 rounded-xl bg-black/45 flex items-center justify-center text-dark-secondary">
                             <Icon
                               name={isPlaying ? 'graphic_eq' : 'pause'}
-                              size={20}
+                              size={18}
                             />
                           </span>
                         )}
@@ -748,7 +748,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
 
                       <div className="flex flex-col min-w-0 flex-1">
                         <div className="flex items-center gap-gutter-xs">
-                          <h3 className="font-title text-title-md text-dark-on-surface truncate">
+                          <h3 className="font-title text-title-sm text-dark-on-surface truncate">
                             {track.title}
                           </h3>
                           {track.isCustom && (
@@ -774,13 +774,13 @@ export const MusicView: React.FC<MusicViewProps> = ({
                           onToggleQueue(track.id);
                         }}
                         aria-label={isQueued ? `Remove ${track.title} from queue` : `Queue ${track.title}`}
-                        className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${
                           isQueued
                             ? 'bg-dark-secondary-container text-dark-on-secondary-container'
                             : 'bg-dark-surface-container-high clay-pill text-dark-on-surface-variant hover:text-dark-secondary'
                         }`}
                       >
-                        <Icon name={isQueued ? 'playlist_add_check' : 'playlist_add'} size={17} />
+                        <Icon name={isQueued ? 'playlist_add_check' : 'playlist_add'} size={15} />
                       </button>
                       <button
                         type="button"
@@ -789,7 +789,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
                           onToggleLike(track.id);
                         }}
                         aria-label={track.liked ? `Unlike ${track.title}` : `Like ${track.title}`}
-                        className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${
                           track.liked
                             ? 'text-dark-primary bg-dark-primary-container/25'
                             : 'bg-dark-surface-container-high clay-pill text-dark-on-surface-variant hover:text-dark-primary'
@@ -829,21 +829,21 @@ export const MusicView: React.FC<MusicViewProps> = ({
         </section>
       </MotionMain>
 
-      {/* 3. RIGHT SIDEBAR — SQUAD LISTENING ROOM, QUEUE & EQ */}
+      {/* 3. RIGHT SIDEBAR — SQUAD LISTENING ROOM, QUEUE & EQ - tighter */}
       <MotionAside
         aria-label="Squad listening room, queue, and equalizer"
-        className="flex flex-col justify-start gap-gutter-lg rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg"
+        className="h-full flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
       >
-        <div className="flex flex-col gap-gutter-lg">
+        <div className="flex flex-col gap-gutter-sm">
           {/* Squad Sync Header */}
           <div className="flex items-center justify-between">
-            <h2 className="font-headline text-headline-md text-dark-on-surface">
+            <h2 className="font-headline text-headline-sm text-dark-on-surface">
               Listening Room
             </h2>
             <button
               type="button"
               onClick={onToggleSquadSync}
-              className={`px-gutter-sm py-0.5 rounded-full font-label text-label-sm transition-colors ${
+              className={`px-gutter-xs py-0.5 rounded-full font-label text-label-sm transition-colors ${
                 squadSync
                   ? 'bg-dark-tertiary-container text-dark-on-tertiary-container'
                   : 'bg-dark-surface-container clay-pill text-dark-on-surface-variant'
@@ -853,10 +853,10 @@ export const MusicView: React.FC<MusicViewProps> = ({
             </button>
           </div>
 
-          {/* Active Listeners */}
-          <article className="p-gutter-md rounded-2xl bg-dark-surface-container clay-card flex flex-col gap-gutter-sm">
+          {/* Active Listeners - tighter */}
+          <article className="p-3 rounded-xl bg-dark-surface-container clay-card flex flex-col gap-gutter-xs">
             <div className="flex items-center justify-between">
-              <span className="font-label text-label-md uppercase tracking-wider text-dark-on-surface-variant">
+              <span className="font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant">
                 In Lounge
               </span>
               <span className="font-mono text-mono-sm text-online tabular-nums">
@@ -864,7 +864,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
               </span>
             </div>
 
-            <ul className="flex flex-col gap-gutter-xs">
+            <ul className="flex flex-col gap-1">
               <li className="flex items-center justify-between py-1">
                 <div className="flex items-center gap-gutter-sm min-w-0">
                   <div className="relative shrink-0">
@@ -872,12 +872,12 @@ export const MusicView: React.FC<MusicViewProps> = ({
                       src={userAvatar}
                       alt={userSettings.displayName}
                       fallbackText="TK"
-                      className="w-8 h-8 rounded-full object-cover ring-2 ring-dark-primary/60"
+                      className="w-7 h-7 rounded-full object-cover ring-2 ring-dark-primary/60"
                     />
-                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-online ring-2 ring-dark-surface-container" />
+                    <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-online ring-2 ring-dark-surface-container" />
                   </div>
                   <div className="flex flex-col min-w-0">
-                    <span className="font-label text-label-md text-dark-on-surface truncate">
+                    <span className="font-label text-label-sm text-dark-on-surface truncate">
                       {userSettings.displayName}
                     </span>
                     <span className="font-body text-body-sm text-dark-primary">
@@ -887,7 +887,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
                 </div>
                 <Icon
                   name={isPlaying ? 'graphic_eq' : 'headphones'}
-                  size={16}
+                  size={14}
                   className="text-dark-secondary shrink-0"
                 />
               </li>
@@ -901,15 +901,15 @@ export const MusicView: React.FC<MusicViewProps> = ({
                           src={listener.avatar}
                           alt={listener.name}
                           fallbackText={listener.name.slice(0, 2).toUpperCase()}
-                          className="w-8 h-8 rounded-full object-cover shrink-0"
+                          className="w-7 h-7 rounded-full object-cover shrink-0"
                         />
                       ) : (
-                        <div className="w-8 h-8 rounded-full bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center shrink-0 font-label text-label-sm">
+                        <div className="w-7 h-7 rounded-full bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center shrink-0 font-label text-label-sm">
                           {listener.initials}
                         </div>
                       )}
                       <div className="flex flex-col min-w-0">
-                        <span className="font-label text-label-md text-dark-on-surface truncate">
+                        <span className="font-label text-label-sm text-dark-on-surface truncate">
                           {listener.name}
                         </span>
                         <span className="font-body text-body-sm text-dark-on-surface-variant truncate">
@@ -917,16 +917,16 @@ export const MusicView: React.FC<MusicViewProps> = ({
                         </span>
                       </div>
                     </div>
-                    <span className="w-2 h-2 rounded-full bg-online shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-online shrink-0" />
                   </li>
                 ))}
             </ul>
           </article>
 
-          {/* Up Next Queue */}
-          <div className="flex flex-col gap-gutter-sm">
-            <div className="flex items-center justify-between px-gutter-xs">
-              <h3 className="font-label text-label-md uppercase tracking-wider text-dark-on-surface-variant">
+          {/* Up Next Queue - tighter */}
+          <div className="flex flex-col gap-gutter-xs">
+            <div className="flex items-center justify-between">
+              <h3 className="font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant">
                 Up Next Queue
               </h3>
               {queuedTracks.length > 0 ? (
@@ -945,17 +945,17 @@ export const MusicView: React.FC<MusicViewProps> = ({
             </div>
 
             {queuedTracks.length === 0 ? (
-              <div className="p-gutter-md rounded-2xl bg-dark-surface-container-lowest clay-inset text-center">
+              <div className="p-3 rounded-xl bg-dark-surface-container-lowest clay-inset text-center">
                 <p className="font-body text-body-sm text-dark-on-surface-variant">
                   Queue is empty — click the playlist icon on any track to line it up next.
                 </p>
               </div>
             ) : (
-              <ul className="flex flex-col gap-gutter-xs max-h-48 overflow-y-auto pr-1">
+              <ul className="flex flex-col gap-1 max-h-48 overflow-y-auto pr-1">
                 {queuedTracks.map((qt) => (
                   <li
                     key={qt.id}
-                    className="p-gutter-xs rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm"
+                    className="p-2 rounded-lg bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm"
                   >
                     <button
                       type="button"
@@ -966,10 +966,10 @@ export const MusicView: React.FC<MusicViewProps> = ({
                         src={qt.coverImage}
                         alt={qt.title}
                         fallbackIcon="music_note"
-                        className="w-9 h-9 rounded-lg object-cover shrink-0"
+                        className="w-8 h-8 rounded object-cover shrink-0"
                       />
                       <div className="flex flex-col min-w-0">
-                        <span className="font-label text-label-md text-dark-on-surface truncate">
+                        <span className="font-label text-label-sm text-dark-on-surface truncate">
                           {qt.title}
                         </span>
                         <span className="font-mono text-mono-sm text-dark-on-surface-variant truncate">
@@ -981,9 +981,9 @@ export const MusicView: React.FC<MusicViewProps> = ({
                       type="button"
                       onClick={() => onToggleQueue(qt.id)}
                       aria-label={`Remove ${qt.title} from queue`}
-                      className="w-7 h-7 rounded-lg hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-error flex items-center justify-center shrink-0"
+                      className="w-6 h-6 rounded hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-error flex items-center justify-center shrink-0"
                     >
-                      <Icon name="close" size={15} />
+                      <Icon name="close" size={13} />
                     </button>
                   </li>
                 ))}
@@ -992,8 +992,8 @@ export const MusicView: React.FC<MusicViewProps> = ({
           </div>
         </div>
 
-        {/* Live Web Audio Equalizer Presets */}
-        <article className="p-gutter-md rounded-2xl bg-dark-surface-container clay-card flex flex-col gap-gutter-sm">
+        {/* Live Web Audio Equalizer Presets - tighter */}
+        <article className="p-3 rounded-xl bg-dark-surface-container clay-card flex flex-col gap-gutter-xs">
           <div className="flex items-center justify-between">
             <span className="font-label text-label-md uppercase tracking-wider text-dark-on-surface-variant">
               Audio Equalizer

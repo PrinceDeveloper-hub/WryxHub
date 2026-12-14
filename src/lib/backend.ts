@@ -1,13 +1,24 @@
 import { createContext, useContext } from 'react';
-import type { ChatMessage, DiscoverCrew, InboxMessage, ZoneItem } from '../types';
+import type {
+  ActiveCallInfo,
+  CallParticipant,
+  ChatMessage,
+  DiscoverCrew,
+  InboxMessage,
+  IncomingCall,
+  JitsiRoomConfig,
+  VoiceChannelPresence,
+  WatchPartyState,
+  ZoneItem,
+} from '../types';
 
 /**
  * Bridge between the demo UI and the Convex deployment.
  *
  * The whole workspace is local-first: every screen keeps working with the
  * bundled demo data. When `VITE_CONVEX_URL` is configured, ConvexBackendProvider
- * fills this context so messages, inbox threads and calls are also persisted in
- * Convex and streamed back live.
+ * fills this context so messages, inbox threads, calls, voice presence and
+ * Watch Party state are also persisted in Convex and streamed back live.
  */
 
 export interface CallChatLine {
@@ -18,13 +29,19 @@ export interface CallChatLine {
   timestamp: string;
 }
 
+export interface CallIdentity {
+  name: string;
+  email?: string;
+}
+
 export interface CallStartInput {
   clientKey: string;
   kind: 'voice' | 'video';
-  scope: 'direct' | 'clan' | 'party';
+  scope: 'direct' | 'clan' | 'party' | 'voice-channel';
   title: string;
   threadId?: string;
-  participants: { name: string; avatar?: string; initials?: string }[];
+  zoneId?: string;
+  participants: { name: string; email?: string; avatar?: string; initials?: string }[];
 }
 
 export interface BackendActions {
@@ -51,15 +68,66 @@ export interface BackendActions {
   deleteZone: (zoneId: string) => void;
   toggleCrewJoin: (crewId: string) => void;
 
-  startCall: (input: CallStartInput, startedBy: string) => void;
-  endCall: (clientKey: string) => void;
+  /** Call lifecycle: Convex metadata/invites/presence, Jitsi carries media. */
+  startCall: (input: CallStartInput, startedBy: string, caller?: CallIdentity) => void;
+  joinCall: (clientKey: string, caller: CallIdentity) => void;
+  acceptCall: (clientKey: string, caller: CallIdentity) => void;
+  declineCall: (clientKey: string, caller: CallIdentity) => void;
+  leaveCall: (clientKey: string, caller: CallIdentity) => void;
+  heartbeatCall: (clientKey: string, caller: CallIdentity) => void;
+  endCall: (clientKey: string, caller?: CallIdentity, endForAll?: boolean) => void;
   setActiveCall: (clientKey: string | null) => void;
   setCallMedia: (
     clientKey: string,
-    name: string,
+    caller: CallIdentity,
     patch: { isMuted?: boolean; isCameraOn?: boolean; isScreenSharing?: boolean }
   ) => void;
-  sendCallMessage: (clientKey: string, authorName: string, text: string) => void;
+  sendCallMessage: (clientKey: string, caller: CallIdentity, text: string) => void;
+  getJitsiConfig: (
+    clientKey: string,
+    caller: CallIdentity,
+    audioMuted?: boolean,
+    videoMuted?: boolean
+  ) => Promise<JitsiRoomConfig | null>;
+
+  /** Zone voice channels. */
+  joinVoiceChannel: (
+    zoneId: string,
+    caller: CallIdentity,
+    callClientKey?: string
+  ) => void;
+  leaveVoiceChannel: (zoneId: string, caller: CallIdentity) => void;
+  heartbeatVoiceChannel: (zoneId: string, caller: CallIdentity) => void;
+  setVoiceMedia: (
+    zoneId: string,
+    caller: CallIdentity,
+    patch: {
+      isMuted?: boolean;
+      isDeafened?: boolean;
+      isCameraOn?: boolean;
+      isScreenSharing?: boolean;
+    }
+  ) => void;
+
+  /** Watch Party synchronization (host-controlled). */
+  createWatchParty: (
+    clientKey: string,
+    sourceUrl: string,
+    sourceTitle: string,
+    caller: CallIdentity
+  ) => Promise<boolean>;
+  controlWatchParty: (
+    clientKey: string,
+    patch: {
+      isPlaying?: boolean;
+      positionSeconds?: number;
+      playbackRate?: number;
+      sourceUrl?: string;
+      sourceTitle?: string;
+    },
+    caller: CallIdentity
+  ) => Promise<boolean>;
+  endWatchParty: (clientKey: string, caller: CallIdentity) => Promise<boolean>;
 }
 
 export interface BackendBridge {
@@ -73,10 +141,22 @@ export interface BackendBridge {
   crews?: DiscoverCrew[];
   /** Chat lines for the call currently open in the call screen. */
   activeCallMessages?: CallChatLine[];
+  /** Server-authoritative metadata for the active call. */
+  activeCall?: ActiveCallInfo | null;
+  /** Server-authoritative roster for the active call. */
+  activeCallParticipants?: CallParticipant[];
+  /** Ringing calls addressed to the signed-in user. */
+  incomingCalls?: IncomingCall[];
+  /** Live zone voice-channel presence. */
+  voicePresence?: VoiceChannelPresence[];
+  /** Watch Party state for the active call. */
+  watchParty?: WatchPartyState | null;
   actions: BackendActions;
 }
 
 const noop = () => {};
+const nullConfig = async () => null;
+const noopResult = async () => false;
 
 export const NOOP_BACKEND_ACTIONS: BackendActions = {
   seedInbox: noop,
@@ -90,10 +170,23 @@ export const NOOP_BACKEND_ACTIONS: BackendActions = {
   deleteZone: noop,
   toggleCrewJoin: noop,
   startCall: noop,
+  joinCall: noop,
+  acceptCall: noop,
+  declineCall: noop,
+  leaveCall: noop,
+  heartbeatCall: noop,
   endCall: noop,
   setActiveCall: noop,
   setCallMedia: noop,
   sendCallMessage: noop,
+  getJitsiConfig: nullConfig,
+  joinVoiceChannel: noop,
+  leaveVoiceChannel: noop,
+  heartbeatVoiceChannel: noop,
+  setVoiceMedia: noop,
+  createWatchParty: noopResult,
+  controlWatchParty: noopResult,
+  endWatchParty: noopResult,
 };
 
 export const BackendContext = createContext<BackendBridge>({

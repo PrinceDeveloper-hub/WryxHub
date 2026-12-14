@@ -160,6 +160,9 @@
 }
 
 @layer base {
+  html {
+    font-size: 12.5px;
+  }
   body {
     @apply bg-dark-background font-body text-dark-on-surface;
   }

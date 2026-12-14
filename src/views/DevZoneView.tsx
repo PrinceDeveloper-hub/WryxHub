@@ -49,5 +49,5 @@ export function DevZoneView() {
     };
   }, []);
 
-  return <div ref={hostRef} className="min-w-0 flex flex-col" />;
+  return <div ref={hostRef} className="min-w-0 flex-1 flex flex-col min-h-0" />;
 }

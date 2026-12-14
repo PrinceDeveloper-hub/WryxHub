@@ -41,7 +41,7 @@ export const CrewView: React.FC<CrewViewProps> = ({
 
   return (
     <>
-      <MotionMain className="flex flex-col gap-gutter-md min-w-0">
+      <MotionMain className="h-full flex flex-col min-w-0 overflow-hidden">
         <TopHeader
           searchPlaceholder="Search crew channels or messages..."
           searchQuery={searchQuery}
@@ -54,20 +54,20 @@ export const CrewView: React.FC<CrewViewProps> = ({
 
         <section
           aria-label="Crew channels and squad lobby"
-          className="flex-1 flex flex-col gap-gutter-md rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg"
+          className="flex-1 min-h-0 flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
         >
-          {/* Crew Identity Header */}
-          <div className="p-gutter-md rounded-2xl bg-dark-surface-container clay-card flex flex-wrap items-center justify-between gap-gutter-md">
-            <div className="flex items-center gap-gutter-md">
-              <span className="w-12 h-12 rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary flex items-center justify-center shrink-0">
-                <Icon name="groups" size={24} />
+          {/* Crew Identity Header - tighter */}
+          <div className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div className="flex items-center gap-gutter-sm">
+              <span className="w-10 h-10 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary flex items-center justify-center shrink-0">
+                <Icon name="groups" size={20} />
               </span>
               <div className="flex flex-col">
-                <div className="flex items-center gap-gutter-sm">
-                  <h1 className="font-headline text-headline-lg text-dark-on-surface">
+                <div className="flex items-center gap-gutter-xs">
+                  <h1 className="font-headline text-headline-md text-dark-on-surface">
                     Crew
                   </h1>
-                  <span className="px-gutter-sm py-0.5 rounded-full bg-dark-tertiary-container text-dark-on-tertiary-container font-label text-label-sm tabular-nums">
+                  <span className="px-gutter-xs py-0.5 rounded-full bg-dark-tertiary-container text-dark-on-tertiary-container font-label text-label-sm tabular-nums">
                     8 Online
                   </span>
                 </div>
@@ -77,31 +77,31 @@ export const CrewView: React.FC<CrewViewProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-gutter-sm">
+            <div className="flex items-center gap-gutter-xs">
               <button
                 type="button"
                 onClick={handleAddChannel}
-                className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-xl bg-dark-surface-container-high clay-pill text-dark-on-surface hover:bg-dark-surface-container-highest transition-colors"
+                className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill text-dark-on-surface hover:bg-dark-surface-container-highest transition-colors"
               >
-                <Icon name="add" size={16} className="text-dark-secondary" />
-                <span className="font-label text-label-md whitespace-nowrap">
+                <Icon name="add" size={14} className="text-dark-secondary" />
+                <span className="font-label text-label-sm whitespace-nowrap">
                   New Channel
                 </span>
               </button>
               <button
                 type="button"
                 onClick={() => onShowToast('Crew invite link copied: https://wryxhub.gg/join/apex-cyber')}
-                className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 transition-opacity"
+                className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1.5 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 transition-opacity"
               >
-                <Icon name="person_add" size={16} />
-                <span className="font-label text-label-md">Invite</span>
+                <Icon name="person_add" size={14} />
+                <span className="font-label text-label-sm">Invite</span>
               </button>
             </div>
           </div>
 
-          {/* Crew Channels Grid */}
+          {/* Crew Channels Grid - tighter */}
           <div className="flex items-center justify-between">
-            <h2 className="font-headline text-headline-md text-dark-on-surface">
+            <h2 className="font-headline text-headline-sm text-dark-on-surface">
               Crew Channels
             </h2>
             <span className="font-mono text-mono-sm text-dark-secondary tabular-nums">
@@ -109,14 +109,14 @@ export const CrewView: React.FC<CrewViewProps> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-            <article className="p-gutter-md rounded-2xl bg-dark-surface-container clay-card ring-2 ring-dark-primary/70 flex items-center justify-between gap-gutter-sm">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
+            <article className="p-3 rounded-xl bg-dark-surface-container clay-card ring-2 ring-dark-primary/70 flex items-center justify-between gap-gutter-sm">
               <div className="flex items-center gap-gutter-sm">
-                <span className="w-10 h-10 rounded-xl bg-dark-primary-container text-dark-on-primary-container flex items-center justify-center shrink-0">
-                  <Icon name="tag" size={20} />
+                <span className="w-8 h-8 rounded-lg bg-dark-primary-container text-dark-on-primary-container flex items-center justify-center shrink-0">
+                  <Icon name="tag" size={18} />
                 </span>
                 <div className="flex flex-col">
-                  <span className="font-title text-title-md text-dark-on-surface">
+                  <span className="font-title text-title-sm text-dark-on-surface">
                     #crew-lobby
                   </span>
                   <span className="font-body text-body-sm text-dark-secondary">
@@ -127,19 +127,19 @@ export const CrewView: React.FC<CrewViewProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectZone('gaming')}
-                className="px-gutter-md py-1 rounded-xl bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm"
+                className="px-gutter-sm py-1 rounded-lg bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm"
               >
                 Open
               </button>
             </article>
 
-            <article className="p-gutter-md rounded-2xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
+            <article className="p-3 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
               <div className="flex items-center gap-gutter-sm">
-                <span className="w-10 h-10 rounded-xl bg-dark-tertiary-container text-dark-on-tertiary-container flex items-center justify-center shrink-0">
-                  <Icon name="volume_up" size={20} />
+                <span className="w-8 h-8 rounded-lg bg-dark-tertiary-container text-dark-on-tertiary-container flex items-center justify-center shrink-0">
+                  <Icon name="volume_up" size={18} />
                 </span>
                 <div className="flex flex-col">
-                  <span className="font-title text-title-md text-dark-on-surface">
+                  <span className="font-title text-title-sm text-dark-on-surface">
                     Scrim Voice Comms
                   </span>
                   <span className="font-mono text-mono-sm text-online tabular-nums">
@@ -150,19 +150,19 @@ export const CrewView: React.FC<CrewViewProps> = ({
               <button
                 type="button"
                 onClick={onStartMeeting}
-                className="px-gutter-md py-1 rounded-xl bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-secondary hover:text-dark-on-surface"
+                className="px-gutter-sm py-1 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-secondary hover:text-dark-on-surface"
               >
                 Join
               </button>
             </article>
 
-            <article className="p-gutter-md rounded-2xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
+            <article className="p-3 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
               <div className="flex items-center gap-gutter-sm">
-                <span className="w-10 h-10 rounded-xl bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center shrink-0">
-                  <Icon name="live_tv" size={20} />
+                <span className="w-8 h-8 rounded-lg bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center shrink-0">
+                  <Icon name="live_tv" size={18} />
                 </span>
                 <div className="flex flex-col">
-                  <span className="font-title text-title-md text-dark-on-surface">
+                  <span className="font-title text-title-sm text-dark-on-surface">
                     #vod-review-stage
                   </span>
                   <span className="font-mono text-mono-sm text-dark-secondary">
@@ -173,19 +173,19 @@ export const CrewView: React.FC<CrewViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('streams')}
-                className="px-gutter-md py-1 rounded-xl bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface"
+                className="px-gutter-sm py-1 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface"
               >
                 Watch
               </button>
             </article>
 
-            <article className="p-gutter-md rounded-2xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
+            <article className="p-3 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
               <div className="flex items-center gap-gutter-sm">
-                <span className="w-10 h-10 rounded-xl bg-dark-surface-container-lowest clay-inset text-dark-primary flex items-center justify-center shrink-0">
-                  <Icon name="tactic" size={20} />
+                <span className="w-8 h-8 rounded-lg bg-dark-surface-container-lowest clay-inset text-dark-primary flex items-center justify-center shrink-0">
+                  <Icon name="tactic" size={18} />
                 </span>
                 <div className="flex flex-col">
-                  <span className="font-title text-title-md text-dark-on-surface">
+                  <span className="font-title text-title-sm text-dark-on-surface">
                     #strategy-board
                   </span>
                   <span className="font-body text-body-sm text-dark-on-surface-variant">
@@ -196,7 +196,7 @@ export const CrewView: React.FC<CrewViewProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectZone('design')}
-                className="px-gutter-md py-1 rounded-xl bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface"
+                className="px-gutter-sm py-1 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface"
               >
                 Open
               </button>
@@ -205,14 +205,14 @@ export const CrewView: React.FC<CrewViewProps> = ({
             {extraChannels.map((ch) => (
               <article
                 key={ch}
-                className="p-gutter-md rounded-2xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm"
+                className="p-3 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm"
               >
                 <div className="flex items-center gap-gutter-sm">
-                  <span className="w-10 h-10 rounded-xl bg-dark-surface-container-lowest clay-inset text-dark-secondary flex items-center justify-center shrink-0">
-                    <Icon name="tag" size={20} />
+                  <span className="w-8 h-8 rounded-lg bg-dark-surface-container-lowest clay-inset text-dark-secondary flex items-center justify-center shrink-0">
+                    <Icon name="tag" size={18} />
                   </span>
                   <div className="flex flex-col">
-                    <span className="font-title text-title-md text-dark-on-surface">
+                    <span className="font-title text-title-sm text-dark-on-surface">
                       {ch}
                     </span>
                     <span className="font-body text-body-sm text-dark-on-surface-variant">
@@ -223,7 +223,7 @@ export const CrewView: React.FC<CrewViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectZone('gaming')}
-                  className="px-gutter-md py-1 rounded-xl bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface"
+                  className="px-gutter-sm py-1 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface"
                 >
                   Open
                 </button>
@@ -231,14 +231,14 @@ export const CrewView: React.FC<CrewViewProps> = ({
             ))}
           </div>
 
-          {/* Ready Check Banner */}
-          <article className="p-gutter-md rounded-2xl bg-dark-surface-container-lowest clay-inset flex flex-wrap items-center justify-between gap-gutter-md">
-            <div className="flex items-center gap-gutter-md">
-              <span className="w-10 h-10 rounded-xl bg-dark-tertiary-container text-dark-on-tertiary-container flex items-center justify-center shrink-0">
-                <Icon name="bolt" size={20} />
+          {/* Ready Check Banner - tighter */}
+          <article className="p-3.5 rounded-xl bg-dark-surface-container-lowest clay-inset flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div className="flex items-center gap-gutter-sm">
+              <span className="w-8 h-8 rounded-lg bg-dark-tertiary-container text-dark-on-tertiary-container flex items-center justify-center shrink-0">
+                <Icon name="bolt" size={18} />
               </span>
               <div className="flex flex-col">
-                <span className="font-title text-title-md text-dark-on-surface">
+                <span className="font-title text-title-sm text-dark-on-surface">
                   Ranked Squad Ready Check
                 </span>
                 <span className="font-body text-body-sm text-dark-on-surface-variant tabular-nums">
@@ -251,7 +251,7 @@ export const CrewView: React.FC<CrewViewProps> = ({
             <button
               type="button"
               onClick={() => setReadyChecked((prev) => !prev)}
-              className={`px-gutter-lg py-gutter-sm rounded-xl font-label text-label-md transition-all ${
+              className={`px-gutter-md py-1.5 rounded-lg font-label text-label-sm transition-all ${
                 readyChecked
                   ? 'bg-dark-tertiary-container text-dark-on-tertiary-container'
                   : 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
@@ -263,34 +263,34 @@ export const CrewView: React.FC<CrewViewProps> = ({
         </section>
       </MotionMain>
 
-      {/* 3. RIGHT SIDEBAR — CREW ROSTER */}
+      {/* 3. RIGHT SIDEBAR — CREW ROSTER - tighter */}
       <MotionAside
         aria-label="Crew roster and match record"
-        className="flex flex-col justify-between gap-gutter-md rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg"
+        className="h-full flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
       >
-        <div className="flex flex-col gap-gutter-lg">
+        <div className="flex flex-col gap-gutter-sm">
           <div className="flex items-center justify-between">
-            <h2 className="font-headline text-headline-md text-dark-on-surface">
+            <h2 className="font-headline text-headline-sm text-dark-on-surface">
               Crew Roster
             </h2>
-            <span className="px-gutter-sm py-0.5 rounded-full bg-dark-surface-container clay-pill">
+            <span className="px-gutter-xs py-1 rounded-full bg-dark-surface-container clay-pill">
               <span className="font-mono text-mono-sm text-dark-tertiary tabular-nums">
                 4 Active
               </span>
             </span>
           </div>
 
-          <ul className="flex flex-col gap-gutter-sm">
-            <li className="p-gutter-sm rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
+          <ul className="flex flex-col gap-1.5">
+            <li className="p-2.5 rounded-lg bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
               <div className="flex items-center gap-gutter-sm">
                 <SafeImage
                   src={userAvatar || IMAGES.avatarTrishit}
                   alt="Trishit Karmakar"
                   fallbackText="TK"
-                  className="w-9 h-9 rounded-full object-cover ring-2 ring-online"
+                  className="w-8 h-8 rounded-full object-cover ring-2 ring-online"
                 />
                 <div className="flex flex-col">
-                  <span className="font-label text-label-md text-dark-on-surface">
+                  <span className="font-label text-label-sm text-dark-on-surface">
                     Trishit Karmakar
                   </span>
                   <span className="font-body text-body-sm text-dark-primary">
@@ -298,19 +298,19 @@ export const CrewView: React.FC<CrewViewProps> = ({
                   </span>
                 </div>
               </div>
-              <span className="w-2.5 h-2.5 rounded-full bg-online" aria-hidden="true" />
+              <span className="w-2 h-2 rounded-full bg-online" aria-hidden="true" />
             </li>
 
-            <li className="p-gutter-sm rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
+            <li className="p-2.5 rounded-lg bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
               <div className="flex items-center gap-gutter-sm">
                 <SafeImage
                   src={IMAGES.avatarRiya}
                   alt="Riya Sharma"
                   fallbackText="RS"
-                  className="w-9 h-9 rounded-full object-cover ring-2 ring-dark-secondary"
+                  className="w-8 h-8 rounded-full object-cover ring-2 ring-dark-secondary"
                 />
                 <div className="flex flex-col">
-                  <span className="font-label text-label-md text-dark-on-surface">
+                  <span className="font-label text-label-sm text-dark-on-surface">
                     Riya Sharma
                   </span>
                   <span className="font-body text-body-sm text-dark-secondary">
@@ -318,19 +318,19 @@ export const CrewView: React.FC<CrewViewProps> = ({
                   </span>
                 </div>
               </div>
-              <span className="w-2.5 h-2.5 rounded-full bg-online" aria-hidden="true" />
+              <span className="w-2 h-2 rounded-full bg-online" aria-hidden="true" />
             </li>
 
-            <li className="p-gutter-sm rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
+            <li className="p-2.5 rounded-lg bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
               <div className="flex items-center gap-gutter-sm">
                 <SafeImage
                   src={IMAGES.avatarAarav}
                   alt="Aarav"
                   fallbackText="AA"
-                  className="w-9 h-9 rounded-full object-cover ring-2 ring-dark-primary/50"
+                  className="w-8 h-8 rounded-full object-cover ring-2 ring-dark-primary/50"
                 />
                 <div className="flex flex-col">
-                  <span className="font-label text-label-md text-dark-on-surface">
+                  <span className="font-label text-label-sm text-dark-on-surface">
                     Aarav
                   </span>
                   <span className="font-body text-body-sm text-dark-on-surface-variant">
@@ -338,16 +338,16 @@ export const CrewView: React.FC<CrewViewProps> = ({
                   </span>
                 </div>
               </div>
-              <span className="w-2.5 h-2.5 rounded-full bg-online" aria-hidden="true" />
+              <span className="w-2 h-2 rounded-full bg-online" aria-hidden="true" />
             </li>
 
-            <li className="p-gutter-sm rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
+            <li className="p-2.5 rounded-lg bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
               <div className="flex items-center gap-gutter-sm">
-                <div className="w-9 h-9 rounded-full bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center font-label text-label-sm">
+                <div className="w-8 h-8 rounded-full bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center font-label text-label-sm">
                   MN
                 </div>
                 <div className="flex flex-col">
-                  <span className="font-label text-label-md text-dark-on-surface">
+                  <span className="font-label text-label-sm text-dark-on-surface">
                     Meera Nair
                   </span>
                   <span className="font-body text-body-sm text-dark-on-surface-variant">
@@ -355,22 +355,22 @@ export const CrewView: React.FC<CrewViewProps> = ({
                   </span>
                 </div>
               </div>
-              <span className="w-2.5 h-2.5 rounded-full bg-online" aria-hidden="true" />
+              <span className="w-2 h-2 rounded-full bg-online" aria-hidden="true" />
             </li>
           </ul>
         </div>
 
-        {/* Crew Season Record */}
-        <div className="p-gutter-md rounded-2xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
+        {/* Crew Season Record - tighter */}
+        <div className="p-3 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
           <div className="flex flex-col">
-            <span className="font-label text-label-md text-dark-on-surface">
+            <span className="font-label text-label-sm text-dark-on-surface">
               Season Record
             </span>
             <span className="font-mono text-mono-sm text-dark-tertiary tabular-nums">
               14W - 3L
             </span>
           </div>
-          <span className="px-gutter-sm py-1 rounded-xl bg-dark-surface-container-lowest clay-inset font-mono text-mono-sm text-dark-secondary tabular-nums">
+          <span className="px-gutter-xs py-1 rounded-lg bg-dark-surface-container-lowest clay-inset font-mono text-mono-sm text-dark-secondary tabular-nums">
             82% Win
           </span>
         </div>

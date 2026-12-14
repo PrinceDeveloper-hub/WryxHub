@@ -1,14 +1,21 @@
 import React, { useMemo, useState } from 'react';
-import { useMutation, useQuery } from 'convex/react';
+import { useAction, useMutation, useQuery } from 'convex/react';
 import { api } from '../../convex/_generated/api';
 import type {
+  ActiveCallInfo,
+  CallParticipant,
   ChatMessage,
   DiscoverCrew,
   InboxMessage,
+  IncomingCall,
+  JitsiRoomConfig,
   MeetingCardData,
+  VoiceChannelPresence,
+  WatchPartyState,
   ZoneItem,
   ZoneVisibility,
 } from '../types';
+import { useAuth } from './auth';
 import {
   BackendContext,
   clockLabel,
@@ -101,6 +108,10 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [activeCallKey, setActiveCallKey] = useState<string | null>(null);
+  const { user } = useAuth();
+  const callerName = user?.name ?? '';
+  const callerEmail = user?.email ?? '';
+  const callerIdentity = { name: callerName, email: callerEmail };
 
   const threadRows = useQuery(api.inbox.listThreads);
   const messageRows = useQuery(api.chat.listMessages, { limit: 300 });
@@ -108,7 +119,23 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
   const crewRows = useQuery(api.chat.listCrews);
   const callRow = useQuery(
     api.calls.getByClientKey,
-    activeCallKey ? { clientKey: activeCallKey } : 'skip'
+    activeCallKey
+      ? { clientKey: activeCallKey, name: callerName, email: callerEmail }
+      : 'skip',
+  );
+  const incomingRows = useQuery(
+    api.calls.incomingFor,
+    callerName || callerEmail ? callerIdentity : 'skip',
+  );
+  const voiceRows = useQuery(
+    api.voiceChannels.list,
+    callerName || callerEmail ? callerIdentity : 'skip',
+  );
+  const partyRow = useQuery(
+    api.watchParty.get,
+    activeCallKey
+      ? { clientKey: activeCallKey, name: callerName, email: callerEmail }
+      : 'skip',
   );
 
   const seedInboxMutation = useMutation(api.inbox.seed);
@@ -124,9 +151,24 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
   const toggleCrewMutation = useMutation(api.chat.toggleCrewJoin);
 
   const startCallMutation = useMutation(api.calls.start);
+  const joinCallMutation = useMutation(api.calls.join);
+  const acceptCallMutation = useMutation(api.calls.accept);
+  const declineCallMutation = useMutation(api.calls.decline);
+  const leaveCallMutation = useMutation(api.calls.leave);
+  const heartbeatCallMutation = useMutation(api.calls.heartbeat);
   const endCallMutation = useMutation(api.calls.end);
   const setCallMediaMutation = useMutation(api.calls.setMedia);
   const sendCallMessageMutation = useMutation(api.calls.sendMessage);
+  const jitsiConfigAction = useAction(api.jitsi.getRoomConfig);
+
+  const joinVoiceMutation = useMutation(api.voiceChannels.join);
+  const leaveVoiceMutation = useMutation(api.voiceChannels.leave);
+  const setVoiceMediaMutation = useMutation(api.voiceChannels.setMedia);
+  const heartbeatVoiceMutation = useMutation(api.voiceChannels.heartbeat);
+
+  const createPartyMutation = useMutation(api.watchParty.create);
+  const controlPartyMutation = useMutation(api.watchParty.control);
+  const endPartyMutation = useMutation(api.watchParty.end);
 
   const inboxThreads = useMemo<InboxMessage[] | undefined>(() => {
     if (!threadRows) return undefined;
@@ -236,6 +278,96 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
     }));
   }, [callRow]);
 
+  const activeCall = useMemo<ActiveCallInfo | null | undefined>(() => {
+    if (!callRow) return undefined;
+    const self = callRow.participants.find((person) => {
+      const personEmail = person.email?.toLocaleLowerCase();
+      return (
+        (callerEmail && personEmail === callerEmail.toLocaleLowerCase()) ||
+        person.name.toLocaleLowerCase() === callerName.toLocaleLowerCase()
+      );
+    });
+    return {
+      clientKey: callRow.clientKey,
+      title: callRow.title,
+      kind: callRow.kind,
+      scope: callRow.scope,
+      status: callRow.status,
+      role: self?.role ?? 'guest',
+      participantStatus: self?.status ?? 'left',
+      startedBy: callRow.startedBy,
+      threadId: callRow.threadExternalId,
+      zoneId: callRow.zoneExternalId,
+    };
+  }, [callRow, callerEmail, callerName]);
+
+  const activeCallParticipants = useMemo<CallParticipant[] | undefined>(() => {
+    if (!callRow) return undefined;
+    return callRow.participants.map((person) => ({
+      id: person._id,
+      name: person.name,
+      email: person.email,
+      avatar: person.avatar,
+      initials: person.initials,
+      status: person.status,
+      isMuted: person.isMuted,
+      isCameraOn: person.isCameraOn,
+      isScreenSharing: person.isScreenSharing,
+    }));
+  }, [callRow]);
+
+  const incomingCalls = useMemo<IncomingCall[] | undefined>(() => {
+    if (!incomingRows) return undefined;
+    return incomingRows.map((row) => ({
+      clientKey: row.clientKey,
+      title: row.title,
+      kind: row.kind,
+      scope: row.scope,
+      startedBy: row.startedBy,
+      startedAt: row.startedAt,
+      threadId: row.threadExternalId,
+      zoneId: row.zoneExternalId,
+    }));
+  }, [incomingRows]);
+
+  const voicePresence = useMemo<VoiceChannelPresence[] | undefined>(() => {
+    if (!voiceRows) return undefined;
+    return voiceRows.map((row) => ({
+      zoneId: row.zoneExternalId,
+      name: row.name,
+      email: row.email,
+      avatar: row.avatar,
+      isMuted: row.isMuted,
+      isDeafened: row.isDeafened,
+      isCameraOn: row.isCameraOn,
+      isScreenSharing: row.isScreenSharing,
+      callClientKey: row.callClientKey,
+    }));
+  }, [voiceRows]);
+
+  const watchParty = useMemo<WatchPartyState | null | undefined>(() => {
+    if (partyRow === undefined) return undefined;
+    if (!partyRow || partyRow.status === 'ended') return null;
+    const canControl = Boolean(
+      (callerEmail && partyRow.hostEmail && callerEmail === partyRow.hostEmail) ||
+        (callerName && callerName === partyRow.hostName),
+    );
+    return {
+      clientKey: partyRow.clientKey,
+      sourceUrl: partyRow.sourceUrl,
+      embedUrl: partyRow.embedUrl,
+      sourceKind: partyRow.sourceKind,
+      sourceTitle: partyRow.sourceTitle,
+      isPlaying: partyRow.isPlaying,
+      positionSeconds: partyRow.positionSeconds,
+      playbackRate: partyRow.playbackRate,
+      hostName: partyRow.hostName,
+      canControl,
+      status: partyRow.status,
+      updatedAt: partyRow.updatedAt,
+    };
+  }, [partyRow, callerEmail, callerName]);
+
   const actions: BackendActions = {
     seedInbox: (threads) =>
       fire(seedInboxMutation({ threads: threads.map(toSeedThread) })),
@@ -341,7 +473,7 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
       ),
     deleteZone: (zoneId) => fire(deleteZoneMutation({ externalId: zoneId })),
 
-    startCall: (input, startedBy) =>
+    startCall: (input, startedBy, caller) =>
       fire(
         startCallMutation({
           clientKey: input.clientKey,
@@ -349,24 +481,160 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
           scope: input.scope,
           title: input.title,
           threadExternalId: input.threadId,
+          zoneExternalId: input.zoneId,
           startedBy,
+          name: caller?.name ?? startedBy,
+          email: caller?.email,
           participants: input.participants,
           timestamp: clockLabel(Date.now()),
         })
       ),
-    endCall: (clientKey) =>
-      fire(endCallMutation({ clientKey, timestamp: clockLabel(Date.now()) })),
+    joinCall: (clientKey, caller) =>
+      fire(joinCallMutation({ clientKey, name: caller.name, email: caller.email })),
+    acceptCall: (clientKey, caller) =>
+      fire(acceptCallMutation({ clientKey, name: caller.name, email: caller.email })),
+    declineCall: (clientKey, caller) =>
+      fire(
+        declineCallMutation({
+          clientKey,
+          name: caller.name,
+          email: caller.email,
+          timestamp: clockLabel(Date.now()),
+        })
+      ),
+    leaveCall: (clientKey, caller) =>
+      fire(leaveCallMutation({ clientKey, name: caller.name, email: caller.email })),
+    heartbeatCall: (clientKey, caller) =>
+      fire(
+        heartbeatCallMutation({
+          clientKey,
+          name: caller.name,
+          email: caller.email,
+        })
+      ),
+    endCall: (clientKey, caller, endForAll = true) =>
+      fire(
+        endCallMutation({
+          clientKey,
+          name: caller?.name ?? callerName,
+          email: caller?.email ?? callerEmail,
+          endForAll,
+          timestamp: clockLabel(Date.now()),
+        })
+      ),
     setActiveCall: (clientKey) => setActiveCallKey(clientKey),
-    setCallMedia: (clientKey, name, patch) =>
+    setCallMedia: (clientKey, caller, patch) =>
       fire(
         setCallMediaMutation({
           clientKey,
-          name,
+          name: caller.name,
+          email: caller.email,
           ...patch,
         })
       ),
-    sendCallMessage: (clientKey, authorName, text) =>
-      fire(sendCallMessageMutation({ clientKey, authorName, text })),
+    sendCallMessage: (clientKey, caller, text) =>
+      fire(
+        sendCallMessageMutation({
+          clientKey,
+          name: caller.name,
+          email: caller.email,
+          authorName: caller.name,
+          text,
+        })
+      ),
+    getJitsiConfig: async (clientKey, caller, audioMuted, videoMuted) => {
+      if (!clientKey) return null;
+      try {
+        return (await jitsiConfigAction({
+          clientKey,
+          name: caller.name,
+          email: caller.email,
+          audioMuted,
+          videoMuted,
+        })) as JitsiRoomConfig;
+      } catch (error) {
+        console.warn('[wryxhub jitsi]', error);
+        return null;
+      }
+    },
+
+    joinVoiceChannel: (zoneId, caller, callClientKey) =>
+      fire(
+        joinVoiceMutation({
+          zoneExternalId: zoneId,
+          name: caller.name,
+          email: caller.email,
+          callClientKey,
+        })
+      ),
+    leaveVoiceChannel: (zoneId, caller) =>
+      fire(
+        leaveVoiceMutation({
+          zoneExternalId: zoneId,
+          name: caller.name,
+          email: caller.email,
+        })
+      ),
+    setVoiceMedia: (zoneId, caller, patch) =>
+      fire(
+        setVoiceMediaMutation({
+          zoneExternalId: zoneId,
+          name: caller.name,
+          email: caller.email,
+          ...patch,
+        })
+      ),
+    heartbeatVoiceChannel: (zoneId, caller) =>
+      fire(
+        heartbeatVoiceMutation({
+          zoneExternalId: zoneId,
+          name: caller.name,
+          email: caller.email,
+        })
+      ),
+
+    createWatchParty: async (clientKey, sourceUrl, sourceTitle, caller) => {
+      try {
+        await createPartyMutation({
+          clientKey,
+          sourceUrl,
+          sourceTitle,
+          name: caller.name,
+          email: caller.email,
+        });
+        return true;
+      } catch (error) {
+        console.warn('[wryxhub watch party]', error);
+        return false;
+      }
+    },
+    controlWatchParty: async (clientKey, patch, caller) => {
+      try {
+        await controlPartyMutation({
+          clientKey,
+          ...patch,
+          name: caller.name,
+          email: caller.email,
+        });
+        return true;
+      } catch (error) {
+        console.warn('[wryxhub watch party]', error);
+        return false;
+      }
+    },
+    endWatchParty: async (clientKey, caller) => {
+      try {
+        await endPartyMutation({
+          clientKey,
+          name: caller.name,
+          email: caller.email,
+        });
+        return true;
+      } catch (error) {
+        console.warn('[wryxhub watch party]', error);
+        return false;
+      }
+    },
   };
 
   const value: BackendBridge = {
@@ -376,6 +644,11 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
     zones,
     crews,
     activeCallMessages,
+    activeCall,
+    activeCallParticipants,
+    incomingCalls,
+    voicePresence,
+    watchParty,
     actions,
   };
 

@@ -14,9 +14,12 @@ import type * as chat from "../chat.js";
 import type * as emails from "../emails.js";
 import type * as files from "../files.js";
 import type * as inbox from "../inbox.js";
+import type * as jitsi from "../jitsi.js";
 import type * as livekit from "../livekit.js";
 import type * as resend_send from "../resend/send.js";
 import type * as users from "../users.js";
+import type * as voiceChannels from "../voiceChannels.js";
+import type * as watchParty from "../watchParty.js";
 import type * as workspace from "../workspace.js";
 
 import type {
@@ -32,9 +35,12 @@ declare const fullApi: ApiFromModules<{
   emails: typeof emails;
   files: typeof files;
   inbox: typeof inbox;
+  jitsi: typeof jitsi;
   livekit: typeof livekit;
   "resend/send": typeof resend_send;
   users: typeof users;
+  voiceChannels: typeof voiceChannels;
+  watchParty: typeof watchParty;
   workspace: typeof workspace;
 }>;
 
