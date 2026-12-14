@@ -877,23 +877,6 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
     });
   };
 
-  const openAuthHeroImagePicker = () => {
-    setImagePicker({
-      title: 'Change Showcase Artwork',
-      currentSrc: resolveCustomImage(state.customImages.authHero, IMAGES.authHero3d),
-      defaultSrc: IMAGES.authHero3d,
-      category: 'banner',
-      aspect: 'square',
-      onApply: (nextSrc) => {
-        setState((prev) => ({
-          ...prev,
-          customImages: { ...prev.customImages, authHero: nextSrc },
-        }));
-        showToast('Showcase artwork updated!');
-      },
-    });
-  };
-
   const openTrackCoverPicker = (trackId: string) => {
     const track = state.musicTracks.find((t) => t.id === trackId);
     if (!track) return;
@@ -941,8 +924,6 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
           }}
           authHeroImage={state.customImages.authHero}
           partyImage={state.customImages.partyCard}
-          onChangeAuthHero={openAuthHeroImagePicker}
-          onChangePartyImage={openPartyImagePicker}
           onSwitchMode={navigate}
           onCompleteAuth={(displayName, handle) => {
             setState((prev) => ({
