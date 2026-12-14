@@ -275,11 +275,17 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
     setSearchQuery('');
     setMobileNavOpen(false);
     setMobileZonesOpen(false);
-    setState((prev) => ({
-      ...prev,
-      activeZoneId: zoneId,
-      activeScreen: 'dashboard',
-    }));
+    setState((prev) => {
+      const zone = prev.zones.find((z) => z.id === zoneId);
+      // The Dev zone opens the WryxOS virtual machine instead of the chat view.
+      const opensDevVm =
+        zoneId === 'dev' || zone?.name.trim().toLowerCase() === 'dev';
+      return {
+        ...prev,
+        activeZoneId: zoneId,
+        activeScreen: opensDevVm ? 'dev-zone' : 'dashboard',
+      };
+    });
     if (typeof window !== 'undefined' && window.location.pathname !== '/app') {
       window.history.replaceState(null, '', '/app');
     }

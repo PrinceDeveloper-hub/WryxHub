@@ -126,7 +126,17 @@ export class RustWasmRuntime {
   }
 }
 
-export async function mountRustApp(root: HTMLElement): Promise<() => void> {
+export interface MountOptions {
+  /** Open the OS desktop right away and skip the boot page. */
+  autostart?: boolean;
+  /** Show the boot page, then start it on its own after this many ms. */
+  autoLaunchMs?: number;
+}
+
+export async function mountRustApp(
+  root: HTMLElement,
+  options: MountOptions = {}
+): Promise<() => void> {
   const response = await fetch('/wryxos_web.wasm');
   if (!response.ok) {
     throw new Error(`Failed to load /wryxos_web.wasm (${response.status})`);
@@ -144,7 +154,7 @@ export async function mountRustApp(root: HTMLElement): Promise<() => void> {
   }
 
   const params = new URLSearchParams(window.location.search);
-  const autostart = params.get('autostart') === '1';
+  const autostart = options.autostart ?? params.get('autostart') === '1';
 
   runtime.init(initialDark, autostart);
   const formatClock = () =>
@@ -186,7 +196,7 @@ export async function mountRustApp(root: HTMLElement): Promise<() => void> {
           window.clearInterval(bootTimer);
           bootTimer = null;
         }
-      }, 65);
+      }, 160);
     } else if (!runtime.isLaunching() && bootTimer !== null) {
       window.clearInterval(bootTimer);
       bootTimer = null;
@@ -284,12 +294,28 @@ export async function mountRustApp(root: HTMLElement): Promise<() => void> {
 
   render();
 
+  // Optional: run the boot animation on its own and enter the OS desktop.
+  let autoLaunchTimer: number | null = null;
+  if (options.autoLaunchMs && runtime.getScreen() === 'boot') {
+    autoLaunchTimer = window.setTimeout(() => {
+      autoLaunchTimer = null;
+      if (runtime.getScreen() === 'boot' && !runtime.isLaunching()) {
+        runtime.dispatchAction('launch_os');
+        render();
+      }
+    }, options.autoLaunchMs);
+  }
+
   // Stops the timers and clears the host when the surrounding view unmounts.
   return () => {
     window.clearInterval(clockTimer);
     if (bootTimer !== null) {
       window.clearInterval(bootTimer);
       bootTimer = null;
+    }
+    if (autoLaunchTimer !== null) {
+      window.clearTimeout(autoLaunchTimer);
+      autoLaunchTimer = null;
     }
     root.replaceChildren();
   };

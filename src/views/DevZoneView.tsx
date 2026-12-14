@@ -22,7 +22,8 @@ export function DevZoneView() {
     let destroy: (() => void) | null = null;
     let cancelled = false;
 
-    mountRustApp(mount)
+    // Show the boot page and its loading bar, then enter the OS desktop.
+    mountRustApp(mount, { autoLaunchMs: 600 })
       .then((teardown) => {
         if (cancelled) {
           teardown();
