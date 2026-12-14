@@ -8,6 +8,11 @@ import App from "./App";
 import Login from "./pages/Login";
 import AdminLogin from "./pages/AdminLogin";
 import NotFound from "./pages/NotFound";
+import { GuestLayout } from "./components/guest/GuestLayout";
+import { LaunchpadPage } from "./pages/guest/LaunchpadPage";
+import { ManifestoPage } from "./pages/guest/ManifestoPage";
+import { ArsenalPage } from "./pages/guest/ArsenalPage";
+import { SignalPage } from "./pages/guest/SignalPage";
 import { LocalAuthProvider, useLocalAuth } from "@/components/LocalAuthProvider";
 import { ConvexBackendProviders } from "@/lib/backendConvex";
 import { PostHogWrapper } from "@/lib/posthog";
@@ -155,8 +160,17 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <BrowserRouter>
       <AppProviders>
         <Routes>
+          {/* Public guest site */}
+          <Route element={<GuestLayout />}>
+            <Route path="/" element={<LaunchpadPage />} />
+            <Route path="/manifesto" element={<ManifestoPage />} />
+            <Route path="/arsenal" element={<ArsenalPage />} />
+            <Route path="/signal" element={<SignalPage />} />
+          </Route>
+
+          {/* Signed-in app */}
           <Route
-            path="/"
+            path="/app"
             element={
               <RequireAuth>
                 <WorkspaceRoute />
