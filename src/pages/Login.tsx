@@ -2,9 +2,6 @@ import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AuthView, type AuthSubmitResult } from "@/views/AuthView";
 import { useAuth, useClerkAuthHooks } from "@/lib/auth";
-import { useClerk } from "@clerk/react";
-import { convexClient } from "@/lib/convexClient";
-import { api } from "../../convex/_generated/api";
 import { IMAGES, INITIAL_ZONES } from "@/data/mockData";
 import { Icon } from "@/components/Icon";
 import type { WorkspaceScreen } from "@/types";
@@ -23,7 +20,6 @@ type ClerkSignUp = any;
 export default function Login() {
   const { isLoaded, isSignedIn } = useAuth();
   const { signIn: clerkSignInSignal, signUp: clerkSignUpSignal } = useClerkAuthHooks();
-  const clerk = useClerk();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [mode, setMode] = useState<"sign-in" | "sign-up">(
@@ -31,14 +27,6 @@ export default function Login() {
   );
   const [activeZoneId, setActiveZoneId] = useState("general");
   const [toast, setToast] = useState<string | null>(null);
-
-  // Use Convex client directly (works on public routes without auth)
-  const syncClerkUser = convexClient
-    ? async (args: { clerkId: string; email: string; name: string; image?: string; role?: "admin" | "user" }) => {
-        if (!convexClient) return;
-        return await convexClient.mutation(api.users.syncClerkUser, args);
-      }
-    : async () => {};
 
   const nextParam = params.get("next");
   const safeNext =
@@ -74,44 +62,9 @@ export default function Login() {
     const result = await walkSignInToCompletion(signIn);
     if (result) return result;
 
-    const attemptSessionId =
-      (attempt as { createdSessionId?: string }).createdSessionId ||
-      (signIn as { createdSessionId?: string }).createdSessionId;
-    if (attemptSessionId) {
-      try {
-        await clerk.setActive({ session: attemptSessionId });
-      } catch (e) {
-        console.error("[Login] setActive failed:", e);
-      }
-    } else {
-      const finalizeResult = await signIn.finalize();
-      if (finalizeResult.createdSessionId) {
-        try {
-          await clerk.setActive({ session: finalizeResult.createdSessionId });
-        } catch (e) {
-          console.error("[Login] setActive failed:", e);
-        }
-      }
-    }
-
-    // Sync user to Convex
-    try {
-      const user = signIn?.user;
-      if (user) {
-        await syncClerkUser({
-          clerkId: user.id,
-          email,
-          name: user.firstName && user.lastName
-            ? `${user.firstName} ${user.lastName}`.trim()
-            : user.username || email.split("@")[0],
-          image: user.imageUrl,
-          role: user.publicMetadata?.role === "admin" ? "admin" : "user",
-        });
-        console.log("[Login] User synced to Convex (sign-in)");
-      }
-    } catch (e) {
-      console.error("[Login] Failed to sync user to Convex:", e);
-    }
+    // In Clerk v6, finalize() automatically activates the session
+    const finalizeResult = await signIn.finalize();
+    if (finalizeResult.error) return finalizeResult.error.longMessage ?? finalizeResult.error.message;
 
     navigate(safeNext, { replace: true });
     return null;
@@ -137,33 +90,8 @@ export default function Login() {
     const verifyResult = await walkSignUpToCompletion(signUp);
     if (verifyResult) return verifyResult;
 
-    const finalizeSessionId =
-      (signUp as { createdSessionId?: string }).createdSessionId;
-    if (finalizeSessionId) {
-      await clerk.setActive({ session: finalizeSessionId });
-    } else {
-      const finalizeResult = await signUp.finalize();
-      if (finalizeResult.createdSessionId) {
-        await clerk.setActive({ session: finalizeResult.createdSessionId });
-      }
-    }
-
-    // Sync user to Convex
-    try {
-      const user = signUp?.user;
-      if (user) {
-        await syncClerkUser({
-          clerkId: user.id,
-          email: payload.email,
-          name: payload.fullName,
-          image: user.imageUrl,
-          role: "user",
-        });
-        console.log("[Login] User synced to Convex");
-      }
-    } catch (e) {
-      console.error("[Login] Failed to sync user to Convex:", e);
-    }
+    const finalizeResult = await signUp.finalize();
+    if (finalizeResult.error) return finalizeResult.error.longMessage ?? finalizeResult.error.message;
 
     navigate(safeNext, { replace: true });
     return null;

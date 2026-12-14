@@ -137,13 +137,48 @@ export async function mountRustApp(
   root: HTMLElement,
   options: MountOptions = {}
 ): Promise<() => void> {
-  const response = await fetch('/wryxos_web.wasm');
-  if (!response.ok) {
-    throw new Error(`Failed to load /wryxos_web.wasm (${response.status})`);
+  // First priority: load raw WASM binary (works without wasm-pack)
+  let exports: WryxWasmExports | null = null;
+  
+  // Try to load raw WASM binary first (actual compiled module)
+  try {
+    const response = await fetch('/wryxos_web.wasm');
+    if (response.ok) {
+      const wasmBytes = await response.arrayBuffer();
+      const { instance } = await WebAssembly.instantiate(wasmBytes, {});
+      exports = instance.exports as WryxWasmExports;
+    }
+  } catch {
+    // Ignore, will try other methods
   }
-  const wasmBytes = await response.arrayBuffer();
-  const { instance } = await WebAssembly.instantiate(wasmBytes, {});
-  const runtime = new RustWasmRuntime(instance.exports as WryxWasmExports);
+  
+  // Second priority: wasm-pack generated module (wryxos_web.js)
+  if (!exports) {
+    try {
+      const response = await fetch('/wryxos_web.js');
+      if (response.ok) {
+        const moduleText = await response.text();
+        // Execute in global scope to register window.wryxos_web
+        (0, eval)(moduleText);
+        if (typeof window !== 'undefined' && (window as any).wryxos_web) {
+          exports = (window as any).wryxos_web;
+        }
+      }
+    } catch {
+      // Ignore
+    }
+  }
+  
+  // Third priority: check if already loaded on window (from script tag)
+  if (!exports && typeof window !== 'undefined' && (window as any).wryxos_web) {
+    exports = (window as any).wryxos_web;
+  }
+  
+  if (!exports) {
+    throw new Error('Could not load WryxOS exports');
+  }
+  
+  const runtime = new RustWasmRuntime(exports);
 
   let initialDark = true;
   try {

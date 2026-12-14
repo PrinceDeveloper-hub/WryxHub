@@ -19,6 +19,8 @@
   </head>
   <body class="min-h-screen bg-gradient-to-br from-sky-pastel via-dark-background to-lilac-pastel text-dark-on-surface font-body antialiased selection:bg-dark-primary-container selection:text-dark-on-primary-container">
     <div id="root"></div>
+    <!-- Load wryxos WebAssembly module early so DevZone can mount it -->
+    <script type="module" src="/wryxos_web.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
