@@ -1,11 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { SignIn } from "@clerk/react";
-import { Eye, EyeOff } from "lucide-react";
-import { AuthShell, GoogleButton } from "@/components/AuthShell";
-import { useAuth } from "@/lib/auth";
 import {
-  authDivider,
   authError,
   authForm,
   fieldError,
@@ -17,6 +11,10 @@ import {
   pwWrap,
   solidButton,
 } from "@/lib/ui";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Eye, EyeOff } from "lucide-react";
+import { AuthShell } from "@/components/AuthShell";
+import { useAuth } from "@/lib/auth";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -29,7 +27,7 @@ type Errors = {
 type FormMode = "signin" | "signup";
 
 export default function Login() {
-  const { isLoaded, isSignedIn, signIn: authSignIn } = useAuth();
+  const { isLoaded, isSignedIn, user, signIn, signUp } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [showPassword, setShowPassword] = useState(false);
@@ -37,17 +35,15 @@ export default function Login() {
   const [failure, setFailure] = useState("");
   const [mode, setMode] = useState<FormMode>(params.get("mode") === "signup" ? "signup" : "signin");
 
-  const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
-  const isClerkMode = !!clerkPublishableKey;
-
   // Redirect if already signed in
   useEffect(() => {
     if (isLoaded && isSignedIn) {
       const next = params.get("next");
-      const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/app";
+      const fallback = user?.role === "admin" ? "/admin" : "/app";
+      const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : fallback;
       navigate(safeNext, { replace: true });
     }
-  }, [isLoaded, isSignedIn, navigate, params]);
+  }, [isLoaded, isSignedIn, user, navigate, params]);
 
   if (!isLoaded) {
     return (
@@ -70,44 +66,38 @@ export default function Login() {
     const password = String(data.get("password") ?? "").trim();
 
     const next: Errors = {};
-    if (fullName.length < 2) next.fullName = "Full name must be at least 2 characters";
+    if (mode === "signup" && fullName.length < 2) {
+      next.fullName = "Full name must be at least 2 characters";
+    }
     if (!EMAIL.test(email)) next.email = "Enter a valid email address";
-    if (password.length < 6) next.password = "Password must be at least 6 characters";
+    if (mode === "signup" && password.length < 6) {
+      next.password = "Password must be at least 6 characters";
+    }
+    if (mode === "signin" && password.length < 1) {
+      next.password = "Enter your password";
+    }
 
     setErrors(next);
     setFailure("");
     if (Object.keys(next).length > 0) return;
 
     if (mode === "signin") {
-      const signedIn = await authSignIn(email, password);
+      const signedIn = await signIn(email, password);
       if (signedIn) {
         const nextPath = params.get("next");
-        const fallback = signedIn?.role === "admin" ? "/admin" : "/app";
-        const safeNext = nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")
-          ? nextPath
-          : null;
+        const fallback = signedIn.role === "admin" ? "/admin" : "/app";
+        const safeNext = nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : null;
         navigate(safeNext ?? fallback, { replace: true });
         return;
       }
       setFailure("Email or password is not correct");
     } else {
-      try {
-        if (fullName.length < 2) throw new Error("Full name must be at least 2 characters");
-        if (email.length < 5) throw new Error("Email must be at least 5 characters");
-        if (password.length < 6) throw new Error("Password must be at least 6 characters");
-
-        // Create session for the new user
-        const newSession = {
-          email,
-          name: fullName,
-          role: "user" as const,
-        };
-
-        localStorage.setItem("freebuff-session", JSON.stringify(newSession));
+      const created = await signUp(fullName, email, password);
+      if (created) {
         navigate("/app", { replace: true });
-      } catch (err: any) {
-        setFailure(err.message || "Account creation failed. Please try again.");
+        return;
       }
+      setFailure("That account already exists. Sign in instead.");
     }
   }
 
@@ -126,14 +116,14 @@ export default function Login() {
     : "Use your work email to pick up where your team left off.";
   const switchLink = "font-label-lg text-dark-secondary underline-offset-4 hover:underline";
   const altContent = isSignup ? (
-    <>
+    < >
       Already have an account?{" "}
       <button type="button" onClick={toggleMode} className={switchLink}>
         Sign in
       </button>
     </>
   ) : (
-    <>
+    < >
       New to WryxHub?{" "}
       <button type="button" onClick={toggleMode} className={switchLink}>
         Create an account
@@ -147,44 +137,6 @@ export default function Login() {
     </>
   );
 
-  // Clerk mode: use Clerk's SignIn component
-  if (isClerkMode) {
-    return (
-      <AuthShell
-        eyebrow={eyebrowText}
-        title={titleText}
-        sub={isSignup
-          ? "One account for every room, call and decision your team makes."
-          : "Sign in to access your rooms, messages and meetings."}
-        points={isSignup
-          ? [
-              "Rooms for every project and every team",
-              "Go live without leaving the conversation",
-              "Hal writes the summary and assigns the follow-ups",
-            ]
-          : [
-              "All your conversations in one place",
-              "Audio, video and screen sharing built in",
-              "Search across every room you belong to",
-            ]
-        }
-        kicker={kickerText}
-        heading={titleText}
-        lead={leadText}
-        alt={altContent}
-      >
-        <GoogleButton />
-        <div className={authDivider}>
-          <span>or</span>
-        </div>
-        <div className={authForm}>
-          <ClerkSignIn />
-        </div>
-      </AuthShell>
-    );
-  }
-
-  // LocalStorage mode: use custom form
   return (
     <AuthShell
       eyebrow={eyebrowText}
@@ -202,19 +154,12 @@ export default function Login() {
             "All your conversations in one place",
             "Audio, video and screen sharing built in",
             "Search across every room you belong to",
-          ]
-      }
+          ]}
       kicker={kickerText}
       heading={titleText}
       lead={leadText}
       alt={altContent}
     >
-      <GoogleButton />
-
-      <div className={authDivider}>
-        <span>or</span>
-      </div>
-
       <form className={authForm} onSubmit={onSubmit} noValidate>
         {isSignup && (
           <div className={fieldGroup}>
@@ -305,33 +250,6 @@ export default function Login() {
           {isSignup ? "Create account" : "Sign in"}
         </button>
       </form>
-
-
     </AuthShell>
-  );
-}
-
-// Clerk renders its own form. Import it directly: a component loaded inside an
-// effect changes the hook order on the second render.
-function ClerkSignIn() {
-  const [params] = useSearchParams();
-  const next = params.get("next");
-  const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/app";
-
-  return (
-    <SignIn
-      routing="path"
-      path="/login"
-      signInUrl="/login"
-      signUpUrl="/login?mode=signup"
-      fallbackRedirectUrl={safeNext}
-      signUpFallbackRedirectUrl="/app"
-      appearance={{
-        elements: {
-          formButtonPrimary: solidButton,
-          card: authForm,
-        },
-      }}
-    />
   );
 }

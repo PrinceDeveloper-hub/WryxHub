@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { SignIn, useUser, useClerk } from "@clerk/react";
 import { Icon } from "@/components/Icon";
 import { AuthShell } from "@/components/AuthShell";
 import { useLocalAuth } from "@/components/LocalAuthProvider";
@@ -26,98 +25,18 @@ const switchLink = "font-label-lg text-dark-secondary underline-offset-4 hover:u
 
 /**
  * Separate sign-in for admins at /admin/login.
- * - Clerk mode: Clerk form, then the account must have `publicMetadata.role = "admin"`.
- * - Local mode: only the demo admin account (admin@admin.com / password) is accepted.
+ * Local mode only: the demo admin account is admin@admin.com / password.
  */
 export default function AdminLogin() {
-  const isClerkMode = !!import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
-  return isClerkMode ? <ClerkAdminLogin /> : <LocalAdminLogin />;
-}
-
-function ClerkAdminLogin() {
-  const { user, isLoaded } = useUser();
-  const { signOut } = useClerk();
-  const navigate = useNavigate();
-  const [denied, setDenied] = useState(false);
-
-  useEffect(() => {
-    if (!isLoaded || !user) {
-      setDenied(false);
-      return;
-    }
-    const role = (user.publicMetadata as { role?: string } | undefined)?.role;
-    if (role === "admin") {
-      navigate("/admin", { replace: true });
-    } else {
-      setDenied(true);
-    }
-  }, [isLoaded, user, navigate]);
-
-  if (denied) {
-    return (
-      <AuthShell
-        eyebrow="Admin access"
-        title="This account is not an admin"
-        sub="Admin rooms, member roles and moderation tools are limited to admin accounts."
-        points={adminPoints}
-        kicker="Access denied"
-        heading="Ask the workspace owner to grant your account the admin role."
-        lead="Sign out and use an admin account to continue."
-        alt={
-          <Link to="/login" className={switchLink}>
-            Go to member sign in
-          </Link>
-        }
-      >
-        <div className="flex flex-col gap-gutter-md">
-          <button type="button" className={solidButton} onClick={() => signOut()}>
-            Sign out
-          </button>
-          <Link to="/app" className="text-center text-body-sm text-dark-outline hover:text-dark-on-surface">
-            Back to workspace
-          </Link>
-        </div>
-      </AuthShell>
-    );
-  }
-
-  return (
-    <AuthShell
-      eyebrow="Admin access"
-      title="Sign in as an admin"
-      sub="Moderation, members and stream controls live behind the admin console."
-      points={adminPoints}
-      kicker="Admins only"
-      heading="Use the account that owns this workspace."
-      lead="Member accounts are sent back to the member sign in page."
-      alt={
-        <Link to="/login" className={switchLink}>
-          Go to member sign in
-        </Link>
-      }
-    >
-      <SignIn
-        routing="path"
-        path="/admin/login"
-        signInUrl="/admin/login"
-        signUpUrl="/login?mode=signup"
-        fallbackRedirectUrl="/admin"
-        appearance={{
-          elements: {
-            formButtonPrimary: solidButton,
-            card: authForm,
-          },
-        }}
-      />
-    </AuthShell>
-  );
-}
-
-function LocalAdminLogin() {
-  const { signIn } = useLocalAuth();
+  const { user, signIn, signOut } = useLocalAuth();
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [failure, setFailure] = useState("");
+
+  // An admin who is already signed in skips the form.
+  useEffect(() => {
+    if (user?.role === "admin") navigate("/admin", { replace: true });
+  }, [user, navigate]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -131,6 +50,9 @@ function LocalAdminLogin() {
       navigate("/admin", { replace: true });
       return;
     }
+
+    // A member account (or bad credentials) must not leave a session behind.
+    if (signedIn) signOut();
     setFailure("Use an admin account to continue. Demo admin: admin@admin.com / password");
   }
 

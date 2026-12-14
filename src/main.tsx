@@ -1,6 +1,4 @@
-import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
-import { ClerkProvider, useAuth as useClerkAuth } from "@clerk/react";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
@@ -25,7 +23,6 @@ import "./index.css";
 initTheme();
 
 const convexUrl = import.meta.env.VITE_CONVEX_URL;
-const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
 // One client for the whole app. Creating it inside the JSX would build a new
 // client on every render and open extra websockets.
@@ -58,20 +55,9 @@ function LocalConvexProvider({
 }
 
 function AppProviders({ children }: { children: React.ReactNode }) {
-  if (convexClient && clerkPublishableKey) {
-    // Full production mode: Clerk + Convex
-    return (
-      <ClerkProvider publishableKey={clerkPublishableKey}>
-        <ConvexProviderWithClerk client={convexClient} useAuth={useClerkAuth}>
-          <PostHogWrapper>{children}</PostHogWrapper>
-        </ConvexProviderWithClerk>
-      </ClerkProvider>
-    );
-  }
-
   if (convexClient) {
-    // LocalStorage auth with Convex for queries/actions. LocalAuthProvider must
-    // be the outer component: the Convex adapter hook reads its context.
+    // Local auth plus Convex for queries/actions. LocalAuthProvider must be the
+    // outer component: the Convex adapter hook reads its context.
     return (
       <LocalAuthProvider>
         <LocalConvexProvider client={convexClient}>
@@ -81,7 +67,7 @@ function AppProviders({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // No Convex at all - pure localStorage mode
+  // No Convex configured - pure localStorage mode.
   return (
     <PostHogWrapper>
       <LocalAuthProvider>{children}</LocalAuthProvider>
@@ -118,6 +104,21 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+/** Admin screens require a signed-in admin; members are sent to the app. */
+function RequireAdmin({ children }: { children: React.ReactNode }) {
+  const { isLoaded, isSignedIn, role } = useAuth();
+  if (!isLoaded) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
+      </div>
+    );
+  }
+  if (!isSignedIn) return <Navigate to="/admin/login" replace />;
+  if (role !== "admin") return <Navigate to="/app" replace />;
+  return <>{children}</>;
+}
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter>
@@ -145,9 +146,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           <Route
             path="/admin/*"
             element={
-              <RequireAuth>
+              <RequireAdmin>
                 <WorkspaceRoute admin />
-              </RequireAuth>
+              </RequireAdmin>
             }
           />
           <Route path="*" element={<NotFound />} />

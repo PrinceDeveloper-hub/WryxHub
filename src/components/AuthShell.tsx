@@ -10,7 +10,6 @@ interface AuthShellProps {
   heading: string;
   lead: string;
   alt: React.ReactNode;
-  GoogleButton?: React.ComponentType;
   children?: React.ReactNode;
 }
 
@@ -96,21 +95,3 @@ export const AuthShell = ({
   );
 };
 
-export const GoogleButton: React.ComponentType = ({ className, ...rest }: any) => (
-  <button
-    type="button"
-    className={
-      className ||
-      "flex w-full items-center justify-center gap-gutter-sm rounded-full border border-dark-outline-variant bg-dark-surface-container px-gutter-lg py-gutter-md text-label-lg text-dark-on-surface transition-colors hover:bg-dark-surface-container-high focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary"
-    }
-    {...rest}
-  >
-    <span
-      aria-hidden="true"
-      className="flex h-5 w-5 items-center justify-center rounded-full bg-white font-display text-label-md text-[#4285F4]"
-    >
-      G
-    </span>
-    Continue with Google
-  </button>
-);
