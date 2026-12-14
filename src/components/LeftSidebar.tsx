@@ -21,6 +21,7 @@ interface LeftSidebarProps {
   onOpenCreateZone: () => void;
   onOpenManageZones: () => void;
   onChangeStatus: (status: UserSettings['status']) => void;
+  onSignOut: () => void;
 }
 
 export const LeftSidebar: React.FC<LeftSidebarProps> = ({
@@ -38,6 +39,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   onOpenCreateZone,
   onOpenManageZones,
   onChangeStatus,
+  onSignOut,
 }) => {
   const [zonesOpen, setZonesOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -176,31 +178,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 </motion.button>
               </div>
 
-              {/* Quick Workspace Switcher Footer inside WryxHub Panel */}
-              <div className="grid grid-cols-2 gap-gutter-xs pt-gutter-xs border-t border-dark-outline-variant/40">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setZonesOpen(false);
-                    onSelectScreen('admin-overview');
-                  }}
-                  className="flex items-center justify-center gap-gutter-xs px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-tertiary transition-colors"
-                >
-                  <Icon name="admin_panel_settings" size={15} />
-                  <span className="font-label text-label-sm whitespace-nowrap">Admin</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setZonesOpen(false);
-                    onSelectScreen('sign-in');
-                  }}
-                  className="flex items-center justify-center gap-gutter-xs px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-on-surface transition-colors"
-                >
-                  <Icon name="swap_horiz" size={15} />
-                  <span className="font-label text-label-sm whitespace-nowrap">Sign In</span>
-                </button>
-              </div>
+
             </motion.section>
           )}
         </AnimatePresence>
@@ -483,6 +461,17 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               >
                 <Icon name="admin_panel_settings" size={16} />
                 <span>Open Admin Console</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileMenuOpen(false);
+                  onSignOut();
+                }}
+                className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-lg text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left font-label text-label-sm"
+              >
+                <Icon name="logout" size={16} />
+                <span>Sign Out</span>
               </button>
             </motion.div>
           )}

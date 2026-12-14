@@ -35,13 +35,26 @@ import {
   UserSettings,
   WorkspaceScreen,
   ZoneItem,
+  ZoneVisibility,
 } from './types';
 import {
   countUnreadInbox,
-  createZoneRecord,
   removeZoneSafely,
   toggleMessageReaction,
 } from './utils/workspaceLogic';
+import {
+  DEMO_OWNER_EMAIL,
+  canAccessZone,
+  canManageZone,
+  createZone,
+  findZoneBySlug,
+  normalizeZone,
+  removeZoneMessages,
+  validateZoneName,
+  visibleZones,
+  zoneActivityMessage,
+} from './utils/zoneLogic';
+import { useAuth } from './lib/auth';
 import { resolveCustomImage } from './utils/imageLogic';
 import {
   createCustomTrack,
@@ -56,6 +69,7 @@ import { AdminLeftSidebar } from './components/AdminLeftSidebar';
 import {
   CreatePartyModal,
   CreateZoneModal,
+  CreateZonePayload,
   InfoActionModal,
   ManageZonesModal,
 } from './components/Modals';
@@ -76,6 +90,42 @@ import { MusicView } from './views/MusicView';
 import { DevZoneView } from './views/DevZoneView';
 
 const STORAGE_KEY = 'wryxhub_workspace_v3';
+
+const ADMIN_PATH_SCREENS: Record<string, WorkspaceScreen> = {
+  '/admin': 'admin-overview',
+  '/admin/users': 'admin-users',
+  '/admin/moderation': 'admin-moderation',
+  '/admin/streams': 'admin-streams',
+};
+
+/** Keeps the address bar in step with the screen without a full reload. */
+function syncUrl(path: string, mode: 'push' | 'replace' = 'push') {
+  if (typeof window === 'undefined') return;
+  if (window.location.pathname === path) return;
+  window.history[mode === 'push' ? 'pushState' : 'replaceState'](null, '', path);
+}
+
+function zonePath(slug: string) {
+  return `/app/zones/${encodeURIComponent(slug)}`;
+}
+
+/** Repairs zones saved by older builds and removes duplicate slugs. */
+function normalizeZoneList(zones: ZoneItem[]): ZoneItem[] {
+  const repaired: ZoneItem[] = [];
+  for (const zone of zones) repaired.push(normalizeZone(zone, repaired));
+
+  const used = new Set<string>();
+  return repaired.map((zone) => {
+    let slug = zone.slug;
+    let suffix = 2;
+    while (used.has(slug)) {
+      slug = `${zone.slug}-${suffix}`;
+      suffix += 1;
+    }
+    used.add(slug);
+    return slug === zone.slug ? zone : { ...zone, slug };
+  });
+}
 
 const VIBE_DEFAULT_COVERS: Record<MusicVibe, string> = {
   lofi: IMAGES.musicCoverLofi,
@@ -141,7 +191,7 @@ function loadInitialState(): PersistedState {
         activeZoneId: parsed.activeZoneId || 'general',
         activeReplayId: parsed.activeReplayId || 'rep-1',
         activeCallRoom: parsed.activeCallRoom || 'General · Arena Sync',
-        zones: parsed.zones?.length ? parsed.zones : INITIAL_ZONES,
+        zones: normalizeZoneList(parsed.zones?.length ? parsed.zones : INITIAL_ZONES),
         messages: parsed.messages?.length ? parsed.messages : INITIAL_MESSAGES,
         inbox: parsed.inbox?.length ? parsed.inbox : INITIAL_INBOX,
         crews: parsed.crews?.length ? parsed.crews : INITIAL_CREWS,
@@ -187,7 +237,7 @@ function loadInitialState(): PersistedState {
     activeZoneId: 'general',
     activeReplayId: 'rep-1',
     activeCallRoom: 'General · Arena Sync',
-    zones: INITIAL_ZONES,
+    zones: normalizeZoneList(INITIAL_ZONES),
     messages: INITIAL_MESSAGES,
     inbox: INITIAL_INBOX,
     crews: INITIAL_CREWS,
@@ -212,8 +262,17 @@ function loadInitialState(): PersistedState {
   };
 }
 
-export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
+export function App({
+  initialScreen,
+  initialZoneSlug,
+}: {
+  initialScreen?: WorkspaceScreen;
+  initialZoneSlug?: string;
+}) {
+  const { user, signOut } = useAuth();
+  const currentUserEmail = user?.email ?? null;
   const [state, setState] = useState<PersistedState>(loadInitialState);
+  const [routeZoneSlug, setRouteZoneSlug] = useState<string | null>(initialZoneSlug ?? null);
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileZonesOpen, setMobileZonesOpen] = useState(false);
@@ -236,6 +295,53 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
     );
   }, [initialScreen]);
 
+  // A zone URL opens that zone's own page on mount and on refresh.
+  useEffect(() => {
+    if (!initialZoneSlug) return;
+    setState((prev) => {
+      const zone = findZoneBySlug(prev.zones, initialZoneSlug);
+      return {
+        ...prev,
+        activeScreen: 'dashboard',
+        activeZoneId: zone ? zone.id : prev.activeZoneId,
+      };
+    });
+  }, [initialZoneSlug]);
+
+  // Back and forward buttons follow the address bar.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const applyPath = () => {
+      const path = window.location.pathname;
+      const zoneMatch = path.match(/^\/app\/zones\/([^/]+)\/?$/);
+      if (zoneMatch) {
+        const slug = zoneMatch[1];
+        setRouteZoneSlug(slug);
+        setState((prev) => {
+          const zone = findZoneBySlug(prev.zones, slug);
+          return {
+            ...prev,
+            activeScreen: 'dashboard',
+            activeZoneId: zone ? zone.id : prev.activeZoneId,
+          };
+        });
+        return;
+      }
+      if (path === '/admin' || path.startsWith('/admin/')) {
+        const screen = ADMIN_PATH_SCREENS[path] ?? 'admin-overview';
+        setRouteZoneSlug(null);
+        setState((prev) => ({ ...prev, activeScreen: screen }));
+        return;
+      }
+      if (path === '/app' || path === '/') {
+        setRouteZoneSlug(null);
+        setState((prev) => ({ ...prev, activeScreen: 'dashboard' }));
+      }
+    };
+    window.addEventListener('popstate', applyPath);
+    return () => window.removeEventListener('popstate', applyPath);
+  }, []);
+
   useEffect(() => {
     try {
       const serializableState: PersistedState = {
@@ -257,17 +363,20 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
   const showToast = (msg: string) => setToast(msg);
 
   const navigate = (screen: WorkspaceScreen) => {
+    // Admin screens belong to /admin and to admin accounts only.
+    if (screen.startsWith('admin-') && user?.role !== 'admin') {
+      showToast('The admin console needs an admin account.');
+      return;
+    }
     setSearchQuery('');
     setMobileNavOpen(false);
     setMobileZonesOpen(false);
+    setRouteZoneSlug(null);
     setState((prev) => ({ ...prev, activeScreen: screen }));
     // Keep the address bar in step with the screen so refresh and back/forward
     // links point at the same place.
-    if (typeof window !== 'undefined' && !screen.startsWith('sign-')) {
-      const nextPath = screen.startsWith('admin-') ? '/admin' : '/app';
-      if (window.location.pathname !== nextPath) {
-        window.history.replaceState(null, '', nextPath);
-      }
+    if (!screen.startsWith('sign-')) {
+      syncUrl(screen.startsWith('admin-') ? '/admin' : '/app', 'replace');
     }
   };
 
@@ -275,24 +384,46 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
     setSearchQuery('');
     setMobileNavOpen(false);
     setMobileZonesOpen(false);
-    setState((prev) => {
-      const zone = prev.zones.find((z) => z.id === zoneId);
-      // The Dev zone opens the WryxOS virtual machine instead of the chat view.
-      const opensDevVm =
-        zoneId === 'dev' || zone?.name.trim().toLowerCase() === 'dev';
-      return {
-        ...prev,
-        activeZoneId: zoneId,
-        activeScreen: opensDevVm ? 'dev-zone' : 'dashboard',
-      };
-    });
-    if (typeof window !== 'undefined' && window.location.pathname !== '/app') {
-      window.history.replaceState(null, '', '/app');
+    const zone = state.zones.find((candidate) => candidate.id === zoneId);
+    if (!zone) {
+      showToast('Zone not found.');
+      return;
     }
+    if (!canAccessZone(zone, currentUserEmail)) {
+      showToast(`${zone.name} is a private zone.`);
+      return;
+    }
+    if (zone.archivedAt) {
+      showToast(`${zone.name} is archived. Restore it in Manage.`);
+      return;
+    }
+    setRouteZoneSlug(zone.slug);
+    setState((prev) => ({
+      ...prev,
+      activeZoneId: zone.id,
+      activeScreen: 'dashboard',
+    }));
+    syncUrl(zonePath(zone.slug));
   };
 
+  const routeZone = routeZoneSlug ? findZoneBySlug(state.zones, routeZoneSlug) : null;
+  const routeZoneAllowed =
+    routeZone !== null && !routeZone.archivedAt && canAccessZone(routeZone, currentUserEmail);
+  const routeZoneBlocked = routeZoneSlug !== null && !routeZoneAllowed;
+  const zoneUnavailableReason: 'missing' | 'private' | 'archived' | null = !routeZoneBlocked
+    ? null
+    : !routeZone
+    ? 'missing'
+    : routeZone.archivedAt
+    ? 'archived'
+    : 'private';
   const activeZone =
-    state.zones.find((z) => z.id === state.activeZoneId) || state.zones[0];
+    (routeZoneAllowed ? routeZone : null) ||
+    state.zones.find((candidate) => candidate.id === state.activeZoneId) ||
+    state.zones[0];
+  const currentZoneId = activeZone.id;
+  const sidebarZones = visibleZones(state.zones, currentUserEmail);
+  const sidebarActiveZoneId = routeZoneSlug ? routeZone?.id ?? '' : state.activeZoneId;
   const activeReplay =
     state.replays.find((r) => r.id === state.activeReplayId) || state.replays[0];
   const activeTrack =
@@ -516,7 +647,7 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
     const timestamp = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     const newMessage: ChatMessage = {
       id: `m-${Date.now()}`,
-      zoneId: state.activeZoneId,
+      zoneId: currentZoneId,
       channelId,
       authorName: state.settings.displayName,
       authorAvatar: userAvatar,
@@ -530,7 +661,7 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
       ...prev,
       messages: [...prev.messages, newMessage],
       zones: prev.zones.map((z) =>
-        z.id === prev.activeZoneId ? { ...z, messageCount: z.messageCount + 1 } : z
+        z.id === currentZoneId ? { ...z, messageCount: z.messageCount + 1 } : z
       ),
     }));
   };
@@ -542,18 +673,31 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
     }));
   };
 
-  const handleCreateZone = (name: string, icon: string, description: string) => {
-    const newZone = createZoneRecord(name, icon, description, String(Date.now()).slice(-3));
-    const welcomeMsg: ChatMessage = {
-      id: `m-init-${Date.now()}`,
-      zoneId: newZone.id,
-      channelId: 'general',
-      authorName: state.settings.displayName,
-      authorAvatar: userAvatar,
-      timestamp: 'Just now',
-      text: `Created the ${newZone.name} zone! Ready for squad syncs.`,
-      reactions: [],
-    };
+  const handleCreateZone = (payload: CreateZonePayload): string | null => {
+    const nameError = validateZoneName(payload.name, state.zones);
+    if (nameError) return nameError;
+
+    const newZone = createZone(
+      {
+        name: payload.name,
+        icon: payload.icon,
+        description: payload.description,
+        visibility: payload.visibility,
+        createdBy: currentUserEmail ?? DEMO_OWNER_EMAIL,
+        createdByName: user?.name,
+        members: [],
+      },
+      state.zones,
+      String(Date.now()).slice(-3)
+    );
+    const welcomeMsg = zoneActivityMessage(
+      newZone,
+      state.settings.displayName,
+      userAvatar,
+      `Created the ${newZone.name} zone! Ready for squad syncs.`,
+      'Just now'
+    );
+
     setState((prev) => ({
       ...prev,
       zones: [...prev.zones, newZone],
@@ -561,19 +705,100 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
       activeZoneId: newZone.id,
       activeScreen: 'dashboard',
     }));
+    setRouteZoneSlug(newZone.slug);
+    syncUrl(zonePath(newZone.slug));
     showToast(`Zone "${newZone.name}" created!`);
+    return null;
+  };
+
+  const handleUpdateZone = (
+    zoneId: string,
+    patch: { name: string; description: string; visibility: ZoneVisibility }
+  ): string | null => {
+    const targetZone = state.zones.find((candidate) => candidate.id === zoneId);
+    if (!targetZone || !canManageZone(targetZone, currentUserEmail)) {
+      return 'You do not have permission to edit this zone.';
+    }
+    const nameError = validateZoneName(patch.name, state.zones, zoneId);
+    if (nameError) return nameError;
+
+    setState((prev) => ({
+      ...prev,
+      zones: prev.zones.map((zone) =>
+        zone.id === zoneId
+          ? {
+              ...zone,
+              name: patch.name.trim(),
+              description:
+                patch.description.trim() || `Collaborative space for ${patch.name.trim()}.`,
+              visibility: patch.visibility,
+            }
+          : zone
+      ),
+    }));
+    showToast('Zone details updated.');
+    return null;
+  };
+
+  const handleArchiveZone = (zoneId: string, archived: boolean) => {
+    const zone = state.zones.find((candidate) => candidate.id === zoneId);
+    if (!zone || !canManageZone(zone, currentUserEmail)) {
+      showToast('You do not have permission to change this zone.');
+      return;
+    }
+    if (archived && zoneId === 'general') {
+      showToast('The General zone cannot be archived.');
+      return;
+    }
+
+    setState((prev) => ({
+      ...prev,
+      zones: prev.zones.map((candidate) =>
+        candidate.id === zoneId
+          ? { ...candidate, archivedAt: archived ? Date.now() : undefined }
+          : candidate
+      ),
+    }));
+
+    if (archived && routeZoneSlug === zone.slug) {
+      setRouteZoneSlug('general');
+      setState((prev) => ({ ...prev, activeZoneId: 'general', activeScreen: 'dashboard' }));
+      syncUrl(zonePath('general'), 'replace');
+    }
+    showToast(
+      archived ? `Archived "${zone.name}".` : `Restored "${zone.name}".`
+    );
   };
 
   const handleDeleteZone = (zoneId: string) => {
+    const zone = state.zones.find((candidate) => candidate.id === zoneId);
+    if (!zone) return;
+    if (zoneId === 'general') {
+      showToast('The General zone cannot be removed.');
+      return;
+    }
+    if (!canManageZone(zone, currentUserEmail)) {
+      showToast('You do not have permission to remove this zone.');
+      return;
+    }
+
     setState((prev) => {
-      const next = removeZoneSafely(prev.zones, zoneId, prev.activeZoneId);
+      const next = removeZoneSafely(prev.zones, prev.activeZoneId, zoneId);
       return {
         ...prev,
         zones: next.zones,
+        messages: removeZoneMessages(prev.messages, zoneId),
         activeZoneId: next.activeZoneId,
       };
     });
-    showToast('Zone removed from sidebar.');
+
+    if (routeZoneSlug === zone.slug) {
+      const fallback = state.zones.find((candidate) => candidate.id !== zoneId);
+      const fallbackSlug = fallback?.slug ?? 'general';
+      setRouteZoneSlug(fallbackSlug);
+      syncUrl(zonePath(fallbackSlug), 'replace');
+    }
+    showToast(`Removed "${zone.name}" and its messages.`);
   };
 
   const handleStartCall = (roomTitle?: string) => {
@@ -885,8 +1110,8 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
                   </button>
                 </div>
                 <div className="grid grid-cols-2 gap-gutter-sm">
-                  {state.zones.map((zone) => {
-                    const isActive = zone.id === state.activeZoneId;
+                  {sidebarZones.map((zone) => {
+                    const isActive = zone.id === sidebarActiveZoneId;
                     return (
                       <button
                         key={zone.id}
@@ -932,8 +1157,8 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
               openModCount={openModCount}
               membersCountLabel="14.8K"
               userSettings={state.settings}
-              zones={state.zones}
-              activeZoneId={state.activeZoneId}
+              zones={sidebarZones}
+              activeZoneId={sidebarActiveZoneId}
               onSelectZone={selectZone}
               onOpenCreateZone={() => setModal('create-zone')}
               onOpenManageZones={() => setModal('manage-zones')}
@@ -941,8 +1166,8 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
             />
           ) : (
             <LeftSidebar
-              zones={state.zones}
-              activeZoneId={state.activeZoneId}
+              zones={sidebarZones}
+              activeZoneId={sidebarActiveZoneId}
               activeScreen={state.activeScreen}
               unreadInboxCount={unreadInboxCount}
               userSettings={state.settings}
@@ -961,12 +1186,24 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
                 }));
                 showToast(`Status updated to ${status}`);
               }}
+              onSignOut={() => {
+                void signOut();
+              }}
             />
           )}
         </div>
 
         {/* 2 & 3. CENTER WORKSPACE + RIGHT SIDEBAR PER SCREEN */}
-        {state.activeScreen === 'dashboard' && (
+        {state.activeScreen === 'dashboard' && routeZoneBlocked && (
+          <ZoneUnavailable
+            reason={zoneUnavailableReason}
+            slug={routeZoneSlug ?? ''}
+            onOpenGeneral={() => selectZone('general')}
+            onCreateZone={() => setModal('create-zone')}
+          />
+        )}
+
+        {state.activeScreen === 'dashboard' && !routeZoneBlocked && (
           <DashboardView
             activeZone={activeZone}
             partyCardImage={state.customImages.partyCard}
@@ -1434,6 +1671,7 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
         <AnimatePresence>
           {modal === 'create-zone' && (
             <CreateZoneModal
+              zones={state.zones}
               onClose={() => setModal(null)}
               onCreate={handleCreateZone}
             />
@@ -1443,8 +1681,11 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
             <ManageZonesModal
               zones={state.zones}
               activeZoneId={state.activeZoneId}
+              currentUserEmail={currentUserEmail}
               onSelectZone={selectZone}
               onDeleteZone={handleDeleteZone}
+              onUpdateZone={handleUpdateZone}
+              onArchiveZone={handleArchiveZone}
               onClose={() => setModal(null)}
             />
           )}
@@ -1493,6 +1734,56 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
         </AnimatePresence>
       </div>
     </MotionConfig>
+  );
+}
+
+function ZoneUnavailable({
+  reason,
+  slug,
+  onOpenGeneral,
+  onCreateZone,
+}: {
+  reason: 'missing' | 'private' | 'archived' | null;
+  slug: string;
+  onOpenGeneral: () => void;
+  onCreateZone: () => void;
+}) {
+  const isPrivate = reason === 'private';
+  const isArchived = reason === 'archived';
+  return (
+    <div className="lg:col-span-2 flex items-center justify-center min-w-0">
+      <section className="w-full max-w-lg rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-xl flex flex-col items-center text-center gap-gutter-md">
+        <span className="w-14 h-14 rounded-2xl bg-dark-surface-container-high clay-pill flex items-center justify-center text-dark-secondary">
+          <Icon name={isPrivate ? 'lock' : isArchived ? 'archive' : 'search_off'} size={26} />
+        </span>
+        <h1 className="font-headline text-headline-lg text-dark-on-surface">
+          {isPrivate ? 'This zone is private' : isArchived ? 'This zone is archived' : 'Zone not found'}
+        </h1>
+        <p className="font-body text-body-md text-dark-on-surface-variant text-pretty">
+          {isPrivate
+            ? `Only invited members can open /app/zones/${slug}. Ask a zone admin for access.`
+            : isArchived
+            ? 'Restore this zone from Manage Your Zones to open it again.'
+            : `There is no zone at /app/zones/${slug}. It may have been renamed or deleted.`}
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-gutter-sm">
+          <button
+            type="button"
+            onClick={onOpenGeneral}
+            className="px-gutter-lg py-gutter-sm rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary font-label text-label-md"
+          >
+            Open General Zone
+          </button>
+          <button
+            type="button"
+            onClick={onCreateZone}
+            className="px-gutter-lg py-gutter-sm rounded-xl bg-dark-surface-container clay-pill font-label text-label-md text-dark-on-surface-variant"
+          >
+            Create Zone
+          </button>
+        </div>
+      </section>
+    </div>
   );
 }
 

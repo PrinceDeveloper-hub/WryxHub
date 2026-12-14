@@ -17,17 +17,35 @@ export type WorkspaceScreen =
   | 'sign-in'
   | 'sign-up';
 
+export type ZoneVisibility = 'public' | 'private';
+export type ZoneMemberRole = 'Owner' | 'Admin' | 'Member';
+
+export interface ZoneMember {
+  id: string;
+  name: string;
+  email: string;
+  role: ZoneMemberRole;
+  avatar?: string;
+  initials?: string;
+  online?: boolean;
+}
+
 export interface ZoneItem {
   id: string;
+  slug: string;
   name: string;
   icon: string;
   iconColorClass: string;
   onlineMembers: number;
   messageCount: number;
   description: string;
+  visibility: ZoneVisibility;
+  createdBy: string;
+  members: ZoneMember[];
   shieldOn?: boolean;
   bitrate?: string;
   bannerImage?: string;
+  archivedAt?: number;
 }
 
 export interface ChatReaction {

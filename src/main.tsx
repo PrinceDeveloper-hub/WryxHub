@@ -1,7 +1,7 @@
 import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import App from "./App";
 import Login from "./pages/Login";
 import AdminLogin from "./pages/AdminLogin";
@@ -90,6 +90,12 @@ function WorkspaceRoute({ admin = false }: { admin?: boolean }) {
   return <App initialScreen={initialScreen} />;
 }
 
+/** /app/zones/:zoneSlug opens that zone's own page. */
+function ZoneRoute() {
+  const { zoneSlug } = useParams<{ zoneSlug: string }>();
+  return <App initialScreen="dashboard" initialZoneSlug={zoneSlug} />;
+}
+
 /** Guests are sent to the login page; signed-in users reach the workspace. */
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { isLoaded, isSignedIn } = useAuth();
@@ -138,6 +144,14 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
             element={
               <RequireAuth>
                 <WorkspaceRoute />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/app/zones/:zoneSlug"
+            element={
+              <RequireAuth>
+                <ZoneRoute />
               </RequireAuth>
             }
           />

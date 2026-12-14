@@ -400,6 +400,78 @@ export default defineSchema({
     createdAt: v.number(),
   }).index("by_reporter", ["reporterId"]).index("by_reported_user", ["reportedUserId"]).index("by_state", ["state"]).index("by_severity", ["severity"]),
 
+  // ============ Zones ============
+
+  // A zone is an independent space with its own slug, data and members.
+  zones: defineTable({
+    workspaceId: v.string(),
+    name: v.string(),
+    slug: v.string(),
+    description: v.optional(v.string()),
+    icon: v.string(),
+    visibility: v.union(v.literal("public"), v.literal("private")),
+    createdBy: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    archivedAt: v.optional(v.number()),
+  })
+    .index("by_workspace", ["workspaceId"])
+    .index("by_workspace_slug", ["workspaceId", "slug"])
+    .index("by_slug", ["slug"])
+    .index("by_creator", ["createdBy"]),
+
+  // Membership and per-zone role. Owner and Admin may manage the zone.
+  zoneMembers: defineTable({
+    zoneId: v.id("zones"),
+    userId: v.string(),
+    role: v.union(v.literal("Owner"), v.literal("Admin"), v.literal("Member")),
+    joinedAt: v.number(),
+  })
+    .index("by_zone", ["zoneId"])
+    .index("by_zone_user", ["zoneId", "userId"])
+    .index("by_user", ["userId"]),
+
+  // Shareable invites for private zones.
+  zoneInvitations: defineTable({
+    zoneId: v.id("zones"),
+    email: v.optional(v.string()),
+    code: v.string(),
+    role: v.union(v.literal("Admin"), v.literal("Member")),
+    invitedBy: v.string(),
+    maxUses: v.optional(v.number()),
+    uses: v.number(),
+    expiresAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_zone", ["zoneId"])
+    .index("by_code", ["code"])
+    .index("by_email", ["email"]),
+
+  // Zone conversations. Queries on this table are live subscriptions.
+  zoneMessages: defineTable({
+    zoneId: v.id("zones"),
+    channelId: v.string(),
+    authorId: v.string(),
+    content: v.string(),
+    replyTo: v.optional(v.id("zoneMessages")),
+    editedAt: v.optional(v.number()),
+    deletedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_zone", ["zoneId"])
+    .index("by_zone_created", ["zoneId", "createdAt"])
+    .index("by_zone_channel_created", ["zoneId", "channelId", "createdAt"])
+    .index("by_author", ["authorId"]),
+
+  zoneMessageReactions: defineTable({
+    messageId: v.id("zoneMessages"),
+    userId: v.string(),
+    emoji: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_message", ["messageId"])
+    .index("by_message_user_emoji", ["messageId", "userId", "emoji"]),
+
   // Workspace invitations
   workspaceInvitations: defineTable({
     workspaceId: v.id("workspaces"),

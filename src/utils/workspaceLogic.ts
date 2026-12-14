@@ -1,4 +1,5 @@
 import { ChatMessage, InboxMessage, ZoneItem } from '../types';
+import { DEMO_OWNER_EMAIL, createZoneMembers } from './zoneLogic';
 
 export function formatSeconds(sec: number): string {
   const clamped = Math.max(0, Math.floor(sec));
@@ -25,12 +26,16 @@ export function createZoneRecord(
   const slug = trimmedName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'zone';
   return {
     id: `${slug}-${idSuffix}`,
+    slug,
     name: trimmedName,
     icon,
     iconColorClass: 'text-dark-secondary',
     onlineMembers: 1,
     messageCount: 1,
     description: description.trim() || `Collaborative space for ${trimmedName}.`,
+    visibility: 'public',
+    createdBy: DEMO_OWNER_EMAIL,
+    members: createZoneMembers([['trishit', 'Owner']]),
     shieldOn: true,
     bitrate: '128kbps',
   };
