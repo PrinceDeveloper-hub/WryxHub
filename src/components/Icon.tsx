@@ -7,6 +7,10 @@ interface IconProps {
   className?: string;
 }
 
+const base =
+  'box-content inline-block h-[1em] w-[1em] overflow-hidden whitespace-nowrap align-middle font-material leading-none select-none antialiased [direction:ltr] [font-feature-settings:"liga"]';
+const filledStyle = '[font-variation-settings:"FILL"_1]';
+
 export const Icon: React.FC<IconProps> = ({
   name,
   size = 20,
@@ -15,7 +19,7 @@ export const Icon: React.FC<IconProps> = ({
 }) => {
   return (
     <span
-      className={`material-symbols-outlined ${filled ? 'material-symbols-filled' : ''} ${className}`}
+      className={`${base} ${filled ? filledStyle : ''} ${className}`}
       style={{ fontSize: `${size}px` }}
       aria-hidden="true"
     >

@@ -2,6 +2,8 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Design tokens. These become Tailwind utilities such as bg-dark-surface-container,
+   text-body-md or p-gutter-lg. */
 @theme {
   --color-navy-action: #00687A;
   --color-on-navy-action: #FFFFFF;
@@ -39,6 +41,37 @@
   --color-dark-outline: #958DA1;
   --color-dark-outline-variant: #4A4455;
 
+  /* Light values. The app runs in dark mode, but the Dev Zone windows carry
+     paired light/dark classes, so both sets must exist. */
+  --color-light-primary: #630ED4;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #7C3AED;
+  --color-light-on-primary-container: #EDE0FF;
+  --color-light-secondary: #00687A;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-secondary-container: #57DFFE;
+  --color-light-on-secondary-container: #006172;
+  --color-light-tertiary: #005B3D;
+  --color-light-on-tertiary: #FFFFFF;
+  --color-light-tertiary-container: #007650;
+  --color-light-on-tertiary-container: #76FFC2;
+  --color-light-error: #BA1A1A;
+  --color-light-on-error: #FFFFFF;
+  --color-light-error-container: #FFDAD6;
+  --color-light-on-error-container: #93000A;
+  --color-light-background: #FAF8FF;
+  --color-light-on-background: #161B2D;
+  --color-light-surface: #FAF8FF;
+  --color-light-surface-container-lowest: #FFFFFF;
+  --color-light-surface-container-low: #F3F2FF;
+  --color-light-surface-container: #EBEDFF;
+  --color-light-surface-container-high: #E3E7FF;
+  --color-light-surface-container-highest: #DDE1FA;
+  --color-light-on-surface: #161B2D;
+  --color-light-on-surface-variant: #4A4455;
+  --color-light-outline: #7B7487;
+  --color-light-outline-variant: #CCC3D8;
+
   --radius-sm: 6px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -60,11 +93,17 @@
   --font-body: "Commissioner", sans-serif;
   --font-label: "Commissioner", sans-serif;
   --font-mono: "Reddit Mono", monospace;
+  --font-material: "Material Symbols Outlined";
 
   --text-display-lg: 36px;
   --text-display-lg--line-height: 44px;
   --text-display-lg--letter-spacing: -0.5px;
   --text-display-lg--font-weight: 700;
+
+  --text-display-lg-mobile: 28px;
+  --text-display-lg-mobile--line-height: 36px;
+  --text-display-lg-mobile--letter-spacing: -0.25px;
+  --text-display-lg-mobile--font-weight: 700;
 
   --text-headline-lg: 24px;
   --text-headline-lg--line-height: 32px;
@@ -122,74 +161,75 @@
 
 @layer base {
   body {
-    font-family: var(--font-body);
-    background-color: var(--color-dark-background);
-    color: var(--color-dark-on-surface);
+    @apply bg-dark-background font-body text-dark-on-surface;
+  }
+
+  /* Slim scrollbar for the dark clay panels. */
+  ::-webkit-scrollbar {
+    @apply h-1.5 w-1.5;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply rounded-full bg-dark-surface-container-lowest/40;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-dark-outline/25;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-dark-primary/40;
   }
 }
 
-.material-symbols-outlined {
-  display: inline-block;
-  width: 1em;
-  height: 1em;
-  line-height: 1 !important;
-  box-sizing: content-box;
-  overflow: hidden;
-  white-space: nowrap;
-  direction: ltr;
-  vertical-align: middle;
-  user-select: none;
-}
-
-.material-symbols-filled {
-  font-variation-settings: 'FILL' 1;
-}
-
-.clay-panel {
+/* Clay surfaces. Defined as Tailwind utilities so variants such as
+   hover:clay-card work the same as any built-in utility. */
+@utility clay-panel {
   border: 1px solid rgba(149, 141, 161, 0.16);
   box-shadow: 0 18px 40px rgba(3, 5, 14, 0.72), inset 1px 1px 0 rgba(210, 187, 255, 0.16), inset -3px -4px 12px rgba(4, 6, 16, 0.75);
 }
 
-.clay-card {
+@utility clay-card {
   border: 1px solid rgba(149, 141, 161, 0.14);
   box-shadow: 0 10px 24px rgba(3, 5, 14, 0.6), inset 1px 1px 0 rgba(210, 187, 255, 0.18), inset -2px -3px 8px rgba(4, 6, 16, 0.65);
 }
 
-.clay-pill {
+@utility clay-pill {
   border: 1px solid rgba(149, 141, 161, 0.14);
   box-shadow: 0 6px 14px rgba(3, 5, 14, 0.5), inset 1px 1px 0 rgba(255, 255, 255, 0.14), inset -2px -2px 6px rgba(4, 6, 16, 0.6);
 }
 
-.clay-inset {
+@utility clay-inset {
   border: 1px solid rgba(74, 68, 85, 0.45);
   box-shadow: inset 3px 4px 10px rgba(3, 5, 14, 0.85), inset -1px -1px 0 rgba(210, 187, 255, 0.1);
 }
 
-.clay-btn-primary {
+@utility clay-btn-primary {
   box-shadow: 0 6px 18px rgba(124, 58, 237, 0.42), 0 3px 0 #4C1D95, inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
-.clay-btn-teal {
+@utility clay-btn-teal {
   box-shadow: 0 6px 18px rgba(0, 104, 122, 0.45), 0 3px 0 #003E4A, inset 0 1px 0 rgba(172, 237, 255, 0.35);
 }
 
-.clay-btn-danger {
+@utility clay-btn-danger {
   box-shadow: 0 6px 18px rgba(147, 0, 19, 0.5), 0 3px 0 #5C000A, inset 0 1px 0 rgba(255, 179, 173, 0.3);
 }
 
-/* Custom slim scrollbar for dark clay panels */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* Material Symbols span used by the Dev Zone windows. Same font as Icon.tsx. */
+@utility material-symbols-outlined {
+  display: inline-block;
+  font-family: var(--font-material);
+  font-feature-settings: "liga";
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  direction: ltr;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
-::-webkit-scrollbar-track {
-  background: rgba(9, 13, 31, 0.4);
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(149, 141, 161, 0.25);
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(210, 187, 255, 0.4);
-}
+
+

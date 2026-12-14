@@ -73,6 +73,7 @@ import { SettingsView } from './views/SettingsView';
 import { AuthView } from './views/AuthView';
 import { AdminViews } from './views/AdminViews';
 import { MusicView } from './views/MusicView';
+import { DevZoneView } from './views/DevZoneView';
 
 const STORAGE_KEY = 'wryxhub_workspace_v3';
 
@@ -211,7 +212,7 @@ function loadInitialState(): PersistedState {
   };
 }
 
-export function App() {
+export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
   const [state, setState] = useState<PersistedState>(loadInitialState);
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -226,6 +227,14 @@ export function App() {
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
   const [musicTimeSec, setMusicTimeSec] = useState(0);
   const [musicMuted, setMusicMuted] = useState(false);
+
+  // Deep links such as /admin/users open that screen on mount.
+  useEffect(() => {
+    if (!initialScreen) return;
+    setState((prev) =>
+      prev.activeScreen === initialScreen ? prev : { ...prev, activeScreen: initialScreen }
+    );
+  }, [initialScreen]);
 
   useEffect(() => {
     try {
@@ -252,6 +261,14 @@ export function App() {
     setMobileNavOpen(false);
     setMobileZonesOpen(false);
     setState((prev) => ({ ...prev, activeScreen: screen }));
+    // Keep the address bar in step with the screen so refresh and back/forward
+    // links point at the same place.
+    if (typeof window !== 'undefined' && !screen.startsWith('sign-')) {
+      const nextPath = screen.startsWith('admin-') ? '/admin' : '/app';
+      if (window.location.pathname !== nextPath) {
+        window.history.replaceState(null, '', nextPath);
+      }
+    }
   };
 
   const selectZone = (zoneId: string) => {
@@ -263,6 +280,9 @@ export function App() {
       activeZoneId: zoneId,
       activeScreen: 'dashboard',
     }));
+    if (typeof window !== 'undefined' && window.location.pathname !== '/app') {
+      window.history.replaceState(null, '', '/app');
+    }
   };
 
   const activeZone =
@@ -1301,6 +1321,12 @@ export function App() {
             onNavigate={navigate}
             onShowToast={showToast}
           />
+        )}
+
+        {state.activeScreen === 'dev-zone' && (
+          <div className="lg:col-span-2 min-w-0 flex flex-col">
+            <DevZoneView />
+          </div>
         )}
 
         {isAdminScreen && (

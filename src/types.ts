@@ -7,6 +7,7 @@ export type WorkspaceScreen =
   | 'streams'
   | 'replay-player'
   | 'music'
+  | 'dev-zone'
   | 'video-call'
   | 'settings'
   | 'admin-overview'

@@ -1,8 +1,22 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { SignIn } from "@clerk/react";
 import { Eye, EyeOff } from "lucide-react";
 import { AuthShell, GoogleButton } from "@/components/AuthShell";
 import { useAuth } from "@/lib/auth";
+import {
+  authDivider,
+  authError,
+  authForm,
+  fieldError,
+  fieldGroup,
+  fieldInput,
+  fieldLabel,
+  pwInput,
+  pwToggle,
+  pwWrap,
+  solidButton,
+} from "@/lib/ui";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -21,7 +35,7 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState("");
-  const [mode, setMode] = useState<FormMode>("signin");
+  const [mode, setMode] = useState<FormMode>(params.get("mode") === "signup" ? "signup" : "signin");
 
   const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
   const isClerkMode = !!clerkPublishableKey;
@@ -89,7 +103,7 @@ export default function Login() {
           role: "user" as const,
         };
 
-        localStorage.setItem("wryxhub.session", JSON.stringify(newSession));
+        localStorage.setItem("freebuff-session", JSON.stringify(newSession));
         navigate("/app", { replace: true });
       } catch (err: any) {
         setFailure(err.message || "Account creation failed. Please try again.");
@@ -110,17 +124,28 @@ export default function Login() {
   const leadText = isSignup
     ? "Set up a space for conversations, live sessions and the notes that come out of them."
     : "Use your work email to pick up where your team left off.";
-  const altContent = isSignup
-    ? (
-      <>
-        Already have an account? <Link to="/" onClick={toggleMode}>Sign in</Link>
-      </>
-    )
-    : (
-      <>
-        New to WryxHub? <Link to="/create">Create an account</Link>
-      </>
-    );
+  const switchLink = "font-label-lg text-dark-secondary underline-offset-4 hover:underline";
+  const altContent = isSignup ? (
+    <>
+      Already have an account?{" "}
+      <button type="button" onClick={toggleMode} className={switchLink}>
+        Sign in
+      </button>
+    </>
+  ) : (
+    <>
+      New to WryxHub?{" "}
+      <button type="button" onClick={toggleMode} className={switchLink}>
+        Create an account
+      </button>
+      <span className="mt-gutter-md block text-dark-outline">
+        Team admin?{" "}
+        <Link to="/admin/login" className={switchLink}>
+          Admin sign in
+        </Link>
+      </span>
+    </>
+  );
 
   // Clerk mode: use Clerk's SignIn component
   if (isClerkMode) {
@@ -149,10 +174,10 @@ export default function Login() {
         alt={altContent}
       >
         <GoogleButton />
-        <div className="auth-or">
+        <div className={authDivider}>
           <span>or</span>
         </div>
-        <div className="auth-form">
+        <div className={authForm}>
           <ClerkSignIn />
         </div>
       </AuthShell>
@@ -186,15 +211,18 @@ export default function Login() {
     >
       <GoogleButton />
 
-      <div className="auth-or">
-        <span>{isSignup ? "Sign in with Google" : "or"}</span>
+      <div className={authDivider}>
+        <span>or</span>
       </div>
 
-      <form className="auth-form" onSubmit={onSubmit} noValidate>
+      <form className={authForm} onSubmit={onSubmit} noValidate>
         {isSignup && (
-          <div className="field">
-            <label htmlFor="signup-full-name">Full name</label>
+          <div className={fieldGroup}>
+            <label htmlFor="signup-full-name" className={fieldLabel}>
+              Full name
+            </label>
             <input
+              className={fieldInput}
               id="signup-full-name"
               name="fullName"
               type="text"
@@ -204,16 +232,19 @@ export default function Login() {
               aria-describedby={errors.fullName ? "signup-full-name-error" : undefined}
             />
             {errors.fullName && (
-              <p className="field-error" id="signup-full-name-error" role="alert">
+              <p className={fieldError} id="signup-full-name-error" role="alert">
                 {errors.fullName}
               </p>
             )}
           </div>
         )}
 
-        <div className="field">
-          <label htmlFor="login-email">Work email</label>
+        <div className={fieldGroup}>
+          <label htmlFor="login-email" className={fieldLabel}>
+            Work email
+          </label>
           <input
+            className={fieldInput}
             id="login-email"
             name="email"
             type="email"
@@ -223,16 +254,19 @@ export default function Login() {
             aria-describedby={errors.email ? "login-email-error" : undefined}
           />
           {errors.email && (
-            <p className="field-error" id="login-email-error" role="alert">
+            <p className={fieldError} id="login-email-error" role="alert">
               {errors.email}
             </p>
           )}
         </div>
 
-        <div className="field">
-          <label htmlFor="login-password">Password</label>
-          <div className="pw-wrap">
+        <div className={fieldGroup}>
+          <label htmlFor="login-password" className={fieldLabel}>
+            Password
+          </label>
+          <div className={pwWrap}>
             <input
+              className={`${fieldInput} ${pwInput}`}
               id="login-password"
               name="password"
               type={showPassword ? "text" : "password"}
@@ -243,7 +277,7 @@ export default function Login() {
             />
             <button
               type="button"
-              className="pw-toggle"
+              className={pwToggle}
               onClick={() => setShowPassword((value) => !value)}
               aria-label={showPassword ? "Hide password" : "Show password"}
             >
@@ -255,68 +289,47 @@ export default function Login() {
             </button>
           </div>
           {errors.password && (
-            <p className="field-error" id="login-password-error" role="alert">
+            <p className={fieldError} id="login-password-error" role="alert">
               {errors.password}
             </p>
           )}
         </div>
 
         {failure && (
-          <p className="auth-error" role="alert">
+          <p className={authError} role="alert">
             {failure}
           </p>
         )}
 
-        <button className="btn-solid" type="submit">
+        <button className={solidButton} type="submit">
           {isSignup ? "Create account" : "Sign in"}
         </button>
       </form>
 
-      <div className="auth-switch">
-        {isSignup ? (
-          <>
-            Already have an account? <Link to="/" onClick={toggleMode}>Sign in</Link>
-          </>
-        ) : (
-          <>
-            New to WryxHub? <Link to="/create">Create an account</Link>
-          </>
-        )}
-      </div>
+
     </AuthShell>
   );
 }
 
-// Lazy load Clerk's SignIn component
+// Clerk renders its own form. Import it directly: a component loaded inside an
+// effect changes the hook order on the second render.
 function ClerkSignIn() {
-  const [SignIn, setSignIn] = useState<React.ComponentType<any> | null>(null);
-  const [loading, setLoading] = useState(true);
   const [params] = useSearchParams();
-
-  useEffect(() => {
-    import("@clerk/react").then((mod) => {
-      setSignIn(mod.SignIn);
-      setLoading(false);
-    });
-  }, []);
-
-  if (loading) {
-    return <div className="flex h-64 items-center justify-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" /></div>;
-  }
-
-  if (!SignIn) return null;
+  const next = params.get("next");
+  const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/app";
 
   return (
     <SignIn
       routing="path"
+      path="/login"
       signInUrl="/login"
       signUpUrl="/login?mode=signup"
-      afterSignInUrl={params.get("next") || "/app"}
-      afterSignUpUrl="/app"
+      fallbackRedirectUrl={safeNext}
+      signUpFallbackRedirectUrl="/app"
       appearance={{
         elements: {
-          formButtonPrimary: "btn-solid",
-          card: "auth-form",
+          formButtonPrimary: solidButton,
+          card: authForm,
         },
       }}
     />
