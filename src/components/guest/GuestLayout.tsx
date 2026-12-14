@@ -21,7 +21,7 @@ export function GuestLayout() {
 
   const handleSignOut = async () => {
     await signOut();
-    navigate('/');
+    navigate('/login');
   };
 
   return (

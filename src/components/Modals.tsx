@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { ZoneItem } from '../types';
+import { ZoneItem, ZoneMemberRole, ZoneVisibility } from '../types';
+import { canManageZone, validateZoneName } from '../utils/zoneLogic';
 import { Icon } from './Icon';
 
 interface ModalWrapperProps {
@@ -45,15 +46,25 @@ const ModalWrapper: React.FC<ModalWrapperProps> = ({ title, onClose, children })
   </motion.div>
 );
 
-interface CreateZoneModalProps {
-  onClose: () => void;
-  onCreate: (name: string, icon: string, description: string) => void;
+export interface CreateZonePayload {
+  name: string;
+  icon: string;
+  description: string;
+  visibility: ZoneVisibility;
 }
 
-export const CreateZoneModal: React.FC<CreateZoneModalProps> = ({ onClose, onCreate }) => {
+interface CreateZoneModalProps {
+  zones: ZoneItem[];
+  onClose: () => void;
+  onCreate: (payload: CreateZonePayload) => string | null;
+}
+
+export const CreateZoneModal: React.FC<CreateZoneModalProps> = ({ zones, onClose, onCreate }) => {
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('sports_esports');
   const [description, setDescription] = useState('');
+  const [visibility, setVisibility] = useState<ZoneVisibility>('public');
+  const [error, setError] = useState<string | null>(null);
 
   const iconOptions = [
     'sports_esports',
@@ -69,12 +80,21 @@ export const CreateZoneModal: React.FC<CreateZoneModalProps> = ({ onClose, onCre
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (!name.trim()) return;
-          onCreate(
-            name.trim(),
+          const nameError = validateZoneName(name, zones);
+          if (nameError) {
+            setError(nameError);
+            return;
+          }
+          const createError = onCreate({
+            name: name.trim(),
             icon,
-            description.trim() || `Collaborative space for ${name.trim()}.`
-          );
+            description: description.trim(),
+            visibility,
+          });
+          if (createError) {
+            setError(createError);
+            return;
+          }
           onClose();
         }}
         className="flex flex-col gap-gutter-md"
@@ -84,11 +104,20 @@ export const CreateZoneModal: React.FC<CreateZoneModalProps> = ({ onClose, onCre
           <input
             type="text"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              setError(null);
+            }}
             placeholder="e.g. Esports Scrims"
+            aria-invalid={error ? true : undefined}
             className="w-full px-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
             autoFocus
           />
+          {error && (
+            <span role="alert" className="font-body text-body-sm text-dark-error">
+              {error}
+            </span>
+          )}
         </div>
 
         <div className="flex flex-col gap-gutter-xs">
@@ -99,6 +128,7 @@ export const CreateZoneModal: React.FC<CreateZoneModalProps> = ({ onClose, onCre
                 key={ic}
                 type="button"
                 onClick={() => setIcon(ic)}
+                aria-pressed={icon === ic}
                 className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${
                   icon === ic
                     ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
@@ -120,6 +150,36 @@ export const CreateZoneModal: React.FC<CreateZoneModalProps> = ({ onClose, onCre
             placeholder="What happens in this zone?"
             className="w-full px-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
           />
+        </div>
+
+        <div className="flex flex-col gap-gutter-xs">
+          <span className="font-label text-label-md text-dark-on-surface">Visibility</span>
+          <div className="grid grid-cols-2 gap-gutter-sm">
+            {([
+              { value: 'public' as ZoneVisibility, label: 'Public', icon: 'public' },
+              { value: 'private' as ZoneVisibility, label: 'Private', icon: 'lock' },
+            ]).map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setVisibility(option.value)}
+                aria-pressed={visibility === option.value}
+                className={`flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-xl font-label text-label-md transition-colors ${
+                  visibility === option.value
+                    ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
+                    : 'bg-dark-surface-container clay-pill text-dark-on-surface-variant'
+                }`}
+              >
+                <Icon name={option.icon} size={16} />
+                <span>{option.label}</span>
+              </button>
+            ))}
+          </div>
+          <span className="font-body text-body-sm text-dark-on-surface-variant">
+            {visibility === 'private'
+              ? 'Only you and invited members can open this zone.'
+              : 'Everyone in the workspace can open this zone.'}
+          </span>
         </div>
 
         <div className="flex items-center justify-end gap-gutter-sm pt-gutter-xs">
@@ -145,65 +205,188 @@ export const CreateZoneModal: React.FC<CreateZoneModalProps> = ({ onClose, onCre
 interface ManageZonesModalProps {
   zones: ZoneItem[];
   activeZoneId: string;
+  currentUserEmail: string | null;
   onSelectZone: (id: string) => void;
   onDeleteZone: (id: string) => void;
+  onUpdateZone: (
+    id: string,
+    patch: { name: string; description: string; visibility: ZoneVisibility }
+  ) => string | null;
+  onArchiveZone: (id: string, archived: boolean) => void;
   onClose: () => void;
 }
+
+const ROLE_STYLE: Record<ZoneMemberRole, string> = {
+  Owner: 'text-dark-primary',
+  Admin: 'text-dark-secondary',
+  Member: 'text-dark-on-surface-variant',
+};
 
 export const ManageZonesModal: React.FC<ManageZonesModalProps> = ({
   zones,
   activeZoneId,
+  currentUserEmail,
   onSelectZone,
   onDeleteZone,
+  onUpdateZone,
+  onArchiveZone,
   onClose,
-}) => (
-  <ModalWrapper title="Manage Your Zones" onClose={onClose}>
-    <div className="flex flex-col gap-gutter-sm max-h-72 overflow-y-auto pr-1">
-      {zones.map((z) => (
-        <div
-          key={z.id}
-          className="p-gutter-sm rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm"
-        >
-          <button
-            type="button"
-            onClick={() => {
-              onSelectZone(z.id);
-              onClose();
-            }}
-            className="flex items-center gap-gutter-sm text-left min-w-0 flex-1"
-          >
-            <Icon name={z.icon} size={18} className={z.iconColorClass} />
-            <div className="flex flex-col min-w-0">
-              <span className="font-label text-label-md text-dark-on-surface truncate">
-                {z.name} {z.id === activeZoneId ? '(Active)' : ''}
-              </span>
-              <span className="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">
-                {z.onlineMembers} online · {z.messageCount} msgs
-              </span>
-            </div>
-          </button>
-          {z.id !== 'general' && (
-            <button
-              type="button"
-              onClick={() => onDeleteZone(z.id)}
-              aria-label={`Remove ${z.name}`}
-              className="px-gutter-sm py-1 rounded-lg bg-dark-error-container text-dark-on-error-container font-label text-label-sm"
+}) => {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftName, setDraftName] = useState('');
+  const [draftDescription, setDraftDescription] = useState('');
+  const [draftVisibility, setDraftVisibility] = useState<ZoneVisibility>('public');
+  const [error, setError] = useState<string | null>(null);
+
+  const startEdit = (zone: ZoneItem) => {
+    setEditingId(zone.id);
+    setDraftName(zone.name);
+    setDraftDescription(zone.description);
+    setDraftVisibility(zone.visibility);
+    setError(null);
+  };
+
+  return (
+    <ModalWrapper title="Manage Your Zones" onClose={onClose}>
+      <div className="flex flex-col gap-gutter-sm max-h-96 overflow-y-auto pr-1">
+        {zones.map((z) => {
+          const manageable = canManageZone(z, currentUserEmail);
+          const isEditing = editingId === z.id;
+          return (
+            <div
+              key={z.id}
+              className="p-gutter-sm rounded-xl bg-dark-surface-container clay-card flex flex-col gap-gutter-sm"
             >
-              Remove
-            </button>
-          )}
-        </div>
-      ))}
-    </div>
-    <button
-      type="button"
-      onClick={onClose}
-      className="w-full py-gutter-sm rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary font-label text-label-md"
-    >
-      Done
-    </button>
-  </ModalWrapper>
-);
+              <div className="flex items-center justify-between gap-gutter-sm">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectZone(z.id);
+                    onClose();
+                  }}
+                  className="flex items-center gap-gutter-sm text-left min-w-0 flex-1"
+                >
+                  <Icon name={z.icon} size={18} className={z.iconColorClass} />
+                  <div className="flex flex-col min-w-0">
+                    <span className="font-label text-label-md text-dark-on-surface truncate">
+                      {z.name} {z.id === activeZoneId ? '(Active)' : ''}
+                      {z.archivedAt ? ' · Archived' : ''}
+                    </span>
+                    <span className="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">
+                      /app/zones/{z.slug} · {z.visibility} · {z.members.length} members
+                    </span>
+                  </div>
+                </button>
+
+                {manageable && z.id !== 'general' && (
+                  <div className="flex items-center gap-gutter-xs shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => (isEditing ? setEditingId(null) : startEdit(z))}
+                      className="px-gutter-sm py-1 rounded-lg bg-dark-surface-container-high clay-pill text-dark-on-surface font-label text-label-sm"
+                    >
+                      {isEditing ? 'Close' : 'Edit'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onArchiveZone(z.id, !z.archivedAt)}
+                      className="px-gutter-sm py-1 rounded-lg bg-dark-tertiary-container text-dark-on-tertiary-container font-label text-label-sm"
+                    >
+                      {z.archivedAt ? 'Restore' : 'Archive'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteZone(z.id)}
+                      aria-label={`Remove ${z.name}`}
+                      className="px-gutter-sm py-1 rounded-lg bg-dark-error-container text-dark-on-error-container font-label text-label-sm"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {isEditing && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const nextError = onUpdateZone(z.id, {
+                      name: draftName,
+                      description: draftDescription,
+                      visibility: draftVisibility,
+                    });
+                    if (nextError) {
+                      setError(nextError);
+                      return;
+                    }
+                    setEditingId(null);
+                    setError(null);
+                  }}
+                  className="flex flex-col gap-gutter-sm pt-gutter-xs border-t border-dark-outline-variant/40"
+                >
+                  <input
+                    type="text"
+                    value={draftName}
+                    onChange={(e) => setDraftName(e.target.value)}
+                    aria-label="Zone name"
+                    className="w-full px-gutter-md py-gutter-xs rounded-lg bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-sm text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
+                  />
+                  <input
+                    type="text"
+                    value={draftDescription}
+                    onChange={(e) => setDraftDescription(e.target.value)}
+                    aria-label="Zone description"
+                    className="w-full px-gutter-md py-gutter-xs rounded-lg bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-sm text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
+                  />
+                  <div className="flex items-center justify-between gap-gutter-sm">
+                    <div className="flex items-center gap-gutter-xs">
+                      {(['public', 'private'] as ZoneVisibility[]).map((option) => (
+                        <button
+                          key={option}
+                          type="button"
+                          onClick={() => setDraftVisibility(option)}
+                          aria-pressed={draftVisibility === option}
+                          className={`px-gutter-sm py-1 rounded-lg font-label text-label-sm capitalize ${
+                            draftVisibility === option
+                              ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
+                              : 'bg-dark-surface-container-high clay-pill text-dark-on-surface-variant'
+                          }`}
+                        >
+                          {option}
+                        </button>
+                      ))}
+                      <span className={`font-label text-label-sm ${ROLE_STYLE[z.members[0]?.role ?? 'Member']}`}>
+                        Your role: {z.members.find((m) => m.email.toLowerCase() === (currentUserEmail ?? '').toLowerCase())?.role ?? 'Creator'}
+                      </span>
+                    </div>
+                    <button
+                      type="submit"
+                      className="px-gutter-md py-1 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary font-label text-label-sm"
+                    >
+                      Save
+                    </button>
+                  </div>
+                  {error && (
+                    <span role="alert" className="font-body text-body-sm text-dark-error">
+                      {error}
+                    </span>
+                  )}
+                </form>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        onClick={onClose}
+        className="w-full py-gutter-sm rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary font-label text-label-md"
+      >
+        Done
+      </button>
+    </ModalWrapper>
+  );
+};
 
 interface CreatePartyModalProps {
   onClose: () => void;

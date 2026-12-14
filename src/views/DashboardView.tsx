@@ -39,7 +39,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onSearchChange,
   notificationCount,
   onClearNotifications,
-  userSettings,
   onSendMessage,
   onAttachImage,
   onChangeZoneImage,
@@ -61,6 +60,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     activeChannel,
     searchQuery
   );
+  const onlineMembers = activeZone.members.filter((member) => member.online).length;
 
   const handleSend = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -547,77 +547,37 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               Members
             </h3>
             <span className="font-label text-label-sm text-dark-tertiary tabular-nums">
-              4 Online
+              {onlineMembers} Online
             </span>
           </div>
 
           <ul className="flex flex-col gap-gutter-xs">
-            <li className="flex items-center justify-between px-gutter-sm py-gutter-xs rounded-lg hover:bg-dark-surface-container transition-colors">
-              <div className="flex items-center gap-gutter-sm min-w-0">
-                <div className="relative shrink-0">
-                  <SafeImage
-                    src={resolveCustomImage(userSettings.avatarUrl, IMAGES.avatarTrishit)}
-                    alt={userSettings.displayName}
-                    fallbackText="TK"
-                    className="w-8 h-8 rounded-full object-cover"
-                  />
-                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-online ring-2 ring-dark-surface-container-low" />
+            {activeZone.members.map((member) => (
+              <li
+                key={member.id}
+                className="flex items-center justify-between px-gutter-sm py-gutter-xs rounded-lg hover:bg-dark-surface-container transition-colors"
+              >
+                <div className="flex items-center gap-gutter-sm min-w-0">
+                  <div className="relative shrink-0">
+                    <SafeImage
+                      src={member.avatar || ''}
+                      alt={member.name}
+                      fallbackText={member.initials || member.name.slice(0, 2).toUpperCase()}
+                      className="w-8 h-8 rounded-full object-cover"
+                    />
+                    {member.online && (
+                      <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-online ring-2 ring-dark-surface-container-low" />
+                    )}
+                  </div>
+                  <span className="font-label text-label-md text-dark-on-surface truncate">
+                    {member.name}
+                  </span>
                 </div>
-                <span className="font-label text-label-md text-dark-on-surface truncate">
-                  {userSettings.displayName}
+                <span className="font-body text-body-sm text-dark-on-surface-variant">
+                  {member.role}
                 </span>
-              </div>
-              <span className="font-body text-body-sm text-dark-primary">Admin</span>
-            </li>
-
-            <li className="flex items-center justify-between px-gutter-sm py-gutter-xs rounded-lg hover:bg-dark-surface-container transition-colors">
-              <div className="flex items-center gap-gutter-sm min-w-0">
-                <div className="relative shrink-0">
-                  <SafeImage
-                    src={IMAGES.avatarRiya}
-                    alt="Riya Sharma"
-                    fallbackText="RS"
-                    className="w-8 h-8 rounded-full object-cover"
-                  />
-                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-online ring-2 ring-dark-surface-container-low" />
-                </div>
-                <span className="font-label text-label-md text-dark-on-surface truncate">
-                  Riya Sharma
-                </span>
-              </div>
-              <span className="font-body text-body-sm text-dark-on-surface-variant">Design</span>
-            </li>
-
-            <li className="flex items-center justify-between px-gutter-sm py-gutter-xs rounded-lg hover:bg-dark-surface-container transition-colors">
-              <div className="flex items-center gap-gutter-sm min-w-0">
-                <div className="relative shrink-0">
-                  <SafeImage
-                    src={IMAGES.avatarAarav}
-                    alt="Aarav"
-                    fallbackText="AA"
-                    className="w-8 h-8 rounded-full object-cover"
-                  />
-                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-online ring-2 ring-dark-surface-container-low" />
-                </div>
-                <span className="font-label text-label-md text-dark-on-surface truncate">
-                  Aarav
-                </span>
-              </div>
-              <span className="font-body text-body-sm text-dark-on-surface-variant">Dev</span>
-            </li>
-
-            <li className="flex items-center justify-between px-gutter-sm py-gutter-xs rounded-lg hover:bg-dark-surface-container transition-colors">
-              <div className="flex items-center gap-gutter-sm min-w-0">
-                <div className="relative shrink-0 w-8 h-8 rounded-full bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center">
-                  <span className="font-label text-label-sm">MN</span>
-                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-online ring-2 ring-dark-surface-container-low" />
-                </div>
-                <span className="font-label text-label-md text-dark-on-surface truncate">
-                  Meera Nair
-                </span>
-              </div>
-              <span className="font-body text-body-sm text-dark-tertiary">In Party</span>
-            </li>
+              </li>
+            ))}
           </ul>
         </section>
       </MotionAside>

@@ -6,6 +6,13 @@ import { resolveCustomImage } from '../utils/imageLogic';
 import { SafeImage } from '../components/SafeImage';
 import { Icon } from '../components/Icon';
 
+export interface AuthSubmitResult {
+  fullName: string;
+  gamertag: string;
+  email: string;
+  password: string;
+}
+
 interface AuthViewProps {
   mode: 'sign-in' | 'sign-up';
   zones: ZoneItem[];
@@ -16,6 +23,10 @@ interface AuthViewProps {
   onSwitchMode: (screen: WorkspaceScreen) => void;
   onCompleteAuth: (displayName?: string, handle?: string, starterZones?: string[]) => void;
   onShowToast: (msg: string) => void;
+  /** Real sign-in. Returns an error message, or null on success. */
+  onSubmitSignIn?: (email: string, password: string) => Promise<string | null>;
+  /** Real sign-up. Returns an error message, or null on success. */
+  onSubmitSignUp?: (payload: AuthSubmitResult) => Promise<string | null>;
 }
 
 const STARTER_ZONE_OPTIONS = [
@@ -35,9 +46,13 @@ export const AuthView: React.FC<AuthViewProps> = ({
   onSwitchMode,
   onCompleteAuth,
   onShowToast,
+  onSubmitSignIn,
+  onSubmitSignUp,
 }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [authZonesOpen, setAuthZonesOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   React.useEffect(() => {
     if (!authZonesOpen) return;
@@ -47,8 +62,8 @@ export const AuthView: React.FC<AuthViewProps> = ({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [authZonesOpen]);
-  const [email, setEmail] = useState('trishit@wryxhub.gg');
-  const [password, setPassword] = useState('••••••••••••');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [keepSignedIn, setKeepSignedIn] = useState(true);
 
   // Sign Up state
@@ -62,6 +77,52 @@ export const AuthView: React.FC<AuthViewProps> = ({
     setSelectedZones((prev) =>
       prev.includes(id) ? prev.filter((z) => z !== id) : [...prev, id]
     );
+  };
+
+  const handleSignIn = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    setError(null);
+    if (!onSubmitSignIn) {
+      onCompleteAuth();
+      return;
+    }
+    setBusy(true);
+    const message = await onSubmitSignIn(email.trim(), password);
+    setBusy(false);
+    if (message) setError(message);
+  };
+
+  const handleSignUp = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    setError(null);
+    if (!onSubmitSignUp) {
+      onCompleteAuth(
+        fullName.trim() || 'Trishit Karmakar',
+        gamertag.trim() || '@trishit_gg',
+        selectedZones
+      );
+      return;
+    }
+    setBusy(true);
+    const message = await onSubmitSignUp({
+      fullName: fullName.trim(),
+      gamertag: gamertag.trim(),
+      email: signupEmail.trim(),
+      password: signupPassword,
+    });
+    setBusy(false);
+    if (message) setError(message);
+  };
+
+  const handleProvider = (provider: string) => {
+    if (onSubmitSignIn) {
+      setError(`${provider} sign-in is not configured in this build. Use your email and password.`);
+      return;
+    }
+    onShowToast(`Signed in via ${provider} OAuth`);
+    onCompleteAuth();
   };
 
   if (mode === 'sign-up') {
@@ -201,17 +262,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
               </p>
             </div>
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                onCompleteAuth(
-                  fullName.trim() || 'Trishit Karmakar',
-                  gamertag.trim() || '@trishit_gg',
-                  selectedZones
-                );
-              }}
-              className="flex flex-col gap-gutter-md"
-            >
+            <form onSubmit={handleSignUp} className="flex flex-col gap-gutter-md">
               {/* Name & Gamertag */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
                 <div className="flex flex-col gap-gutter-xs">
@@ -308,6 +359,13 @@ export const AuthView: React.FC<AuthViewProps> = ({
                   })}
                 </div>
               </div>
+
+              {/* Validation message */}
+              {error && (
+                <p role="alert" className="font-body text-body-sm text-dark-error">
+                  {error}
+                </p>
+              )}
 
               {/* Primary CTA */}
               <button
@@ -462,10 +520,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
           <div className="grid grid-cols-3 gap-gutter-sm">
             <button
               type="button"
-              onClick={() => {
-                onShowToast('Signed in via Discord OAuth');
-                onCompleteAuth();
-              }}
+              onClick={() => handleProvider('Discord')}
               className="py-gutter-sm px-gutter-md rounded-xl bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-on-surface flex items-center justify-center gap-gutter-xs transition-colors"
             >
               <Icon name="headset_mic" size={18} className="text-dark-primary" />
@@ -473,10 +528,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => {
-                onShowToast('Signed in via Steam OAuth');
-                onCompleteAuth();
-              }}
+              onClick={() => handleProvider('Steam')}
               className="py-gutter-sm px-gutter-md rounded-xl bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-on-surface flex items-center justify-center gap-gutter-xs transition-colors"
             >
               <Icon name="sports_esports" size={18} className="text-dark-secondary" />
@@ -484,10 +536,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => {
-                onShowToast('Signed in via Google OAuth');
-                onCompleteAuth();
-              }}
+              onClick={() => handleProvider('Google')}
               className="py-gutter-sm px-gutter-md rounded-xl bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-on-surface flex items-center justify-center gap-gutter-xs transition-colors"
             >
               <Icon name="account_circle" size={18} className="text-dark-tertiary" />
@@ -503,13 +552,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
             <span className="flex-1 h-px bg-dark-outline-variant/60" />
           </div>
 
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              onCompleteAuth();
-            }}
-            className="flex flex-col gap-gutter-md"
-          >
+          <form onSubmit={handleSignIn} className="flex flex-col gap-gutter-md">
             {/* Email */}
             <div className="flex flex-col gap-gutter-xs">
               <label htmlFor="signin-email" className="font-label text-label-md text-dark-on-surface">
@@ -585,6 +628,13 @@ export const AuthView: React.FC<AuthViewProps> = ({
                 Keep me signed in on this rig
               </span>
             </label>
+
+            {/* Validation message */}
+            {error && (
+              <p role="alert" className="font-body text-body-sm text-dark-error">
+                {error}
+              </p>
+            )}
 
             {/* Primary Sign In Button */}
             <button
