@@ -1152,6 +1152,7 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
           <InboxView
             items={backendInbox ?? state.inbox}
             currentUserName={state.settings.displayName}
+            currentUserAvatar={userAvatar}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             notificationCount={state.notificationCount}
@@ -1210,6 +1211,7 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
                           {
                             id: `rep-${Date.now()}`,
                             author: authorName,
+                            authorAvatar: userAvatar,
                             text,
                             timestamp: 'Just now',
                           },
@@ -1219,7 +1221,7 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
                 ),
               }));
               if (backend.enabled) {
-                backend.actions.sendInboxMessage(id, authorName, text);
+                backend.actions.sendInboxMessage(id, authorName, text, userAvatar);
               }
               showToast('Reply sent!');
             }}

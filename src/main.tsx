@@ -18,6 +18,7 @@ import { ConvexBackendProviders } from "@/lib/backendConvex";
 import { PostHogWrapper } from "@/lib/posthog";
 import { initTheme } from "@/lib/theme";
 import { useAuth } from "@/lib/auth";
+import { convexClient } from "@/lib/convexClient";
 import type { WorkspaceScreen } from "@/types";
 import "./index.css";
 
@@ -25,12 +26,7 @@ import "./index.css";
 // the document always agree and no light frame flashes at dark-mode visitors.
 initTheme();
 
-const convexUrl = import.meta.env.VITE_CONVEX_URL;
 const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
-
-// One client for the whole app. Creating it inside the JSX would build a new
-// client on every render and open extra websockets.
-const convexClient = convexUrl ? new ConvexReactClient(convexUrl) : null;
 
 // Adapter so Convex can read the localStorage auth. It must be used *inside*
 // LocalAuthProvider (see LocalConvexProvider below).

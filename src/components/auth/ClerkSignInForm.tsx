@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useSignIn } from "@clerk/react";
+import { useClerk, useSignIn } from "@clerk/react";
 import { Eye, EyeOff } from "lucide-react";
 import {
   authError,
@@ -61,6 +61,7 @@ interface ClerkSignInFormProps {
 }
 
 export function ClerkSignInForm({ onSuccess, submitLabel = "Sign in" }: ClerkSignInFormProps) {
+  const clerk = useClerk();
   const { signIn } = useSignIn();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
@@ -76,10 +77,21 @@ export function ClerkSignInForm({ onSuccess, submitLabel = "Sign in" }: ClerkSig
   }
 
   async function finish() {
-    const { error } = await signIn.finalize();
-    if (error) {
-      reportError(error);
-      return;
+    const sessionId = (signIn as { createdSessionId?: string }).createdSessionId;
+    if (sessionId) {
+      await clerk.setActive({ session: sessionId });
+    } else {
+      const finalizeResult = await signIn.finalize();
+      if (finalizeResult.error) {
+        reportError(finalizeResult.error);
+        return;
+      }
+      const { createdSessionId } = finalizeResult as typeof finalizeResult & {
+        createdSessionId?: string;
+      };
+      if (createdSessionId) {
+        await clerk.setActive({ session: createdSessionId });
+      }
     }
     onSuccess?.();
   }

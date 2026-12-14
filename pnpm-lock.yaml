@@ -14,6 +14,9 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: ^3.1189.0
         version: 3.1189.0
+      '@clerk/react':
+        specifier: 6.22.1
+        version: 6.22.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@convex-dev/resend':
         specifier: ^0.2.10
         version: 0.2.10(convex-helpers@0.1.139(convex@1.51.2(@clerk/clerk-react@5.61.12(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@clerk/react@6.22.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1))(prettier@3.10.2)(react@19.3.1)(typescript@5.9.3))(convex@1.51.2(@clerk/clerk-react@5.61.12(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@clerk/react@6.22.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1))(prettier@3.10.2)(react@19.3.1)(typescript@5.9.3)
@@ -2625,7 +2628,6 @@ snapshots:
       '@floating-ui/react': 0.27.20(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-    optional: true
 
   '@clerk/react@6.22.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
@@ -2633,7 +2635,6 @@ snapshots:
       '@clerk/shared': 4.53.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-    optional: true
 
   '@clerk/shared@3.48.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
@@ -2657,7 +2658,6 @@ snapshots:
     optionalDependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-    optional: true
 
   '@convex-dev/batch-worker@0.3.7(convex@1.51.2(@clerk/clerk-react@5.61.12(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@clerk/react@6.22.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1))(prettier@3.10.2)(react@19.3.1)(typescript@5.9.3)':
     dependencies:
@@ -2886,7 +2886,6 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       tabbable: 6.5.3
-    optional: true
 
   '@floating-ui/utils@0.2.12': {}
 
@@ -3871,8 +3870,7 @@ snapshots:
       tailwindcss: 4.3.5
       vite: 7.3.8(@types/node@24.19.4)(jiti@2.7.0)(lightningcss@1.33.0)
 
-  '@tanstack/query-core@5.108.7':
-    optional: true
+  '@tanstack/query-core@5.108.7': {}
 
   '@types/babel__core@7.20.5':
     dependencies:
@@ -3984,8 +3982,7 @@ snapshots:
     dependencies:
       ms: 2.1.3
 
-  dequal@2.0.3:
-    optional: true
+  dequal@2.0.3: {}
 
   detect-libc@2.1.2: {}
 
@@ -4086,8 +4083,7 @@ snapshots:
 
   get-nonce@1.0.1: {}
 
-  glob-to-regexp@0.4.1:
-    optional: true
+  glob-to-regexp@0.4.1: {}
 
   graceful-fs@4.2.12: {}
 
@@ -4098,8 +4094,7 @@ snapshots:
   js-cookie@3.0.7:
     optional: true
 
-  js-cookie@3.0.8:
-    optional: true
+  js-cookie@3.0.8: {}
 
   js-tokens@4.0.0: {}
 
@@ -4411,8 +4406,7 @@ snapshots:
       use-sync-external-store: 1.7.0(react@19.3.1)
     optional: true
 
-  tabbable@6.5.3:
-    optional: true
+  tabbable@6.5.3: {}
 
   tailwind-merge@3.7.2: {}
 

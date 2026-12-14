@@ -16,6 +16,7 @@ import type * as files from "../files.js";
 import type * as inbox from "../inbox.js";
 import type * as livekit from "../livekit.js";
 import type * as resend_send from "../resend/send.js";
+import type * as users from "../users.js";
 import type * as workspace from "../workspace.js";
 
 import type {
@@ -33,6 +34,7 @@ declare const fullApi: ApiFromModules<{
   inbox: typeof inbox;
   livekit: typeof livekit;
   "resend/send": typeof resend_send;
+  users: typeof users;
   workspace: typeof workspace;
 }>;
 

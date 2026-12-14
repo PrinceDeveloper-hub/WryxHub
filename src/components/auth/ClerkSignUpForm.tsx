@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useSignUp } from "@clerk/react";
+import { useClerk, useSignUp } from "@clerk/react";
 import { Eye, EyeOff } from "lucide-react";
 import {
   authError,
@@ -60,6 +60,7 @@ function normalizePhone(raw: string) {
 }
 
 export function ClerkSignUpForm({ onSuccess }: ClerkSignUpFormProps) {
+  const clerk = useClerk();
   const { signUp } = useSignUp();
   const [step, setStep] = useState<VerifyStep | null>(null);
   const [busy, setBusy] = useState(false);
@@ -90,10 +91,21 @@ export function ClerkSignUpForm({ onSuccess }: ClerkSignUpFormProps) {
   /** Moves the sign-up forward: verify what is unverified, then finalize. */
   async function advance() {
     if (signUp.status === "complete") {
-      const { error } = await signUp.finalize();
-      if (error) {
-        reportError(error);
-        return;
+      const sessionId = (signUp as { createdSessionId?: string }).createdSessionId;
+      if (sessionId) {
+        await clerk.setActive({ session: sessionId });
+      } else {
+        const finalizeResult = await signUp.finalize();
+        if (finalizeResult.error) {
+          reportError(finalizeResult.error);
+          return;
+        }
+        const { createdSessionId } = finalizeResult as typeof finalizeResult & {
+          createdSessionId?: string;
+        };
+        if (createdSessionId) {
+          await clerk.setActive({ session: createdSessionId });
+        }
       }
       onSuccess();
       return;

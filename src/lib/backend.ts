@@ -30,7 +30,12 @@ export interface CallStartInput {
 export interface BackendActions {
   /** Push the demo inbox into an empty deployment. */
   seedInbox: (threads: InboxMessage[]) => void;
-  sendInboxMessage: (threadId: string, authorName: string, text: string) => void;
+  sendInboxMessage: (
+    threadId: string,
+    authorName: string,
+    text: string,
+    authorAvatar?: string
+  ) => void;
   markInboxRead: (threadId: string) => void;
   setInboxMuted: (threadId: string, muted: boolean) => void;
 

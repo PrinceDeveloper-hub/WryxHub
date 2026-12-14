@@ -112,13 +112,15 @@ export interface InboxMessage {
   detailText: string;
   /** Author of `detailText`; defaults to `senderName` when omitted. */
   detailAuthor?: string;
+  detailAvatar?: string;
+  detailInitials?: string;
   channelLabel: string;
   timestamp: string;
   unread: boolean;
   /** Conversation notifications are muted. */
   muted?: boolean;
   category: 'mentions' | 'invites' | 'direct';
-  replies: { id: string; author: string; text: string; timestamp: string }[];
+  replies: { id: string; author: string; text: string; timestamp: string; authorAvatar?: string; authorInitials?: string }[];
   /** Members of a created group (clan); used for group calls. */
   members?: InboxMember[];
 }

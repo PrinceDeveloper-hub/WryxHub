@@ -153,6 +153,8 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
         replies: rest.map((message) => ({
           id: message._id,
           author: message.authorName,
+          authorAvatar: message.authorAvatar,
+          authorInitials: message.authorInitials,
           text: message.text,
           timestamp: message.timestamp,
         })),
@@ -229,11 +231,12 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
   const actions: BackendActions = {
     seedInbox: (threads) =>
       fire(seedInboxMutation({ threads: threads.map(toSeedThread) })),
-    sendInboxMessage: (threadId, authorName, text) =>
+    sendInboxMessage: (threadId, authorName, text, authorAvatar) =>
       fire(
         sendInboxMutation({
           threadExternalId: threadId,
           authorName,
+          authorAvatar,
           text,
           timestamp: clockLabel(Date.now()),
         })

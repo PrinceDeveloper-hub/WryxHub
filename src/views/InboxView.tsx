@@ -1,14 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { IMAGES } from '../data/mockData';
 import { InboxMessage, WorkspaceScreen } from '../types';
 import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
 import { SafeImage } from '../components/SafeImage';
 import { TopHeader } from '../components/TopHeader';
 
+const DEMO_PROFILE_AVATARS: Record<string, string> = {
+  'Meera Nair': IMAGES.avatarMeera,
+  'Riya Sharma': IMAGES.avatarRiya,
+  Aarav: IMAGES.avatarAarav,
+  'Kian D\'Souza': IMAGES.avatarAarav,
+  'Sana Iqbal': IMAGES.avatarMeera,
+  'Rohan Verma': IMAGES.avatarRiya,
+  Aman: IMAGES.avatarAarav,
+  Priya: IMAGES.avatarMeera,
+};
+
 interface InboxViewProps {
   items: InboxMessage[];
   /** Display name of the signed-in user, used to align own messages. */
   currentUserName: string;
+  currentUserAvatar: string;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   notificationCount: number;
@@ -27,6 +40,7 @@ interface InboxViewProps {
 export const InboxView: React.FC<InboxViewProps> = ({
   items,
   currentUserName,
+  currentUserAvatar,
   searchQuery,
   onSearchChange,
   notificationCount,
@@ -70,6 +84,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
   const clans = items.filter((item) => item.isGroup);
   const directThreads = conversations.filter((item) => !item.isGroup);
+  const isCurrentUser = (author: string) =>
+    author.trim().toLocaleLowerCase() === currentUserName.trim().toLocaleLowerCase();
 
   const handleSelect = (id: string) => {
     setSelectedId(id);
@@ -158,22 +174,63 @@ export const InboxView: React.FC<InboxViewProps> = ({
     author: string,
     timestamp: string,
     text: string,
-    mine: boolean
+    mine: boolean,
+    authorAvatar?: string,
+    authorInitials?: string
   ) => (
     <div
       key={key}
-      className={`p-gutter-sm rounded-xl clay-inset bg-dark-surface-container-lowest flex flex-col gap-0.5 ${
-        mine ? 'self-start max-w-[85%]' : 'self-end max-w-[85%]'
-      }`}
+      className={`flex max-w-[85%] gap-gutter-sm items-end ${mine ? 'self-start' : 'self-end'}`}
     >
-      <div className="flex items-center justify-between gap-gutter-sm">
-        <span className="font-label text-label-sm text-dark-secondary">{author}</span>
-        <span className="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">
-          {timestamp}
-        </span>
+      {mine &&
+        renderBubbleAvatar(author, currentUserAvatar || authorAvatar, authorInitials, 'primary')}
+      <div
+        className="p-gutter-sm rounded-xl clay-inset bg-dark-surface-container-lowest flex flex-col gap-0.5 max-w-full"
+      >
+        <div className="flex items-center justify-between gap-gutter-sm">
+          <span className="font-label text-label-sm text-dark-secondary">{author}</span>
+          <span className="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">
+            {timestamp}
+          </span>
+        </div>
+        <p className="font-body text-body-sm text-dark-on-surface">{text}</p>
       </div>
-      <p className="font-body text-body-sm text-dark-on-surface">{text}</p>
+      {!mine &&
+        renderBubbleAvatar(
+          author,
+          authorAvatar ?? DEMO_PROFILE_AVATARS[author],
+          authorInitials,
+          'secondary'
+        )}
     </div>
+  );
+
+  const renderBubbleAvatar = (
+    author: string,
+    avatar: string | undefined,
+    initials: string | undefined,
+    tone: 'primary' | 'secondary'
+  ) => (
+    <span
+      className={`w-8 h-8 rounded-full ${
+        tone === 'primary'
+          ? 'bg-dark-primary-container text-dark-on-primary-container'
+          : 'bg-dark-secondary-container text-dark-on-secondary-container'
+      } flex items-center justify-center shrink-0 overflow-hidden`}
+    >
+      {avatar ? (
+        <SafeImage
+          src={avatar}
+          alt={`${author} profile`}
+          fallbackText={initials || author.slice(0, 2).toUpperCase()}
+          className="w-full h-full rounded-full object-cover"
+        />
+      ) : (
+        <span className="font-label text-label-md">
+          {initials || author.slice(0, 2).toUpperCase()}
+        </span>
+      )}
+    </span>
   );
 
   return (
@@ -197,7 +254,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
           <h1 className="font-headline text-headline-lg text-dark-on-surface">Inbox</h1>
         </div>
 
-        {/* Groups: rounded square tiles in a row */}
+        {/* Groups: avatar stacked on name (vertical layout) */}
         <div className="flex items-start gap-gutter-md overflow-x-auto rounded-2xl bg-dark-surface-container-lowest clay-inset p-gutter-md">
           {directThreads.map((item) => {
             const isSelected = selectedItem?.id === item.id;
@@ -227,7 +284,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
                     isSelected ? 'text-dark-on-surface' : 'text-dark-on-surface-variant'
                   }`}
                 >
-                  {item.senderName.split(' ')[0]}
+                  <span className="inline-flex items-center gap-gutter-xs">
+                    <span className="w-1.5 h-1.5 rounded-full bg-online" aria-hidden="true" />
+                    {item.senderName.split(' ')[0]}
+                  </span>
                 </span>
               </button>
             );
@@ -361,7 +421,11 @@ export const InboxView: React.FC<InboxViewProps> = ({
                 selectedItem.detailAuthor ?? selectedItem.senderName,
                 selectedItem.timestamp,
                 selectedItem.detailText,
-                (selectedItem.detailAuthor ?? selectedItem.senderName) === currentUserName
+                isCurrentUser(selectedItem.detailAuthor ?? selectedItem.senderName),
+                isCurrentUser(selectedItem.detailAuthor ?? selectedItem.senderName)
+                  ? currentUserAvatar
+                  : selectedItem.detailAvatar ?? selectedItem.senderAvatar,
+                selectedItem.detailInitials ?? selectedItem.senderInitials
               )}
               {selectedItem.replies.map((rep) =>
                 renderBubble(
@@ -369,7 +433,11 @@ export const InboxView: React.FC<InboxViewProps> = ({
                   rep.author,
                   rep.timestamp,
                   rep.text,
-                  rep.author === currentUserName
+                  isCurrentUser(rep.author),
+                  isCurrentUser(rep.author)
+                    ? currentUserAvatar
+                    : rep.authorAvatar ?? selectedItem.senderAvatar,
+                  rep.authorInitials
                 )
               )}
             </div>
@@ -450,7 +518,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
                       isSelected ? 'text-dark-on-surface' : 'text-dark-on-surface-variant'
                     }`}
                   >
-                    {item.senderName}
+                    <span className="inline-flex items-center gap-gutter-xs">
+                      <span className="w-1.5 h-1.5 rounded-full bg-online" aria-hidden="true" />
+                      {item.senderName}
+                    </span>
                   </span>
                   <span className="font-body text-body-sm text-dark-on-surface-variant truncate">
                     {item.summary}

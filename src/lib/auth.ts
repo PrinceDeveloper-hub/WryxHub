@@ -1,4 +1,4 @@
-import { useAuth as useClerkAuth, useClerk, useUser } from "@clerk/react";
+import { useAuth as useClerkAuth, useClerk, useUser, useSignIn, useSignUp } from "@clerk/react";
 import { useSyncExternalStore } from "react";
 
 export type UnifiedUser = {
@@ -207,3 +207,14 @@ export function useRequireAuth() {
 }
 
 export { DEMO_ADMIN_EMAIL, DEMO_ADMIN_PASSWORD };
+
+/**
+ * Clerk-specific auth hook exposing headless `useSignIn` / `useSignUp`.
+ * Only available when `clerkConfigured` is true.
+ */
+export function useClerkAuthHooks() {
+  if (!clerkConfigured) {
+    return { signIn: null, signUp: null };
+  }
+  return { signIn: useSignIn(), signUp: useSignUp() };
+}
