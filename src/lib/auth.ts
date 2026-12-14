@@ -1,4 +1,4 @@
-import { useAuth as useClerkAuth, useClerk, useUser, useSignIn, useSignUp } from "@clerk/react";
+import { useAuth as useClerkAuth, useUser, useSignIn, useSignUp } from "@clerk/react";
 import { useSyncExternalStore } from "react";
 
 export type UnifiedUser = {
@@ -148,9 +148,9 @@ function clerkRole(user: {
 }
 
 function useClerkUnifiedAuth(): UnifiedAuth {
-  const { isLoaded, isSignedIn, getToken } = useClerkAuth();
+  const { isLoaded, isSignedIn, getToken, signOut } = useClerkAuth();
   const { user } = useUser();
-  const clerk = useClerk();
+  const { signIn } = useSignIn();
 
   return {
     isLoaded,
@@ -170,12 +170,14 @@ function useClerkUnifiedAuth(): UnifiedAuth {
       : null,
     getToken,
     signIn: async (email, password) => {
-      const client = clerk.client;
-      if (!client) return null;
+      if (!signIn) return null;
       try {
-        const attempt = await client.signIn.create({ identifier: email, password });
-        if (attempt.status !== "complete" || !attempt.createdSessionId) return null;
-        await clerk.setActive({ session: attempt.createdSessionId });
+        const attempt = await signIn.password({ identifier: email, password });
+        // Clerk v6 returns { error, createdSessionId? } but types don't include createdSessionId
+        const attemptAny = attempt as { error: unknown; createdSessionId?: string };
+        if (attemptAny.error) return null;
+        if (!attemptAny.createdSessionId) return null;
+        await signIn.finalize();
         return {
           email,
           role: isAdminEmail(email) ? "admin" : "user",
@@ -184,9 +186,7 @@ function useClerkUnifiedAuth(): UnifiedAuth {
         return null;
       }
     },
-    signOut: async () => {
-      await clerk.signOut();
-    },
+    signOut,
   };
 }
 

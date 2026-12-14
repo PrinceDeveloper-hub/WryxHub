@@ -1,7 +1,8 @@
-// Placeholder for wryxos_web.wasm
+// wryxos_web.js - Placeholder module for wryxos WebAssembly
 // This file will be replaced by the actual wasm-pack build output
 // Run `cd wryxos && wasm-pack build --target web --out-dir ../public --out-name wryxos_web` after installing Rust
 
+// WebAssembly Memory (256 pages = 16MB initial, max 512 pages = 32MB)
 export const memory = new WebAssembly.Memory({ initial: 256, maximum: 512 });
 
 // Placeholder exports - these will be replaced by the actual WASM module
@@ -64,9 +65,8 @@ export function wryx_set_clock(ptr, len) {
   console.warn('wryx_set_clock: using placeholder');
 }
 
-// Minimal WebAssembly module that exports the above
-// This is a fallback - the real module will be loaded via wasm-pack
-export const wryxos_web = {
+// Export the module object for window registration
+const wryxos_web = {
   memory,
   wryx_alloc,
   wryx_dealloc,
@@ -83,5 +83,10 @@ export const wryxos_web = {
   wryx_tick_boot,
   wryx_set_clock,
 };
+
+// Register on window for wasmBridge compatibility
+if (typeof window !== 'undefined') {
+  window.wryxos_web = wryxos_web;
+}
 
 export default wryxos_web;

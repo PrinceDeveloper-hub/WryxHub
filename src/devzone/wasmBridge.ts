@@ -137,33 +137,45 @@ export async function mountRustApp(
   root: HTMLElement,
   options: MountOptions = {}
 ): Promise<() => void> {
-  // Try to load wasm-pack generated module first (wryxos_web.js)
-  let exports: WryxWasmExports;
+  // First priority: load raw WASM binary (works without wasm-pack)
+  let exports: WryxWasmExports | null = null;
   
+  // Try to load raw WASM binary first (actual compiled module)
   try {
-    // Try loading the wasm-pack generated module
-    const response = await fetch('/wryxos_web.js');
+    const response = await fetch('/wryxos_web.wasm');
     if (response.ok) {
-      const module = await response.text();
-      eval(module);
-      // The wasm-pack module registers itself globally
-      if (typeof window !== 'undefined' && (window as any).wryxos_web) {
-        exports = (window as any).wryxos_web;
-      } else {
-        throw new Error('Module not found on window');
-      }
-    } else {
-      throw new Error('Module not found');
+      const wasmBytes = await response.arrayBuffer();
+      const { instance } = await WebAssembly.instantiate(wasmBytes, {});
+      exports = instance.exports as WryxWasmExports;
     }
   } catch {
-    // Fallback: load raw WASM binary
-    const response = await fetch('/wryxos_web.wasm');
-    if (!response.ok) {
-      throw new Error(`Failed to load /wryxos_web.wasm (${response.status})`);
+    // Ignore, will try other methods
+  }
+  
+  // Second priority: wasm-pack generated module (wryxos_web.js)
+  if (!exports) {
+    try {
+      const response = await fetch('/wryxos_web.js');
+      if (response.ok) {
+        const moduleText = await response.text();
+        // Execute in global scope to register window.wryxos_web
+        (0, eval)(moduleText);
+        if (typeof window !== 'undefined' && (window as any).wryxos_web) {
+          exports = (window as any).wryxos_web;
+        }
+      }
+    } catch {
+      // Ignore
     }
-    const wasmBytes = await response.arrayBuffer();
-    const { instance } = await WebAssembly.instantiate(wasmBytes, {});
-    exports = instance.exports as WryxWasmExports;
+  }
+  
+  // Third priority: check if already loaded on window (from script tag)
+  if (!exports && typeof window !== 'undefined' && (window as any).wryxos_web) {
+    exports = (window as any).wryxos_web;
+  }
+  
+  if (!exports) {
+    throw new Error('Could not load WryxOS exports');
   }
   
   const runtime = new RustWasmRuntime(exports);
