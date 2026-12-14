@@ -1,538 +1,373 @@
 # WryxHub
 
-### One Space. Every Conversation.
-
-**WryxHub** is an ambitious all-in-one communication and collaboration platform designed to bring communities, messaging, voice and video communication, meetings, and AI-powered productivity into one connected ecosystem.
-
-Instead of switching between multiple applications for chatting, managing communities, attending meetings, and collaborating with teams, WryxHub aims to bring these experiences together in one unified platform.
-
-WryxHub is an independent product with its own identity, interface, and user experience — inspired by the possibilities of modern communication, not designed as a clone of existing platforms.
-
-\<p align="center">
-&#x20; \<strong>Connect. Collaborate. Communicate. Create.\</strong>
-\</p>
+<p align="center">
+  <h2 align="center">One Space. Every Conversation.</h2>
+  <p align="center">
+    A new way to connect, communicate, collaborate, and create.
+  </p>
+  <p align="center">
+    <strong>Chat · Communities · Voice · Video · Meetings · AI</strong>
+  </p>
+</p>
 
 ---
 
-## 🚀 About WryxHub
+## 🌐 Introducing WryxHub
 
-WryxHub is being developed to make digital communication simpler, smarter, and more connected.
+**WryxHub** is an all-in-one communication and collaboration platform that brings the essential tools of digital interaction into one connected environment.
 
-Whether you are communicating with friends, managing an online community, collaborating with teammates, or hosting a virtual meeting, WryxHub aims to provide everything in one place.
+From private conversations and online communities to voice rooms, video meetings, and AI-powered productivity, WryxHub is designed to make communication feel natural, connected, and effortless.
 
-### Our Vision
+Why switch between multiple applications when your conversations, communities, and meetings can live together?
 
-To build a unified digital environment where conversations, communities, live communication, and productivity work together seamlessly.
+WryxHub is building a different kind of communication experience — with its own identity, architecture, and vision.
 
-### What Makes WryxHub Different?
-
-- **Unified Experience:** Messaging, communities, voice, video, and productivity in one ecosystem.
-- **Original Identity:** A distinctive interface and interaction experience.
-- **Connected Conversations:** Move from text discussions to live sessions without losing context.
-- **AI-Powered Productivity:** Use Hal, the planned AI teammate, to make conversations more useful.
-- **Community First:** Build and manage communities with flexible spaces and communication channels.
+> **Not another communication app. A connected space for everything you do together.**
 
 ---
 
-# ✨ The WryxHub Ecosystem
+## ✦ The WryxHub Experience
 
-WryxHub is organized around four interconnected product experiences.
+Four connected experiences. One unified platform.
 
-## 1. Wryx Connect — Messaging & Communication
+### 💬 Wryx Connect
+**Conversations that bring people closer.**
 
-A communication environment designed for individuals, friends, groups, and teams.
+A dedicated communication experience for personal and group interactions.
 
-Planned capabilities:
+- Direct and group messaging
+- Real-time conversations
+- Message replies and reactions
+- Mentions and notifications
+- Media and file sharing
+- Voice messages
+- Online presence
+- Message search and history
 
-- One-to-one messaging.
-- Group conversations.
-- Real-time messaging.
-- Message replies and threads.
-- Emoji reactions.
-- Mentions and notifications.
-- File and media sharing.
-- Voice messages.
-- Message editing and deletion.
-- Pinned messages.
-- Typing indicators.
-- Online presence.
-- Conversation search.
-- Notification preferences.
+### 🌌 Wryx Spaces
+**Your community. Your people. Your space.**
 
-## 2. Wryx Spaces — Communities & Collaboration
+Create communities, organize discussions, and bring people together around shared interests.
 
-Create, discover, and manage communities in a flexible environment.
+- Public and private communities
+- Custom workspaces
+- Topic-based channels
+- Voice-enabled spaces
+- Community discovery
+- Member invitations
+- Custom roles and permissions
+- Moderation and management
 
-Planned capabilities:
+### 🎥 Wryx Live
+**Go beyond messages. Meet in real time.**
 
-- Public and private communities.
-- Custom workspaces.
-- Text channels.
-- Voice channels.
-- Topic-based discussions.
-- Parties for smaller groups.
-- Member invitations.
-- Member management.
-- Custom roles and permissions.
-- Announcements.
-- Community discovery.
-- Moderation tools.
-- Community activity.
+A connected live communication environment for individuals, communities, and teams.
 
-## 3. Wryx Live — Voice & Video Communication
+- Instant voice rooms
+- HD video meetings
+- Scheduled meetings
+- Shareable meeting links
+- Screen sharing
+- Participant controls
+- Raise hand and live reactions
+- In-meeting messaging
+- Transcription and meeting history
 
-A unified live communication experience for meetings, discussions, and collaboration.
+### ✨ Wryx Intelligence
+**Meet Hal — your AI teammate.**
 
-Planned capabilities:
+Hal is the planned AI companion that helps turn conversations into meaningful outcomes.
 
-- Instant voice sessions.
-- Video meetings.
-- Scheduled meetings.
-- Shareable meeting invitations.
-- Waiting rooms.
-- Participant management.
-- Microphone controls.
-- Camera controls.
-- Screen sharing.
-- Raise hand.
-- Live reactions.
-- In-session messaging.
-- Live captions.
-- Meeting transcription.
-- Recording with participant consent.
-
-## 4. Wryx Intelligence — AI-Powered Productivity
-
-Meet **Hal**, the planned AI teammate designed to make every conversation more productive.
-
-Planned capabilities:
-
-- AI meeting summaries.
-- Automatic transcription.
-- Action-item extraction.
-- Important decision identification.
-- Conversation summaries.
-- AI message assistance.
-- Multilingual translation.
-- Searchable meeting history.
-- Context-aware AI assistance.
+- Intelligent meeting summaries
+- Conversation insights
+- Action-item extraction
+- Important decision tracking
+- AI writing assistance
+- Multilingual translation
+- Context-aware assistance
+- Searchable conversation insights
 
 ---
 
-# 🧩 Core Product Experience
+## ⚡ What Makes WryxHub Different?
 
-The central idea behind WryxHub is to connect conversations with live communication.
+Most communication tools focus on one particular experience.
 
-For example:
+WryxHub aims to connect them.
 
-1. A team starts discussing a project in a WryxHub channel.
-2. A member starts a live voice or video session.
-3. Other members join directly from the conversation.
-4. The team discusses ideas and shares their screens.
-5. After the meeting, relevant notes, decisions, and action items can be associated with the original conversation.
+| Traditional Experience | WryxHub Vision |
+|---|---|
+| Separate messaging applications | Wryx Connect |
+| Separate community platforms | Wryx Spaces |
+| Separate meeting applications | Wryx Live |
+| Separate productivity assistants | Wryx Intelligence |
 
-The objective is to make communication continuous rather than fragmented across different applications.
+### One Connected Workflow
 
----
+Imagine this:
 
-# 🖥️ Application Structure
+1. Start a discussion with your team.
+2. Create a live voice or video session.
+3. Share your screen and collaborate.
+4. Finish the discussion.
+5. Let Hal help organize the important outcomes.
+6. Keep the relevant information connected to the original conversation.
 
-WryxHub includes public-facing pages and authenticated application experiences.
+No unnecessary switching. No disconnected conversations.
 
-### Public Website
-
-- Home / Landing Page
-- Product
-- Pricing
-- About
-- Contact
-- Join WryxHub
-- Create Account
-
-### Authenticated Application
-
-The planned application dashboard includes:
-
-- Home dashboard.
-- User profiles.
-- Friends and members.
-- Direct messages.
-- Workspaces.
-- Communities.
-- Channels.
-- Parties.
-- Voice rooms.
-- Video meetings.
-- Calendar.
-- Notifications.
-- Settings.
-- Global search.
-
-### Admin Console
-
-The repository includes administrative routes for:
-
-- Admin Overview.
-- Member Management.
-- Room Management.
-- Moderation.
-- Settings.
+Just one connected experience.
 
 ---
 
-# 🛠️ Technology Stack
+## 🎨 Built With Its Own Identity
 
-The current repository uses the following frontend technologies:
+WryxHub is not intended to imitate the interface of existing communication platforms.
 
-| Technology     | Purpose                           |
-| -------------- | --------------------------------- |
-| React 19       | Frontend framework                |
-| TypeScript     | Type-safe development             |
-| Vite 7         | Development server and build tool |
-| React Router 7 | Application routing               |
-| Tailwind CSS 4 | Styling                           |
-| Framer Motion  | Animations                        |
-| Lucide React   | Icons                             |
-| Radix UI       | Accessible UI primitives          |
-| pnpm           | Package management                |
+Its design direction focuses on:
 
-### Backend & External Services
+- A distinctive visual language.
+- Modern and premium interfaces.
+- Light and dark themes.
+- Smooth and meaningful animations.
+- Responsive layouts.
+- Clean navigation.
+- Accessible interactions.
+- Consistent user experiences.
 
-The repository contains a Convex backend schema and configuration examples for the following integrations:
-
-| Technology          | Intended Purpose                              |
-| ------------------- | --------------------------------------------- |
-| Convex              | Database, backend functions and realtime data |
-| Clerk               | Authentication                                |
-| Filebase / S3       | File storage                                  |
-| Resend              | Email delivery                                |
-| PostHog             | Product analytics                             |
-| WebRTC              | Voice and video communication                 |
-| LiveKit / mediasoup | Planned media infrastructure                  |
-| AI Services         | Hal and AI-powered productivity               |
-
-**Implementation note:** The presence of backend schemas and environment examples does not mean every integration is operational. Backend dependencies, authentication, external services, and individual features must be configured and verified separately.
+Every part of WryxHub should feel like it belongs to the same ecosystem.
 
 ---
 
-# 🏗️ Project Architecture
+## 🧩 Platform Overview
 
-The intended architecture separates the user interface, backend operations, authentication, database, media services, and external integrations.
+| Area | Description |
+|---|---|
+| Home | Personalized communication dashboard |
+| Messages | Direct and group conversations |
+| Workspaces | Organized collaboration environments |
+| Discover | Explore communities and spaces |
+| Meetings | Voice and video communication |
+| Calendar | Meeting and event organization |
+| Settings | Personal and application preferences |
+| Hal | AI-powered productivity companion |
+
+The final availability of individual features depends on their implementation status.
+
+---
+
+## 🛠️ Technology & Engineering
+
+WryxHub is built around a modern web development approach.
+
+| Layer | Technology |
+|---|---|
+| Frontend | React |
+| Language | TypeScript |
+| Build Tool | Vite |
+| Styling | Tailwind CSS |
+| UI Components | shadcn/ui |
+| Animation | Framer Motion |
+| Icons | Lucide React |
+| Backend Architecture | Node.js / Express.js |
+| Database | MySQL |
+| ORM | Drizzle ORM |
+| Real-Time Events | Socket.IO |
+| Voice & Video | WebRTC |
+| Media Infrastructure | LiveKit / mediasoup |
+| Package Manager | pnpm |
+
+Some integrations and architectural components are planned and may require additional implementation or configuration.
+
+---
+
+## 🏗️ Architecture
+
+WryxHub follows a modular architecture designed to support independent product experiences while keeping communication connected.
 
 ```text
-                    WryxHub
+                    WRYXHUB
                        |
+              -------------------
+              |        |        |
+           Connect   Spaces    Live
+              |        |        |
+              -------------------
                        |
-              React + TypeScript
+                Application API
                        |
+              -------------------
+              |        |        |
+          Database  Realtime  Auth
+              |        |        |
+              -------------------
                        |
-                Vite Application
+              -------------------
+              |        |        |
+           Storage    Media     AI
                        |
-             ---------------------
-             |                   |
-             |                   |
-        Public Pages       Application UI
-             |                   |
-             ---------------------
+                 Wryx Intelligence
                        |
-                       |
-                Backend Layer
-                       |
-                    Convex
-                       |
-             ---------------------
-             |         |         |
-             |         |         |
-          Database   Auth     Realtime
-             |      (Clerk)   Updates
-             |
-       ---------------------
-       |         |         |
-    Storage    Email      AI
-   (Filebase) (Resend)  (Hal)
-                       |
-                       |
-                Media Services
-                       |
-                 WebRTC / LiveKit
+                      HAL
 ```
 
-This represents the intended architecture, not a claim that all services are currently connected.
+The architecture may evolve as the platform develops.
 
 ---
 
-# 📁 Repository Structure
+## 🚀 Getting Started
 
-The repository currently includes:
+Want to explore WryxHub locally?
 
-```text
-WryxHub/
-│
-├── .agents/
-│   └── skills/
-│
-├── .claude/
-│   └── skills/
-│
-├── convex/
-│   └── schema.ts
-│
-├── docs/
-│
-├── public/
-│
-├── src/
-│   ├── App.tsx
-│   └── ...
-│
-├── .env.example
-├── .gitignore
-├── AGENTS.md
-├── CLAUDE.md
-├── IMPLEMENTATION_PLAN.md
-├── components.json
-├── convex.json
-├── index.html
-├── package.json
-├── pnpm-lock.yaml
-├── pnpm-workspace.yaml
-├── tsconfig.json
-└── vite.config.ts
-```
-
-The source directory contains the React application, pages, and UI implementation. The Convex directory contains the database schema.
-
----
-
-# ⚙️ Getting Started
-
-Follow these steps to run the current frontend project locally.
-
-### Prerequisites
+### Requirements
 
 - Node.js
 - pnpm
 - Git
 
-### 1. Clone the Repository
+### Step 1 — Clone the repository
 
 ```bash
 git clone https://github.com/PrinceDeveloper-hub/WryxHub.git
 ```
 
-### 2. Navigate to the Project
+### Step 2 — Enter the project
 
 ```bash
 cd WryxHub
 ```
 
-### 3. Install Dependencies
+### Step 3 — Install dependencies
 
 ```bash
 pnpm install
 ```
 
-### 4. Configure Environment Variables
+### Step 4 — Configure environment variables
 
-Create a `.env.local` file in the project root.
+Create a `.env.local` file in the root directory.
 
-Use `.env.example` as your reference.
+Use `.env.example` as the configuration reference.
 
-The repository currently documents these variables:
+Add the required credentials for the services enabled in your local environment.
 
-```env
-# Convex
-VITE_CONVEX_URL=
+**Important:** Never publish `.env.local` or expose private API keys.
 
-# Filebase S3-compatible storage
-FILEBASE_ACCESS_KEY=
-FILEBASE_SECRET_KEY=
-FILEBASE_BUCKET=
-
-# Clerk Authentication
-VITE_CLERK_PUBLISHABLE_KEY=
-CLERK_SECRET_KEY=
-CLERK_WEBHOOK_SECRET=
-CLERK_FRONTEND_API_URL=
-
-# Resend Email
-RESEND_API_KEY=
-
-# PostHog Analytics
-VITE_POSTHOG_KEY=
-VITE_POSTHOG_HOST=https://us.i.posthog.com
-```
-
-Add the actual credentials only when the corresponding service is configured.
-
-Never commit `.env.local` or expose secret credentials in frontend code.
-
-### 5. Start the Development Server
+### Step 5 — Start development
 
 ```bash
 pnpm dev
 ```
 
-The application normally runs at:
+Open:
 
 ```text
 http://localhost:5173
 ```
 
-### 6. Build the Project
+### Step 6 — Build for production
 
 ```bash
 pnpm build
 ```
 
-### 7. Run TypeScript Checks
+### Step 7 — Type checking
 
 ```bash
 pnpm typecheck
 ```
 
-### 8. Preview the Production Build
-
-```bash
-pnpm preview
-```
-
-**Backend setup:** The current package manifest does not yet declare Convex or Clerk dependencies or a dedicated backend development script. Complete the required backend dependency and service setup before treating Convex and Clerk as operational.
-
 ---
 
-# 🔐 Security & Privacy
+## 🔒 Security Comes First
 
-Security is an important foundation of WryxHub.
+WryxHub aims to prioritize security and privacy throughout its development.
 
-Development requirements include:
+Important engineering considerations include:
 
-- Secure authentication.
-- Password hashing where password authentication is implemented.
-- Role-based access control.
+- Secure authentication and authorization.
+- Protected API endpoints.
+- Password hashing.
+- Role-based permissions.
 - Input validation.
+- Secure file handling.
+- Protected realtime connections.
 - Rate limiting.
-- Secure session handling.
-- Protected backend operations.
-- Authenticated realtime connections.
-- Secure file uploads.
-- Private file access.
 - Meeting access controls.
-- Recording consent.
 - Environment-based secrets.
-- Audit logging.
-- Account and data management.
-
-Sensitive credentials must never be hardcoded or exposed through frontend environment variables.
+- Privacy-conscious recording and data management.
 
 ---
 
-# 🎨 Design Philosophy
+## 🗺️ Development Journey
 
-WryxHub is designed to establish its own visual identity.
+WryxHub is being developed step by step.
 
-Our design principles:
+| Stage | Focus |
+|---|---|
+| 01 | Core project foundation |
+| 02 | Website and authentication |
+| 03 | Main application experience |
+| 04 | User profiles and connections |
+| 05 | Messaging and realtime communication |
+| 06 | Communities and workspaces |
+| 07 | Voice and video |
+| 08 | Meeting and collaboration tools |
+| 09 | Hal AI integration |
+| 10 | Testing, optimization, and deployment |
 
-- Original UI and interaction patterns.
-- Modern, premium aesthetics.
-- Strong visual hierarchy.
-- Consistent typography.
-- Thoughtful spacing.
-- Smooth Framer Motion animations.
-- Light and dark themes.
-- Responsive layouts.
-- Accessible components.
-- Meaningful interaction feedback.
-- Performance-conscious visual effects.
+**Project status:** Active Development.
 
-The objective is to build a recognizable communication platform rather than reproduce the visual design of existing applications.
-
----
-
-# 📱 Responsive Experience
-
-WryxHub is intended to support:
-
-- Desktop.
-- Laptop.
-- Tablet.
-- Mobile devices.
-
-The application should adapt its navigation, sidebars, conversations, and live communication controls to different screen sizes.
+The roadmap represents the intended development direction, not a list of fully completed features.
 
 ---
 
-# 🗺️ Development Roadmap
+## 🤝 Contributing
 
-WryxHub is being developed incrementally.
+Have an idea that could make WryxHub better?
 
-| Phase | Development Focus                          |
-| ----- | ------------------------------------------ |
-| 01    | Repository audit and foundation            |
-| 02    | Landing page and authentication experience |
-| 03    | Application dashboard and navigation       |
-| 04    | Profiles, friends, and presence            |
-| 05    | Real-time messaging                        |
-| 06    | Workspaces, communities, and channels      |
-| 07    | Voice and video communication              |
-| 08    | Unified communication experience           |
-| 09    | Hal AI and integrations                    |
-| 10    | Testing, optimization, and deployment      |
+Suggestions, improvements, bug reports, and contributions are welcome.
 
-Features in this roadmap are development goals, not automatically completed features.
+Before contributing:
+
+1. Understand the existing project architecture.
+2. Preserve the original WryxHub design identity.
+3. Follow the established coding conventions.
+4. Test your changes.
+5. Document significant updates.
 
 ---
 
-# 🤝 Development Principles
+## 📌 Project Information
 
-1. Preserve WryxHub's original branding and identity.
-2. Use pnpm for package management.
-3. Maintain TypeScript-first development.
-4. Build reusable components.
-5. Follow a modular architecture.
-6. Use secure environment variables.
-7. Avoid unnecessary dependencies.
-8. Do not replace real functionality with mock data.
-9. Ensure every functional control has a meaningful action.
-10. Test frontend, backend, database, and realtime integrations.
-11. Maintain clear documentation.
-12. Never commit or push changes without the project owner's permission.
+| Detail | Information |
+|---|---|
+| Project | WryxHub |
+| Category | Communication & Collaboration |
+| Development | Active |
+| Repository | PrinceDeveloper-hub/WryxHub |
+| License | Not yet specified |
 
 ---
 
-# 🚧 Project Status
+## 🌟 The Vision
 
-**WryxHub is currently in active development.**
+We believe communication should not be scattered across different platforms.
 
-The project is focused on building a unified communication and collaboration ecosystem with an original user experience.
+It should be connected, organized, and effortless.
 
-The public website, application structure, design system, and backend schema provide a foundation for continued development.
+WryxHub is being built around that belief.
 
-Messaging, communities, authentication, voice and video communication, and AI integrations are being developed and must be verified individually before being considered production-ready.
+Whether you are talking with friends, building communities, collaborating with teammates, hosting meetings, or working with Hal, everything belongs to one connected ecosystem.
 
----
-
-# 💡 Future Vision
-
-The long-term goal is to make WryxHub a place where people can:
-
-- Connect with friends.
-- Build communities.
-- Communicate in real time.
-- Collaborate with teams.
-- Host meetings.
-- Share ideas.
-- Work together.
-- Use AI to become more productive.
-
-One platform. Multiple possibilities. One connected experience.
-
----
-
-# 📄 License
-
-No license has currently been specified for this repository. Licensing and distribution terms will be determined by the project owner.
-
----
-
-\<p align="center">   \<strong>WryxHub\</strong>   \<br/>   One Space. Every Conversation.   \<br/>\<br/>   Building a more connected way to communicate and collaborate.   \<br/>\<br/>   \<a href="[https://github.com/PrinceDeveloper-hub/WryxHub](https://github.com/PrinceDeveloper-hub/WryxHub)">GitHub Repository\</a> \</p>
+<p align="center">
+  <h2 align="center">WryxHub</h2>
+  <h3 align="center">One Space. Every Conversation.</h3>
+  <p align="center">
+    Connect More. Switch Less. Create Together.
+  </p>
+  <p align="center">
+    <a href="https://github.com/PrinceDeveloper-hub/WryxHub">
+      Explore WryxHub on GitHub
+    </a>
+  </p>
+</p>
