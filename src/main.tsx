@@ -1,5 +1,5 @@
 import { ConvexProviderWithClerk } from "convex/react-clerk";
-import { ConvexReactClient } from "convex/react";
+import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
 import { ClerkProvider, useAuth as useClerkAuth } from "@clerk/react";
 import React from "react";
 import ReactDOM from "react-dom/client";
@@ -21,45 +21,57 @@ initTheme();
 const convexUrl = import.meta.env.VITE_CONVEX_URL;
 const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
-// Adapter to make localStorage auth compatible with ConvexProviderWithClerk
-function useLocalAuthForConvex() {
-  const localAuth = useLocalAuth();
+// One client for the whole app. Creating it inside the JSX would build a new
+// client on every render and open extra websockets.
+const convexClient = convexUrl ? new ConvexReactClient(convexUrl) : null;
+
+// Adapter so Convex can read the localStorage auth. It must be used *inside*
+// LocalAuthProvider (see LocalConvexProvider below).
+function useLocalConvexAuth() {
+  const { isLoaded } = useLocalAuth();
   return {
-    ...localAuth,
-    getToken: async () => null, // No auth token for local mode
-    orgId: null,
-    orgRole: null,
-    sessionId: null,
-    sessionClaims: null,
+    isLoading: !isLoaded,
+    // Local sign-in gives no Convex token, so Convex stays unauthenticated.
+    isAuthenticated: false,
+    fetchAccessToken: async () => null,
   };
 }
 
-function AppProviders({ children }: { children: React.ReactNode }) {
-  // Always provide Convex if URL is available (even in localStorage mode)
-  // This enables useQuery/useAction in components like FilebaseUpload
-  const hasConvex = !!convexUrl;
-  const hasClerk = !!clerkPublishableKey;
+function LocalConvexProvider({
+  client,
+  children,
+}: {
+  client: ConvexReactClient;
+  children: React.ReactNode;
+}) {
+  return (
+    <ConvexProviderWithAuth client={client} useAuth={useLocalConvexAuth}>
+      {children}
+    </ConvexProviderWithAuth>
+  );
+}
 
-  if (hasConvex && hasClerk) {
+function AppProviders({ children }: { children: React.ReactNode }) {
+  if (convexClient && clerkPublishableKey) {
     // Full production mode: Clerk + Convex
     return (
       <ClerkProvider publishableKey={clerkPublishableKey}>
-        <ConvexProviderWithClerk client={new ConvexReactClient(convexUrl)} useAuth={useClerkAuth}>
+        <ConvexProviderWithClerk client={convexClient} useAuth={useClerkAuth}>
           <PostHogWrapper>{children}</PostHogWrapper>
         </ConvexProviderWithClerk>
       </ClerkProvider>
     );
   }
 
-  if (hasConvex) {
-    // LocalStorage auth mode but with Convex for queries/actions
-    // (e.g., for Filebase upload demo)
+  if (convexClient) {
+    // LocalStorage auth with Convex for queries/actions. LocalAuthProvider must
+    // be the outer component: the Convex adapter hook reads its context.
     return (
-      <ConvexProviderWithClerk client={new ConvexReactClient(convexUrl)} useAuth={useLocalAuthForConvex}>
-        <PostHogWrapper>
-          <LocalAuthProvider>{children}</LocalAuthProvider>
-        </PostHogWrapper>
-      </ConvexProviderWithClerk>
+      <LocalAuthProvider>
+        <LocalConvexProvider client={convexClient}>
+          <PostHogWrapper>{children}</PostHogWrapper>
+        </LocalConvexProvider>
+      </LocalAuthProvider>
     );
   }
 
