@@ -21,6 +21,8 @@ interface LeftSidebarProps {
   onOpenCreateZone: () => void;
   onOpenManageZones: () => void;
   onChangeStatus: (status: UserSettings['status']) => void;
+  /** Clear the auth session and return to the sign-in screen. */
+  onSignOut: () => void;
 }
 
 export const LeftSidebar: React.FC<LeftSidebarProps> = ({
@@ -38,6 +40,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   onOpenCreateZone,
   onOpenManageZones,
   onChangeStatus,
+  onSignOut,
 }) => {
   const [zonesOpen, setZonesOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -483,6 +486,18 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               >
                 <Icon name="admin_panel_settings" size={16} />
                 <span>Open Admin Console</span>
+              </button>
+              <div className="border-t border-dark-outline-variant/40 my-1" />
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileMenuOpen(false);
+                  onSignOut();
+                }}
+                className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-lg text-dark-error hover:bg-dark-surface-container-high text-left font-label text-label-sm"
+              >
+                <Icon name="logout" size={16} />
+                <span>Sign out</span>
               </button>
             </motion.div>
           )}

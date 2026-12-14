@@ -9,13 +9,14 @@
  */
 
 import type * as admin from "../admin.js";
+import type * as calls from "../calls.js";
+import type * as chat from "../chat.js";
 import type * as emails from "../emails.js";
 import type * as files from "../files.js";
+import type * as inbox from "../inbox.js";
 import type * as livekit from "../livekit.js";
-import type * as messages from "../messages.js";
 import type * as resend_send from "../resend/send.js";
 import type * as workspace from "../workspace.js";
-import type * as workspaces from "../workspaces.js";
 
 import type {
   ApiFromModules,
@@ -25,13 +26,14 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   admin: typeof admin;
+  calls: typeof calls;
+  chat: typeof chat;
   emails: typeof emails;
   files: typeof files;
+  inbox: typeof inbox;
   livekit: typeof livekit;
-  messages: typeof messages;
   "resend/send": typeof resend_send;
   workspace: typeof workspace;
-  workspaces: typeof workspaces;
 }>;
 
 /**

@@ -20,6 +20,7 @@ import {
   ActiveStreamRelay,
   AdminUser,
   AuditLogEntry,
+  CallParticipant,
   ChatMessage,
   CreatorProfile,
   CustomImageSlots,
@@ -51,6 +52,8 @@ import {
   toggleQueueTrack,
 } from './utils/musicLogic';
 import { wryxMusicEngine } from './utils/musicEngine';
+import { useBackend } from './lib/backend';
+import { useAuth } from './lib/auth';
 import { LeftSidebar } from './components/LeftSidebar';
 import { AdminLeftSidebar } from './components/AdminLeftSidebar';
 import {
@@ -75,7 +78,7 @@ import { AdminViews } from './views/AdminViews';
 import { MusicView } from './views/MusicView';
 import { DevZoneView } from './views/DevZoneView';
 
-const STORAGE_KEY = 'wryxhub_workspace_v3';
+const STORAGE_KEY = 'wryxhub_workspace_v4';
 
 const VIBE_DEFAULT_COVERS: Record<MusicVibe, string> = {
   lofi: IMAGES.musicCoverLofi,
@@ -96,6 +99,9 @@ interface PersistedState {
   activeZoneId: string;
   activeReplayId: string;
   activeCallRoom: string;
+  activeCallKind: 'voice' | 'video';
+  activeCallParticipants: CallParticipant[];
+  activeCallKey: string;
   zones: ZoneItem[];
   messages: ChatMessage[];
   inbox: InboxMessage[];
@@ -141,9 +147,16 @@ function loadInitialState(): PersistedState {
         activeZoneId: parsed.activeZoneId || 'general',
         activeReplayId: parsed.activeReplayId || 'rep-1',
         activeCallRoom: parsed.activeCallRoom || 'General · Arena Sync',
+        activeCallKind: parsed.activeCallKind === 'voice' ? 'voice' : 'video',
+        activeCallParticipants: Array.isArray(parsed.activeCallParticipants)
+          ? parsed.activeCallParticipants
+          : [],
+        activeCallKey: parsed.activeCallKey || '',
         zones: parsed.zones?.length ? parsed.zones : INITIAL_ZONES,
         messages: parsed.messages?.length ? parsed.messages : INITIAL_MESSAGES,
-        inbox: parsed.inbox?.length ? parsed.inbox : INITIAL_INBOX,
+        // The inbox is demo content: always reseed it so conversations from
+        // INITIAL_INBOX render immediately instead of stale persisted threads.
+        inbox: INITIAL_INBOX,
         crews: parsed.crews?.length ? parsed.crews : INITIAL_CREWS,
         creators: parsed.creators?.length ? parsed.creators : INITIAL_CREATORS,
         replays: parsed.replays?.length ? parsed.replays : INITIAL_REPLAYS,
@@ -187,6 +200,9 @@ function loadInitialState(): PersistedState {
     activeZoneId: 'general',
     activeReplayId: 'rep-1',
     activeCallRoom: 'General · Arena Sync',
+    activeCallKind: 'video',
+    activeCallParticipants: [],
+    activeCallKey: '',
     zones: INITIAL_ZONES,
     messages: INITIAL_MESSAGES,
     inbox: INITIAL_INBOX,
@@ -227,6 +243,77 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
   const [musicTimeSec, setMusicTimeSec] = useState(0);
   const [musicMuted, setMusicMuted] = useState(false);
+
+  // Live Convex bridge (disabled when VITE_CONVEX_URL is not configured).
+  const backend = useBackend();
+  const { signOut } = useAuth();
+  const backendInbox = backend.inboxThreads?.length ? backend.inboxThreads : undefined;
+
+  // Signatures keep the hydration effects from re-running on every render while
+  // still reacting to real changes streamed from Convex.
+  const inboxSignature =
+    backend.inboxThreads
+      ?.map(
+        (thread) =>
+          `${thread.id}:${thread.replies.length}:${thread.summary}:${thread.unread ? 1 : 0}`
+      )
+      .join('|') ?? '';
+  const chatSignature = backend.chatMessages?.length
+    ? `${backend.chatMessages.length}:${
+        backend.chatMessages[backend.chatMessages.length - 1].id
+      }`
+    : '';
+  const crewSignature =
+    backend.crews?.map((crew) => `${crew.id}:${crew.joined ? 1 : 0}:${crew.members}`).join('|') ??
+    '';
+
+  // Seed an empty deployment with the demo content once both tables are known.
+  const backendBootstrapRef = useRef(false);
+  useEffect(() => {
+    if (!backend.enabled || backendBootstrapRef.current) return;
+    if (
+      backend.inboxThreads === undefined ||
+      backend.zones === undefined ||
+      backend.chatMessages === undefined
+    ) {
+      return;
+    }
+    backendBootstrapRef.current = true;
+    if (backend.inboxThreads.length === 0) {
+      backend.actions.seedInbox(INITIAL_INBOX);
+    }
+    if (backend.zones.length === 0 && backend.chatMessages.length === 0) {
+      backend.actions.seedChat(INITIAL_ZONES, INITIAL_MESSAGES, INITIAL_CREWS);
+    }
+  }, [backend.enabled, backend.inboxThreads, backend.zones, backend.chatMessages]);
+
+  // Hydrate the local demo state from Convex so messages survive reloads and
+  // stay in sync across tabs.
+  useEffect(() => {
+    const remote = backend.inboxThreads;
+    if (!remote?.length) return;
+    setState((prev) => ({ ...prev, inbox: remote }));
+  }, [inboxSignature]);
+
+  useEffect(() => {
+    const remote = backend.chatMessages;
+    if (!remote?.length) return;
+    setState((prev) => ({ ...prev, messages: remote }));
+  }, [chatSignature]);
+
+  useEffect(() => {
+    const remote = backend.crews;
+    if (!remote?.length) return;
+    setState((prev) => ({ ...prev, crews: remote }));
+  }, [crewSignature]);
+
+  // Keep the call subscription pointed at the call room that is on screen.
+  useEffect(() => {
+    if (!backend.enabled) return;
+    backend.actions.setActiveCall(
+      state.activeScreen === 'video-call' ? state.activeCallKey || null : null
+    );
+  }, [backend.enabled, state.activeScreen, state.activeCallKey]);
 
   // Deep links such as /admin/users open that screen on mount.
   useEffect(() => {
@@ -297,7 +384,7 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
     state.replays.find((r) => r.id === state.activeReplayId) || state.replays[0];
   const activeTrack =
     state.musicTracks.find((t) => t.id === state.activeTrackId) || state.musicTracks[0];
-  const unreadInboxCount = countUnreadInbox(state.inbox);
+  const unreadInboxCount = countUnreadInbox(backendInbox ?? state.inbox);
   const userAvatar = resolveCustomImage(state.settings.avatarUrl, IMAGES.avatarTrishit);
   const isAdminScreen =
     state.activeScreen === 'admin-overview' ||
@@ -533,6 +620,8 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
         z.id === prev.activeZoneId ? { ...z, messageCount: z.messageCount + 1 } : z
       ),
     }));
+
+    if (backend.enabled) backend.actions.sendChatMessage(newMessage);
   };
 
   const handleToggleReaction = (messageId: string, reactionId: string) => {
@@ -540,6 +629,7 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
       ...prev,
       messages: toggleMessageReaction(prev.messages, messageId, reactionId),
     }));
+    if (backend.enabled) backend.actions.toggleReaction(messageId, reactionId);
   };
 
   const handleCreateZone = (name: string, icon: string, description: string) => {
@@ -561,6 +651,10 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
       activeZoneId: newZone.id,
       activeScreen: 'dashboard',
     }));
+    if (backend.enabled) {
+      backend.actions.createZone(newZone);
+      backend.actions.sendChatMessage(welcomeMsg);
+    }
     showToast(`Zone "${newZone.name}" created!`);
   };
 
@@ -573,15 +667,58 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
         activeZoneId: next.activeZoneId,
       };
     });
+    if (backend.enabled) backend.actions.deleteZone(zoneId);
     showToast('Zone removed from sidebar.');
   };
 
-  const handleStartCall = (roomTitle?: string) => {
+  const handleSignOut = () => {
+    // Clerk resolves asynchronously; the local session clears synchronously.
+    void Promise.resolve(signOut()).finally(() => {
+      window.location.assign('/login');
+    });
+  };
+
+  const handleStartCall = (
+    roomTitle?: string,
+    options?: {
+      kind?: 'voice' | 'video';
+      participants?: CallParticipant[];
+      threadId?: string;
+      scope?: 'direct' | 'clan' | 'party';
+    }
+  ) => {
+    const kind = options?.kind ?? 'video';
+    const title = roomTitle || `${activeZone.name} · Arena Sync`;
+    const participants = options?.participants ?? [];
+    const clientKey = `call-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
     setState((prev) => ({
       ...prev,
-      activeCallRoom: roomTitle || `${activeZone.name} · Arena Sync`,
+      activeCallRoom: title,
+      activeCallKind: kind,
+      activeCallParticipants: participants,
+      activeCallKey: clientKey,
       activeScreen: 'video-call',
     }));
+
+    if (backend.enabled) {
+      backend.actions.startCall(
+        {
+          clientKey,
+          kind,
+          scope: options?.scope ?? (options?.threadId ? 'direct' : 'party'),
+          title,
+          threadId: options?.threadId,
+          participants: participants.map((participant) => ({
+            name: participant.name,
+            avatar: participant.avatar,
+            initials: participant.initials,
+          })),
+        },
+        state.settings.displayName
+      );
+      backend.actions.setActiveCall(clientKey);
+    }
   };
 
   // --- Changeable Image Handlers ---
@@ -980,6 +1117,7 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
                 }));
                 showToast(`Status updated to ${status}`);
               }}
+              onSignOut={handleSignOut}
             />
           )}
         </div>
@@ -1031,7 +1169,8 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
 
         {state.activeScreen === 'inbox' && (
           <InboxView
-            items={state.inbox}
+            items={backendInbox ?? state.inbox}
+            currentUserName={state.settings.displayName}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             notificationCount={state.notificationCount}
@@ -1039,13 +1178,44 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
               setState((prev) => ({ ...prev, notificationCount: 0 }));
               showToast('Notifications cleared.');
             }}
-            onMarkRead={(id) =>
+            onMarkRead={(id) => {
               setState((prev) => ({
                 ...prev,
                 inbox: prev.inbox.map((i) => (i.id === id ? { ...i, unread: false } : i)),
-              }))
-            }
+              }));
+              if (backend.enabled) backend.actions.markInboxRead(id);
+            }}
+            onToggleMute={(id, muted) => {
+              if (backend.enabled) backend.actions.setInboxMuted(id, muted);
+            }}
+            onCall={(target, kind) => {
+              const participants: CallParticipant[] = target.isGroup
+                ? (target.members ?? []).map((member, index) => ({
+                    id: `call-${target.id}-${index}`,
+                    name: member.name,
+                    avatar: member.avatar,
+                    initials: member.initials,
+                  }))
+                : [
+                    {
+                      id: `call-${target.id}`,
+                      name: target.senderName,
+                      avatar: target.senderAvatar,
+                      initials: target.senderInitials,
+                    },
+                  ];
+              handleStartCall(
+                `${target.senderName} · ${kind === 'video' ? 'Video' : 'Voice'} Call`,
+                {
+                  kind,
+                  participants,
+                  threadId: target.id,
+                  scope: target.isGroup ? 'clan' : 'direct',
+                }
+              );
+            }}
             onReply={(id, text) => {
+              const authorName = state.settings.displayName;
               setState((prev) => ({
                 ...prev,
                 inbox: prev.inbox.map((i) =>
@@ -1053,11 +1223,12 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
                     ? {
                         ...i,
                         unread: false,
+                        summary: text,
                         replies: [
                           ...i.replies,
                           {
                             id: `rep-${Date.now()}`,
-                            author: prev.settings.displayName,
+                            author: authorName,
                             text,
                             timestamp: 'Just now',
                           },
@@ -1066,6 +1237,9 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
                     : i
                 ),
               }));
+              if (backend.enabled) {
+                backend.actions.sendInboxMessage(id, authorName, text);
+              }
               showToast('Reply sent!');
             }}
             onStartMeeting={() => handleStartCall('Crystal Citadel Raid')}
@@ -1093,6 +1267,7 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
                   c.id === crewId ? { ...c, joined: !c.joined } : c
                 ),
               }));
+              if (backend.enabled) backend.actions.toggleCrewJoin(crewId);
               if (target) {
                 showToast(target.joined ? `Left ${target.name}` : `Joined ${target.name}!`);
               }
@@ -1292,8 +1467,35 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
         {state.activeScreen === 'video-call' && (
           <VideoCallView
             roomTitle={state.activeCallRoom}
+            callKind={state.activeCallKind}
+            participants={state.activeCallParticipants}
             screenShareImage={state.customImages.screenShare}
             userSettings={state.settings}
+            remoteMessages={backend.activeCallMessages?.map((line) => ({
+              id: line.id,
+              authorName: line.authorName,
+              avatar: line.authorAvatar,
+              timestamp: line.timestamp,
+              text: line.text,
+            }))}
+            onSendChat={(text) => {
+              if (backend.enabled) {
+                backend.actions.sendCallMessage(
+                  state.activeCallKey,
+                  state.settings.displayName,
+                  text
+                );
+              }
+            }}
+            onMediaChange={(patch) => {
+              if (backend.enabled && state.activeCallKey) {
+                backend.actions.setCallMedia(
+                  state.activeCallKey,
+                  state.settings.displayName,
+                  patch
+                );
+              }
+            }}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             notificationCount={state.notificationCount}
@@ -1303,6 +1505,10 @@ export function App({ initialScreen }: { initialScreen?: WorkspaceScreen }) {
             }}
             onChangeScreenShare={openScreenShareImagePicker}
             onEndCall={() => {
+              if (backend.enabled && state.activeCallKey) {
+                backend.actions.endCall(state.activeCallKey);
+                backend.actions.setActiveCall(null);
+              }
               navigate('dashboard');
               showToast('Left voice & screen share call.');
             }}

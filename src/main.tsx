@@ -1,16 +1,18 @@
-import { ConvexProviderWithClerk } from "convex/react-clerk";
+﻿import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
 import { ClerkProvider, useAuth as useClerkAuth } from "@clerk/react";
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import App from "./App";
 import Login from "./pages/Login";
 import AdminLogin from "./pages/AdminLogin";
 import NotFound from "./pages/NotFound";
 import { LocalAuthProvider, useLocalAuth } from "@/components/LocalAuthProvider";
+import { ConvexBackendProviders } from "@/lib/backendConvex";
 import { PostHogWrapper } from "@/lib/posthog";
 import { initTheme } from "@/lib/theme";
+import { useAuth } from "@/lib/auth";
 import type { WorkspaceScreen } from "@/types";
 import "./index.css";
 
@@ -52,13 +54,24 @@ function LocalConvexProvider({
 }
 
 function AppProviders({ children }: { children: React.ReactNode }) {
-  if (convexClient && clerkPublishableKey) {
-    // Full production mode: Clerk + Convex
+  // Clerk is the source of truth whenever a publishable key exists, with or
+  // without Convex, because `useAuth()` is the Clerk adapter in that build.
+  if (clerkPublishableKey && convexClient) {
     return (
       <ClerkProvider publishableKey={clerkPublishableKey}>
         <ConvexProviderWithClerk client={convexClient} useAuth={useClerkAuth}>
-          <PostHogWrapper>{children}</PostHogWrapper>
+          <ConvexBackendProviders>
+            <PostHogWrapper>{children}</PostHogWrapper>
+          </ConvexBackendProviders>
         </ConvexProviderWithClerk>
+      </ClerkProvider>
+    );
+  }
+
+  if (clerkPublishableKey) {
+    return (
+      <ClerkProvider publishableKey={clerkPublishableKey}>
+        <PostHogWrapper>{children}</PostHogWrapper>
       </ClerkProvider>
     );
   }
@@ -69,7 +82,9 @@ function AppProviders({ children }: { children: React.ReactNode }) {
     return (
       <LocalAuthProvider>
         <LocalConvexProvider client={convexClient}>
-          <PostHogWrapper>{children}</PostHogWrapper>
+          <ConvexBackendProviders>
+            <PostHogWrapper>{children}</PostHogWrapper>
+          </ConvexBackendProviders>
         </LocalConvexProvider>
       </LocalAuthProvider>
     );
@@ -98,19 +113,79 @@ function WorkspaceRoute({ admin = false }: { admin?: boolean }) {
   return <App initialScreen={initialScreen} />;
 }
 
+function AuthLoading() {
+  return (
+    <div className="flex h-screen items-center justify-center">
+      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+    </div>
+  );
+}
+
+/** Sends signed-out visitors to /login (and non-admins away from /admin). */
+function RequireAuth({
+  admin = false,
+  children,
+}: {
+  admin?: boolean;
+  children: React.ReactNode;
+}) {
+  const { isLoaded, isSignedIn, user } = useAuth();
+  const { pathname, search } = useLocation();
+
+  if (!isLoaded) return <AuthLoading />;
+
+  if (!isSignedIn) {
+    const next = encodeURIComponent(`${pathname}${search}`);
+    return <Navigate to={`/login?next=${next}`} replace />;
+  }
+
+  // The Clerk user object trails the signed-in flag by a tick; wait for it so
+  // admin routes don't bounce a real admin to /admin/login.
+  if (admin && !user) return <AuthLoading />;
+
+  if (admin && user?.role !== "admin") {
+    return <Navigate to="/admin/login" replace />;
+  }
+
+  return <>{children}</>;
+}
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter>
       <AppProviders>
         <Routes>
-          <Route path="/" element={<WorkspaceRoute />} />
-          <Route path="/app" element={<WorkspaceRoute />} />
+          <Route
+            path="/"
+            element={
+              <RequireAuth>
+                <WorkspaceRoute />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/app"
+            element={
+              <RequireAuth>
+                <WorkspaceRoute />
+              </RequireAuth>
+            }
+          />
           <Route path="/admin/login" element={<AdminLogin />} />
-          <Route path="/admin/*" element={<WorkspaceRoute admin />} />
+          <Route
+            path="/admin/*"
+            element={
+              <RequireAuth admin>
+                <WorkspaceRoute admin />
+              </RequireAuth>
+            }
+          />
+          {/* Our own forms drive Clerk headlessly, so no extra step URLs. */}
           <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Login />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </AppProviders>
     </BrowserRouter>
-  </React.StrictMode>
+  </React.StrictMode>,
 );
