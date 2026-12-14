@@ -582,6 +582,26 @@ export default defineSchema({
 
   inboxMessages: defineTable({
     threadId: v.id("inboxThreads"),
+    /** Quoted message for replies. */
+    replyToMessageId: v.optional(v.id("inboxMessages")),
+    attachment: v.optional(
+      v.object({
+        kind: v.union(
+          v.literal("image"),
+          v.literal("video"),
+          v.literal("file"),
+          v.literal("audio"),
+        ),
+        storageId: v.optional(v.id("_storage")),
+        url: v.optional(v.string()),
+        name: v.string(),
+        size: v.optional(v.number()),
+        mimeType: v.optional(v.string()),
+        durationSec: v.optional(v.number()),
+      }),
+    ),
+    editedAt: v.optional(v.number()),
+    deletedAt: v.optional(v.number()),
     authorName: v.string(),
     authorAvatar: v.optional(v.string()),
     authorInitials: v.optional(v.string()),

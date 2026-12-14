@@ -30,6 +30,8 @@ interface DirectCallViewProps {
   userSettings: UserSettings;
   caller: CallIdentity;
   jitsiConfig?: JitsiRoomConfig | null;
+  /** True only after the receiver accepted: the timer starts then. */
+  answered?: boolean;
   remoteMessages?: CallMessage[];
   onSendChat?: (text: string) => void;
   onMediaChange?: (patch: {
@@ -190,6 +192,7 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
   userSettings,
   caller,
   jitsiConfig,
+  answered = false,
   remoteMessages,
   onSendChat,
   onMediaChange,
@@ -245,10 +248,16 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
     pcRef
   );
 
+  // The duration counts connected time only. While the call is ringing the
+  // clock stays at 00:00 and the UI shows "Ringing…".
   useEffect(() => {
+    if (!answered) {
+      setElapsedSec(0);
+      return;
+    }
     const timer = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [answered]);
 
   // Auto-start local WebRTC when no Jitsi config available
   useEffect(() => {
@@ -369,7 +378,7 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
           onOpenMembers={() => setRightDrawer('chat')}
           onStartMeeting={() => onNavigate('dashboard')}
           inCall
-          callTimer={formatCallTimer(elapsedSec)}
+          callTimer={answered ? formatCallTimer(elapsedSec) : 'Ringing…'}
           onEndCall={onEndCall}
         />
 
@@ -378,7 +387,17 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
           <div className="flex items-center gap-gutter-md min-w-0">
             <span className="px-gutter-sm py-0.5 rounded-full bg-dark-tertiary-container text-dark-on-tertiary-container inline-flex items-center gap-1 shrink-0">
               <Icon name="sensors" size={14} filled />
-              <span className="font-label text-label-sm">{localConnecting ? 'Connecting...' : mediaMode === 'jitsi' ? 'LIVE (Jitsi)' : mediaMode === 'local' ? 'LIVE (P2P)' : 'Ringing...'}</span>
+              <span className="font-label text-label-sm">
+                {!answered
+                  ? 'Ringing…'
+                  : localConnecting
+                  ? 'Connecting...'
+                  : mediaMode === 'jitsi'
+                  ? 'LIVE (Jitsi)'
+                  : mediaMode === 'local'
+                  ? 'LIVE (P2P)'
+                  : 'Connected'}
+              </span>
             </span>
             <h1 className="font-title text-title-md text-dark-on-surface truncate">{roomTitle}</h1>
             {localError && (
@@ -436,7 +455,7 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
                     <div className="text-center p-gutter-xl">
                       <Icon name={isVideoCall ? 'videocam' : 'headphones'} size={48} className="text-dark-secondary mx-auto mb-gutter-sm" />
                       <span className="font-title text-title-md text-dark-on-surface block">
-                        {localConnecting ? 'Connecting...' : 'Ringing...'}
+                        {!answered ? 'Ringing…' : localConnecting ? 'Connecting...' : 'Connected'}
                       </span>
                     </div>
                   </div>
@@ -458,7 +477,13 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
             {!showVideo && (
               <div className="flex flex-col items-center gap-gutter-lg text-center">
                 <div className="relative">
-                  <div className={`w-40 h-40 sm:w-48 sm:h-48 rounded-full bg-dark-secondary-container flex items-center justify-center ring-4 ring-dark-primary-container/50 ${micOn ? 'ring-online' : ''}`}>
+                  <div
+                    className={`w-40 h-40 sm:w-48 sm:h-48 rounded-full bg-dark-secondary-container flex items-center justify-center ring-4 transition-shadow ${
+                      answered && micOn
+                        ? 'ring-online shadow-[0_0_0_10px_rgba(52,211,153,0.18)] animate-pulse'
+                        : 'ring-dark-primary-container/50'
+                    }`}
+                  >
                     {otherAvatar ? (
                       <SafeImage
                         src={otherAvatar}
@@ -483,7 +508,15 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
                     {otherParticipant?.name ?? 'Unknown'}
                   </h2>
                   <span className="px-gutter-sm py-0.5 rounded-full bg-dark-tertiary-container text-dark-on-tertiary-container font-label text-label-sm">
-                    {localConnecting ? 'Connecting...' : mediaMode === 'jitsi' ? 'Connected (Jitsi)' : mediaMode === 'local' ? 'Connected (P2P)' : 'Ringing...'}
+                    {!answered
+                      ? 'Ringing…'
+                      : localConnecting
+                      ? 'Connecting...'
+                      : mediaMode === 'jitsi'
+                      ? 'Connected (Jitsi)'
+                      : mediaMode === 'local'
+                      ? 'Connected (P2P)'
+                      : 'Connected'}
                   </span>
                 </div>
               </div>

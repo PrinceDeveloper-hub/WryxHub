@@ -4,7 +4,12 @@ export interface WryxWasmExports extends WebAssembly.Exports {
   memory: WebAssembly.Memory;
   wryx_alloc: (len: number) => number;
   wryx_dealloc: (ptr: number, len: number) => void;
-  wryx_out_ptr: () => number;
+  /**
+   * The compiled module exports this as a WebAssembly **global** that holds the
+   * output buffer pointer, not as a function. Older builds exported a function,
+   * so both shapes are accepted (see `readOutPointer`).
+   */
+  wryx_out_ptr: WebAssembly.Global | (() => number);
   wryx_init: (themeIsDark: number, autostart: number) => void;
   wryx_render: () => number;
   wryx_is_dark: () => number;
@@ -48,9 +53,23 @@ export class RustWasmRuntime {
     }
   }
 
+  /**
+   * Reads the output pointer. The module exports `wryx_out_ptr` as a global;
+   * calling it as a function is what produced
+   * `TypeError: this.exports.wryx_out_ptr is not a function`.
+   */
+  private readOutPointer(): number {
+    const out = this.exports.wryx_out_ptr as WebAssembly.Global | (() => number);
+    if (typeof out === 'function') return out();
+    if (out instanceof WebAssembly.Global) return Number(out.value);
+    const value = (out as WebAssembly.Global | undefined)?.value;
+    if (typeof value === 'number') return value;
+    throw new Error('WryxOS module is missing the wryx_out_ptr export.');
+  }
+
   private readOutBuffer(len: number): string {
     if (len === 0) return '';
-    const ptr = this.exports.wryx_out_ptr();
+    const ptr = this.readOutPointer();
     const bytes = new Uint8Array(this.exports.memory.buffer, ptr, len);
     return decoder.decode(bytes);
   }
@@ -146,6 +165,23 @@ export async function mountRustApp(
     if (response.ok) {
       const wasmBytes = await response.arrayBuffer();
       const { instance } = await WebAssembly.instantiate(wasmBytes, {});
+      // Fail here, with a readable message, instead of in the middle of a render
+      // with "x is not a function". Only the Dev Zone route calls this.
+      const required = [
+        'memory',
+        'wryx_alloc',
+        'wryx_dealloc',
+        'wryx_out_ptr',
+        'wryx_init',
+        'wryx_render',
+      ];
+      const missing = required.filter((name) => !(name in instance.exports));
+      if (missing.length > 0) {
+        throw new Error(
+          `WryxOS build is out of date: missing exports ${missing.join(', ')}. ` +
+            'Rebuild the Rust crate and replace public/wryxos_web.wasm.'
+        );
+      }
       exports = instance.exports as WryxWasmExports;
     }
   } catch {
@@ -192,6 +228,18 @@ export async function mountRustApp(
   const autostart = options.autostart ?? params.get('autostart') === '1';
 
   runtime.init(initialDark, autostart);
+
+  // A stub/placeholder build instantiates fine but renders nothing. Say so
+  // once, clearly, instead of mounting a blank screen or calling a missing
+  // export. Rebuild with `pnpm build:wasm` (Rust + wasm-pack).
+  const firstRender = runtime.renderHtml();
+  if (!firstRender.trim()) {
+    throw new Error(
+      'The WryxOS module in public/wryxos_web.wasm is a placeholder and renders nothing. ' +
+        'Build the Rust crate with `pnpm build:wasm`, then reload the Dev Zone.'
+    );
+  }
+
   const formatClock = () =>
     new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   runtime.setClock(formatClock());

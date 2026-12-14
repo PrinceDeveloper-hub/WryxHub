@@ -58,6 +58,22 @@ const seedThreadValidator = v.object({
 
 const MAX_MESSAGE_LENGTH = 4000;
 
+// Attachments are stored in Convex file storage; the URL is filled in on read.
+const attachmentValidator = v.object({
+  kind: v.union(
+    v.literal("image"),
+    v.literal("video"),
+    v.literal("file"),
+    v.literal("audio"),
+  ),
+  storageId: v.optional(v.id("_storage")),
+  url: v.optional(v.string()),
+  name: v.string(),
+  size: v.optional(v.number()),
+  mimeType: v.optional(v.string()),
+  durationSec: v.optional(v.number()),
+});
+
 // Convex runs in UTC; the UI only needs a stable clock label for new messages.
 function formatClock(ts: number) {
   const date = new Date(ts);
@@ -96,10 +112,31 @@ export const listThreads = query({
           .withIndex("by_thread_created", (q) => q.eq("threadId", thread._id))
           .order("asc")
           .collect();
-        return { ...thread, messages };
+        const withUrls = await Promise.all(
+          messages.map(async (message) =>
+            message.attachment?.storageId
+              ? {
+                  ...message,
+                  attachment: {
+                    ...message.attachment,
+                    url:
+                      (await ctx.storage.getUrl(message.attachment.storageId)) ??
+                      undefined,
+                  },
+                }
+              : message,
+          ),
+        );
+        return { ...thread, messages: withUrls };
       }),
     );
   },
+});
+
+/** One-time upload URL for attachments (images, video, files, voice notes). */
+export const generateUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => await ctx.storage.generateUploadUrl(),
 });
 
 export const getThread = query({
@@ -143,9 +180,13 @@ export const sendMessage = mutation({
     authorName: v.string(),
     authorAvatar: v.optional(v.string()),
     authorInitials: v.optional(v.string()),
-    text: v.string(),
+    /** Optional when an attachment carries the message. */
+    text: v.optional(v.string()),
     // The client formats the clock label so it matches the user's timezone.
     timestamp: v.optional(v.string()),
+    /** Quoted message when this message is a reply. */
+    replyToMessageId: v.optional(v.id("inboxMessages")),
+    attachment: v.optional(attachmentValidator),
   },
   handler: async (ctx, args) => {
     const thread = await ctx.db
@@ -156,28 +197,88 @@ export const sendMessage = mutation({
       .unique();
     if (!thread) throw new Error("Conversation not found");
 
-    const text = cleanText(args.text);
+    // An attachment may go without a caption.
+    const text = args.attachment
+      ? (args.text ?? "").trim().slice(0, MAX_MESSAGE_LENGTH)
+      : cleanText(args.text ?? "");
     const now = Date.now();
 
     const messageId = await ctx.db.insert("inboxMessages", {
       threadId: thread._id,
+      replyToMessageId: args.replyToMessageId,
       authorName: args.authorName,
       authorAvatar: args.authorAvatar,
       authorInitials: args.authorInitials,
       text,
+      attachment: args.attachment,
       kind: "text",
       timestamp: args.timestamp ?? formatClock(now),
       createdAt: now,
     });
 
     await ctx.db.patch(thread._id, {
-      summary: text,
+      summary: text || args.attachment?.name || "Attachment",
       lastMessageAt: now,
       unreadCount: 0,
       updatedAt: now,
     });
 
     return messageId;
+  },
+});
+
+// Senders may edit their own message for five minutes only.
+const EDIT_WINDOW_MS = 5 * 60 * 1000;
+
+export const editMessage = mutation({
+  args: {
+    messageId: v.id("inboxMessages"),
+    authorName: v.string(),
+    text: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const message = await ctx.db.get(args.messageId);
+    if (!message) throw new Error("Message not found");
+    if (message.authorName !== args.authorName) {
+      throw new Error("You can only edit your own messages");
+    }
+    if (message.deletedAt) throw new Error("This message was deleted");
+    // The five-minute rule is enforced here, not only in the UI.
+    if (Date.now() - message.createdAt > EDIT_WINDOW_MS) {
+      throw new Error("Messages can only be edited within 5 minutes");
+    }
+
+    const text = cleanText(args.text);
+    await ctx.db.patch(args.messageId, { text, editedAt: Date.now() });
+
+    const thread = await ctx.db.get(message.threadId);
+    if (thread) {
+      await ctx.db.patch(thread._id, {
+        summary: text,
+        updatedAt: Date.now(),
+      });
+    }
+    return args.messageId;
+  },
+});
+
+export const deleteMessage = mutation({
+  args: {
+    messageId: v.id("inboxMessages"),
+    authorName: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const message = await ctx.db.get(args.messageId);
+    if (!message) throw new Error("Message not found");
+    if (message.authorName !== args.authorName) {
+      throw new Error("You can only delete your own messages");
+    }
+    // Soft delete: the row stays so replies that quote it still resolve.
+    await ctx.db.patch(args.messageId, {
+      deletedAt: Date.now(),
+      text: "",
+    });
+    return args.messageId;
   },
 });
 

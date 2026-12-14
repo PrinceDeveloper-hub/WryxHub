@@ -20,6 +20,7 @@ import { formatCallTimer } from '../utils/workspaceLogic';
 import { resolveCustomImage } from '../utils/imageLogic';
 import { Icon } from '../components/Icon';
 import { JitsiStage } from '../components/calling/JitsiStage';
+import { LocalMediaStage } from '../components/calling/LocalMediaStage';
 import { WatchPartyPanel } from '../components/calling/WatchPartyPanel';
 import { MotionAside, MotionMain } from '../components/MotionShell';
 import { SafeImage } from '../components/SafeImage';
@@ -371,14 +372,20 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
                 />
               </div>
             ) : (
-              <div className="h-[300px] flex flex-col items-center justify-center gap-gutter-sm px-gutter-lg text-center">
-                <Icon name="wifi_off" size={26} className="text-dark-error" />
-                <span className="font-title text-title-md text-dark-on-surface">
-                  Call media is not configured
-                </span>
-                <span className="font-body text-body-sm text-dark-on-surface-variant max-w-md">
-                  {jitsiError ??
-                    'Set JITSI_DOMAIN and JITSI_JWT_SECRET on the Convex deployment to enable real audio and video.'}
+              // Jitsi is not configured yet: use the browser's own camera and
+              // microphone instead of blocking the room with an error panel.
+              <div className="h-[300px] flex flex-col gap-gutter-sm">
+                <LocalMediaStage
+                  wantCamera={camOn}
+                  wantMic={micOn}
+                  name={userSettings.displayName}
+                  avatar={userAvatar}
+                  initials={initialsFor(userSettings.displayName)}
+                  className="flex-1 min-h-0"
+                />
+                <span className="font-body text-body-sm text-dark-on-surface-variant px-gutter-sm">
+                  Local preview only. Set JITSI_DOMAIN and JITSI_JWT_SECRET on the Convex
+                  deployment to connect the room's audio and video.
                 </span>
               </div>
             )}

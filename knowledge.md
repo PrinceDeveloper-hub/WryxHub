@@ -24,10 +24,15 @@ React Router 7 · Clerk (`@clerk/react` v6) · Convex 1.51 · PostHog. Package m
 |---|---|
 | `pnpm dev` | Vite dev server |
 | `pnpm build` | `tsc -b && vite build` |
-| `pnpm typecheck` | `tsc -b` — the only automated gate |
+| `pnpm typecheck` | `tsc -b` — the main automated gate |
+| `pnpm test` | `tsx --test src/utils/*.test.ts` — 20 unit tests, no DOM |
+| `pnpm preview` | Serve the built `dist/` |
 | `npx convex dev` | Separate terminal; pushes schema/functions |
 
-**Note:** No lint or test script. Do not invent `pnpm test`/`pnpm lint`; use `pnpm typecheck` instead.
+**Note:** There is no lint script. Do not invent `pnpm lint`. Use `pnpm typecheck` and
+`pnpm test`. Tests live next to the logic they cover in `src/utils/` (Node's built-in
+`node:test`, not Vitest): `workspaceLogic`, `musicLogic`, `zoneLogic`, `imageLogic`.
+All 20 pass as of this writing.
 
 ## Key Code Locations
 - `src/App.tsx` — root state: navigation, toasts, modals, every screen's callbacks
@@ -90,9 +95,78 @@ pushes `/app/zones/<slug>`, `navigate()` replaces the path with `/app` or `/admi
 `popstate` listener maps the path back to a screen and zone. Subpaths such as `/admin/users`
 only set the first screen; they are not live routes.
 
-To add a screen: extend `WorkspaceScreen` in `src/types.ts`, add `src/views/X.tsx`, add a
-branch in `App.tsx`, and optionally an `ADMIN_SCREENS` entry in `main.tsx` plus an
-`ADMIN_PATH_SCREENS` entry in `App.tsx`.
+To add a screen: extend `WorkspaceScreen` in `src/types.ts`, add its URL in
+`src/routes/paths.ts` (`PAGE_PATHS` and `PATH_TO_SCREEN`), add `src/views/X.tsx`, add a
+`lazy()` import and a render branch in `App.tsx`, and (for admins) an `ADMIN_PATHS` entry.
+
+## Routing, layout and screen isolation
+
+Every page and every zone has its own URL. `src/routes/paths.ts` is the single map:
+`/overview`, `/inbox`, `/discover`, `/crew`, `/streams`, `/streams/<replayId>`, `/music`,
+`/dev-zone`, `/call`, `/settings`, `/admin[/users|/moderation|/streams]`, and
+`/zones/<slug>` (plus `/zones/study/<chat|files|ai-tutor|center>`). Old `/app` and
+`/app/zones/<slug>` links redirect.
+
+- `src/main.tsx` registers the public/auth routes and one `WorkspaceRoute` catch-all, so
+the workspace instance never remounts when the URL changes. `resolveRoute()` decides
+whether a path is a workspace page or the 404 page.
+- `src/App.tsx` owns the state. An effect reads the path and sets `activeScreen`,
+`activeZoneId`, `activeReplayId` and the Study sub-tab; `navigate()` and `selectZone()`
+write the URL and let that effect move the screen. Do not set `activeScreen` as the only
+way to navigate.
+- `src/layouts/AppShell.tsx` is the persistent layout: mobile zone panel, `LeftSidebar` or
+`AdminLeftSidebar`, and the workspace grid. The shell is locked to the viewport
+(`h-screen overflow-hidden`); only inner panes scroll (`flex-1 min-h-0 overflow-y-auto`).
+- Every view is imported with `React.lazy` in `App.tsx`, so each screen is its own chunk.
+`ScreenErrorBoundary` wraps the active screen, so one broken module cannot take down the
+other routes.
+
+## Dev Zone / WryxOS
+
+The Dev Zone desktop runs as normal TypeScript in `src/devzone/wryxos/`. It is a small
+operating system: boot screen, lock screen, wallpaper, dock, desktop icons, draggable
+windows with minimize/maximize/close, a taskbar, notifications and nine apps.
+
+```
+WryxOS.tsx        shell: phases, window manager, taskbar, notifications
+Window.tsx        draggable window frame (clamped to the desktop)
+apps.ts           AppId union + dock metadata
+vfs.ts            in-memory file system (port of wryxos/src/fs.rs)
+terminal.ts       command engine (port of wryxos/src/terminal.rs)
+apps/*.tsx        Terminal, Files, Editor, Browser, Music, Paint,
+                  Calculator, Task Manager, Settings
+```
+
+All apps share one `VirtualFileSystem`, so a file saved in the Editor appears in Files and
+the Terminal. `src/views/DevZoneView.tsx` renders `WryxOS` and the route is lazy, so no
+other page loads this code (`DevZoneView` is its own ~52 kB chunk).
+
+The old WASM path still exists in `src/devzone/wasmBridge.ts`, but
+`public/wryxos_web.wasm` is a 1.7 KB placeholder: it exports `wryx_out_ptr` as a
+**WebAssembly global** (the Rust source exports a function), never sets the pointer and
+renders empty HTML. That is what threw `this.exports.wryx_out_ptr is not a function`.
+The bridge accepts both shapes, checks the required exports, and throws a readable error
+when the module renders nothing. Rebuilding the Rust crate needs Rust with the
+`wasm32-unknown-unknown` target plus `wasm-pack`: `pnpm build:wasm`.
+
+## Calls: direct vs group
+
+- 1-on-1 calls from Inbox use `src/views/DirectCallView.tsx` (compact card, mic/camera/
+screen-share dock, DM drawer) with browser `getUserMedia`/`getDisplayMedia`. Screen is
+`direct-call`.
+- `VideoCallView` is only for group calls and zone voice channels; it uses Jitsi through
+`backend.actions.getJitsiConfig` (`JITSI_DOMAIN` + `JITSI_JWT_SECRET` on the deployment).
+When Jitsi is not configured, `LocalMediaStage` shows the local camera/avatar instead of a
+blocking "Call media is not configured" panel.
+
+## HTTP API
+
+`convex/http.ts` (served on `<deployment>.convex.site`) exposes `/api/overview`, `/api/inbox`,
+`/api/discover`, `/api/crew`, `/api/streams`, `/api/music`, `/api/settings`, `/api/admin` and
+`/api/zones/<zoneId>/messages|settings`, `/api/zones/gaming/parties`,
+`/api/zones/study/files|ai-tutor`, `/api/zones/dev/wryxos/init`. Handlers without a table
+return `501 not_implemented`. The typed client is `src/api/client.ts`; it is active only
+when `VITE_API_BASE_URL` is set, otherwise the app keeps using local demo state.
 
 ## Zones
 - `ZoneItem` (`src/types.ts`) holds `id`, `slug`, `name`, `description`, `visibility`,

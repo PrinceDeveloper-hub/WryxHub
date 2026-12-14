@@ -60,9 +60,9 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   return (
     <aside
       aria-label="Primary workspace navigation"
-      className="h-full min-h-0 flex flex-col justify-between rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg relative"
+      className="h-full min-h-0 flex flex-col justify-between overflow-hidden rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md relative"
     >
-      <div className="flex-1 min-h-0 flex flex-col gap-gutter-lg overflow-y-auto overscroll-contain">
+      <div className="flex-1 min-h-0 flex flex-col gap-gutter-md overflow-y-auto overscroll-contain">
         {/* WryxHub Logo & Text — Clicking reveals Zone Options */}
         <div className="flex items-center justify-between gap-gutter-sm">
           <motion.button
@@ -135,7 +135,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 </motion.button>
               </div>
 
-              <div className="grid grid-cols-2 gap-gutter-sm">
+              <div className="grid grid-cols-2 gap-gutter-xs">
                 {zones.map((zone, idx) => {
                   const isActive =
                     zone.id === activeZoneId &&
@@ -150,7 +150,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       whileHover={{ scale: 1.02 }}
                       whileTap={{ scale: 0.96 }}
                       onClick={() => onSelectZone(zone.id)}
-                      className={`p-gutter-sm rounded-lg flex items-center gap-gutter-sm text-left transition-colors duration-150 ${
+                      className={`px-gutter-sm py-1.5 rounded-lg flex items-center gap-gutter-sm text-left transition-colors duration-150 ${
                         isActive
                           ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
                           : 'bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-on-surface'
@@ -180,32 +180,6 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   <span className="font-label text-label-sm whitespace-nowrap">Create Zone</span>
                 </motion.button>
               </div>
-
-              {/* Quick Workspace Switcher Footer inside WryxHub Panel */}
-              <div className="grid grid-cols-2 gap-gutter-xs pt-gutter-xs border-t border-dark-outline-variant/40">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setZonesOpen(false);
-                    onSelectScreen('admin-overview');
-                  }}
-                  className="flex items-center justify-center gap-gutter-xs px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-tertiary transition-colors"
-                >
-                  <Icon name="admin_panel_settings" size={15} />
-                  <span className="font-label text-label-sm whitespace-nowrap">Admin</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setZonesOpen(false);
-                    onSelectScreen('sign-in');
-                  }}
-                  className="flex items-center justify-center gap-gutter-xs px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-on-surface transition-colors"
-                >
-                  <Icon name="swap_horiz" size={15} />
-                  <span className="font-label text-label-sm whitespace-nowrap">Sign In</span>
-                </button>
-              </div>
             </motion.section>
           )}
         </AnimatePresence>
@@ -220,7 +194,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => onSelectScreen('overview')}
-            className={`flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-lg text-left transition-colors duration-150 ${
+            className={`flex items-center gap-gutter-md px-gutter-md py-1.5 rounded-lg text-left transition-colors duration-150 ${
               activeScreen === 'overview'
                 ? 'bg-dark-surface-container text-dark-on-surface clay-pill'
                 : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
@@ -239,7 +213,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => onSelectScreen('inbox')}
-            className={`flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm rounded-lg text-left transition-colors duration-150 ${
+            className={`flex items-center justify-between gap-gutter-md px-gutter-md py-1.5 rounded-lg text-left transition-colors duration-150 ${
               activeScreen === 'inbox'
                 ? 'bg-dark-surface-container text-dark-on-surface clay-pill'
                 : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
@@ -265,7 +239,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => onSelectScreen('discover')}
-            className={`flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-lg text-left transition-colors duration-150 ${
+            className={`flex items-center gap-gutter-md px-gutter-md py-1.5 rounded-lg text-left transition-colors duration-150 ${
               activeScreen === 'discover'
                 ? 'bg-dark-surface-container text-dark-on-surface clay-pill'
                 : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
@@ -284,7 +258,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => onSelectScreen('crew')}
-            className={`flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-lg text-left transition-colors duration-150 ${
+            className={`flex items-center gap-gutter-md px-gutter-md py-1.5 rounded-lg text-left transition-colors duration-150 ${
               activeScreen === 'crew'
                 ? 'bg-dark-surface-container text-dark-on-surface clay-pill'
                 : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
@@ -303,7 +277,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => onSelectScreen('streams')}
-            className={`flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-lg text-left transition-colors duration-150 ${
+            className={`flex items-center gap-gutter-md px-gutter-md py-1.5 rounded-lg text-left transition-colors duration-150 ${
               activeScreen === 'streams' || activeScreen === 'replay-player'
                 ? 'bg-dark-surface-container text-dark-on-surface clay-pill'
                 : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
@@ -326,7 +300,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => onSelectScreen('music')}
-            className={`flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm rounded-lg text-left transition-colors duration-150 ${
+            className={`flex items-center justify-between gap-gutter-md px-gutter-md py-1.5 rounded-lg text-left transition-colors duration-150 ${
               activeScreen === 'music'
                 ? 'bg-dark-surface-container text-dark-on-surface clay-pill'
                 : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
@@ -352,27 +326,8 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             type="button"
             whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
-            onClick={() => onSelectScreen('dev-zone')}
-            className={`flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-lg text-left transition-colors duration-150 ${
-              activeScreen === 'dev-zone'
-                ? 'bg-dark-surface-container text-dark-on-surface clay-pill'
-                : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
-            }`}
-          >
-            <Icon
-              name="terminal"
-              size={20}
-              className={activeScreen === 'dev-zone' ? 'text-dark-secondary' : ''}
-            />
-            <span className="font-label text-label-lg">Dev Zone</span>
-          </motion.button>
-
-          <motion.button
-            type="button"
-            whileHover={{ x: 2 }}
-            whileTap={{ scale: 0.98 }}
             onClick={() => onSelectScreen('settings')}
-            className={`flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-lg text-left transition-colors duration-150 ${
+            className={`flex items-center gap-gutter-md px-gutter-md py-1.5 rounded-lg text-left transition-colors duration-150 ${
               activeScreen === 'settings'
                 ? 'bg-dark-surface-container text-dark-on-surface clay-pill'
                 : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'

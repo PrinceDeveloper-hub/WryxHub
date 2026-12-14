@@ -202,9 +202,62 @@ export interface InboxMessage {
   /** Conversation notifications are muted. */
   muted?: boolean;
   category: 'mentions' | 'invites' | 'direct';
-  replies: { id: string; author: string; text: string; timestamp: string; authorAvatar?: string; authorInitials?: string }[];
+  replies: InboxReply[];
   /** Members of a created group (clan); used for group calls. */
   members?: InboxMember[];
+  /** Id and time of the opening message, so it supports the same actions. */
+  detailId?: string;
+  detailCreatedAt?: number;
+  detailEdited?: boolean;
+  detailDeleted?: boolean;
+  detailReplyTo?: InboxReplyReference;
+  detailAttachment?: InboxAttachment;
+}
+
+export type InboxAttachmentKind = 'image' | 'video' | 'file' | 'audio';
+
+/** A file, image, GIF or voice note attached to an inbox message. */
+export interface InboxAttachment {
+  kind: InboxAttachmentKind;
+  /** Remote or object URL; Convex fills it in from the stored file. */
+  url?: string;
+  storageId?: string;
+  name: string;
+  size?: number;
+  mimeType?: string;
+  durationSec?: number;
+}
+
+/** What the composer hands to App when the user sends an attachment. */
+export type AttachmentDraft =
+  | { file: File; kind: InboxAttachmentKind; durationSec?: number }
+  | { url: string; kind: InboxAttachmentKind; name: string };
+
+export interface InboxReplyReference {
+  id: string;
+  author: string;
+  text: string;
+}
+
+export interface InboxReply {
+  id: string;
+  author: string;
+  text: string;
+  timestamp: string;
+  authorAvatar?: string;
+  authorInitials?: string;
+  /** Server time of the message, used for the 5-minute edit window. */
+  createdAt?: number;
+  edited?: boolean;
+  deleted?: boolean;
+  /** The message is waiting for the server. */
+  pending?: boolean;
+  /** The last send failed; show a Resend action. */
+  failed?: boolean;
+  /** Quoted message shown above the text. */
+  replyTo?: InboxReplyReference;
+  /** File, image, GIF or voice note sent with this message. */
+  attachment?: InboxAttachment;
 }
 
 export interface DiscoverCrew {

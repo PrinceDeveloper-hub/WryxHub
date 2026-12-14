@@ -28,13 +28,16 @@ with data from `src/data/mockData.ts`. React Router is only used for auth/404 pa
 
 ```bash
 pnpm dev          # Vite dev server
-pnpm typecheck    # tsc -b — the ONLY automated gate
+pnpm typecheck    # tsc -b — the main automated gate
+pnpm test         # tsx --test src/utils/*.test.ts (node:test)
 pnpm build        # tsc -b && vite build
+pnpm build:wasm   # Rust + wasm-pack -> public/wryxos_web.wasm (Dev Zone)
 npx convex dev    # separate terminal; pushes schema/functions
 ```
 
-There is no lint or test script. Don't invent `pnpm test`/`pnpm lint`; use
-`pnpm typecheck`. A single-file check is `npx tsc -b` (project-wide; incremental).
+There is no lint script. Don't invent `pnpm lint`; use `pnpm typecheck` and
+`pnpm test` (unit tests for `src/utils` logic only, no DOM). A single-file check is
+`npx tsc -b` (project-wide; incremental).
 
 `tsconfig.app.json` enables `strict`, `noUnusedLocals`, `noUnusedParameters`:
 an unused import, variable, or destructured prop fails the build. When a prop
@@ -44,8 +47,9 @@ must stay in an interface (e.g. pass-through APIs), keep using it.
 
 - `src/App.tsx` — root state: navigation, toasts, modals, and every screen's
   callbacks are wired here. Adding a screen means touching: `src/types.ts`
-  (`WorkspaceScreen`), `src/views/<Screen>View.tsx`, mock data, `App.tsx`
-  render branch + handler, and `src/components/LeftSidebar.tsx` nav.
+  (`WorkspaceScreen`), `src/routes/paths.ts` (its URL), `src/views/<Screen>View.tsx`,
+  a lazy import + render branch in `App.tsx`, and `src/components/LeftSidebar.tsx` nav.
+  URLs are the source of truth: `App.tsx` reads the path and sets the screen.
 - `src/views/*.tsx` — screen components. `src/components/` — shell
   (`TopHeader`, `LeftSidebar`, `MotionShell`) and UI primitives.
 - `src/data/mockData.ts` — all demo content/seed state. Mutations go through

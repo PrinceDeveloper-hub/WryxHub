@@ -1,0 +1,79 @@
+/* WryxOS desktop styles. Scoped helpers only: the app's own tokens
+   (dark-surface, gutter, fonts) come from src/index.css. */
+
+@theme {
+  --color-cyan-glow: #06b6d4;
+  --color-cyber-neon: #10b981;
+  --color-violet-accent: #712edd;
+}
+
+:root {
+  --wryxos-accent: #a1c9ff;
+  --wryxos-accent-soft: rgba(161, 201, 255, 0.16);
+  --wryxos-cyber: #10b981;
+  --wryxos-cyan: #06b6d4;
+  --wryxos-blur: 20px;
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+.wryxos-glass {
+  backdrop-filter: blur(var(--wryxos-blur));
+  -webkit-backdrop-filter: blur(var(--wryxos-blur));
+}
+
+.wryxos-no-blur .wryxos-glass {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.cyber-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(6, 182, 212, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 185, 129, 0.09) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.dock-item {
+  transition: transform 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.dock-item:hover {
+  transform: translateY(-6px) scale(1.18);
+}
+
+.wryxos-window {
+  transition: opacity 160ms ease-out, box-shadow 160ms ease-out;
+}
+
+.wryxos-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.wryxos-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.wryxos-scroll::-webkit-scrollbar-thumb {
+  background: rgba(161, 201, 255, 0.25);
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-item,
+  .wryxos-window {
+    transition: none !important;
+  }
+}

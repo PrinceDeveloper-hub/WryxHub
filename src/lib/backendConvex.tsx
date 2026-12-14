@@ -140,6 +140,9 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const seedInboxMutation = useMutation(api.inbox.seed);
   const sendInboxMutation = useMutation(api.inbox.sendMessage);
+  const uploadUrlMutation = useMutation(api.inbox.generateUploadUrl);
+  const editInboxMutation = useMutation(api.inbox.editMessage);
+  const deleteInboxMutation = useMutation(api.inbox.deleteMessage);
   const markReadMutation = useMutation(api.inbox.markRead);
   const muteMutation = useMutation(api.inbox.setMuted);
 
@@ -175,6 +178,20 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
     return threadRows.map((thread) => {
       const [opener, ...rest] = thread.messages;
       const openerAuthor = opener?.authorName ?? thread.title;
+      // Resolve quoted replies inside this thread (ids are thread-local rows).
+      const byId = new Map(
+        thread.messages.map((message) => [message._id as string, message])
+      );
+      const quoteOf = (id?: string) => {
+        if (!id) return undefined;
+        const quoted = byId.get(id);
+        if (!quoted) return undefined;
+        return {
+          id: quoted._id,
+          author: quoted.authorName,
+          text: quoted.deletedAt ? 'Message deleted' : quoted.text,
+        };
+      };
       return {
         id: thread.externalId,
         senderName: thread.title,
@@ -194,6 +211,12 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
         unread: thread.unreadCount > 0,
         muted: thread.muted,
         category: thread.category,
+        detailId: opener?._id,
+        detailCreatedAt: opener?.createdAt,
+        detailEdited: Boolean(opener?.editedAt),
+        detailDeleted: Boolean(opener?.deletedAt),
+        detailReplyTo: quoteOf(opener?.replyToMessageId),
+        detailAttachment: opener?.attachment,
         replies: rest.map((message) => ({
           id: message._id,
           author: message.authorName,
@@ -201,6 +224,11 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
           authorInitials: message.authorInitials,
           text: message.text,
           timestamp: message.timestamp,
+          createdAt: message.createdAt,
+          edited: Boolean(message.editedAt),
+          deleted: Boolean(message.deletedAt),
+          replyTo: quoteOf(message.replyToMessageId),
+          attachment: message.attachment,
         })),
         members: thread.members,
       } satisfies InboxMessage;
@@ -371,7 +399,7 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
   const actions: BackendActions = {
     seedInbox: (threads) =>
       fire(seedInboxMutation({ threads: threads.map(toSeedThread) })),
-    sendInboxMessage: (threadId, authorName, text, authorAvatar) =>
+    sendInboxMessage: (threadId, authorName, text, authorAvatar, replyToMessageId, attachment) =>
       fire(
         sendInboxMutation({
           threadExternalId: threadId,
@@ -379,8 +407,41 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
           authorAvatar,
           text,
           timestamp: clockLabel(Date.now()),
+          // Convex ids are opaque strings here; the mutation validates them.
+          replyToMessageId: replyToMessageId as never,
+          attachment: attachment
+            ? {
+                kind: attachment.kind,
+                storageId: attachment.storageId as never,
+                url: attachment.url,
+                name: attachment.name,
+                size: attachment.size,
+                mimeType: attachment.mimeType,
+                durationSec: attachment.durationSec,
+              }
+            : undefined,
         })
       ),
+    uploadInboxAttachment: async (file) => {
+      try {
+        const postUrl = await uploadUrlMutation();
+        const response = await fetch(postUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': file.type || 'application/octet-stream' },
+          body: file,
+        });
+        if (!response.ok) return null;
+        const result = (await response.json()) as { storageId?: string };
+        return result.storageId ? { storageId: result.storageId } : null;
+      } catch (error) {
+        console.warn('[wryxhub backend] attachment upload failed', error);
+        return null;
+      }
+    },
+    editInboxMessage: (messageId, authorName, text) =>
+      fire(editInboxMutation({ messageId: messageId as never, authorName, text })),
+    deleteInboxMessage: (messageId, authorName) =>
+      fire(deleteInboxMutation({ messageId: messageId as never, authorName })),
     markInboxRead: (threadId) =>
       fire(markReadMutation({ threadExternalId: threadId })),
     setInboxMuted: (threadId, muted) =>

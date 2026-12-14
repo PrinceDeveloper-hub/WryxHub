@@ -4,6 +4,7 @@ import type {
   CallParticipant,
   ChatMessage,
   DiscoverCrew,
+  InboxAttachment,
   InboxMessage,
   IncomingCall,
   JitsiRoomConfig,
@@ -51,8 +52,16 @@ export interface BackendActions {
     threadId: string,
     authorName: string,
     text: string,
-    authorAvatar?: string
+    authorAvatar?: string,
+    replyToMessageId?: string,
+    attachment?: InboxAttachment
   ) => void;
+  /** Uploads a file to Convex storage; null in local demo mode. */
+  uploadInboxAttachment: (file: File) => Promise<{ storageId: string } | null>;
+  /** Edit an own message; Convex refuses after five minutes. */
+  editInboxMessage: (messageId: string, authorName: string, text: string) => void;
+  /** Soft-delete an own message. */
+  deleteInboxMessage: (messageId: string, authorName: string) => void;
   markInboxRead: (threadId: string) => void;
   setInboxMuted: (threadId: string, muted: boolean) => void;
 
@@ -157,10 +166,14 @@ export interface BackendBridge {
 const noop = () => {};
 const nullConfig = async () => null;
 const noopResult = async () => false;
+const noopUpload = async () => null;
 
 export const NOOP_BACKEND_ACTIONS: BackendActions = {
   seedInbox: noop,
   sendInboxMessage: noop,
+  uploadInboxAttachment: noopUpload,
+  editInboxMessage: noop,
+  deleteInboxMessage: noop,
   markInboxRead: noop,
   setInboxMuted: noop,
   seedChat: noop,

@@ -38,6 +38,9 @@ interface DashboardViewProps {
   onOpenMeetingDetails: () => void;
   onNavigate: (screen: WorkspaceScreen) => void;
   onShowToast: (msg: string) => void;
+  /** Study Zone sub-tab from the URL (/zones/study/files, ...). */
+  studySection?: StudySection;
+  onStudySectionChange?: (section: StudySection) => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -58,10 +61,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenMeetingDetails,
   onNavigate,
   onShowToast,
+  studySection: studySectionProp,
+  onStudySectionChange,
 }) => {
   const [activeChannel, setActiveChannel] = useState('general');
-  // Study Zone only: chat, files, AI Tutor or Study Center.
-  const [studySection, setStudySection] = useState<StudySection>('chat');
+  // Study Zone only: chat, files, AI Tutor or Study Center. The route owns the
+  // tab when it passes one, so /zones/study/files is shareable.
+  const [internalStudySection, setInternalStudySection] = useState<StudySection>('chat');
+  const studySection = studySectionProp ?? internalStudySection;
+  const setStudySection = (next: StudySection) => {
+    setInternalStudySection(next);
+    onStudySectionChange?.(next);
+  };
   const [draft, setDraft] = useState('');
   const [emojiMenuOpen, setEmojiMenuOpen] = useState(false);
   const [replyTarget, setReplyTarget] = useState<ChatMessage | null>(null);
@@ -86,7 +97,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // Clear a pending reply when the user changes zone or channel.
   useEffect(() => {
     setReplyTarget(null);
-    setStudySection('chat');
+    if (!studySectionProp) setInternalStudySection('chat');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeZone.id, activeChannel]);
 
   const handleFeedScroll = () => {

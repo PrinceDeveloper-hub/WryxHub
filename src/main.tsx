@@ -1,4 +1,4 @@
-﻿import { ConvexProviderWithClerk } from "convex/react-clerk";
+import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
 import { ClerkProvider, useAuth as useClerkAuth } from "@clerk/react";
 import React from "react";
@@ -19,7 +19,8 @@ import { PostHogWrapper } from "@/lib/posthog";
 import { initTheme } from "@/lib/theme";
 import { useAuth } from "@/lib/auth";
 import { convexClient } from "@/lib/convexClient";
-import type { WorkspaceScreen } from "@/types";
+import { INITIAL_ZONES } from "@/data/mockData";
+import { isAdminPath, resolveRoute } from "@/routes/paths";
 import "./index.css";
 
 // Apply the saved (or system) theme before the first render, so React state and
@@ -99,21 +100,6 @@ function AppProviders({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Admin URLs open the matching admin screen on first load.
-const ADMIN_SCREENS: Record<string, WorkspaceScreen> = {
-  "/admin": "admin-overview",
-  "/admin/users": "admin-users",
-  "/admin/moderation": "admin-moderation",
-  "/admin/streams": "admin-streams",
-};
-
-function WorkspaceRoute({ admin = false }: { admin?: boolean }) {
-  const { pathname } = useLocation();
-  const initialScreen: WorkspaceScreen | undefined =
-    ADMIN_SCREENS[pathname] ?? (admin ? "admin-overview" : "dashboard");
-  return <App initialScreen={initialScreen} />;
-}
-
 function AuthLoading() {
   return (
     <div className="flex h-screen items-center justify-center">
@@ -151,6 +137,37 @@ function RequireAuth({
   return <>{children}</>;
 }
 
+/**
+ * One workspace instance serves every page and zone route, so the shell and its
+ * state never remount when the URL changes. The path decides the screen:
+ * /overview, /inbox, /discover, /crew, /streams, /music, /dev-zone, /settings,
+ * /zones/<slug> (and /zones/study/<sub-tab>), /streams/<replayId>, /call and
+ * the /admin pages.
+ */
+function WorkspaceRoute() {
+  const { pathname } = useLocation();
+  const admin = isAdminPath(pathname);
+  const isWorkspacePath =
+    admin ||
+    Boolean(resolveRoute(pathname, INITIAL_ZONES)) ||
+    pathname.startsWith("/zones/");
+
+  if (!isWorkspacePath) return <NotFound />;
+
+  return (
+    <RequireAuth admin={admin}>
+      <App />
+    </RequireAuth>
+  );
+}
+
+/** /app/zones/<slug> -> /zones/<slug>, /app -> /overview */
+function LegacyAppRedirect() {
+  const { pathname } = useLocation();
+  const match = /^\/app\/zones\/([^/]+)$/.exec(pathname);
+  return <Navigate to={match ? `/zones/${match[1]}` : "/overview"} replace />;
+}
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter>
@@ -164,38 +181,19 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
             <Route path="/signal" element={<SignalPage />} />
           </Route>
 
-          {/* Signed-in app */}
-          <Route
-            path="/app"
-            element={
-              <RequireAuth>
-                <WorkspaceRoute />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="/app"
-            element={
-              <RequireAuth>
-                <WorkspaceRoute />
-              </RequireAuth>
-            }
-          />
-          <Route path="/admin/login" element={<AdminLogin />} />
-          <Route
-            path="/admin/*"
-            element={
-              <RequireAuth admin>
-                <WorkspaceRoute admin />
-              </RequireAuth>
-            }
-          />
-          {/* Our own forms drive Clerk headlessly, so no extra step URLs. */}
+          {/* Auth pages */}
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Login />} />
-          <Route path="*" element={<NotFound />} />
+          <Route path="/admin/login" element={<AdminLogin />} />
+
+          {/* Old single-screen URLs */}
+          <Route path="/app" element={<LegacyAppRedirect />} />
+          <Route path="/app/*" element={<LegacyAppRedirect />} />
+
+          {/* Every workspace page and zone route, and the 404 page */}
+          <Route path="*" element={<WorkspaceRoute />} />
         </Routes>
       </AppProviders>
     </BrowserRouter>
-  </React.StrictMode>,
+  </React.StrictMode>
 );
