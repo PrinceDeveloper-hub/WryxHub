@@ -10,6 +10,7 @@ interface TopHeaderProps {
   onClearNotifications: () => void;
   onOpenMembers: () => void;
   onStartMeeting: () => void;
+  compact?: boolean;
   inCall?: boolean;
   callTimer?: string;
   onEndCall?: () => void;
@@ -23,10 +24,12 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onClearNotifications,
   onOpenMembers,
   onStartMeeting,
+  compact: _compact = false,
   inCall = false,
   callTimer = '00:24:18',
   onEndCall,
 }) => {
+  void _compact;
   const [notifOpen, setNotifOpen] = useState(false);
 
   return (

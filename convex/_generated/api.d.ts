@@ -15,6 +15,7 @@ import type * as emails from "../emails.js";
 import type * as files from "../files.js";
 import type * as inbox from "../inbox.js";
 import type * as jitsi from "../jitsi.js";
+import type * as lib_callSecurity from "../lib/callSecurity.js";
 import type * as livekit from "../livekit.js";
 import type * as resend_send from "../resend/send.js";
 import type * as study from "../study.js";
@@ -39,6 +40,7 @@ declare const fullApi: ApiFromModules<{
   files: typeof files;
   inbox: typeof inbox;
   jitsi: typeof jitsi;
+  "lib/callSecurity": typeof lib_callSecurity;
   livekit: typeof livekit;
   "resend/send": typeof resend_send;
   study: typeof study;

@@ -53,7 +53,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   return (
     <>
       {/* 2. CENTER MAIN WORKSPACE — SETTINGS */}
-      <MotionMain className="flex flex-col gap-gutter-md min-w-0">
+      <MotionMain className="h-full flex flex-col min-w-0 overflow-hidden">
         <TopHeader
           searchPlaceholder="Search settings..."
           searchQuery={searchQuery}
@@ -66,7 +66,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         <section
           aria-label="Account and workspace settings"
-          className="flex-1 flex flex-col justify-between gap-gutter-md rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg"
+          className="flex-1 min-h-0 flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
         >
           <div className="flex flex-col gap-gutter-md">
             <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
@@ -231,7 +231,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* 3. FULL-HEIGHT RIGHT SIDEBAR — RIG DIAGNOSTICS */}
       <MotionAside
         aria-label="Rig and network diagnostics"
-        className="flex flex-col justify-between gap-gutter-md rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg"
+        className="h-full flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
       >
         <div className="flex flex-col gap-gutter-lg">
           <div className="flex items-center justify-between">
