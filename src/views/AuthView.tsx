@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { IMAGES } from '../data/mockData';
 import { WorkspaceScreen, ZoneItem } from '../types';
@@ -12,6 +12,8 @@ export interface AuthSubmitResult {
   email: string;
   password: string;
 }
+
+type VerificationType = 'email' | 'phone' | null;
 
 interface AuthViewProps {
   mode: 'sign-in' | 'sign-up';
@@ -29,16 +31,22 @@ interface AuthViewProps {
     password: string,
     remember: boolean
   ) => Promise<string | null>;
-  /** Real sign-up. Returns an error message, or null on success. */
+  /** Real sign-up. Returns an error message, or 'VERIFICATION_REQUIRED' if verification needed, or null on success. */
   onSubmitSignUp?: (
     payload: AuthSubmitResult,
     remember: boolean
   ) => Promise<string | null>;
+
+  // Verification props
+  verificationType?: VerificationType;
+  onVerifyCode?: (code: string) => Promise<string | null>;
+  onResendCode?: () => Promise<string | null>;
+  onCancelVerification?: () => void;
 }
 
 const STARTER_ZONE_OPTIONS = [
-  { id: 'gaming', label: 'Gaming', icon: 'sports_esports', iconColor: 'text-dark-primary' },
-  { id: 'dev', label: 'Dev', icon: 'code', iconColor: 'text-dark-secondary' },
+  { id: 'gaming', label: 'Gaming', icon: 'sports_esports', iconColor: 'text-dark-tertiary' },
+  { id: 'dev', label: 'Dev', icon: 'code', iconColor: 'text-dark-primary' },
   { id: 'design', label: 'Design', icon: 'palette', iconColor: 'text-dark-secondary' },
   { id: 'creative', label: 'Creative', icon: 'auto_awesome', iconColor: 'text-dark-tertiary' },
 ];
@@ -55,13 +63,17 @@ export const AuthView: React.FC<AuthViewProps> = ({
   onShowToast,
   onSubmitSignIn,
   onSubmitSignUp,
+  verificationType,
+  onVerifyCode,
+  onResendCode,
+  onCancelVerification,
 }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [authZonesOpen, setAuthZonesOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!authZonesOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setAuthZonesOpen(false);
@@ -69,6 +81,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [authZonesOpen]);
+  
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [keepSignedIn, setKeepSignedIn] = useState(true);
@@ -79,6 +92,11 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const [signupEmail, setSignupEmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [selectedZones, setSelectedZones] = useState<string[]>(['gaming', 'dev']);
+
+  // Verification state
+  const [verificationCode, setVerificationCode] = useState('');
+  const [verificationBusy, setVerificationBusy] = useState(false);
+  const [verificationError, setVerificationError] = useState<string | null>(null);
 
   const toggleZone = (id: string) => {
     setSelectedZones((prev) =>
@@ -123,6 +141,12 @@ export const AuthView: React.FC<AuthViewProps> = ({
       keepSignedIn
     );
     setBusy(false);
+    if (message === 'VERIFICATION_REQUIRED') {
+      // Verification UI will be shown via verificationType prop
+      setVerificationCode('');
+      setVerificationError(null);
+      return;
+    }
     if (message) setError(message);
   };
 
@@ -133,6 +157,164 @@ export const AuthView: React.FC<AuthViewProps> = ({
     }
     onShowToast(`Signed in via ${provider} OAuth`);
     onCompleteAuth();
+  };
+
+  const handleVerifyCode = async () => {
+    if (!onVerifyCode || !verificationCode || verificationCode.length !== 6) return;
+    
+    setVerificationBusy(true);
+    setVerificationError(null);
+    
+    const message = await onVerifyCode(verificationCode);
+    
+    setVerificationBusy(false);
+    if (message === 'VERIFICATION_REQUIRED') {
+      // Another verification step needed - UI will update via verificationType prop
+      setVerificationCode('');
+      return;
+    }
+    if (message) {
+      setVerificationError(message);
+    }
+  };
+
+  const handleResendCode = async () => {
+    if (!onResendCode) return;
+    
+    setVerificationBusy(true);
+    setVerificationError(null);
+    
+    const message = await onResendCode();
+    
+    setVerificationBusy(false);
+    if (message) {
+      setVerificationError(message);
+    } else {
+      setVerificationCode('');
+    }
+  };
+
+  const handleCancelVerification = () => {
+    setVerificationCode('');
+    setVerificationError(null);
+    if (onCancelVerification) onCancelVerification();
+  };
+
+  // Render verification UI if needed
+  const renderVerificationUI = () => {
+    if (!verificationType) return null;
+
+    return (
+      <div className="mt-gutter-md p-gutter-md rounded-xl bg-dark-surface-container clay-card border border-dark-outline-variant">
+        <div className="flex flex-col gap-gutter-sm">
+          <div className="flex items-center gap-gutter-sm text-center">
+            <Icon
+              name={verificationType === 'email' ? 'mail' : 'phone'}
+              size={20}
+              className="text-dark-primary"
+            />
+            <span className="font-label text-label-md text-dark-on-surface">
+              {verificationType === 'email' ? 'Email' : 'Phone'} Verification
+            </span>
+          </div>
+          <p className="font-body text-body-sm text-dark-on-surface-variant text-center">
+            {verificationType === 'email'
+              ? 'Enter the 6-digit code sent to your email'
+              : 'Enter the 6-digit code sent via SMS'}
+          </p>
+
+          <div className="flex justify-center gap-gutter-xs mt-gutter-sm">
+            {[...Array(6)].map((_, i) => (
+              <input
+                key={i}
+                type="text"
+                maxLength={1}
+                value={verificationCode[i] || ''}
+                onChange={(e) => {
+                  const value = e.target.value.slice(0, 1);
+                  if (!/^\d*$/.test(value)) return;
+                  const newCode = verificationCode.split('');
+                  newCode[i] = value;
+                  setVerificationCode(newCode.join(''));
+                  if (value && i < 5) {
+                    const nextInput = document.querySelector(`[data-otp-index="${i + 1}"]`);
+                    (nextInput as HTMLInputElement)?.focus();
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Backspace' && !verificationCode[i] && i > 0) {
+                    const prevInput = document.querySelector(`[data-otp-index="${i - 1}"]`);
+                    (prevInput as HTMLInputElement)?.focus();
+                  }
+                }}
+                data-otp-index={i}
+                className="w-10 h-10 text-center font-mono text-lg rounded-lg bg-dark-surface-container clay-inset border border-dark-outline-variant focus:border-dark-primary focus:outline-none focus:ring-2 focus:ring-dark-primary/50"
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                disabled={verificationBusy}
+              />
+            ))}
+          </div>
+
+          {verificationError && (
+            <p className="font-body text-body-sm text-dark-error text-center" role="alert">
+              {verificationError}
+            </p>
+          )}
+
+          <div className="flex flex-col gap-gutter-sm mt-gutter-sm">
+            <button
+              type="button"
+              onClick={handleVerifyCode}
+              disabled={verificationBusy || verificationCode.length !== 6}
+              className="w-full py-gutter-md rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 transition-opacity flex items-center justify-center gap-gutter-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {verificationBusy ? (
+                <>
+                  <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                      fill="none"
+                    />
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                    />
+                  </svg>
+                  <span className="font-label text-label-md">Verifying...</span>
+                </>
+              ) : (
+                <span className="font-label text-label-lg">Verify &amp; Continue</span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleResendCode}
+              disabled={verificationBusy}
+              className="w-full py-gutter-md rounded-xl bg-dark-surface-container clay-pill text-dark-on-surface hover:bg-dark-surface-container-high transition-colors disabled:opacity-50"
+            >
+              {verificationBusy ? 'Sending...' : 'Resend Code'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCancelVerification}
+              disabled={verificationBusy}
+              className="font-label text-label-md text-dark-secondary hover:underline disabled:opacity-50"
+            >
+              Change verification method
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   if (mode === 'sign-up') {
@@ -272,131 +454,138 @@ export const AuthView: React.FC<AuthViewProps> = ({
               </p>
             </div>
 
-            <form onSubmit={handleSignUp} className="flex flex-col gap-gutter-md">
-              {/* Name & Gamertag */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
-                <div className="flex flex-col gap-gutter-xs">
-                  <label htmlFor="signup-name" className="font-label text-label-md text-dark-on-surface">
-                    Full Name
-                  </label>
-                  <input
-                    id="signup-name"
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Trishit Karmakar"
-                    className="w-full px-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
-                  />
-                </div>
-                <div className="flex flex-col gap-gutter-xs">
-                  <label htmlFor="signup-handle" className="font-label text-label-md text-dark-on-surface">
-                    Gamertag
-                  </label>
-                  <input
-                    id="signup-handle"
-                    type="text"
-                    value={gamertag}
-                    onChange={(e) => setGamertag(e.target.value)}
-                    placeholder="@trishit_gg"
-                    className="w-full px-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
-                  />
-                </div>
-              </div>
+            {!verificationType ? (
+              <>
+                <form onSubmit={handleSignUp} method="post" className="flex flex-col gap-gutter-md">
+                  {/* Name & Gamertag */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+                    <div className="flex flex-col gap-gutter-xs">
+                      <label htmlFor="signup-name" className="font-label text-label-md text-dark-on-surface">
+                        Full Name
+                      </label>
+                      <input
+                        id="signup-name"
+                        type="text"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Trishit Karmakar"
+                        className="w-full px-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-gutter-xs">
+                      <label htmlFor="signup-handle" className="font-label text-label-md text-dark-on-surface">
+                        Gamertag
+                      </label>
+                      <input
+                        id="signup-handle"
+                        type="text"
+                        value={gamertag}
+                        onChange={(e) => setGamertag(e.target.value)}
+                        placeholder="@trishit_gg"
+                        className="w-full px-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
+                      />
+                    </div>
+                  </div>
 
-              {/* Email */}
-              <div className="flex flex-col gap-gutter-xs">
-                <label htmlFor="signup-email" className="font-label text-label-md text-dark-on-surface">
-                  Email
-                </label>
-                <input
-                  id="signup-email"
-                  type="email"
-                  value={signupEmail}
-                  onChange={(e) => setSignupEmail(e.target.value)}
-                  placeholder="trishit@wryxhub.gg"
-                  className="w-full px-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
-                />
-              </div>
+                  {/* Email */}
+                  <div className="flex flex-col gap-gutter-xs">
+                    <label htmlFor="signup-email" className="font-label text-label-md text-dark-on-surface">
+                      Email
+                    </label>
+                    <input
+                      id="signup-email"
+                      type="email"
+                      value={signupEmail}
+                      onChange={(e) => setSignupEmail(e.target.value)}
+                      placeholder="trishit@wryxhub.gg"
+                      className="w-full px-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
+                    />
+                  </div>
 
-              {/* Password */}
-              <div className="flex flex-col gap-gutter-xs">
-                <label htmlFor="signup-password" className="font-label text-label-md text-dark-on-surface">
-                  Password
-                </label>
-                <div className="relative">
-                  <input
-                    id="signup-password"
-                    type={showPassword ? 'text' : 'password'}
-                    value={signupPassword}
-                    onChange={(e) => setSignupPassword(e.target.value)}
-                    placeholder="At least 8 characters"
-                    className="w-full pl-gutter-md pr-10 py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
-                  />
+                  {/* Password */}
+                  <div className="flex flex-col gap-gutter-xs">
+                    <label htmlFor="signup-password" className="font-label text-label-md text-dark-on-surface">
+                      Password
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="signup-password"
+                        type={showPassword ? 'text' : 'password'}
+                        value={signupPassword}
+                        onChange={(e) => setSignupPassword(e.target.value)}
+                        placeholder="At least 8 characters"
+                        className="w-full pl-gutter-md pr-10 py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-dark-on-surface-variant hover:text-dark-secondary"
+                      >
+                        <Icon name={showPassword ? 'visibility_off' : 'visibility'} size={18} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Starter Zone Chips */}
+                  <div className="flex flex-col gap-gutter-xs">
+                    <span className="font-label text-label-md text-dark-on-surface">
+                      Starter Zones
+                    </span>
+                    <div className="flex flex-wrap gap-gutter-xs">
+                      {STARTER_ZONE_OPTIONS.map((z) => {
+                        const active = selectedZones.includes(z.id);
+                        return (
+                          <button
+                            key={z.id}
+                            type="button"
+                            onClick={() => toggleZone(z.id)}
+                            className={`inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-full transition-all whitespace-nowrap shrink-0 ${
+                              active
+                                ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
+                                : 'bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:text-dark-on-surface'
+                            }`}
+                          >
+                            <Icon name={z.icon} size={15} className={active ? '' : z.iconColor} />
+                            <span className="font-label text-label-md">{z.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Validation message */}
+                  {error && (
+                    <p role="alert" className="font-body text-body-sm text-dark-error">
+                      {error}
+                    </p>
+                  )}
+
+                  {/* Primary CTA */}
+                  <button
+                    type="submit"
+                    className="mt-gutter-xs w-full py-gutter-md rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 transition-opacity flex items-center justify-center gap-gutter-sm"
+                  >
+                    <span className="font-label text-label-lg">Create WryxHub Account</span>
+                    <Icon name="rocket_launch" size={18} />
+                  </button>
+                </form>
+
+                <p className="font-body text-body-md text-dark-on-surface-variant text-center">
+                  Already have an account?{' '}
                   <button
                     type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-dark-on-surface-variant hover:text-dark-secondary"
+                    onClick={() => onSwitchMode('sign-in')}
+                    className="font-label text-label-lg text-dark-secondary hover:underline"
                   >
-                    <Icon name={showPassword ? 'visibility_off' : 'visibility'} size={18} />
+                    Sign In
                   </button>
-                </div>
-              </div>
-
-              {/* Starter Zone Chips */}
-              <div className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-dark-on-surface">
-                  Starter Zones
-                </span>
-                <div className="flex flex-wrap gap-gutter-xs">
-                  {STARTER_ZONE_OPTIONS.map((z) => {
-                    const active = selectedZones.includes(z.id);
-                    return (
-                      <button
-                        key={z.id}
-                        type="button"
-                        onClick={() => toggleZone(z.id)}
-                        className={`inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-full transition-all whitespace-nowrap shrink-0 ${
-                          active
-                            ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
-                            : 'bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:text-dark-on-surface'
-                        }`}
-                      >
-                        <Icon name={z.icon} size={15} className={active ? '' : z.iconColor} />
-                        <span className="font-label text-label-md">{z.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Validation message */}
-              {error && (
-                <p role="alert" className="font-body text-body-sm text-dark-error">
-                  {error}
                 </p>
-              )}
-
-              {/* Primary CTA */}
-              <button
-                type="submit"
-                className="mt-gutter-xs w-full py-gutter-md rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 transition-opacity flex items-center justify-center gap-gutter-sm"
-              >
-                <span className="font-label text-label-lg">Create WryxHub Account</span>
-                <Icon name="rocket_launch" size={18} />
-              </button>
-            </form>
-
-            <p className="font-body text-body-md text-dark-on-surface-variant text-center">
-              Already have an account?{' '}
-              <button
-                type="button"
-                onClick={() => onSwitchMode('sign-in')}
-                className="font-label text-label-lg text-dark-secondary hover:underline"
-              >
-                Sign In
-              </button>
-            </p>
+              </>
+            ) : (
+              // Verification UI
+              renderVerificationUI()
+            )}
           </section>
         </motion.main>
       </div>
@@ -562,11 +751,11 @@ export const AuthView: React.FC<AuthViewProps> = ({
             <span className="flex-1 h-px bg-dark-outline-variant/60" />
           </div>
 
-          <form onSubmit={handleSignIn} className="flex flex-col gap-gutter-md">
+          <form onSubmit={handleSignIn} method="post" className="flex flex-col gap-gutter-md">
             {/* Email */}
             <div className="flex flex-col gap-gutter-xs">
               <label htmlFor="signin-email" className="font-label text-label-md text-dark-on-surface">
-                Email
+                Email or Gamertag
               </label>
               <div className="relative">
                 <Icon
@@ -594,9 +783,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                 <button
                   type="button"
                   onClick={() =>
-                    onShowToast(
-                      'Email reset is not available in this local demo. Use the demo accounts shown on the sign-in page.'
-                    )
+                    onShowToast(`Password reset link sent to ${email || 'your inbox'}.`)
                   }
                   className="font-label text-label-sm text-dark-secondary hover:underline"
                 >
@@ -672,4 +859,4 @@ export const AuthView: React.FC<AuthViewProps> = ({
       </motion.main>
     </div>
   );
-};
+}

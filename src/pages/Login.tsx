@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AuthView, type AuthSubmitResult } from "@/views/AuthView";
 import { useAuth, useClerkAuthHooks } from "@/lib/auth";
 import { IMAGES, INITIAL_ZONES } from "@/data/mockData";
@@ -12,6 +12,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 type ClerkSignIn = any;
 type ClerkSignUp = any;
 
+type VerificationType = 'email' | 'phone' | null;
+
 /**
  * WryxHub sign-in / sign-up page using the AuthView layout with Clerk auth.
  * The UI comes from views/AuthView.tsx (3D showcase + form). This page wires
@@ -22,11 +24,16 @@ export default function Login() {
   const { signIn: clerkSignInSignal, signUp: clerkSignUpSignal } = useClerkAuthHooks();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const { pathname } = useLocation();
   const [mode, setMode] = useState<"sign-in" | "sign-up">(
-    params.get("mode") === "signup" ? "sign-up" : "sign-in"
+    pathname.startsWith("/signup") || params.get("mode") === "signup" ? "sign-up" : "sign-in"
   );
   const [activeZoneId, setActiveZoneId] = useState("general");
   const [toast, setToast] = useState<string | null>(null);
+
+  // Verification state for sign-up
+  const [verificationType, setVerificationType] = useState<VerificationType>(null);
+  const [signUpForVerification, setSignUpForVerification] = useState<ClerkSignUp | null>(null);
 
   const nextParam = params.get("next");
   const safeNext =
@@ -86,19 +93,107 @@ export default function Login() {
 
     if (attempt.error) return attempt.error.longMessage ?? attempt.error.message;
 
-    // Complete verifications (email + phone)
-    const verifyResult = await walkSignUpToCompletion(signUp);
-    if (verifyResult) return verifyResult;
+    // Check for missing required fields
+    if (signUp.missingFields.length > 0) {
+      const missing = signUp.missingFields.join(", ");
+      return `Add ${missing} to finish creating your account.`;
+    }
 
-    const finalizeResult = await signUp.finalize();
+    // Determine what verification is needed
+    if (signUp.unverifiedFields.includes("email_address")) {
+      const result = await signUp.verifications.sendEmailCode();
+      if (result.error) return result.error.longMessage ?? result.error.message;
+      setVerificationType('email');
+      setSignUpForVerification(signUp);
+      return "VERIFICATION_REQUIRED";
+    }
+
+    if (signUp.unverifiedFields.includes("phone_number")) {
+      const result = await signUp.verifications.sendPhoneCode();
+      if (result.error) return result.error.longMessage ?? result.error.message;
+      setVerificationType('phone');
+      setSignUpForVerification(signUp);
+      return "VERIFICATION_REQUIRED";
+    }
+
+    // If no verification needed, finalize directly
+    const finalizeResult = await signUp.finalize({ navigate: safeNext });
     if (finalizeResult.error) return finalizeResult.error.longMessage ?? finalizeResult.error.message;
-
+    await new Promise((resolve) => setTimeout(resolve, 500));
     navigate(safeNext, { replace: true });
     return null;
   };
 
   const switchMode = (screen: WorkspaceScreen) => {
     setMode(screen === "sign-up" ? "sign-up" : "sign-in");
+  };
+
+  // Handle verification code submission
+  const handleVerifyCode = async (code: string): Promise<string | null> => {
+    if (!signUpForVerification || !verificationType) return "No active verification.";
+
+    let result;
+    if (verificationType === 'email') {
+      result = await signUpForVerification.verifications.verifyEmailCode({ code });
+    } else {
+      result = await signUpForVerification.verifications.verifyPhoneCode({ code });
+    }
+
+    if (result.error) return result.error.longMessage ?? result.error.message;
+
+    // Check if more verifications are needed
+    if (signUpForVerification.unverifiedFields.includes("email_address")) {
+      const sendResult = await signUpForVerification.verifications.sendEmailCode();
+      if (sendResult.error) return sendResult.error.longMessage ?? sendResult.error.message;
+      setVerificationType('email');
+      return "VERIFICATION_REQUIRED";
+    }
+
+    if (signUpForVerification.unverifiedFields.includes("phone_number")) {
+      const sendResult = await signUpForVerification.verifications.sendPhoneCode();
+      if (sendResult.error) return sendResult.error.longMessage ?? sendResult.error.message;
+      setVerificationType('phone');
+      return "VERIFICATION_REQUIRED";
+    }
+
+    // Check for missing fields
+    if (signUpForVerification.missingFields.length > 0) {
+      const missing = signUpForVerification.missingFields.join(", ");
+      return `Add ${missing} to finish creating your account.`;
+    }
+
+    // Finalize signup
+    const finalizeResult = await signUpForVerification.finalize({ navigate: safeNext });
+    if (finalizeResult.error) return finalizeResult.error.longMessage ?? finalizeResult.error.message;
+
+    // Clear verification state
+    setVerificationType(null);
+    setSignUpForVerification(null);
+
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    navigate(safeNext, { replace: true });
+    return null;
+  };
+
+  // Handle resend code
+  const handleResendCode = async (): Promise<string | null> => {
+    if (!signUpForVerification || !verificationType) return "No active verification.";
+
+    let result;
+    if (verificationType === 'email') {
+      result = await signUpForVerification.verifications.sendEmailCode();
+    } else {
+      result = await signUpForVerification.verifications.sendPhoneCode();
+    }
+
+    if (result.error) return result.error.longMessage ?? result.error.message;
+    return null;
+  };
+
+  // Handle cancel verification
+  const handleCancelVerification = () => {
+    setVerificationType(null);
+    setSignUpForVerification(null);
   };
 
   return (
@@ -115,6 +210,11 @@ export default function Login() {
         onShowToast={setToast}
         onSubmitSignIn={handleSignIn}
         onSubmitSignUp={handleSignUp}
+        // Verification props
+        verificationType={verificationType}
+        onVerifyCode={handleVerifyCode}
+        onResendCode={handleResendCode}
+        onCancelVerification={handleCancelVerification}
       />
 
       {toast && (
@@ -173,36 +273,4 @@ async function walkSignInToCompletion(signIn: ClerkSignIn): Promise<string | nul
   if (signIn.status === "needs_first_factor") return "No account matches that email or username.";
 
   return "Sign-in could not be completed.";
-}
-
-/**
- * Walks the Clerk sign-up through email + phone verification.
- * Returns error message if failed, null if ready for finalize.
- */
-async function walkSignUpToCompletion(signUp: ClerkSignUp): Promise<string | null> {
-  if (!signUp) return "Clerk not configured.";
-  if (signUp.status === "complete") return null;
-
-  // Email verification
-  if (signUp.unverifiedFields.includes("email_address")) {
-    const result = await signUp.verifications.sendEmailCode();
-    if (result.error) return result.error.longMessage ?? result.error.message;
-    return null; // UI should show email code input
-  }
-
-  // Phone verification
-  if (signUp.unverifiedFields.includes("phone_number")) {
-    const result = await signUp.verifications.sendPhoneCode();
-    if (result.error) return result.error.longMessage ?? result.error.message;
-    return null; // UI should show phone code input
-  }
-
-  if (signUp.missingFields.length > 0) {
-    const missing = signUp.missingFields.join(", ");
-    return `Add ${missing} to finish creating your account.`;
-  }
-
-  if (signUp.status === "abandoned") return "This sign-up expired. Start again with a fresh email address.";
-
-  return "Sign-up needs an extra step that this demo cannot complete.";
 }
