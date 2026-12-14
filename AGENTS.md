@@ -1,51 +1,63 @@
-# Introduction to WryxHub
+# AGENTS.md
 
-This repository contains the code for the WryxHub project. It is a Discord profile animations demo.
+WryxHub is a single Vite app (not a monorepo): React 19 + TypeScript + Tailwind v4, with a
+public guest site and a signed-in workspace shell. The signed-in UI is local/mock state; the
+`convex/` backend exists but is not wired to the frontend.
 
-## How to investigate
+## Commands (PowerShell, repo root)
 
-To understand this repository, start by reading the following files:
+- `pnpm dev` — Vite at http://localhost:5173
+- `pnpm build` — `tsc -b && vite build`; this is the real gate
+- `pnpm typecheck` — `tsc -b`
+- There is no test script. Do not run bare `node --test src/utils/*.test.ts`: those tests use
+  extensionless imports and fail under Node 26 with `ERR_MODULE_NOT_FOUND`.
+- `sed`/`head` are unavailable on this machine; use `node -e` or PowerShell for text edits.
 
-* `README.md`: This file contains an overview of the project and its goals.
+## Auth is local-only
 
-* `package.json`: This file contains metadata for the project, including dependencies and scripts.
+- No Clerk/OAuth in the app. `convex/auth.config.ts` was deleted; ignore `VITE_CLERK_*` docs.
+- Session source: `src/components/LocalAuthProvider.tsx`, localStorage key `freebuff-session`.
+- Screens use `useAuth()` from `src/lib/auth.ts` (thin adapter); never read the key directly.
+- Demo accounts: `admin@admin.com` / `password` (admin), `user@user.com` / `User@123` (user).
+- Redirects: admin → `/admin`, user → `/app`. `RequireAuth`/`RequireAdmin` are in
+  `src/main.tsx`; `/admin/*` without an admin role goes to `/app`.
+- Do not add a second auth context or storage key. An earlier split (`wryxhub.session` vs
+  `freebuff-session`) made route guards disagree and blanked protected screens.
+- `/login` and `/admin/login` both render `src/components/AuthShell.tsx`; keep that layout.
 
-* `src/`: This directory contains the source code for the project.
+## Routing and workspace
 
-## What to extract
+- All routes live in `src/main.tsx`: guest `/`, `/manifesto`, `/arsenal`, `/signal`; then
+  `/login`, `/admin/login`, `/app`, `/admin/*`.
+- `src/App.tsx` is one large component rendering `src/views/*` from a `WorkspaceScreen`
+  (`src/types.ts`). Adding a screen needs the union plus a branch in `App.tsx`, and optionally
+  `ADMIN_SCREENS` in `main.tsx` for a deep link.
+- In-app navigation sets `activeScreen` and calls `history.replaceState` to `/app` or `/admin`;
+  subpaths such as `/admin/users` are only initial-load mappings, not live routes.
+- Workspace state persists under localStorage `wryxhub_workspace_v3`; clearing it resets demo data.
+- `.env.local` holds real keys (Convex, Filebase, Resend). Never commit it.
 
-When working in this repository, the following information is important to extract:
+## Design system
 
-* The project uses React and TypeScript.
+- Tailwind v4 tokens are in `src/index.css` under `@theme` (`--color-dark-*`, `--font-display`,
+  gutter/radius tokens). Reuse `clay-panel`, `text-dark-*`, `font-label`, and `src/lib/ui.ts`.
+- `@/*` resolves to `src/*` (see `vite.config.ts`, tsconfig). Guest components are in
+  `src/components/guest/`; there is no `src/components/ui/` despite `components.json`.
+- Preserve the dark clay / pastel-gradient identity; do not substitute generic dashboard styling.
 
-* The project has a monorepo structure, with multiple packages and a central `package.json` file.
+## Backend
 
-* The project uses a custom build process, with a `build` script in the `package.json` file.
+- `convex/` has a full schema and functions, but no frontend module imports `convex/react` or
+  `api`. Treat it as unconnected unless you explicitly wire it.
+- `VITE_CONVEX_URL` only creates the client; local auth reports `isAuthenticated: false` and
+  supplies no token.
+- `vite.config.ts` copies `src/assets` into `dist/src/assets` because the UI uses root-relative
+  `/src/assets/...` URLs in both dev and production.
 
-## Questions
+## Build gotchas
 
-If you have any questions about this repository, please ask the user the following:
-
-* What is the purpose of the `build` script?
-
-* How do I run a single test?
-
-## Writing rules
-
-When writing code in this repository, please follow these rules:
-
-* Use TypeScript for all new code.
-
-* Use the `build` script to build the project.
-
-* Use the `test` script to run tests.
-
-## Existing instruction files
-
-This repository contains the following existing instruction files:
-
-* `README.md`: This file contains an overview of the project and its goals.
-
-* `package.json`: This file contains metadata for the project, including dependencies and scripts.
-
-* `src/`: This directory contains the source code for the project.
+- `tsconfig.app.json` enables `strict`, `noUnusedLocals`, `noUnusedParameters`, and
+  `noFallthroughCasesInSwitch`. A single unused import/local fails `pnpm build`.
+- Before writing any Convex code, read `node_modules/convex/docs/what-to-use-when.md` and the
+  relevant guide in `node_modules/convex/docs/`; this Convex version may differ from training
+  data. `npx convex dev` re-adds that warning to `CLAUDE.md`.
