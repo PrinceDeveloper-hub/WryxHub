@@ -59,9 +59,9 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   return (
     <aside
       aria-label="Primary workspace navigation"
-      className="h-full flex flex-col justify-between rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg relative"
+      className="h-full min-h-0 flex flex-col justify-between rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg relative"
     >
-      <div className="flex flex-col gap-gutter-lg">
+      <div className="flex-1 min-h-0 flex flex-col gap-gutter-lg overflow-y-auto overscroll-contain">
         {/* WryxHub Logo & Text — Clicking reveals Zone Options */}
         <div className="flex items-center justify-between gap-gutter-sm">
           <motion.button
@@ -105,6 +105,8 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         {/* Animated Zones Panel — Appears when clicking WryxHub logo or text */}
         <AnimatePresence initial={false}>
           {zonesOpen && (
+            // The panel must keep its content height so the sidebar column
+            // scrolls instead of clipping this overflow-hidden grid.
             <motion.section
               id="wryxhub-zones-panel"
               aria-labelledby="zones-heading"
@@ -112,7 +114,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               animate={{ opacity: 1, height: 'auto', y: 0 }}
               exit={{ opacity: 0, height: 0, y: -8 }}
               transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-              className="overflow-hidden flex flex-col gap-gutter-md"
+              className="shrink-0 overflow-hidden flex flex-col gap-gutter-md"
             >
               <div className="flex items-center justify-between pt-gutter-xs">
                 <h2
@@ -362,7 +364,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       </div>
 
       {/* Bottom Now Playing Mini-Bar & User Profile Card */}
-      <div className="mt-gutter-xl pt-gutter-md border-t border-dark-outline-variant/50 flex flex-col gap-gutter-sm relative">
+      <div className="shrink-0 mt-gutter-xl pt-gutter-md border-t border-dark-outline-variant/50 flex flex-col gap-gutter-sm relative">
         <AnimatePresence>
           {activeTrack && activeScreen !== 'music' && (
             <motion.div

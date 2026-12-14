@@ -14,8 +14,12 @@ import type * as files from "../files.js";
 import type * as livekit from "../livekit.js";
 import type * as messages from "../messages.js";
 import type * as resend_send from "../resend/send.js";
+import type * as study from "../study.js";
+import type * as studyAi from "../studyAi.js";
+import type * as studyExtract from "../studyExtract.js";
 import type * as workspace from "../workspace.js";
 import type * as workspaces from "../workspaces.js";
+import type * as zones from "../zones.js";
 
 import type {
   ApiFromModules,
@@ -30,8 +34,12 @@ declare const fullApi: ApiFromModules<{
   livekit: typeof livekit;
   messages: typeof messages;
   "resend/send": typeof resend_send;
+  study: typeof study;
+  studyAi: typeof studyAi;
+  studyExtract: typeof studyExtract;
   workspace: typeof workspace;
   workspaces: typeof workspaces;
+  zones: typeof zones;
 }>;
 
 /**

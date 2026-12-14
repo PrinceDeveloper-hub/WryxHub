@@ -99,6 +99,7 @@ function ZoneRoute() {
 /** Guests are sent to the login page; signed-in users reach the workspace. */
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { isLoaded, isSignedIn } = useAuth();
+  const { pathname, search } = useLocation();
   if (!isLoaded) {
     return (
       <div className="flex h-screen items-center justify-center">
@@ -106,7 +107,11 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
-  if (!isSignedIn) return <Navigate to="/login" replace />;
+  if (!isSignedIn) {
+    // Keep the deep link so sign-in returns the visitor to the same page.
+    const next = `${pathname}${search}`;
+    return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
+  }
   return <>{children}</>;
 }
 
@@ -138,12 +143,12 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
             <Route path="/signal" element={<SignalPage />} />
           </Route>
 
-          {/* Signed-in app */}
+          {/* Signed-in app opens the General zone by default */}
           <Route
             path="/app"
             element={
               <RequireAuth>
-                <WorkspaceRoute />
+                <Navigate to="/app/zones/general" replace />
               </RequireAuth>
             }
           />

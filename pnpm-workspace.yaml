@@ -1,4 +1,4 @@
 allowBuilds:
-  '@clerk/shared': set this to true or false
-  core-js: set this to true or false
+  '@clerk/shared': false
+  core-js: false
   esbuild: true

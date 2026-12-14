@@ -472,6 +472,141 @@ export default defineSchema({
     .index("by_message", ["messageId"])
     .index("by_message_user_emoji", ["messageId", "userId", "emoji"]),
 
+  // ============ Study Zone ============
+
+  // Study material uploaded by a signed-in member. The file bytes live in
+  // Convex storage; this row keeps the metadata and the Study category.
+  studyFiles: defineTable({
+    zoneSlug: v.string(),
+    uploaderEmail: v.string(),
+    uploaderName: v.string(),
+    uploaderAvatar: v.optional(v.string()),
+    storageId: v.id("_storage"),
+    sha256: v.optional(v.string()),
+    fileName: v.string(),
+    contentType: v.string(),
+    size: v.number(),
+    category: v.union(
+      v.literal("Lecture Notes"),
+      v.literal("Assignments"),
+      v.literal("Question Papers"),
+      v.literal("Presentations"),
+      v.literal("Reference Books"),
+      v.literal("Other Resources"),
+    ),
+    textStatus: v.optional(
+      v.union(
+        v.literal("pending"),
+        v.literal("ready"),
+        v.literal("unsupported"),
+        v.literal("failed"),
+      ),
+    ),
+    createdAt: v.number(),
+  })
+    .index("by_zone_created", ["zoneSlug", "createdAt"])
+    .index("by_uploader", ["uploaderEmail"]),
+
+  // Extracted text chunks, used as the AI Tutor's document context.
+  studyFileChunks: defineTable({
+    fileId: v.id("studyFiles"),
+    chunkIndex: v.number(),
+    text: v.string(),
+    page: v.optional(v.number()),
+  }).index("by_file", ["fileId", "chunkIndex"]),
+
+  studyConversations: defineTable({
+    ownerEmail: v.string(),
+    zoneSlug: v.string(),
+    title: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_owner_updated", ["ownerEmail", "updatedAt"]),
+
+  studyMessages: defineTable({
+    conversationId: v.id("studyConversations"),
+    role: v.union(v.literal("user"), v.literal("assistant")),
+    content: v.string(),
+    citations: v.optional(
+      v.array(
+        v.object({
+          fileName: v.string(),
+          page: v.optional(v.number()),
+          snippet: v.string(),
+        }),
+      ),
+    ),
+    createdAt: v.number(),
+  }).index("by_conversation_created", ["conversationId", "createdAt"]),
+
+  // Server-side usage log for the AI rate limit.
+  studyAiUsage: defineTable({
+    ownerEmail: v.string(),
+    kind: v.union(v.literal("tutor"), v.literal("quiz")),
+    createdAt: v.number(),
+  }).index("by_owner_kind_created", ["ownerEmail", "kind", "createdAt"]),
+
+  studyQuizzes: defineTable({
+    ownerEmail: v.string(),
+    title: v.string(),
+    source: v.string(),
+    difficulty: v.union(v.literal("easy"), v.literal("medium"), v.literal("hard")),
+    questions: v.array(
+      v.object({
+        type: v.union(
+          v.literal("multiple-choice"),
+          v.literal("true-false"),
+          v.literal("short-answer"),
+        ),
+        prompt: v.string(),
+        options: v.array(v.string()),
+        answer: v.string(),
+        explanation: v.string(),
+      }),
+    ),
+    createdAt: v.number(),
+  }).index("by_owner_created", ["ownerEmail", "createdAt"]),
+
+  studyQuizAttempts: defineTable({
+    quizId: v.id("studyQuizzes"),
+    ownerEmail: v.string(),
+    score: v.number(),
+    total: v.number(),
+    answers: v.array(
+      v.object({
+        questionIndex: v.number(),
+        response: v.string(),
+        correct: v.boolean(),
+        correctAnswer: v.string(),
+        explanation: v.string(),
+      }),
+    ),
+    createdAt: v.number(),
+  })
+    .index("by_owner_created", ["ownerEmail", "createdAt"])
+    .index("by_quiz", ["quizId"]),
+
+  studyGoals: defineTable({
+    ownerEmail: v.string(),
+    subject: v.string(),
+    topic: v.string(),
+    deadline: v.number(),
+    createdAt: v.number(),
+  }).index("by_owner_created", ["ownerEmail", "createdAt"]),
+
+  studyTasks: defineTable({
+    goalId: v.id("studyGoals"),
+    ownerEmail: v.string(),
+    title: v.string(),
+    kind: v.union(v.literal("topic"), v.literal("revision")),
+    dueAt: v.optional(v.number()),
+    completed: v.boolean(),
+    completedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_goal", ["goalId"])
+    .index("by_owner_completed", ["ownerEmail", "completed"]),
+
   // Workspace invitations
   workspaceInvitations: defineTable({
     workspaceId: v.id("workspaces"),

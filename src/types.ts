@@ -63,6 +63,12 @@ export interface MeetingCardData {
   attending: number;
 }
 
+export interface ChatReplyPreview {
+  messageId: string;
+  authorName: string;
+  text: string;
+}
+
 export interface ChatMessage {
   id: string;
   zoneId: string;
@@ -81,6 +87,7 @@ export interface ChatMessage {
   reactions: ChatReaction[];
   meetingCard?: MeetingCardData;
   attachmentImage?: string;
+  replyTo?: ChatReplyPreview;
 }
 
 export interface InboxMessage {

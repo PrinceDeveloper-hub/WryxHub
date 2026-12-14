@@ -203,6 +203,18 @@ export const ReplayPlayerView: React.FC<ReplayPlayerViewProps> = ({
                 aria-valuemax={clip.durationSec}
                 aria-valuenow={Math.floor(currentSec)}
                 tabIndex={0}
+                onKeyDown={(e) => {
+                  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+                  e.preventDefault();
+                  const step = e.shiftKey ? 15 : 5;
+                  const next =
+                    e.key === 'Home'
+                      ? 0
+                      : e.key === 'End'
+                      ? clip.durationSec
+                      : currentSec + (e.key === 'ArrowRight' ? step : -step);
+                  setCurrentSec(Math.max(0, Math.min(clip.durationSec, next)));
+                }}
                 onClick={handleTimelineClick}
                 className="relative flex-1 h-3 rounded-full bg-dark-surface-container-lowest clay-inset overflow-hidden cursor-pointer"
               >

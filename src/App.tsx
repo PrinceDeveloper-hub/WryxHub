@@ -16,6 +16,7 @@ import {
   INITIAL_SETTINGS,
   INITIAL_ZONES,
 } from './data/mockData';
+import { STUDY_STARTER_MESSAGES, STUDY_STARTER_SEED_VERSION } from './data/studyStarter';
 import {
   ActiveStreamRelay,
   AdminUser,
@@ -90,6 +91,12 @@ import { MusicView } from './views/MusicView';
 import { DevZoneView } from './views/DevZoneView';
 
 const STORAGE_KEY = 'wryxhub_workspace_v3';
+
+/** Makes message ids unique even when two sends share a millisecond. */
+let localMessageSeq = 0;
+
+/** Warns once instead of on every keystroke when storage cannot save. */
+let storageWarningShown = false;
 
 const ADMIN_PATH_SCREENS: Record<string, WorkspaceScreen> = {
   '/admin': 'admin-overview',
@@ -168,6 +175,31 @@ interface PersistedState {
   musicVolume: number;
   musicEq: MusicEqPreset;
   musicSquadSync: boolean;
+  /** Version of the Study starter thread already added to this workspace. */
+  studyStarterSeedVersion: number;
+}
+
+/**
+ * Drops messages that an older build marked as local Study samples. They were
+ * never real activity, so they must not appear now that the labels are gone.
+ */
+function stripRetiredSampleMessages(messages: ChatMessage[]): ChatMessage[] {
+  return messages.filter((message) => !(message as { isDemo?: boolean }).isDemo);
+}
+
+/**
+ * Adds the Study starter thread once. It only appends missing ids, so real
+ * messages and anything already in the workspace stay untouched.
+ */
+function withStudyStarters(state: PersistedState): PersistedState {
+  if (state.studyStarterSeedVersion >= STUDY_STARTER_SEED_VERSION) return state;
+  const knownIds = new Set(state.messages.map((message) => message.id));
+  const additions = STUDY_STARTER_MESSAGES.filter((message) => !knownIds.has(message.id));
+  return {
+    ...state,
+    messages: [...state.messages, ...additions],
+    studyStarterSeedVersion: STUDY_STARTER_SEED_VERSION,
+  };
 }
 
 function sanitizePersistedTracks(tracks?: MusicTrack[]): MusicTrack[] {
@@ -183,6 +215,9 @@ function loadInitialState(): PersistedState {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PersistedState>;
       const loadedTracks = sanitizePersistedTracks(parsed.musicTracks);
+      const loadedMessages = stripRetiredSampleMessages(
+        Array.isArray(parsed.messages) ? parsed.messages : []
+      );
       const validActiveTrackId = loadedTracks.some((t) => t.id === parsed.activeTrackId)
         ? (parsed.activeTrackId as string)
         : loadedTracks[0].id;
@@ -192,7 +227,7 @@ function loadInitialState(): PersistedState {
         activeReplayId: parsed.activeReplayId || 'rep-1',
         activeCallRoom: parsed.activeCallRoom || 'General · Arena Sync',
         zones: normalizeZoneList(parsed.zones?.length ? parsed.zones : INITIAL_ZONES),
-        messages: parsed.messages?.length ? parsed.messages : INITIAL_MESSAGES,
+        messages: loadedMessages.length ? loadedMessages : INITIAL_MESSAGES,
         inbox: parsed.inbox?.length ? parsed.inbox : INITIAL_INBOX,
         crews: parsed.crews?.length ? parsed.crews : INITIAL_CREWS,
         creators: parsed.creators?.length ? parsed.creators : INITIAL_CREATORS,
@@ -227,6 +262,10 @@ function loadInitialState(): PersistedState {
             ? parsed.musicEq
             : 'flat',
         musicSquadSync: parsed.musicSquadSync !== false,
+        studyStarterSeedVersion:
+          typeof parsed.studyStarterSeedVersion === 'number'
+            ? parsed.studyStarterSeedVersion
+            : 0,
       };
     }
   } catch {
@@ -259,6 +298,7 @@ function loadInitialState(): PersistedState {
     musicVolume: 0.72,
     musicEq: 'flat',
     musicSquadSync: true,
+    studyStarterSeedVersion: 0,
   };
 }
 
@@ -271,7 +311,7 @@ export function App({
 }) {
   const { user, signOut } = useAuth();
   const currentUserEmail = user?.email ?? null;
-  const [state, setState] = useState<PersistedState>(loadInitialState);
+  const [state, setState] = useState<PersistedState>(() => withStudyStarters(loadInitialState()));
   const [routeZoneSlug, setRouteZoneSlug] = useState<string | null>(initialZoneSlug ?? null);
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -350,7 +390,14 @@ export function App({
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(serializableState));
     } catch {
-      // Ignore storage quota errors
+      // A full or blocked storage would silently drop new messages and images,
+      // so say it once instead of failing without a sign.
+      if (!storageWarningShown) {
+        storageWarningShown = true;
+        console.warn(
+          'WryxHub could not save workspace state. Storage is full or blocked, so recent changes may not survive a refresh.'
+        );
+      }
     }
   }, [state]);
 
@@ -410,6 +457,9 @@ export function App({
   const routeZoneAllowed =
     routeZone !== null && !routeZone.archivedAt && canAccessZone(routeZone, currentUserEmail);
   const routeZoneBlocked = routeZoneSlug !== null && !routeZoneAllowed;
+  // The zone screen owns the viewport on desktop: the sidebars stay put and
+  // only the chat feed scrolls. Other screens keep normal page scrolling.
+  const dashboardLayoutLocked = state.activeScreen === 'dashboard' && !routeZoneBlocked;
   const zoneUnavailableReason: 'missing' | 'private' | 'archived' | null = !routeZoneBlocked
     ? null
     : !routeZone
@@ -515,19 +565,21 @@ export function App({
 
   useEffect(() => {
     if (!isMusicPlaying || !activeTrack) return;
+    const duration = activeTrack.durationSec;
     const timer = window.setInterval(() => {
       if (wryxMusicEngine.getIsUsingHtmlAudio()) return;
-      setMusicTimeSec((prev) => {
-        const next = prev + 1;
-        if (next >= activeTrack.durationSec) {
-          window.setTimeout(() => handleAdvanceTrack(true), 0);
-          return 0;
-        }
-        return next;
-      });
+      // Clamp at the end; the effect below advances once. A timer inside a
+      // state updater would fire twice in StrictMode and skip a track.
+      setMusicTimeSec((prev) => Math.min(duration, prev + 1));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [isMusicPlaying, activeTrack, handleAdvanceTrack]);
+  }, [isMusicPlaying, activeTrack]);
+
+  useEffect(() => {
+    if (!isMusicPlaying || !activeTrack) return;
+    if (musicTimeSec < activeTrack.durationSec) return;
+    handleAdvanceTrack(true);
+  }, [musicTimeSec, isMusicPlaying, activeTrack, handleAdvanceTrack]);
 
   const handleSelectTrack = (trackId: string, autoPlay = true) => {
     const target = state.musicTracks.find((t) => t.id === trackId);
@@ -642,11 +694,17 @@ export function App({
     showToast(`Now playing "${created.title}"!`);
   };
 
-  const handleSendMessage = (channelId: string, text: string, attachmentImage?: string) => {
+  const handleSendMessage = (
+    channelId: string,
+    text: string,
+    attachmentImage?: string,
+    replyTo?: ChatMessage['replyTo']
+  ) => {
     const now = new Date();
     const timestamp = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    localMessageSeq += 1;
     const newMessage: ChatMessage = {
-      id: `m-${Date.now()}`,
+      id: `m-${Date.now()}-${localMessageSeq}`,
       zoneId: currentZoneId,
       channelId,
       authorName: state.settings.displayName,
@@ -656,6 +714,7 @@ export function App({
       text,
       attachmentImage,
       reactions: [],
+      replyTo,
     };
     setState((prev) => ({
       ...prev,
@@ -793,9 +852,15 @@ export function App({
     });
 
     if (routeZoneSlug === zone.slug) {
-      const fallback = state.zones.find((candidate) => candidate.id !== zoneId);
+      // Land on a zone this user can still open: never an archived or private
+      // zone that would only show the unavailable screen.
+      const remaining = state.zones.filter((candidate) => candidate.id !== zoneId);
+      const fallback = visibleZones(remaining, currentUserEmail)[0] ?? remaining[0];
       const fallbackSlug = fallback?.slug ?? 'general';
       setRouteZoneSlug(fallbackSlug);
+      if (fallback) {
+        setState((prev) => ({ ...prev, activeZoneId: fallback.id }));
+      }
       syncUrl(zonePath(fallbackSlug), 'replace');
     }
     showToast(`Removed "${zone.name}" and its messages.`);
@@ -1047,7 +1112,13 @@ export function App({
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen w-full flex flex-col lg:grid lg:grid-cols-[276px_1fr_320px] gap-gutter-md p-gutter-md items-stretch">
+      <div
+        className={`w-full min-h-dvh flex flex-col gap-gutter-md p-gutter-md items-stretch ${
+          dashboardLayoutLocked
+            ? 'lg:h-dvh lg:min-h-0 lg:overflow-hidden lg:grid lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[276px_1fr_320px]'
+            : 'lg:grid lg:grid-cols-[276px_1fr_320px]'
+        }`}
+      >
         {/* Mobile Header Bar for Small Viewports — Click WryxHub logo/text to toggle Zones */}
         <div className="lg:hidden flex flex-col gap-gutter-sm">
           <div className="flex items-center justify-between rounded-2xl bg-dark-surface-container-low clay-panel px-gutter-lg py-gutter-sm">
@@ -1150,7 +1221,7 @@ export function App({
         </div>
 
         {/* 1. LEFT SIDEBAR (Responsive Drawer on Mobile, Persistent on Desktop) */}
-        <div className={`${mobileNavOpen ? 'block' : 'hidden'} lg:block`}>
+        <div className={`${mobileNavOpen ? 'block' : 'hidden'} lg:block lg:min-h-0`}>
           {isAdminScreen ? (
             <AdminLeftSidebar
               activeScreen={state.activeScreen}
@@ -1216,7 +1287,9 @@ export function App({
               showToast('Notifications cleared.');
             }}
             userSettings={state.settings}
-            onSendMessage={(ch, text) => handleSendMessage(ch, text)}
+            onSendMessage={(ch, text, attachmentImage, replyTo) =>
+              handleSendMessage(ch, text, attachmentImage, replyTo)
+            }
             onAttachImage={openAttachImagePicker}
             onChangeZoneImage={openZoneImagePicker}
             onChangePartyImage={openPartyImagePicker}
@@ -1544,6 +1617,11 @@ export function App({
             onStartMeeting={() => handleStartCall('General · Arena Sync')}
             onNavigate={navigate}
             onShowToast={showToast}
+            userEmail={currentUserEmail}
+            onSignOut={() => {
+              void signOut();
+              showToast('Signed out.');
+            }}
           />
         )}
 

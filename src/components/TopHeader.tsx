@@ -30,7 +30,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   const [notifOpen, setNotifOpen] = useState(false);
 
   return (
-    <header className="rounded-2xl bg-dark-surface-container-low clay-panel px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md relative z-20">
+    <header className="shrink-0 rounded-2xl bg-dark-surface-container-low clay-panel px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md relative z-20">
       {/* Wide Search Bar */}
       <div className="relative flex-1 min-w-[200px] max-w-2xl">
         <Icon

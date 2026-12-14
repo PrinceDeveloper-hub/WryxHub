@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AuthView, type AuthSubmitResult } from "@/views/AuthView";
 import { useAuth } from "@/lib/auth";
+import { MIN_PASSWORD_LENGTH } from "@/components/LocalAuthProvider";
 import { IMAGES, INITIAL_ZONES } from "@/data/mockData";
 import { Icon } from "@/components/Icon";
 import type { WorkspaceScreen } from "@/types";
@@ -26,7 +27,9 @@ export default function Login() {
 
   const nextParam = params.get("next");
   const safeNext =
-    nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/app";
+    nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")
+      ? nextParam
+      : "/app/zones/general";
 
   // Signed-in visitors go straight to the workspace dashboard.
   useEffect(() => {
@@ -41,23 +44,32 @@ export default function Login() {
 
   if (!isLoaded || isSignedIn) return null;
 
-  const handleSignIn = async (email: string, password: string): Promise<string | null> => {
+  const handleSignIn = async (
+    email: string,
+    password: string,
+    remember: boolean,
+  ): Promise<string | null> => {
     if (!EMAIL.test(email)) return "Enter a valid email address.";
     if (password.length < 1) return "Enter your password.";
 
-    const result = await signIn(email, password);
+    const result = await signIn(email, password, remember);
     if (!result) return "Email or password is not correct.";
     navigate(safeNext, { replace: true });
     return null;
   };
 
-  const handleSignUp = async (payload: AuthSubmitResult): Promise<string | null> => {
+  const handleSignUp = async (
+    payload: AuthSubmitResult,
+    remember: boolean,
+  ): Promise<string | null> => {
     if (payload.fullName.length < 2) return "Full name must be at least 2 characters.";
     if (!EMAIL.test(payload.email)) return "Enter a valid email address.";
-    if (payload.password.length < 6) return "Password must be at least 6 characters.";
+    if (payload.password.length < MIN_PASSWORD_LENGTH) {
+      return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+    }
 
-    const created = await signUp(payload.fullName, payload.email, payload.password);
-    if (!created) return "That account already exists. Sign in instead.";
+    const created = await signUp(payload.fullName, payload.email, payload.password, remember);
+    if (!created) return "That email is already registered. Sign in instead.";
     navigate(safeNext, { replace: true });
     return null;
   };
