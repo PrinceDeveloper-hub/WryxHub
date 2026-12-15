@@ -9,6 +9,7 @@ export type WorkspaceScreen =
   | 'replay-player'
   | 'music'
   | 'dev-zone'
+  | 'design-zone'
   | 'video-call'
   | 'direct-call'
   | 'settings'

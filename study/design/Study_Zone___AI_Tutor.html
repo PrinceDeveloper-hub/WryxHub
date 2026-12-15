@@ -1,0 +1,427 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Tutor — WryxHub Study Zone</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="60987da0654070a5===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'violet-glow': '#7C3AED',
+        'electric-blue': '#3B82F6',
+        'cyan-pulse': '#06B6D4',
+        'light-success': '#0B825B',
+        'light-warning': '#9F6607',
+        'light-primary': '#420093',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#EDE9FE',
+        'light-on-primary-container': '#3B0764',
+        'light-secondary': '#006398',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E0F2FE',
+        'light-on-secondary-container': '#003351',
+        'light-tertiary': '#005064',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#CFFAFE',
+        'light-on-tertiary-container': '#003543',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7F8FC',
+        'light-on-background': '#111827',
+        'light-surface': '#F7F8FC',
+        'light-surface-dim': '#E5E7F0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F1F2F9',
+        'light-surface-container': '#EAEBF5',
+        'light-surface-container-high': '#E2E4F0',
+        'light-surface-container-highest': '#D8DBE9',
+        'light-on-surface': '#111827',
+        'light-surface-variant': '#E8E6F3',
+        'light-on-surface-variant': '#4B5563',
+        'light-outline': '#6B7280',
+        'light-outline-variant': '#D1D5DB',
+        'light-inverse-surface': '#1E293B',
+        'light-inverse-on-surface': '#F8FAFC',
+        'light-inverse-primary': '#C4B5FD',
+        'light-shadow': '#0F172A',
+        'light-scrim': '#0F172A',
+        'dark-success': '#34D399',
+        'dark-warning': '#FBBF24',
+        'dark-primary': '#D3BBFF',
+        'dark-on-primary': '#2E006B',
+        'dark-primary-container': '#4C1D95',
+        'dark-on-primary-container': '#EDE9FE',
+        'dark-secondary': '#93CCFF',
+        'dark-on-secondary': '#003351',
+        'dark-secondary-container': '#075985',
+        'dark-on-secondary-container': '#E0F2FE',
+        'dark-tertiary': '#6CD3F7',
+        'dark-on-tertiary': '#003543',
+        'dark-tertiary-container': '#155E75',
+        'dark-on-tertiary-container': '#CFFAFE',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#0B1020',
+        'dark-on-background': '#EEF2FF',
+        'dark-surface': '#0B1020',
+        'dark-surface-dim': '#070B16',
+        'dark-surface-bright': '#232D4B',
+        'dark-surface-container-lowest': '#080C18',
+        'dark-surface-container-low': '#11182E',
+        'dark-surface-container': '#161F38',
+        'dark-surface-container-high': '#1D2847',
+        'dark-surface-container-highest': '#263357',
+        'dark-on-surface': '#EEF2FF',
+        'dark-surface-variant': '#263357',
+        'dark-on-surface-variant': '#A5B4CF',
+        'dark-outline': '#7E8BA8',
+        'dark-outline-variant': '#2B3759',
+        'dark-inverse-surface': '#EEF2FF',
+        'dark-inverse-on-surface': '#11182E',
+        'dark-inverse-primary': '#5B21B6',
+        'dark-shadow': '#020617',
+        'dark-scrim': '#020617',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'headline': ['"Sora"', 'sans-serif'],
+        'title': ['"Sora"', 'sans-serif'],
+        'body': ['"Ubuntu"', 'sans-serif'],
+        'label': ['"Ubuntu"', 'sans-serif'],
+        'mono': ['"Ubuntu Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'display-md': ['36px', { lineHeight: '44px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.01em', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '0em', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.01em', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.02em', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.03em', fontWeight: '500' }],
+        'mono-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.01em', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.02em', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '300ms',
+        'surface-exit': '180ms',
+        'os-boot': '1600ms',
+        'ai-pulse': '2400ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'os-boot': '0ms',
+        'ai-pulse': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'os-boot': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'ai-pulse': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&amp;family=Ubuntu:wght@400;500;700&amp;family=Ubuntu+Sans+Mono:wght@500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased">
+  <div class="min-h-screen flex flex-col lg:flex-row bg-light-background dark:bg-dark-background">
+
+    <!-- Persistent Left OS Navigation Rail -->
+    <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:justify-between min-h-screen p-gutter-md bg-light-surface-container-lowest/90 dark:bg-dark-surface-container-low/90 backdrop-blur-xl border-r border-light-outline-variant dark:border-dark-outline-variant shrink-0">
+      <div class="flex flex-col gap-gutter-lg">
+        <div class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs">
+          <div class="w-9 h-9 rounded-md bg-gradient-to-br from-violet-glow to-cyan-pulse flex items-center justify-center shadow-md shadow-violet-glow/30">
+            <span class="material-symbols-outlined text-light-on-primary text-headline-sm" aria-hidden="true">neurology</span>
+          </div>
+          <div class="flex flex-col">
+            <span data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface leading-tight">Study Zone</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary dark:text-dark-tertiary">WryxHub OS</span>
+          </div>
+        </div>
+
+        <nav aria-label="Study Zone navigation" class="flex flex-col gap-gutter-xs">
+          <a href="../study-dashboard-dark/StudyDashboardDark.html" class="flex items-center gap-gutter-sm px-gutter-md py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined" aria-hidden="true">space_dashboard</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Overview</span>
+          </a>
+          <a href="../ai-tutor/AiTutor.html" class="flex items-center gap-gutter-sm px-gutter-md py-2.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container/80 text-light-on-primary-container dark:text-dark-on-primary-container border border-violet-glow/40 shadow-sm">
+            <span class="material-symbols-outlined text-light-primary dark:text-dark-tertiary" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">auto_awesome</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">AI Tutor</span>
+          </a>
+          <a href="../quick-quiz/QuickQuiz.html" class="flex items-center gap-gutter-sm px-gutter-md py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined" aria-hidden="true">quiz</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Quick Quiz</span>
+          </a>
+          <a href="../learning-analytics/LearningAnalytics.html" class="flex items-center gap-gutter-sm px-gutter-md py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined" aria-hidden="true">insights</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Analytics</span>
+          </a>
+          <a href="../leaderboard/Leaderboard.html" class="flex items-center gap-gutter-sm px-gutter-md py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined" aria-hidden="true">leaderboard</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Leaderboard</span>
+          </a>
+          <a href="../focus-session/FocusSession.html" class="flex items-center gap-gutter-sm px-gutter-md py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined" aria-hidden="true">timer</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Focus Session</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Daily Learning Mission -->
+      <section aria-label="Daily Learning Mission" class="p-gutter-md rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between gap-gutter-xs">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Daily Learning Mission</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary dark:text-dark-tertiary tabular-nums">2/3</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
+          <div class="w-2/3 h-full rounded-full bg-gradient-to-r from-violet-glow to-cyan-pulse"></div>
+        </div>
+        <ul class="flex flex-col gap-gutter-xs pt-gutter-xs">
+          <li class="flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-light-success dark:text-dark-success text-body-md" aria-hidden="true">check_circle</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant line-through">Complete one quick quiz</span>
+          </li>
+          <li class="flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-light-success dark:text-dark-success text-body-md" aria-hidden="true">check_circle</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant line-through">Study for 30 minutes</span>
+          </li>
+          <li class="flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-light-primary dark:text-dark-tertiary text-body-md" aria-hidden="true">radio_button_unchecked</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Improve one weak topic</span>
+          </li>
+        </ul>
+      </section>
+    </aside>
+
+    <!-- Main Workspace Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Navigation Bar -->
+      <header class="sticky top-0 z-20 px-gutter-md md:px-gutter-lg py-gutter-md bg-light-surface-container-lowest/85 dark:bg-dark-surface/85 backdrop-blur-xl border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBLEOh-rbotkCOBIBg_l2i0SAT9av_wCIZ3xs7KcdPuCStK1lc9X-e_eNdxAPSVBRrLPtJjhtlBDz5pTKMqo4sEWRV7MfpP0tLyRIfmfGVlOtQMsbO17sXYRkGF3xapeyrvwP53IXsfZuKuIXJ8cJ74DwUtrCSpYVYy1thn56O6xrCYqV0KYoSthAn-BDhGcBmMRpwkb0jE1NjU69TMvXL_Z7SCHn47xCuh0zUbF5qN-S5TCGQ" alt="Wryx AI Tutor" class="w-9 h-9 rounded-full object-cover border border-cyan-pulse/60" data-stitch-original-src="c888b1357904a80f===../../images/ai_tutor_orb.jpg">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Wryx AI Tutor</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hidden sm:inline">Adaptive Study Assistant • Physics &amp; Calculus Context</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="hidden md:inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+            <span class="w-2 h-2 rounded-full bg-light-success dark:bg-dark-success"></span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">AI Online</span>
+          </span>
+
+          <button id="theme-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle theme" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high transition-colors duration-state-change">
+            <span id="theme-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">light_mode</span>
+          </button>
+
+          <div class="flex items-center gap-gutter-sm pl-gutter-xs">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDbAk4L2pJfcV5SM39b2XF9e7xcIfJYob9KoDoLx0biPLXV9HaNbOIhq4xyb02D4Fj-cx17duiHlplzWOY3pUWFipGA4FbIlkl9tZI5V5Lr0zngxV8i4o41f1vyur0MomWEnPrIOW5n9IbP75OseMDOomBbJRTWQnrIVjjcIJCKt3TeAuSQmVR4MI0hiP5LvW5y8tb9gbJprKtAhE4B7yzRTML4L4OhhR_7RlexO2BktsOq4LXs" alt="Elena Vance" class="w-9 h-9 rounded-full object-cover border border-violet-glow/60" data-stitch-original-src="f8e9a6bdd92388ce===../../images/avatar_elena.jpg">
+          </div>
+        </div>
+      </header>
+
+      <!-- AI Tutor Workspace -->
+      <main class="flex-1 p-gutter-md md:p-gutter-lg pb-24 lg:pb-gutter-lg max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+
+        <!-- Left Context Panel (4 cols) -->
+        <section class="lg:col-span-4 rounded-xl p-gutter-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant shadow-md flex flex-col justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <h1 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">Study Context</h1>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-sm py-1 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container">Active</span>
+            </div>
+
+            <!-- Tutoring Mode Selector -->
+            <div class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Tutor Mode</span>
+              <div class="grid grid-cols-1 gap-gutter-xs">
+                <button type="button" class="text-left px-gutter-md py-2.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border border-violet-glow/40 flex items-center gap-gutter-sm">
+                  <span class="material-symbols-outlined text-body-lg" aria-hidden="true">lightbulb</span>
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Concept Breakdown</span>
+                </button>
+                <button type="button" class="text-left px-gutter-md py-2.5 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-gutter-sm transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-body-lg" aria-hidden="true">school</span>
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Exam Preparation</span>
+                </button>
+                <button type="button" class="text-left px-gutter-md py-2.5 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-gutter-sm transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-body-lg" aria-hidden="true">calculate</span>
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Step-by-Step Solver</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Attached Material -->
+            <div class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Attached Study Material</span>
+              <div class="p-gutter-sm rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span class="material-symbols-outlined text-light-primary dark:text-dark-tertiary" aria-hidden="true">description</span>
+                  <div class="flex flex-col min-w-0">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface truncate">Faraday_Law_Notes.pdf</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">12 pages indexed</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <a href="../quick-quiz/QuickQuiz.html" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:opacity-90 transition-opacity duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">quiz</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Test This Topic with Quick Quiz</span>
+          </a>
+        </section>
+
+        <!-- Right Conversation Stage (8 cols) -->
+        <section class="lg:col-span-8 rounded-xl p-gutter-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-violet-glow/30 shadow-xl flex flex-col justify-between gap-gutter-md">
+          <!-- Messages Feed -->
+          <div id="chat-feed" class="flex flex-col gap-gutter-md">
+            <!-- User Message -->
+            <div class="flex items-start justify-end gap-gutter-sm">
+              <div class="max-w-xl p-gutter-md rounded-lg bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border border-violet-glow/30">
+                <p data-design-text-token="body-md" class="font-body text-body-md">
+                  Can you explain Faraday&#39;s Law of Electromagnetic Induction and why there is a minus sign in the formula?
+                </p>
+              </div>
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDbAk4L2pJfcV5SM39b2XF9e7xcIfJYob9KoDoLx0biPLXV9HaNbOIhq4xyb02D4Fj-cx17duiHlplzWOY3pUWFipGA4FbIlkl9tZI5V5Lr0zngxV8i4o41f1vyur0MomWEnPrIOW5n9IbP75OseMDOomBbJRTWQnrIVjjcIJCKt3TeAuSQmVR4MI0hiP5LvW5y8tb9gbJprKtAhE4B7yzRTML4L4OhhR_7RlexO2BktsOq4LXs" alt="Elena Vance" class="w-8 h-8 rounded-full object-cover shrink-0" data-stitch-original-src="f8e9a6bdd92388ce===../../images/avatar_elena.jpg">
+            </div>
+
+            <!-- AI Tutor Response -->
+            <div class="flex items-start gap-gutter-sm">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBLEOh-rbotkCOBIBg_l2i0SAT9av_wCIZ3xs7KcdPuCStK1lc9X-e_eNdxAPSVBRrLPtJjhtlBDz5pTKMqo4sEWRV7MfpP0tLyRIfmfGVlOtQMsbO17sXYRkGF3xapeyrvwP53IXsfZuKuIXJ8cJ74DwUtrCSpYVYy1thn56O6xrCYqV0KYoSthAn-BDhGcBmMRpwkb0jE1NjU69TMvXL_Z7SCHn47xCuh0zUbF5qN-S5TCGQ" alt="Wryx AI Tutor" class="w-8 h-8 rounded-full object-cover border border-cyan-pulse/60 shrink-0" data-stitch-original-src="c888b1357904a80f===../../images/ai_tutor_orb.jpg">
+              <div class="max-w-2xl p-gutter-md rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-sm">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-light-primary dark:text-dark-tertiary">Wryx AI Tutor</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">From Faraday_Law_Notes.pdf</span>
+                </div>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface text-pretty">
+                  Faraday&#39;s Law states that a changing magnetic environment around a coil induces an electromotive force (voltage). The faster the magnetic flux changes, the stronger the induced voltage:
+                </p>
+                <div class="p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant">
+                  <code data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary dark:text-dark-tertiary">ε = -N · (dΦ_B / dt)</code>
+                </div>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+                  The <strong class="text-light-on-surface dark:text-dark-on-surface">minus sign</strong> comes from <strong class="text-light-on-surface dark:text-dark-on-surface">Lenz&#39;s Law</strong>: the induced current always flows in a direction that opposes the change in magnetic flux that created it—preserving conservation of energy.
+                </p>
+
+                <!-- Quick Follow-ups -->
+                <div class="flex flex-wrap gap-gutter-xs pt-gutter-xs">
+                  <button type="button" data-prompt="Walk me through a Lenz&#39;s Law example" class="prompt-chip px-gutter-sm py-1.5 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:border-cyan-pulse transition-colors duration-state-change">
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm">Walk through a Lenz&#39;s Law example</span>
+                  </button>
+                  <button type="button" data-prompt="Give me 3 practice problems on magnetic flux" class="prompt-chip px-gutter-sm py-1.5 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:border-cyan-pulse transition-colors duration-state-change">
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm">3 practice problems</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Composer -->
+          <div class="flex items-center gap-gutter-sm p-gutter-sm rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant focus-within:border-cyan-pulse transition-colors duration-state-change">
+            <button type="button" aria-label="Attach study material" class="inline-flex items-center justify-center w-10 h-10 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change shrink-0">
+              <span class="material-symbols-outlined" aria-hidden="true">attach_file</span>
+            </button>
+            <input id="tutor-input" type="text" placeholder="Ask a follow-up question or paste a problem..." class="flex-1 bg-transparent border-none text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:ring-0 outline-none">
+            <button id="send-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-2.5 rounded-md bg-gradient-to-r from-light-primary to-violet-glow text-light-on-primary shadow-md hover:opacity-95 transition-opacity duration-state-change shrink-0">
+              <span data-design-text-token="label-md" class="font-label text-label-md">Send</span>
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">send</span>
+            </button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav aria-label="Mobile Study Zone navigation" class="lg:hidden fixed bottom-0 inset-x-0 z-30 px-gutter-sm py-gutter-xs bg-light-surface-container-lowest/95 dark:bg-dark-surface-container-low/95 backdrop-blur-xl border-t border-light-outline-variant dark:border-dark-outline-variant grid grid-cols-5 gap-gutter-xs">
+      <a href="../study-dashboard-dark/StudyDashboardDark.html" class="flex flex-col items-center py-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">space_dashboard</span>
+        <span class="font-label text-label-sm">Overview</span>
+      </a>
+      <a href="../ai-tutor/AiTutor.html" class="flex flex-col items-center py-1 text-light-primary dark:text-dark-tertiary">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">auto_awesome</span>
+        <span class="font-label text-label-sm">Tutor</span>
+      </a>
+      <a href="../quick-quiz/QuickQuiz.html" class="flex flex-col items-center py-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">quiz</span>
+        <span class="font-label text-label-sm">Quiz</span>
+      </a>
+      <a href="../learning-analytics/LearningAnalytics.html" class="flex flex-col items-center py-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">insights</span>
+        <span class="font-label text-label-sm">Stats</span>
+      </a>
+      <a href="../focus-session/FocusSession.html" class="flex flex-col items-center py-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">timer</span>
+        <span class="font-label text-label-sm">Focus</span>
+      </a>
+    </nav>
+  </div>
+
+  <script>
+    (function() {
+      const btn = document.getElementById('theme-toggle');
+      const icon = document.getElementById('theme-icon');
+      const root = document.documentElement;
+      if (btn && icon) {
+        btn.addEventListener('click', () => {
+          const isDark = root.classList.toggle('dark');
+          icon.textContent = isDark ? 'light_mode' : 'dark_mode';
+        });
+      }
+      const input = document.getElementById('tutor-input');
+      document.querySelectorAll('.prompt-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          if (input) {
+            input.value = chip.getAttribute('data-prompt') || '';
+            input.focus();
+          }
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

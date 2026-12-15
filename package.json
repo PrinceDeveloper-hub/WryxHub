@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "test": "tsx --test src/utils/*.test.ts",
-    "build:wasm": "bash wryxos/build.sh"
+    "build:wasm": "bash wryxos/build.sh",
+    "build:studio": "bash wryxstudio/build.sh"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",

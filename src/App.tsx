@@ -82,12 +82,14 @@ import { ScreenErrorBoundary } from './components/ScreenErrorBoundary';
 import { IncomingCallPopup } from './components/calling/IncomingCallPopup';
 import { UsernameOnboardingModal } from './components/UsernameOnboardingModal';
 import { resolveRoute, screenPath, zonePath } from './routes/paths';
-import type { StudySection } from './components/study/StudySectionTabs';
 
 // Each screen is its own chunk, so a heavy module (WryxOS in the Dev Zone, the
 // Music engine, the call stage, the AI Tutor) only loads on its own route.
 const DashboardView = lazy(() =>
   import('./views/DashboardView').then((m) => ({ default: m.DashboardView }))
+);
+const StudyZoneView = lazy(() =>
+  import('./views/StudyZoneView').then((m) => ({ default: m.StudyZoneView }))
 );
 const OverviewView = lazy(() =>
   import('./views/OverviewView').then((m) => ({ default: m.OverviewView }))
@@ -118,6 +120,9 @@ const AdminViews = lazy(() =>
 const MusicView = lazy(() => import('./views/MusicView').then((m) => ({ default: m.MusicView })));
 const DevZoneView = lazy(() =>
   import('./views/DevZoneView').then((m) => ({ default: m.DevZoneView }))
+);
+const DesignZoneView = lazy(() =>
+  import('./views/DesignZoneView').then((m) => ({ default: m.DesignZoneView }))
 );
 const DirectCallView = lazy(() =>
   import('./views/DirectCallView').then((m) => ({ default: m.DirectCallView }))
@@ -316,8 +321,6 @@ export function App() {
   const location = useLocation();
   const navigateUrl = useNavigate();
   const pathname = location.pathname;
-  // Study Zone sub-tab, mirrored from the URL (/zones/study/files, ...).
-  const [studySection, setStudySection] = useState<StudySection | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [inboxFocus, setInboxFocus] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -489,7 +492,6 @@ export function App() {
     const applied = appliedRouteRef.current;
     if (applied.pathname === pathname && applied.zones === state.zones) return;
     appliedRouteRef.current = { pathname, zones: state.zones };
-    setStudySection(target.studySection ?? null);
     setState((prev) => {
       const nextZoneId = target.zoneId ?? prev.activeZoneId;
       const nextReplayId = target.replayId ?? prev.activeReplayId;
@@ -544,7 +546,6 @@ export function App() {
     setSearchQuery('');
     setMobileNavOpen(false);
     setMobileZonesOpen(false);
-    setStudySection(null);
     setState((prev) => (prev.activeScreen === screen ? prev : { ...prev, activeScreen: screen }));
     const zone = state.zones.find((z) => z.id === state.activeZoneId);
     const nextPath = screenPath(screen, {
@@ -558,12 +559,16 @@ export function App() {
     setSearchQuery('');
     setMobileNavOpen(false);
     setMobileZonesOpen(false);
-    setStudySection(null);
     const zone = state.zones.find((z) => z.id === zoneId);
-    // The Dev zone opens the WryxOS virtual machine instead of the chat view.
+    // The Dev zone opens the WryxOS virtual machine; the Design zone opens
+    // WryxStudio. Other zones show the chat view.
     const opensDevVm = zoneId === 'dev' || zone?.name.trim().toLowerCase() === 'dev';
+    const opensDesignStudio =
+      zoneId === 'design' || zone?.name.trim().toLowerCase() === 'design';
     const nextPath = opensDevVm
       ? screenPath('dev-zone')
+      : opensDesignStudio
+      ? screenPath('design-zone')
       : zone
       ? zonePath(zone)
       : screenPath('dashboard');
@@ -571,19 +576,12 @@ export function App() {
     setState((prev) => ({
       ...prev,
       activeZoneId: zoneId,
-      activeScreen: opensDevVm ? 'dev-zone' : 'dashboard',
+      activeScreen: opensDevVm
+        ? 'dev-zone'
+        : opensDesignStudio
+        ? 'design-zone'
+        : 'dashboard',
     }));
-  };
-
-  // Study Zone sub-tabs live in the URL too: /zones/study/files, ...
-  const selectStudySection = (section: StudySection) => {
-    setStudySection(section);
-    const zone = state.zones.find((z) => z.id === 'study');
-    const nextPath = screenPath('dashboard', {
-      zoneSlug: zone?.slug ?? 'study',
-      studySection: section,
-    });
-    if (pathname !== nextPath) navigateUrl(nextPath);
   };
 
   const activeZone =
@@ -1595,6 +1593,8 @@ export function App() {
       ? 'Admin console'
       : state.activeScreen === 'dev-zone'
       ? 'Dev Zone'
+      : state.activeScreen === 'design-zone'
+      ? 'Design Zone'
       : activeZone?.name
       ? `${activeZone.name} zone`
       : 'Workspace';
@@ -1627,7 +1627,14 @@ export function App() {
       >
         <ScreenErrorBoundary screen={screenLabel}>
           <Suspense fallback={<ScreenLoading />}>
-        {state.activeScreen === 'dashboard' && (
+        {state.activeScreen === 'dashboard' && activeZone.slug === 'study' && (
+          <StudyZoneView
+            userName={state.settings.displayName}
+            userAvatar={userAvatar}
+          />
+        )}
+
+        {state.activeScreen === 'dashboard' && activeZone.slug !== 'study' && (
           <DashboardView
             activeZone={activeZone}
             partyCardImage={state.customImages.partyCard}
@@ -1650,8 +1657,6 @@ export function App() {
             onOpenMeetingDetails={() => setModal('meeting-details')}
             onNavigate={navigate}
             onShowToast={showToast}
-            studySection={studySection ?? undefined}
-            onStudySectionChange={selectStudySection}
           />
         )}
 
@@ -2225,6 +2230,12 @@ export function App() {
         {state.activeScreen === 'dev-zone' && (
           <div className="lg:col-span-2 min-w-0 min-h-0 flex flex-col">
             <DevZoneView onClose={() => navigate('dashboard')} />
+          </div>
+        )}
+
+        {state.activeScreen === 'design-zone' && (
+          <div className="lg:col-span-2 min-w-0 min-h-0 flex flex-col">
+            <DesignZoneView onClose={() => navigate('dashboard')} />
           </div>
         )}
 

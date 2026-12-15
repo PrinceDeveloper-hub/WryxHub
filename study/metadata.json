@@ -1,0 +1,6 @@
+{
+  "name": "WryxHub — Study Zone",
+  "description": "A personal AI-powered study operating system featuring an adaptive AI tutor, interactive quick quizzes, detailed learning analytics, weekly leaderboard, and deep focus sessions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,16 @@
+[package]
+name = "wryxstudio"
+version = "0.1.0"
+edition = "2021"
+description = "WryxStudio - a Rust/WASM design studio for the WryxHub Design zone"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

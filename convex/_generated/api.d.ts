@@ -22,8 +22,6 @@ import type * as lib_userHelpers from "../lib/userHelpers.js";
 import type * as resend_send from "../resend/send.js";
 import type * as signaling from "../signaling.js";
 import type * as study from "../study.js";
-import type * as studyAi from "../studyAi.js";
-import type * as studyExtract from "../studyExtract.js";
 import type * as users from "../users.js";
 import type * as voiceChannels from "../voiceChannels.js";
 import type * as watchParty from "../watchParty.js";
@@ -50,8 +48,6 @@ declare const fullApi: ApiFromModules<{
   "resend/send": typeof resend_send;
   signaling: typeof signaling;
   study: typeof study;
-  studyAi: typeof studyAi;
-  studyExtract: typeof studyExtract;
   users: typeof users;
   voiceChannels: typeof voiceChannels;
   watchParty: typeof watchParty;

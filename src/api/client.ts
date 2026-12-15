@@ -18,6 +18,12 @@ const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(
 
 export const apiEnabled = BASE.length > 0;
 
+/**
+ * The current HTTP handler for POST /api/zones/study/ai-tutor returns 501.
+ * Keep the UI honest until that endpoint is implemented, then flip this flag.
+ */
+export const studyAiTutorAvailable = false;
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -122,7 +128,7 @@ export const gaming = {
 export const study = {
   files: (zoneSlug = 'study') =>
     request<{ files: unknown[] }>(`/api/zones/study/files?zone=${encodeURIComponent(zoneSlug)}`),
-  askTutor: (body: { question: string; fileIds?: string[] }) =>
+  askTutor: (body: { question: string; fileIds?: string[]; mode?: string }) =>
     request<{ answer: string }>('/api/zones/study/ai-tutor', { method: 'POST', json: body }),
 };
 

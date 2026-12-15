@@ -1,0 +1,199 @@
+/* Study Zone styles. Scoped under .study-zone so no other zone changes. */
+
+.study-zone.study-theme-dark {
+  color-scheme: dark;
+}
+
+.study-zone.study-theme-light {
+  color-scheme: light;
+}
+
+.study-zone .font-v4-sans {
+  font-family: "Space Grotesk", "Commissioner", sans-serif;
+}
+
+.study-zone .font-v4-mono {
+  font-family: "Space Mono", "Reddit Mono", monospace;
+}
+
+.study-zone .material-symbols-filled {
+  font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24;
+}
+
+.study-zone.study-theme-dark .v4-workspace-bg {
+  background-color: #07090e;
+  background-image:
+    radial-gradient(circle at 15% 15%, rgba(157, 78, 221, 0.08), transparent 35%),
+    radial-gradient(circle at 85% 85%, rgba(0, 245, 212, 0.06), transparent 40%),
+    linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+}
+
+.study-zone.study-theme-light .v4-workspace-bg {
+  background-color: #f5f3fb;
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(157, 78, 221, 0.09), transparent 38%),
+    radial-gradient(circle at 88% 90%, rgba(0, 150, 136, 0.08), transparent 42%),
+    linear-gradient(rgba(40, 26, 80, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(40, 26, 80, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+}
+
+/* Subtle card depth in light mode while keeping the clay/glass structure intact. */
+.study-zone.study-theme-light .study-workspace-column main section[class*="bg-light-surface-container-lowest"],
+.study-zone.study-theme-light .study-workspace-column main div[class*="bg-light-surface-container-lowest"][class*="rounded-[10px]"] {
+  box-shadow: 0 8px 24px rgba(55, 40, 100, 0.06);
+}
+
+.study-zone .study-chart-grid {
+  background-image: linear-gradient(to top, rgba(20, 30, 50, 0.07) 1px, transparent 1px);
+  background-size: 100% 25%;
+}
+
+.study-zone.study-theme-dark .study-chart-grid {
+  background-image: linear-gradient(to top, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+}
+
+/* Keep keyboard focus visible on every Study Zone control. */
+.study-zone button:focus-visible,
+.study-zone a:focus-visible,
+.study-zone input:focus-visible,
+.study-zone select:focus-visible {
+  outline: 2px solid #0b8f7a;
+  outline-offset: 2px;
+}
+
+.study-zone.study-theme-dark button:focus-visible,
+.study-zone.study-theme-dark a:focus-visible,
+.study-zone.study-theme-dark input:focus-visible,
+.study-zone.study-theme-dark select:focus-visible {
+  outline-color: #00f5d4;
+}
+
+/* Readability lift for Study micro-type without changing the global app scale. */
+.study-zone .text-xs {
+  font-size: 0.82rem;
+}
+
+.study-zone .text-sm {
+  font-size: 0.96rem;
+}
+
+.study-zone .text-\[0\.55rem\] {
+  font-size: 0.66rem;
+}
+.study-zone .text-\[0\.62rem\] {
+  font-size: 0.72rem;
+}
+.study-zone .text-\[0\.65rem\] {
+  font-size: 0.75rem;
+}
+.study-zone .text-\[0\.66rem\] {
+  font-size: 0.76rem;
+}
+.study-zone .text-\[0\.68rem\] {
+  font-size: 0.77rem;
+}
+.study-zone .text-\[0\.7rem\] {
+  font-size: 0.79rem;
+}
+.study-zone .text-\[0\.72rem\] {
+  font-size: 0.81rem;
+}
+.study-zone .text-\[0\.74rem\] {
+  font-size: 0.83rem;
+}
+.study-zone .text-\[0\.75rem\] {
+  font-size: 0.84rem;
+}
+.study-zone .text-\[0\.76rem\] {
+  font-size: 0.85rem;
+}
+.study-zone .text-\[0\.78rem\] {
+  font-size: 0.87rem;
+}
+.study-zone .text-\[0\.8rem\] {
+  font-size: 0.89rem;
+}
+.study-zone .text-\[0\.82rem\] {
+  font-size: 0.91rem;
+}
+.study-zone .text-\[0\.84rem\] {
+  font-size: 0.93rem;
+}
+.study-zone .text-\[0\.85rem\] {
+  font-size: 0.94rem;
+}
+.study-zone .text-\[0\.86rem\] {
+  font-size: 0.95rem;
+}
+.study-zone .text-\[0\.9rem\] {
+  font-size: 0.98rem;
+}
+.study-zone .text-\[0\.95rem\] {
+  font-size: 1.01rem;
+}
+
+@keyframes studyFloatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+/* Fullscreen: align header content to the same centered grid and use more of large displays. */
+.study-zone.study-fullscreen .study-workspace-column:not(.study-screen-quiz) main {
+  max-width: 1680px;
+}
+
+.study-zone.study-fullscreen .study-workspace-column header {
+  --study-fullscreen-content-max: 1680px;
+  padding-left: max(1rem, calc((100% - var(--study-fullscreen-content-max)) / 2 + 1rem));
+  padding-right: max(1rem, calc((100% - var(--study-fullscreen-content-max)) / 2 + 1rem));
+}
+
+@media (min-width: 48rem) {
+  .study-zone.study-fullscreen .study-workspace-column header {
+    padding-left: max(2rem, calc((100% - var(--study-fullscreen-content-max)) / 2 + 2rem));
+    padding-right: max(2rem, calc((100% - var(--study-fullscreen-content-max)) / 2 + 2rem));
+  }
+}
+
+.study-zone.study-fullscreen .study-screen-quiz header {
+  --study-fullscreen-content-max: 56rem;
+}
+
+@keyframes studyBootBar {
+  0% {
+    transform: scaleX(0.18);
+  }
+  45% {
+    transform: scaleX(0.58);
+  }
+  80% {
+    transform: scaleX(0.86);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.study-zone .animate-float-slow {
+  animation: studyFloatSlow 6s ease-in-out infinite;
+}
+
+.study-zone .animate-boot-bar {
+  transform-origin: left center;
+  animation: studyBootBar 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .study-zone .animate-float-slow,
+  .study-zone .animate-boot-bar {
+    animation: none;
+  }
+}
