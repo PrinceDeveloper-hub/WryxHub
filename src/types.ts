@@ -2,6 +2,7 @@ export type WorkspaceScreen =
   | 'dashboard'
   | 'overview'
   | 'inbox'
+  | 'friends'
   | 'discover'
   | 'crew'
   | 'streams'
@@ -258,6 +259,24 @@ export interface InboxReply {
   replyTo?: InboxReplyReference;
   /** File, image, GIF or voice note sent with this message. */
   attachment?: InboxAttachment;
+}
+
+export interface FriendSuggestion {
+  id: string;
+  name: string;
+  handle: string;
+  role: string;
+  avatar?: string;
+  initials?: string;
+  mutualZones: number;
+  online?: boolean;
+}
+
+export interface FriendRequestRecord {
+  id: string;
+  name: string;
+  handle: string;
+  sentAt: number;
 }
 
 export interface DiscoverCrew {

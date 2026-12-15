@@ -238,6 +238,25 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             type="button"
             whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
+            onClick={() => onSelectScreen('friends')}
+            className={`flex items-center gap-gutter-md px-gutter-md py-1.5 rounded-lg text-left transition-colors duration-150 ${
+              activeScreen === 'friends'
+                ? 'bg-dark-surface-container text-dark-on-surface clay-pill'
+                : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
+            }`}
+          >
+            <Icon
+              name="person_add"
+              size={20}
+              className={activeScreen === 'friends' ? 'text-dark-secondary' : ''}
+            />
+            <span className="font-label text-label-lg">Friends</span>
+          </motion.button>
+
+          <motion.button
+            type="button"
+            whileHover={{ x: 2 }}
+            whileTap={{ scale: 0.98 }}
             onClick={() => onSelectScreen('discover')}
             className={`flex items-center gap-gutter-md px-gutter-md py-1.5 rounded-lg text-left transition-colors duration-150 ${
               activeScreen === 'discover'

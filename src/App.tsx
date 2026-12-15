@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import {
   IMAGES,
   INITIAL_CREATORS,
+  INITIAL_FRIEND_SUGGESTIONS,
   INITIAL_CREWS,
   INITIAL_MUSIC_TRACKS,
   INITIAL_RELAYS,
@@ -21,6 +22,7 @@ import {
   CreatorProfile,
   CustomImageSlots,
   DiscoverCrew,
+  FriendRequestRecord,
   InboxMessage,
   JitsiRoomConfig,
   ModerationReport,
@@ -93,6 +95,9 @@ const DiscoverView = lazy(() =>
   import('./views/DiscoverView').then((m) => ({ default: m.DiscoverView }))
 );
 const CrewView = lazy(() => import('./views/CrewView').then((m) => ({ default: m.CrewView })));
+const FriendsView = lazy(() =>
+  import('./views/FriendsView').then((m) => ({ default: m.FriendsView }))
+);
 const StreamsLibraryView = lazy(() =>
   import('./views/StreamsLibraryView').then((m) => ({ default: m.StreamsLibraryView }))
 );
@@ -149,6 +154,7 @@ interface PersistedState {
   zones: ZoneItem[];
   messages: ChatMessage[];
   inbox: InboxMessage[];
+  friendRequests: FriendRequestRecord[];
   crews: DiscoverCrew[];
   creators: CreatorProfile[];
   replays: ReplayClip[];
@@ -204,6 +210,7 @@ function createFreshState(account: AccountSeed): PersistedState {
     zones,
     messages: [],
     inbox: [],
+    friendRequests: [],
     crews: INITIAL_CREWS.map((crew) => ({ ...crew, joined: false })),
     creators: INITIAL_CREATORS,
     replays: INITIAL_REPLAYS,
@@ -254,6 +261,9 @@ function loadInitialState(account: AccountSeed = UNKNOWN_ACCOUNT): PersistedStat
         messages: Array.isArray(parsed.messages) ? parsed.messages : [],
         // Empty is a valid saved value: a fresh account has no conversations yet.
         inbox: Array.isArray(parsed.inbox) ? parsed.inbox : [],
+        friendRequests: Array.isArray(parsed.friendRequests)
+          ? parsed.friendRequests
+          : [],
         crews: Array.isArray(parsed.crews) ? parsed.crews : INITIAL_CREWS,
         creators: Array.isArray(parsed.creators) ? parsed.creators : INITIAL_CREATORS,
         replays: Array.isArray(parsed.replays) ? parsed.replays : INITIAL_REPLAYS,
@@ -1517,6 +1527,44 @@ export function App() {
             onShowToast={showToast}
             zones={state.zones}
             voicePresence={backend.voicePresence}
+          />
+        )}
+
+        {state.activeScreen === 'friends' && (
+          <FriendsView
+            suggestions={INITIAL_FRIEND_SUGGESTIONS}
+            requests={state.friendRequests}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            notificationCount={state.notificationCount}
+            onClearNotifications={() => {
+              setState((prev) => ({ ...prev, notificationCount: 0 }));
+              showToast('Notifications cleared.');
+            }}
+            onSendRequest={({ id, name, handle }) => {
+              const requestId = id ?? `custom-${handle.toLowerCase()}`;
+              setState((prev) => {
+                if (
+                  prev.friendRequests.some(
+                    (request) =>
+                      request.id === requestId ||
+                      request.handle.toLowerCase() === handle.toLowerCase()
+                  )
+                ) {
+                  return prev;
+                }
+                return {
+                  ...prev,
+                  friendRequests: [
+                    { id: requestId, name, handle, sentAt: Date.now() },
+                    ...prev.friendRequests,
+                  ],
+                };
+              });
+              showToast(`Friend request sent to ${name}.`);
+            }}
+            onStartMeeting={() => handleStartCall('Friends · Voice Lobby')}
+            onNavigate={navigate}
           />
         )}
 

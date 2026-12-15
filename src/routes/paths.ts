@@ -11,6 +11,7 @@ import type { StudySection } from '@/components/study/StudySectionTabs';
 export const PAGE_PATHS = {
   overview: '/overview',
   inbox: '/inbox',
+  friends: '/friends',
   discover: '/discover',
   crew: '/crew',
   streams: '/streams',
@@ -73,6 +74,8 @@ export function screenPath(screen: WorkspaceScreen, ctx: PathContext = {}): stri
       return PAGE_PATHS.login;
     case 'sign-up':
       return PAGE_PATHS.signup;
+    case 'friends':
+      return PAGE_PATHS.friends;
     case 'admin-overview':
       return '/admin';
     case 'admin-users':
@@ -101,6 +104,7 @@ export interface RouteTarget {
 const PATH_TO_SCREEN: Record<string, WorkspaceScreen> = {
   [PAGE_PATHS.overview]: 'overview',
   [PAGE_PATHS.inbox]: 'inbox',
+  [PAGE_PATHS.friends]: 'friends',
   [PAGE_PATHS.discover]: 'discover',
   [PAGE_PATHS.crew]: 'crew',
   [PAGE_PATHS.streams]: 'streams',
