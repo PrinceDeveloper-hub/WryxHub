@@ -9,10 +9,6 @@ import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
 import { SafeImage } from '../components/SafeImage';
 import { TopHeader } from '../components/TopHeader';
-import { StudySectionTabs, type StudySection } from '../components/study/StudySectionTabs';
-import { StudyFileHub } from '../components/study/StudyFileHub';
-import { StudyTutor } from '../components/study/StudyTutor';
-import { StudyCenter } from '../components/study/StudyCenter';
 
 interface DashboardViewProps {
   activeZone: ZoneItem;
@@ -38,9 +34,6 @@ interface DashboardViewProps {
   onOpenMeetingDetails: () => void;
   onNavigate: (screen: WorkspaceScreen) => void;
   onShowToast: (msg: string) => void;
-  /** Study Zone sub-tab from the URL (/zones/study/files, ...). */
-  studySection?: StudySection;
-  onStudySectionChange?: (section: StudySection) => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -61,18 +54,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenMeetingDetails,
   onNavigate,
   onShowToast,
-  studySection: studySectionProp,
-  onStudySectionChange,
 }) => {
   const [activeChannel, setActiveChannel] = useState('general');
-  // Study Zone only: chat, files, AI Tutor or Study Center. The route owns the
-  // tab when it passes one, so /zones/study/files is shareable.
-  const [internalStudySection, setInternalStudySection] = useState<StudySection>('chat');
-  const studySection = studySectionProp ?? internalStudySection;
-  const setStudySection = (next: StudySection) => {
-    setInternalStudySection(next);
-    onStudySectionChange?.(next);
-  };
   const [draft, setDraft] = useState('');
   const [emojiMenuOpen, setEmojiMenuOpen] = useState(false);
   const [replyTarget, setReplyTarget] = useState<ChatMessage | null>(null);
@@ -81,10 +64,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // True while the reader is at (or near) the newest message. New messages
   // then follow; someone reading older messages keeps their place.
   const stickToBottomRef = useRef(true);
-
-  // The reply affordance is scoped to the Study zone so every other zone keeps
-  // its existing chat behavior.
-  const isStudyZone = activeZone.id === 'study';
 
   const zoneMessages = filterChannelMessages(
     messages,
@@ -97,7 +76,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // Clear a pending reply when the user changes zone or channel.
   useEffect(() => {
     setReplyTarget(null);
-    if (!studySectionProp) setInternalStudySection('chat');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeZone.id, activeChannel]);
 
@@ -159,11 +137,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setEmojiMenuOpen(false);
   };
 
-  const startReply = (message: ChatMessage) => {
-    setReplyTarget(message);
-    inputRef.current?.focus();
-  };
-
   const quickEmojis = ['waving_hand', 'rocket_launch', 'local_fire_department', 'favorite', 'auto_awesome'];
 
   return (
@@ -181,7 +154,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         />
 
         {/* Horizontal Channel Shortcut Row */}
-        {!(isStudyZone && studySection !== 'chat') && (
         <nav
           aria-label="Channel shortcuts"
           className="shrink-0 rounded-2xl bg-dark-surface-container-low clay-card px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-xs overflow-x-auto"
@@ -218,7 +190,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <span className="font-label text-label-md">More</span>
           </button>
         </nav>
-        )}
 
         {/* Main Chat & Welcome Container */}
         <section
@@ -259,17 +230,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
 
-            {isStudyZone && (
-              <StudySectionTabs value={studySection} onChange={setStudySection} />
-            )}
-
-            {isStudyZone && studySection !== 'chat' ? (
-              <div className="flex-1 min-h-0 flex flex-col">
-                {studySection === 'files' && <StudyFileHub onShowToast={onShowToast} />}
-                {studySection === 'tutor' && <StudyTutor onShowToast={onShowToast} />}
-                {studySection === 'center' && <StudyCenter onShowToast={onShowToast} />}
-              </div>
-            ) : (
             <div
               ref={feedRef}
               onScroll={handleFeedScroll}
@@ -430,27 +390,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           ))}
                         </div>
                       )}
-
-                      {isStudyZone && !msg.isApp && (
-                        <button
-                          type="button"
-                          onClick={() => startReply(msg)}
-                          aria-label={`Reply to ${msg.authorName}`}
-                          className="self-start inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full text-dark-on-surface-variant hover:text-dark-secondary hover:bg-dark-surface-container transition-colors duration-150"
-                        >
-                          <Icon name="reply" size={14} />
-                          <span className="font-label text-label-sm">Reply</span>
-                        </button>
-                      )}
                     </div>
                   </motion.article>
                 ))
               )}
             </div>
-            )}
           </div>
 
-          {!(isStudyZone && studySection !== 'chat') && (
           <div className="shrink-0 pt-gutter-md border-t border-dark-outline-variant/50 relative">
             <AnimatePresence>
               {emojiMenuOpen && (
@@ -561,7 +507,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </form>
           </div>
-          )}
         </section>
       </MotionMain>
 

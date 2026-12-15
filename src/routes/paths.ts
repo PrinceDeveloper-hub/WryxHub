@@ -1,5 +1,4 @@
 import type { WorkspaceScreen } from '@/types';
-import type { StudySection } from '@/components/study/StudySectionTabs';
 
 /**
  * One place that maps screens (what a view renders) to URLs (what the browser
@@ -31,21 +30,11 @@ export const ADMIN_PATHS: Record<string, WorkspaceScreen> = {
   '/admin/streams': 'admin-streams',
 };
 
-/** Study Zone sub-tabs get their own URLs under the zone. */
-export const STUDY_SECTION_PATHS: Record<string, StudySection> = {
-  chat: 'chat',
-  files: 'files',
-  'ai-tutor': 'tutor',
-  center: 'center',
-};
-
 export interface PathContext {
   /** Slug of the zone to open; falls back to `general`. */
   zoneSlug?: string;
   /** Replay clip to open on the replay player. */
   replayId?: string;
-  /** Study Zone sub-tab used by the Study pages. */
-  studySection?: StudySection;
 }
 
 /** The URL for a screen. `dashboard` and `replay-player` need a context. */
@@ -53,13 +42,6 @@ export function screenPath(screen: WorkspaceScreen, ctx: PathContext = {}): stri
   switch (screen) {
     case 'dashboard': {
       const slug = ctx.zoneSlug || 'general';
-      if (ctx.studySection && ctx.studySection !== 'chat') {
-        const section =
-          Object.keys(STUDY_SECTION_PATHS).find(
-            (key) => STUDY_SECTION_PATHS[key] === ctx.studySection
-          ) ?? 'chat';
-        return `/zones/${slug}/${section}`;
-      }
       return `/zones/${slug}`;
     }
     case 'replay-player':
@@ -98,7 +80,6 @@ export interface RouteTarget {
   /** Zone id resolved from the URL slug, when the URL names a zone. */
   zoneId?: string;
   replayId?: string;
-  studySection?: StudySection;
 }
 
 const PATH_TO_SCREEN: Record<string, WorkspaceScreen> = {
@@ -134,21 +115,18 @@ export function resolveRoute(
     return { screen: 'replay-player', replayId: decodeURIComponent(replayMatch[1]) };
   }
 
-  // /zones/<slug> and /zones/study/<section>
+  // /zones/<slug>
   const zoneMatch = /^\/zones\/([^/]+)(?:\/([^/]+))?$/.exec(path);
   if (zoneMatch) {
     const slug = decodeURIComponent(zoneMatch[1]);
     const zone = zones.find((candidate) => candidate.slug === slug);
     if (!zone) return null;
     const sectionKey = zoneMatch[2];
-    const studySection =
-      slug === 'study' && sectionKey ? STUDY_SECTION_PATHS[sectionKey] : undefined;
-    if (sectionKey && !studySection && slug === 'study') return null;
+    if (sectionKey && slug === 'study') return null;
     const opensDevVm = zone.id === 'dev' || zone.name.trim().toLowerCase() === 'dev';
     return {
       screen: opensDevVm ? 'dev-zone' : 'dashboard',
       zoneId: zone.id,
-      studySection,
     };
   }
 

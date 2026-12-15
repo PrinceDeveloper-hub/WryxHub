@@ -29,24 +29,26 @@ A Discord-style community/creator workspace with three independent layers:
 - **Clerk** — optional auth, selected by `VITE_CLERK_PUBLISHABLE_KEY`; otherwise
   on-device accounts.
 
-`README.md`, `docs/ROADMAP.md`, `IMPLEMENTATION_PLAN.md`, and
+`README.md`, `docs/ROADMAP.md`, `IMPLEMENTATION_PLAN.md`, `knowledge.md`, and
 `.github/copilot-instructions.md` contain stale claims (Express/MySQL/Drizzle
-stack, `/app` routes, "no tests"). Trust `package.json`, `src/`, and `convex/`.
+stack, `/app` routes, `activeScreen`-only routing, "no tests", Study AI/Groq).
+Trust `package.json`, `src/`, and `convex/`.
 
 ## Commands
 
 ```bash
 pnpm dev          # Vite dev server
 pnpm typecheck    # tsc -b — the main gate
-pnpm test         # tsx --test src/utils/*.test.ts (node:test, 4 files)
+pnpm test         # tsx --test src/utils/*.test.ts (node:test, 6 files)
 pnpm build        # tsc -b && vite build
 npx convex dev    # separate terminal; pushes schema/functions
 ```
 
 - There is no lint script; do not invent `pnpm lint`. Verify with
   `pnpm typecheck` + `pnpm test`.
-- One test file: `npx tsx --test src/utils/zoneLogic.test.ts`. The `test` script
-  only globs `src/utils/*.test.ts`, so put pure-logic tests there (no DOM/Vitest).
+- Test files live in `src/utils/*.test.ts` (6 files currently). The `test` script
+  only globs that pattern, so put pure-logic tests there (no DOM/Vitest). Run one
+  file with `npx tsx --test src/utils/workspaceStorage.test.ts`.
 - `tsc -b` is project-wide and incremental (`node_modules/.tmp`); there is no
   single-file check.
 - `tsconfig.app.json` enables `strict`, `noUnusedLocals`, `noUnusedParameters`,
@@ -66,18 +68,25 @@ npx convex dev    # separate terminal; pushes schema/functions
 - Adding a screen: `WorkspaceScreen` in `src/types.ts` → `PAGE_PATHS` +
   `PATH_TO_SCREEN` in `src/routes/paths.ts` → `src/views/XView.tsx` → lazy import
   + render branch in `src/App.tsx` → nav in `src/components/LeftSidebar.tsx`.
-  Admin screens also need `ADMIN_PATHS`. Study tabs need `STUDY_SECTION_PATHS`.
+  Admin screens also need `ADMIN_PATHS`. Study Zone is not a separate
+  `WorkspaceScreen`: it renders in the `dashboard` branch when
+  `activeZone.slug === 'study'`, and its internal tabs are `?tab=<name>` query
+  params handled inside `StudyZoneView` (there is no `STUDY_SECTION_PATHS`).
 - `src/layouts/AppShell.tsx` is the persistent shell; views are `React.lazy` and
   wrapped in `ScreenErrorBoundary`.
 - `src/lib/backend.ts` defines the UI↔Convex bridge (plus a no-op fallback);
   `src/lib/backendConvex.tsx` implements it, wraps errors in a boundary that
   falls back to the local demo, and logs failures via `fire()`. Convex data
   overrides demo state when present (`backendInbox ?? state.inbox`).
-- **Study Zone is the exception**: its components call Convex directly through
-  `makeFunctionReference` in `src/lib/study.ts`, bypassing the bridge. New study
-  functions must be added there, not to `BackendActions`.
-- `src/api/client.ts` is a typed REST client for `convex/http.ts`, but nothing
-  imports it. The app uses the Convex bridge, not this client.
+- **Study Zone is the exception**: `src/views/StudyZoneView.tsx` +
+  `src/components/study/` (own `study.css`, `?tab=` tabs) call the REST client
+  `src/api/client.ts` (`studyApi.files()`, `studyApi.askTutor()`), which hits
+  `convex/http.ts`. The client is gated by `VITE_API_BASE_URL` (set it to the
+  `.convex.site` origin), not `VITE_CONVEX_URL`; without it the UI shows "not
+  configured" errors. `GET /api/zones/study/files` works via
+  `convex/study.ts:listStudyFiles`; `POST /api/zones/study/ai-tutor` returns
+  `501`, which the UI renders as an error/empty state. This bypasses the
+  UI↔Convex bridge; other views use the bridge.
 - Images use root-relative `/src/assets/images/...` (`IMAGES` in
   `src/data/mockData.ts`). The `copy-unbundled-src-assets` plugin in
   `vite.config.ts` copies them into `dist`; keep it.
@@ -93,7 +102,8 @@ build time, so hook order is stable. Screens must use it and never read session
 storage keys directly.
 
 - **Clerk mode** (key set): `main.tsx` mounts `ClerkProvider` +
-  `ConvexProviderWithClerk`. `/login` and `/signup` render our own `AuthView`
+  `ConvexProviderWithAuth` (using its own `useClerkConvexAuth` adapter).
+  `/login` and `/signup` render our own `AuthView`
   wired to Clerk headlessly in `src/pages/Login.tsx` (password, Device Trust,
   MFA code/authenticator/backup code). `/admin/login` reuses
   `src/components/auth/ClerkSignInForm.tsx`.
@@ -134,11 +144,13 @@ storage keys directly.
   wired to the UI. Check before assuming a table is live.
 - Jitsi carries call media (`convex/jitsi.ts`, `docs/jitsi-self-hosting.md`);
   `convex/livekit.ts` and `livekitRoomName` fields are legacy.
-- Study AI uses Groq via `GROQ_API_KEY` (OpenAI-compatible; `OPENAI_API_KEY`
-  fallback) in `convex/studyAi.ts`; uploads go to Convex storage (15 MB cap).
+- Study backend (`convex/study.ts`) only exposes `listStudyFiles`; the old
+  Groq/upload/quiz functions and `convex/studyAi.ts` were removed. Uploads use
+  Convex storage. `studyFiles`/`study*` tables still exist in the schema.
 - Set deployment secrets with `npx convex env set`; only `VITE_*` reaches the
-  browser. `.env.example` also lists unused Filebase/S3 names — uploads actually
-  use Convex storage.
+  browser. `.env.example` still lists unused `GROQ_*`/`FILEBASE_*` vars — there
+  is no LLM backend and uploads actually use Convex storage. `RESEND_API_KEY` is
+  used by `convex/emails.ts`; PostHog is optional via `VITE_POSTHOG_KEY`.
 - `convex/http.ts` exposes a REST surface on `<deployment>.convex.site`; several
   handlers intentionally return `501 not_implemented`.
 

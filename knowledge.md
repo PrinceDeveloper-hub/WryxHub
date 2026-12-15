@@ -1,93 +1,80 @@
 # WryxHub Project Knowledge
 
 ## What this is
-WryxHub is a single-package Discord-style community/creator workspace SPA built with Vite 7, React 19, TypeScript 5.9, Tailwind CSS 4, and pnpm.
+WryxHub is a single-package Discord-style community/creator workspace SPA. It uses Vite 7, React 19, TypeScript 5.9, Tailwind CSS 4, and pnpm. It has no workspace packages.
 
 It has three independent layers:
-- **UI/demo state** — local-first. `src/App.tsx` owns workspace state, seeded from `src/data/mockData.ts` and persisted to `localStorage` per account.
+- **UI/demo state** — local-first. `src/App.tsx` owns all workspace state, seeded from `src/data/mockData.ts` and saved per account to `localStorage` under `wryxhub_workspace_v6:<accountId>`.
 - **Convex** — optional live backend, enabled by `VITE_CONVEX_URL`.
-- **Clerk** — optional auth, enabled by `VITE_CLERK_PUBLISHABLE_KEY`; otherwise on-device accounts are used.
+- **Clerk** — optional auth, enabled by `VITE_CLERK_PUBLISHABLE_KEY`. Without it, the app uses on-device accounts.
 
-Trust `package.json`, `src/`, and `convex/`. Some docs (`README.md`, `docs/ROADMAP.md`, `IMPLEMENTATION_PLAN.md`) contain stale stack or route claims.
+Trust `package.json`, `src/`, and `convex/`. Some prose docs contain stale stack and route claims.
 
 ## Commands
 ```bash
+pnpm install      # install dependencies
 pnpm dev          # Vite dev server
 pnpm typecheck    # tsc -b — main gate
-pnpm test         # tsx --test src/utils/*.test.ts (node:test, no DOM)
+pnpm test         # node:test via tsx on src/utils/*.test.ts (no DOM)
 pnpm build        # tsc -b && vite build
-pnpm preview      # serve dist/
+pnpm preview      # serve built dist/
 npx convex dev    # separate terminal; pushes schema/functions
+pnpm build:wasm   # needs bash + Rust + wasm-pack; not needed for Dev Zone UI
 ```
-There is no lint script. Tests live in `src/utils/*.test.ts`. `npx convex dev` can rewrite tracked `convex/_generated/` files, so a clean git status during dev is not expected.
+There is no lint script. Use `pnpm typecheck` and `pnpm test`. `tsc -b` is project-wide and incremental. `npx convex dev` rewrites `convex/_generated/`, so a dirty git status is expected while it runs.
 
-## Key locations
-```text
-src/
-  main.tsx              providers, route guards, WorkspaceRoute catch-all
-  App.tsx               workspace state, handlers, route effect, modals
-  types.ts              shared types and WorkspaceScreen union
-  routes/paths.ts       screens <-> URLs, resolveRoute, admin/study paths
-  layouts/AppShell.tsx  persistent shell and scrolling panes
-  views/                lazy-loaded screen components
-  components/           sidebars, header, auth, modals, Study components, Icon
-  data/mockData.ts      demo seed data and IMAGES map
-  lib/                  auth.ts, backend.ts, backendConvex.tsx, study.ts, ui.ts
-  utils/                pure logic and node:test files
-  devzone/wryxos/       TypeScript desktop OS, window manager, terminal, VFS
-  index.css             Tailwind tokens and clay-* utilities
-  assets/images/        root-relative image assets
-convex/                 schema, functions, auth config, HTTP API
-public/                 static assets and legacy wryxos_web.* files
-nginx.conf              static SPA deployment config
-```
-`@/*` maps to `src/*`. Images use `/src/assets/images/...`; keep the `copy-unbundled-src-assets` plugin in `vite.config.ts`.
+## Key code locations
+- `src/main.tsx` — providers, auth/route guards, one workspace catch-all route (`WorkspaceRoute`).
+- `src/App.tsx` — all workspace state, handlers, lazy view imports, screen switch.
+- `src/routes/paths.ts` — URL ↔ screen map (`PAGE_PATHS`, `PATH_TO_SCREEN`, `ADMIN_PATHS`, `STUDY_SECTION_PATHS`).
+- `src/types.ts` — shared types, including `WorkspaceScreen`.
+- `src/views/` — one component per screen. `src/layouts/AppShell.tsx` is the persistent shell. `src/pages/` has login, guest, and 404 pages.
+- `src/lib/backend.ts` — UI↔backend bridge and no-op fallback. `src/lib/backendConvex.tsx` — live Convex bridge.
+- `src/lib/study.ts` — direct Convex function references for Study Zone (bypasses the bridge).
+- `src/lib/auth.ts` — single `useAuth`. `src/components/LocalAuthProvider.tsx` — local auth. `src/pages/Login.tsx` — Clerk and local login/signup wiring.
+- `src/devzone/wryxos/` — plain-TS Dev Zone desktop (window manager, terminal, VFS, apps).
+- `src/utils/` — pure logic and node:test files (`zoneLogic`, `workspaceLogic`, `workspaceStorage`, `freshWorkspace`, `passwordStrength`, `musicLogic`, `imageLogic`).
+- `src/index.css` — Tailwind 4 tokens and `clay-*` utilities. `src/lib/ui.ts` — shared class strings. `src/components/Icon.tsx` — Material Symbols icons.
+- `convex/` — schema, functions, `http.ts` REST surface, `lib/ownerKey.ts`, `lib/callSecurity.ts`. `convex/studyAi.ts` uses Groq (`GROQ_API_KEY`).
+- `@/*` maps to `src/*`. Images use `/src/assets/images/...` (`IMAGES` in `src/data/mockData.ts`). Keep the `copy-unbundled-src-assets` plugin in `vite.config.ts`.
 
-## Routing and navigation
-- URLs are the source of truth. `src/routes/paths.ts` maps screens to paths: `/overview`, `/inbox`, `/discover`, `/crew`, `/streams`, `/music`, `/dev-zone`, `/call`, `/call/direct`, `/settings`, `/admin/*`, `/zones/<slug>`, `/zones/study/<tab>`, `/streams/<id>`, `/login`, `/signup`.
-- `src/main.tsx` keeps one workspace route mounted so the shell does not remount. `src/App.tsx` reads the URL in an effect and sets `activeScreen`, `activeZoneId`, `activeReplayId`, and Study tab state.
-- Never navigate by only setting `activeScreen`. Use URL navigation and let the effect update state.
-- Adding a screen: extend `WorkspaceScreen` in `src/types.ts`; update `PAGE_PATHS` and `PATH_TO_SCREEN` in `src/routes/paths.ts`; create `src/views/XView.tsx`; add a lazy import and render branch in `src/App.tsx`; add nav in `src/components/LeftSidebar.tsx`. Admin screens also need `ADMIN_PATHS`; Study tabs need `STUDY_SECTION_PATHS`.
-- Views are lazy imports wrapped in `ScreenErrorBoundary`. The shell locks viewport height; individual panes scroll.
-
-## Backend and Convex
-- `src/lib/backend.ts` defines the UI-to-Convex bridge and no-op fallback.
-- `src/lib/backendConvex.tsx` implements the live bridge, wraps failures, falls back to local demo state, and logs via `fire()`.
-- Convex data overrides demo state when present, e.g. `backendInbox ?? state.inbox`.
-- **Study Zone exception:** its components call Convex directly through `makeFunctionReference` in `src/lib/study.ts`, not through `BackendActions`.
-- Before changing Convex code, read `node_modules/convex/docs/what-to-use-when.md` and the relevant guide in `node_modules/convex/docs/`. Use object-form functions (`query({ args, handler })`), `v.*` validators, and existing indexes. `convex/_generated/` is generated.
-- `convex/schema.ts` has two parallel models. The live UI bridge uses flat demo tables: `zones`, `zoneMembers`, `chatMessages`, `inboxThreads`, `inboxMessages`, `crews`, `callRooms`, `callParticipants`, `voiceChannelPresence`, `watchParties`. `zones`, `chatMessages`, `inboxThreads`, and `crews` carry `ownerKey` resolved server-side, keeping each account's workspace private.
-- The larger `workspaces` / `channels` / `messages` / `conversations` / `meetings` model in `convex/workspace.ts` is not wired to the UI.
-- Jitsi carries call media (`convex/jitsi.ts`, `docs/jitsi-self-hosting.md`). `livekit` fields/code are legacy.
-- Study AI uses Groq through `GROQ_API_KEY` (`OPENAI_API_KEY` fallback) in `convex/studyAi.ts`. Uploads use Convex storage with a 15 MB cap.
-- `convex/http.ts` is an unauthenticated REST surface on `<deployment>.convex.site`; several handlers return `501 not_implemented`. `src/api/client.ts` is not used by the app.
-- Set deployment secrets with `npx convex env set`. Only `VITE_*` reaches the browser.
+## Routing and conventions
+- URLs are the source of truth. Navigate with `navigate()` / `selectZone()`; never set `activeScreen` alone. `App.tsx` reads the URL in an effect and updates screen state.
+- Adding a screen: `WorkspaceScreen` in `src/types.ts` → paths in `src/routes/paths.ts` → `src/views/XView.tsx` → lazy import + branch in `src/App.tsx` → nav in `src/components/LeftSidebar.tsx`. Add `ADMIN_PATHS` for admin screens and `STUDY_SECTION_PATHS` for study tabs.
+- Views are `React.lazy` and wrapped in `ScreenErrorBoundary`. The shell locks viewport height; panes scroll.
+- Pure-logic tests go in `src/utils/*.test.ts` (node:test, no DOM/Vitest).
+- TypeScript is strict with `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`: an unused import or parameter fails the build.
+- Styling uses Tailwind 4 tokens (`--color-dark-*`, `font-*`, `gutter-*`) and `@utility` classes (`clay-panel`, `clay-card`, `clay-pill`, `clay-inset`, `clay-btn-primary`). No raw hex or new colors. Keep the dark clay / pastel-gradient identity.
+- Icons use Material Symbols names via `Icon.tsx`; lucide-react is secondary.
+- `MotionConfig reducedMotion="user"` is set in the shells.
+- Workspace mutations go through `setState` in `App.tsx`; there is no store or query library for demo state.
+- Read `node_modules/convex/docs/what-to-use-when.md` and the relevant guide before writing Convex code. Use object-form functions (`query({ args, handler })`), `v.*` validators, and existing index patterns. Do not edit `convex/_generated/`.
 
 ## Auth
-- `src/lib/auth.ts` exports the one `useAuth`; it selects the implementation once at build time. Screens must use it and never read session storage keys directly.
-- **Clerk mode:** mount `ClerkProvider` + `ConvexProviderWithClerk`. `/login` and `/signup` use custom forms wired headlessly to Clerk (`src/pages/Login.tsx`, `src/components/auth/ClerkSignInForm.tsx`). Convex trusts Clerk via `convex/auth.config.ts`.
-- **Local mode:** `LocalAuthProvider` is the only store. Accounts are created at `/signup`, hashed in `wryx-accounts`, and the session is `wryx-session`. No demo accounts ship with the repo.
-- Admin is Clerk `publicMetadata.role === "admin"`, or an email in `VITE_ADMIN_EMAILS` (legacy alias: `VITE_CLERK_ADMIN_EMAILS`). In local mode, add your email to `.env.local` before creating that account.
-- Route guards: `RequireAuth` for workspace access; `/admin/*` requires admin. New Clerk accounts start as members.
-- Password rules are shared: `MIN_PASSWORD_LENGTH = 8` and an 0-4 score in `src/utils/passwordStrength.ts`; `PasswordStrengthMeter` renders the hint. Submit handlers enforce the minimum.
-- Local mode sends no Convex token. `convex/lib/callSecurity.ts` resolves callers from client-supplied identity but verifies against stored members; never trust a client-supplied role.
+- `useAuth` from `src/lib/auth.ts` picks Clerk or local mode once at build time. Screens must use it; never read session storage keys directly.
+- Clerk mode: `ClerkProvider` + `ConvexProviderWithClerk`. Login/signup use our own forms driving Clerk headlessly. Convex trusts Clerk via `convex/auth.config.ts` (`CLERK_JWT_ISSUER_DOMAIN` + "convex" JWT template).
+- Local mode: on-device accounts hashed in `wryx-accounts`, session in `wryx-session`; legacy `freebuff-*` keys are purged at load. No demo accounts ship.
+- Password rules: `MIN_PASSWORD_LENGTH = 8` in `src/utils/passwordStrength.ts`. `PasswordStrengthMeter` shows a 0–4 hint; submit checks the minimum.
+- Admin = Clerk `publicMetadata.role === "admin"` or an email in `VITE_ADMIN_EMAILS` (`VITE_CLERK_ADMIN_EMAILS` is a legacy alias). In local mode the allowlist is the only way to get admin.
+- Route guards in `src/main.tsx`: workspace needs a session, `/admin/*` needs admin.
+- Local mode sends no Convex token. `convex/lib/callSecurity.ts` resolves the caller from client-supplied name/email but verifies it against stored members/participants. Never trust a client-supplied role.
 
-## Dev Zone
-`src/devzone/wryxos/` is plain TypeScript: boot/lock screens, desktop, dock, window manager, taskbar, notifications, terminal, VFS, and apps. All apps share one `VirtualFileSystem`. The Rust/WASM files in `public/wryxos_web.*` and `src/devzone/wasmBridge.ts` are legacy and not imported by the desktop. Do not rebuild WASM to change Dev Zone UI.
-
-## Styling and conventions
-- Tailwind CSS 4 tokens are in `src/index.css` (`--color-dark-*`, `font-*`, gutter/radius tokens) with `@utility` classes: `clay-panel`, `clay-card`, `clay-pill`, `clay-inset`, `clay-btn-primary`. Reuse them; avoid raw hex and arbitrary spacing.
-- Icons are Material Symbols names through `src/components/Icon.tsx`; lucide is secondary.
-- Shared class strings live in `src/lib/ui.ts`. Preserve the dark clay/pastel visual identity.
-- TypeScript is strict with `noUnusedLocals`, `noUnusedParameters`, and `noFallthroughCasesInSwitch`; unused imports or parameters fail the build.
-- Motion respects `MotionConfig reducedMotion="user"`.
-- Workspace mutations go through `setState` in `App.tsx`; no store or query library for demo state.
+## Backend and data notes
+- Convex data overrides demo state when present (`backendInbox ?? state.inbox`). `src/lib/backendConvex.tsx` wraps errors and falls back to local demo.
+- `convex/schema.ts` has two parallel models. The UI bridge uses the flat demo tables: `zones`, `zoneMembers`, `chatMessages`, `inboxThreads`, `inboxMessages`, `crews`, `callRooms`, `callParticipants`, `voiceChannelPresence`, `watchParties`. The larger `workspaces`/`channels`/`messages`/`conversations`/`meetings` model is not wired to the UI. Check before assuming a table is live.
+- `zones`, `chatMessages`, `inboxThreads`, `crews` carry `ownerKey` (`convex/lib/ownerKey.ts`), resolved from the Convex identity with fallback to the local account id, so each account's workspace is private.
+- **Study Zone is an exception**: its components call Convex directly through `makeFunctionReference` in `src/lib/study.ts`. Add new study functions there, not to `BackendActions`.
+- `src/api/client.ts` is a typed REST client for `convex/http.ts`, but nothing imports it. `convex/http.ts` is unauthenticated and many handlers return `501 not_implemented`.
+- Calls: 1-on-1 uses `src/views/DirectCallView.tsx` with browser media APIs. Group/zone calls use Jitsi (`convex/jitsi.ts`, `JITSI_DOMAIN` + `JITSI_JWT_SECRET`). `convex/livekit.ts` and `livekitRoomName` fields are legacy.
+- Uploads use Convex storage (15 MB cap). Study AI uses Groq (`GROQ_API_KEY`, `OPENAI_API_KEY` fallback).
+- Set deployment secrets with `npx convex env set`. Only `VITE_*` reaches the browser. Never put secrets in `VITE_*`.
 
 ## Gotchas
-- Workspace state is stored per account under `wryxhub_workspace_v6:<accountId>` (`user_…` in Clerk or local account email). New accounts use `createFreshState()`: own profile, default zones owned by it, and no message/inbox/notification/moderation history.
-- Older buckets (`wryxhub_workspace_v4`, every `wryxhub_workspace_v5:*`) are deleted on load, not migrated. A bad shape sticks until that account's key is cleared. Blob URLs are stripped on save.
-- Storage key helpers live in `src/utils/workspaceStorage.ts`. Other relevant keys include `wryx-session`, `wryx-accounts`, `freebuff-theme`, `wryxhub-theme`, and `wryx-theme`. Legacy `freebuff-*` auth keys are purged at module load.
-- Music never autoplays; `musicEngine.ts` uses Web Audio with HTMLAudio fallback. Uploaded blob URLs break on reload.
+- A new account starts from `createFreshState()`: own profile, default zone catalog owned by it, no history. Workspace keys are per account. Older buckets (`wryxhub_workspace_v4`, `wryxhub_workspace_v5:*`) are deleted on load, not migrated. Clear the account's `v6` key to reset a bad shape. Blob URLs are stripped on save. Key helpers live in `src/utils/workspaceStorage.ts`.
+- Inbox edits persist per account. Convex threads still win when configured.
+- Music never autoplays. `musicEngine.ts` uses Web Audio with HTMLAudio fallback. Uploaded blob URLs break on reload.
+- The Dev Zone desktop is plain TS in `src/devzone/wryxos/`. The Rust/WASM assets (`public/wryxos_web.*`, `src/devzone/wasmBridge.ts`) are legacy and not imported by the desktop. Do not rebuild WASM to change Dev Zone UI.
 - Vite's watcher ignores `.tmp-chrome/` and `.tmp-*` because Windows locks headless-Chrome files.
-- Use `pnpm-lock.yaml`. The shell is Git Bash on Windows: use POSIX commands and forward-slash paths.
-- Static deploy: run `pnpm build`, copy `dist/` to `/var/www/wryxhub`, and serve with root `nginx.conf` (SPA fallback, `/healthz`).
+- Use pnpm and `pnpm-lock.yaml`. `.env.local` is untracked; `.env.example` lists variable names.
+- Deploy is static: `pnpm build`, copy `dist/` to `/var/www/wryxhub`, use the root `nginx.conf` (SPA fallback, `/healthz`).
+- The shell is Git Bash on Windows: use POSIX commands and forward-slash paths.
