@@ -86,7 +86,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <article className="p-gutter-md rounded-2xl bg-dark-surface-container clay-card flex flex-wrap items-center justify-between gap-gutter-md">
               <div className="flex items-center gap-gutter-md min-w-0 flex-1">
                 <ChangeableImage
-                  src={resolveCustomImage(settings.avatarUrl, IMAGES.avatarTrishit)}
+                  src={resolveCustomImage(settings.avatarUrl, IMAGES.avatarDefault)}
                   alt={settings.displayName}
                   fallbackText="TK"
                   editLabel="Change profile avatar"

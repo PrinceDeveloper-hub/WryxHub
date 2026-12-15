@@ -2,10 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type {
   CallParticipant,
+  FriendProfile,
   JitsiRoomConfig,
   UserSettings,
   WorkspaceScreen,
 } from '../types';
+import { presenceLabel } from '../utils/username';
 import type { CallIdentity } from '../lib/backend';
 import { formatCallTimer } from '../utils/workspaceLogic';
 import { resolveCustomImage } from '../utils/imageLogic';
@@ -27,6 +29,8 @@ interface DirectCallViewProps {
   roomTitle: string;
   callKind: 'voice' | 'video';
   participants: CallParticipant[];
+  /** Live friends list for remote presence labels. */
+  friends?: FriendProfile[];
   userSettings: UserSettings;
   caller: CallIdentity;
   jitsiConfig?: JitsiRoomConfig | null;
@@ -189,6 +193,7 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
   roomTitle,
   callKind,
   participants,
+  friends = [],
   userSettings,
   caller,
   jitsiConfig,
@@ -365,6 +370,20 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
   const otherParticipant = participants[0];
   const otherInitials = initialsFor(otherParticipant?.name ?? 'Unknown', otherParticipant?.initials);
   const otherAvatar = otherParticipant?.avatar;
+  const remoteFriend = otherParticipant
+    ? friends.find(
+        (friend) =>
+          friend.name.trim().toLowerCase() === otherParticipant.name.trim().toLowerCase() ||
+          friend.email.trim().toLowerCase() === (otherParticipant.email ?? '').trim().toLowerCase()
+      )
+    : undefined;
+  const remotePresence = presenceLabel(remoteFriend?.status ?? 'offline', remoteFriend?.lastSeenAt);
+  const remoteDot =
+    remoteFriend?.status === 'online'
+      ? 'bg-online'
+      : remoteFriend?.status === 'idle'
+        ? 'bg-amber-400'
+        : 'bg-dark-outline-variant';
 
   return (
     <>
@@ -400,6 +419,14 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
               </span>
             </span>
             <h1 className="font-title text-title-md text-dark-on-surface truncate">{roomTitle}</h1>
+            {otherParticipant && (
+              <span className="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-full bg-dark-surface-container clay-pill subtle-scroll shrink-0">
+                <span className={`w-2 h-2 rounded-full ${remoteDot}`} aria-hidden="true" />
+                <span className="font-label text-label-sm text-dark-on-surface-variant">
+                  {remotePresence}
+                </span>
+              </span>
+            )}
             {localError && (
               <span className="px-gutter-sm py-0.5 rounded-full bg-dark-error-container text-dark-on-error-container font-label text-label-sm shrink-0">
                 {localError}

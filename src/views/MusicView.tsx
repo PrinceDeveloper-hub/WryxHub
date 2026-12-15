@@ -148,7 +148,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const userAvatar = resolveCustomImage(userSettings.avatarUrl, IMAGES.avatarTrishit);
+  const userAvatar = resolveCustomImage(userSettings.avatarUrl, IMAGES.avatarDefault);
   const filteredTracks = filterMusicTracks(tracks, filter, searchQuery);
   const queuedTracks = queueIds
     .map((id) => tracks.find((t) => t.id === id))

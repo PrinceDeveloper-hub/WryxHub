@@ -4,11 +4,16 @@ import type {
   CallParticipant,
   ChatMessage,
   DiscoverCrew,
+  FriendActionResult,
+  FriendProfile,
+  FriendRequestView,
   InboxAttachment,
   InboxMessage,
   IncomingCall,
   JitsiRoomConfig,
   VoiceChannelPresence,
+  PresenceStatus,
+  ViewerProfile,
   WatchPartyState,
   ZoneItem,
 } from '../types';
@@ -46,8 +51,30 @@ export interface CallStartInput {
 }
 
 export interface BackendActions {
-  /** Push the demo inbox into an empty deployment. */
-  seedInbox: (threads: InboxMessage[]) => void;
+  /** Register/update the signed-in user row and start presence. */
+  ensureUser: (input: {
+    name: string;
+    email: string;
+    username?: string;
+    avatarUrl?: string;
+    ownerKey?: string;
+  }) => void;
+  /** Presence heartbeat. */
+  updatePresence: (status: PresenceStatus) => void;
+  /** Claim/change the unique username for the signed-in user. */
+  claimUsername: (username: string) => Promise<FriendActionResult>;
+  /** Send a friend request by username/email or user id. */
+  sendFriendRequest: (input: {
+    identifier?: string;
+    targetUserId?: string;
+  }) => Promise<FriendActionResult>;
+  /** Accept, decline, or cancel a friend request. */
+  respondToFriendRequest: (
+    requestId: string,
+    action: 'accept' | 'decline' | 'cancel'
+  ) => Promise<FriendActionResult>;
+  /** Remove a friend. */
+  removeFriend: (friendId: string) => Promise<void>;
   sendInboxMessage: (
     threadId: string,
     authorName: string,
@@ -65,12 +92,6 @@ export interface BackendActions {
   markInboxRead: (threadId: string) => void;
   setInboxMuted: (threadId: string, muted: boolean) => void;
 
-  /** Push the demo zones/messages/crews into an empty deployment. */
-  seedChat: (
-    zones: ZoneItem[],
-    messages: ChatMessage[],
-    crews: DiscoverCrew[]
-  ) => void;
   sendChatMessage: (message: ChatMessage) => void;
   toggleReaction: (messageId: string, reactionId: string) => void;
   createZone: (zone: ZoneItem) => void;
@@ -144,6 +165,17 @@ export interface BackendBridge {
   enabled: boolean;
   /** Live inbox threads, mapped to the UI shape. */
   inboxThreads?: InboxMessage[];
+  /** Signed-in user's Convex profile and username state. */
+  viewerProfile?: ViewerProfile | null;
+  /** Live friends list. */
+  friendList?: FriendProfile[];
+  /** Live incoming and outgoing pending friend requests. */
+  friendRequestsLive?: {
+    incoming: FriendRequestView[];
+    outgoing: FriendRequestView[];
+  };
+  /** Live friend suggestions. */
+  friendSuggestions?: FriendProfile[];
   /** Live zone/channel messages, mapped to the UI shape. */
   chatMessages?: ChatMessage[];
   zones?: ZoneItem[];
@@ -168,15 +200,25 @@ const nullConfig = async () => null;
 const noopResult = async () => false;
 const noopUpload = async () => null;
 
+const friendActionNoop = async () => ({
+  status: 'unavailable',
+  message: 'Friends need a live Convex backend.',
+});
+const removeFriendNoop = async () => {};
+
 export const NOOP_BACKEND_ACTIONS: BackendActions = {
-  seedInbox: noop,
+  ensureUser: noop,
+  updatePresence: noop,
+  claimUsername: friendActionNoop,
+  sendFriendRequest: friendActionNoop,
+  respondToFriendRequest: friendActionNoop,
+  removeFriend: removeFriendNoop,
   sendInboxMessage: noop,
   uploadInboxAttachment: noopUpload,
   editInboxMessage: noop,
   deleteInboxMessage: noop,
   markInboxRead: noop,
   setInboxMuted: noop,
-  seedChat: noop,
   sendChatMessage: noop,
   toggleReaction: noop,
   createZone: noop,

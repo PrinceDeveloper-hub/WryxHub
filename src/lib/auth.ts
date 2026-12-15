@@ -6,6 +6,7 @@ export type UnifiedUser = {
   id: string;
   name: string;
   email: string;
+  username?: string;
   image?: string;
   role: "admin" | "user";
 };
@@ -42,6 +43,7 @@ function useLocalUnifiedAuth(): UnifiedAuth {
           id: local.user.id,
           name: local.user.name,
           email: local.user.email,
+          username: local.user.username,
           image: local.user.image,
           role: local.user.role === "admin" ? "admin" : "user",
         }
@@ -88,6 +90,7 @@ function useClerkUnifiedAuth(): UnifiedAuth {
             user.primaryEmailAddress?.emailAddress?.split("@")[0] ||
             "Member",
           email: user.primaryEmailAddress?.emailAddress ?? "",
+          username: user.username ?? undefined,
           image: user.imageUrl,
           role: clerkRole(user),
         }

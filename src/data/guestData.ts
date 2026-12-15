@@ -8,9 +8,9 @@ export const WRYX_IMAGES = {
   linuxWorkbench3d: '/src/assets/images/wryx_linux_workbench_3d_1797223809040.jpg',
   screenReplay3d: '/src/assets/images/wryx_screen_replay_3d_1797223812192.jpg',
   squadZones3d: '/src/assets/images/wryx_squad_zones_3d_1797223811729.jpg',
-  avatarTrishit: 'Trishit',
-  avatarRiya: 'Riya',
-  avatarAarav: 'Aarav',
+  avatarDefault: 'Member 1',
+  avatarSecondary: 'Member 2',
+  avatarTertiary: 'Member 3',
   authHero3d: '/src/assets/images/wryx_squad_zones_3d_1797223811729.jpg',
   parties3d: '/src/assets/images/wryx_voice_lounge_3d_1797223810900.jpg',
   hashtag3d: '/src/assets/images/wryx_squad_zones_3d_1797223811729.jpg',
@@ -177,24 +177,24 @@ export const MANIFESTO_PRINCIPLES = [
 
 export const TEAM_HUMANS = [
   {
-    name: 'Trishit',
+    name: 'Systems Team',
     role: 'Systems & WryxOS Architect',
     roleClass: 'text-light-primary dark:text-dark-primary',
-    avatar: WRYX_IMAGES.avatarTrishit,
+    avatar: WRYX_IMAGES.avatarDefault,
     quote: '"I wanted a Linux shell that feels as alive as a squad lobby."',
   },
   {
-    name: 'Riya',
+    name: 'Design Team',
     role: 'Lead Product Designer',
     roleClass: 'text-light-secondary dark:text-dark-secondary',
-    avatar: WRYX_IMAGES.avatarRiya,
+    avatar: WRYX_IMAGES.avatarSecondary,
     quote: '"Every button should feel like you want to press it twice."',
   },
   {
-    name: 'Aarav',
+    name: 'Security Team',
     role: 'Security & Media Lead',
     roleClass: 'text-light-tertiary dark:text-dark-tertiary',
-    avatar: WRYX_IMAGES.avatarAarav,
+    avatar: WRYX_IMAGES.avatarTertiary,
     quote: '"Zero-trust relays with 60fps clarity—no compromises."',
   },
 ] as const;
@@ -235,26 +235,26 @@ export const SIGNAL_ROUTES: Record<
 > = {
   onboarding: {
     label: 'Squad & Zone Onboarding',
-    avatar: WRYX_IMAGES.avatarRiya,
-    name: 'Routed to Riya · Onboarding Lead',
+    avatar: WRYX_IMAGES.avatarSecondary,
+    name: 'Support Team · Onboarding Team',
     sla: 'Online in Bengaluru · Replies in ~2 hrs',
   },
   enterprise: {
     label: 'Command Enterprise Deployment',
-    avatar: WRYX_IMAGES.avatarTrishit,
-    name: 'Routed to Trishit · Systems Architect',
+    avatar: WRYX_IMAGES.avatarDefault,
+    name: 'Support Team · Systems Team',
     sla: 'Online in San Francisco · Replies in ~1 hr',
   },
   secops: {
     label: 'WryxOS Security & Bug Bounty',
-    avatar: WRYX_IMAGES.avatarAarav,
-    name: 'Routed to Aarav · Security & Media Lead',
+    avatar: WRYX_IMAGES.avatarTertiary,
+    name: 'Support Team · Security & Media Team',
     sla: 'Online in Berlin · PGP Priority ~30 min',
   },
   feedback: {
     label: 'General Feedback',
-    avatar: WRYX_IMAGES.avatarRiya,
-    name: 'Routed to Riya · Product Design',
+    avatar: WRYX_IMAGES.avatarSecondary,
+    name: 'Support Team · Product Design Team',
     sla: 'Online in Bengaluru · Reads every note',
   },
 };

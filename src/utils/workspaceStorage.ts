@@ -16,7 +16,12 @@ export const WORKSPACE_STORAGE_PREFIX = 'wryxhub_workspace_v6';
 export const LEGACY_WORKSPACE_KEYS = ['wryxhub_workspace_v4'];
 export const LEGACY_WORKSPACE_BUCKET_PREFIX = 'wryxhub_workspace_v5:';
 
-export type AccountSeed = { id: string; name?: string | null; email?: string | null };
+export type AccountSeed = {
+  id: string;
+  name?: string | null;
+  email?: string | null;
+  username?: string | null;
+};
 
 export const UNKNOWN_ACCOUNT: AccountSeed = { id: 'local' };
 

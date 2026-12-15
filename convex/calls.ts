@@ -8,11 +8,13 @@ import {
   assertInviteesAllowed,
   assertThreadMember,
   assertZoneAccess,
+  findUserByEmailOrName,
   notifyByEmailOrName,
   resolveCaller,
   sameName,
   type SecureCtx,
 } from "./lib/callSecurity";
+import { areUsersFriends } from "./lib/userHelpers";
 
 // Call sessions shared by the inbox (1:1 + clan calls), zone voice channels and
 // party rooms. Convex holds metadata/invitations/presence; Jitsi carries media.
@@ -325,6 +327,23 @@ export const start = mutation({
         throw new Error("You are not a participant in this call");
       }
       return existing._id;
+    }
+
+    // Strict friend-request-first gate for direct 1:1 voice/video calls.
+    if (args.scope === "direct" && args.participants.length > 0) {
+      const callerUser =
+        (caller.userId ? await ctx.db.get(caller.userId) : null) ??
+        (await findUserByEmailOrName(ctx, caller.email, caller.name));
+      if (!callerUser) {
+        throw new Error("Accept friend request first to message or call");
+      }
+      for (const person of args.participants) {
+        if (sameName(person.name, caller.name)) continue;
+        const invitedUser = await findUserByEmailOrName(ctx, person.email, person.name);
+        if (!invitedUser || !(await areUsersFriends(ctx, callerUser._id, invitedUser._id))) {
+          throw new Error("Accept friend request first to message or call");
+        }
+      }
     }
 
     if (args.zoneExternalId) {

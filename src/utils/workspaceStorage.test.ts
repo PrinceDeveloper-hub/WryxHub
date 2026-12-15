@@ -68,7 +68,7 @@ test('dropping legacy buckets never throws when storage is unavailable', () => {
 });
 
 test('a fresh profile handle comes from the account email', () => {
-  assert.equal(accountHandle('Trishit.K@Example.com'), '@trishitk');
+  assert.equal(accountHandle('TestPerson.K@Example.com'), '@testpersonk');
   assert.equal(accountHandle('member@wryxhub.dev'), '@member');
   assert.equal(accountHandle(''), '@member');
   assert.equal(accountHandle(null), '@member');

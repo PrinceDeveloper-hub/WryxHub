@@ -248,7 +248,7 @@ export const AdminLeftSidebar: React.FC<AdminLeftSidebarProps> = ({
           <div className="flex items-center gap-gutter-sm min-w-0">
             <div className="relative shrink-0">
               <SafeImage
-                src={resolveCustomImage(userSettings.avatarUrl, IMAGES.avatarTrishit)}
+                src={resolveCustomImage(userSettings.avatarUrl, IMAGES.avatarDefault)}
                 alt={userSettings.displayName}
                 fallbackText="TK"
                 className="w-10 h-10 rounded-full object-cover ring-2 ring-dark-secondary/70"

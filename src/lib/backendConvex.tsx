@@ -6,11 +6,15 @@ import type {
   CallParticipant,
   ChatMessage,
   DiscoverCrew,
+  FriendActionResult,
+  FriendProfile,
+  FriendRequestView,
   InboxMessage,
   IncomingCall,
   JitsiRoomConfig,
   MeetingCardData,
   VoiceChannelPresence,
+  ViewerProfile,
   WatchPartyState,
   ZoneItem,
   ZoneVisibility,
@@ -22,7 +26,7 @@ import {
   type BackendActions,
   type BackendBridge,
 } from './backend';
-import { DEMO_OWNER_EMAIL, createZoneMembers, slugifyZoneName } from '../utils/zoneLogic';
+import { slugifyZoneName } from '../utils/zoneLogic';
 
 function fire(promise: Promise<unknown> | void) {
   if (!promise) return;
@@ -65,45 +69,6 @@ export const ConvexBackendProviders: React.FC<{ children: React.ReactNode }> = (
   </BackendErrorBoundary>
 );
 
-/** InboxMessage -> the args accepted by `inbox.seed`. */
-function toSeedThread(item: InboxMessage) {
-  const openerAuthor = item.detailAuthor ?? item.senderName;
-  const openerIsContact = openerAuthor === item.senderName;
-
-  return {
-    externalId: item.id,
-    kind: item.isGroup ? ('clan' as const) : ('dm' as const),
-    title: item.senderName,
-    avatar: item.senderAvatar,
-    initials: item.senderInitials,
-    ringClass: item.senderRingClass,
-    isBot: item.isBot,
-    botIcon: item.botIcon,
-    tag: item.tag,
-    tagStyleClass: item.tagStyleClass,
-    category: item.category,
-    channelLabel: item.channelLabel,
-    summary: item.summary,
-    unreadCount: item.unread ? 1 : 0,
-    muted: false,
-    members: item.members,
-    messages: [
-      {
-        authorName: openerAuthor,
-        authorAvatar: openerIsContact ? item.senderAvatar : undefined,
-        authorInitials: openerIsContact ? item.senderInitials : undefined,
-        text: item.detailText,
-        timestamp: item.timestamp,
-      },
-      ...item.replies.map((reply) => ({
-        authorName: reply.author,
-        text: reply.text,
-        timestamp: reply.timestamp,
-      })),
-    ],
-  };
-}
-
 export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
@@ -119,6 +84,21 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
    */
   const ownerKey = user?.id ?? '';
 
+  const friendIdentity = {
+    email: callerEmail || undefined,
+    name: callerName || undefined,
+    ownerKey: ownerKey || undefined,
+  };
+  const viewerProfileRow = useQuery(
+    api.users.getViewerProfile,
+    callerEmail || callerName || ownerKey ? friendIdentity : 'skip',
+  );
+  const friendRows = useQuery(api.friends.getFriendsList, friendIdentity);
+  const friendRequestRows = useQuery(api.friends.getPendingRequests, friendIdentity);
+  const friendSuggestionRows = useQuery(api.friends.getSuggestedUsers, {
+    ...friendIdentity,
+    searchQuery: undefined,
+  });
   const threadRows = useQuery(api.inbox.listThreads, { ownerKey });
   const messageRows = useQuery(api.chat.listMessages, { ownerKey, limit: 300 });
   const zoneRows = useQuery(api.chat.listZones, { ownerKey });
@@ -144,7 +124,13 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
       : 'skip',
   );
 
-  const seedInboxMutation = useMutation(api.inbox.seed);
+  const ensureUserMutation = useMutation(api.users.ensureUser);
+  const updatePresenceMutation = useMutation(api.users.updatePresence);
+  const claimUsernameMutation = useMutation(api.users.claimUsername);
+  const sendFriendRequestMutation = useMutation(api.friends.sendFriendRequest);
+  const respondFriendRequestMutation = useMutation(api.friends.respondToFriendRequest);
+  const removeFriendMutation = useMutation(api.friends.removeFriend);
+
   const sendInboxMutation = useMutation(api.inbox.sendMessage);
   const uploadUrlMutation = useMutation(api.inbox.generateUploadUrl);
   const editInboxMutation = useMutation(api.inbox.editMessage);
@@ -152,7 +138,6 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
   const markReadMutation = useMutation(api.inbox.markRead);
   const muteMutation = useMutation(api.inbox.setMuted);
 
-  const seedChatMutation = useMutation(api.chat.seed);
   const sendChatMutation = useMutation(api.chat.sendMessage);
   const toggleReactionMutation = useMutation(api.chat.toggleReaction);
   const createZoneMutation = useMutation(api.chat.createZone);
@@ -278,13 +263,13 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
       messageCount: zone.messageCount,
       description: zone.description,
       visibility: 'public' as ZoneVisibility,
-      createdBy: DEMO_OWNER_EMAIL,
-      members: createZoneMembers([['trishit', 'Owner']]),
+      createdBy: callerEmail,
+      members: [],
       shieldOn: zone.shieldOn,
       bitrate: zone.bitrate,
       bannerImage: zone.bannerImage,
     }));
-  }, [zoneRows]);
+  }, [zoneRows, callerEmail]);
 
   const crews = useMemo<DiscoverCrew[] | undefined>(() => {
     if (!crewRows) return undefined;
@@ -402,15 +387,81 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, [partyRow, callerEmail, callerName]);
 
+  const friendAction = async (run: () => Promise<FriendActionResult>): Promise<FriendActionResult> => {
+    try {
+      return await run();
+    } catch (error) {
+      return {
+        status: 'error',
+        message: error instanceof Error ? error.message : 'Friend action failed.',
+      };
+    }
+  };
+
   const actions: BackendActions = {
-    seedInbox: (threads) =>
-      fire(seedInboxMutation({ ownerKey, threads: threads.map(toSeedThread) })),
+    ensureUser: (input) =>
+      fire(
+        ensureUserMutation({
+          email: input.email,
+          name: input.name,
+          username: input.username,
+          avatarUrl: input.avatarUrl,
+          ownerKey: input.ownerKey ?? ownerKey,
+          status: 'online',
+        }),
+      ),
+    updatePresence: (status) =>
+      fire(
+        updatePresenceMutation({
+          email: callerEmail || undefined,
+          name: callerName || undefined,
+          ownerKey,
+          status,
+        }),
+      ),
+    claimUsername: (username) =>
+      friendAction(async () =>
+        (await claimUsernameMutation({
+          ...friendIdentity,
+          username,
+        })) as FriendActionResult,
+      ),
+    sendFriendRequest: (input) =>
+      friendAction(async () =>
+        (await sendFriendRequestMutation({
+          ...friendIdentity,
+          ownerKey,
+          identifier: input.identifier,
+          targetUserId: input.targetUserId,
+        })) as FriendActionResult,
+      ),
+    respondToFriendRequest: (requestId, action) =>
+      friendAction(async () =>
+        (await respondFriendRequestMutation({
+          ...friendIdentity,
+          ownerKey,
+          requestId: requestId as never,
+          action,
+        })) as FriendActionResult,
+      ),
+    removeFriend: async (friendId) => {
+      try {
+        await removeFriendMutation({
+          ...friendIdentity,
+          ownerKey,
+          friendId: friendId as never,
+        });
+      } catch (error) {
+        console.warn('[wryxhub friends]', error);
+      }
+    },
     sendInboxMessage: (threadId, authorName, text, authorAvatar, replyToMessageId, attachment) =>
       fire(
         sendInboxMutation({
           threadExternalId: threadId,
           ownerKey,
           authorName,
+          authorEmail: callerEmail || undefined,
           authorAvatar,
           text,
           timestamp: clockLabel(Date.now()),
@@ -454,54 +505,6 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
     setInboxMuted: (threadId, muted) =>
       fire(muteMutation({ threadExternalId: threadId, ownerKey, muted })),
 
-    seedChat: (seedZones, seedMessages, seedCrews) =>
-      fire(
-        seedChatMutation({
-          ownerKey,
-          zones: seedZones.map((zone) => ({
-            externalId: zone.id,
-            name: zone.name,
-            icon: zone.icon,
-            iconColorClass: zone.iconColorClass,
-            onlineMembers: zone.onlineMembers,
-            messageCount: zone.messageCount,
-            description: zone.description,
-            shieldOn: zone.shieldOn,
-            bitrate: zone.bitrate,
-            bannerImage: zone.bannerImage,
-          })),
-          messages: seedMessages.map((message) => ({
-            externalId: message.id,
-            zoneId: message.zoneId,
-            channelId: message.channelId,
-            authorName: message.authorName,
-            authorAvatar: message.authorAvatar,
-            authorInitials: message.authorInitials,
-            authorRingClass: message.authorRingClass,
-            isApp: message.isApp,
-            appIcon: message.appIcon,
-            text: message.text,
-            inlineIcon: message.inlineIcon,
-            inlineIconColorClass: message.inlineIconColorClass,
-            inlineSuffix: message.inlineSuffix,
-            timestamp: message.timestamp,
-            reactions: message.reactions,
-            meetingCard: message.meetingCard,
-            attachmentImage: message.attachmentImage,
-          })),
-          crews: seedCrews.map((crew) => ({
-            externalId: crew.id,
-            name: crew.name,
-            category: crew.category,
-            members: crew.members,
-            online: crew.online,
-            image: crew.image,
-            joined: crew.joined,
-            description: crew.description,
-            featured: crew.featured,
-          })),
-        })
-      ),
     sendChatMessage: (message) =>
       fire(
         sendChatMutation({
@@ -713,6 +716,12 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
   const value: BackendBridge = {
     enabled: true,
     inboxThreads,
+    viewerProfile: viewerProfileRow as ViewerProfile | null | undefined,
+    friendList: friendRows as FriendProfile[] | undefined,
+    friendRequestsLive: friendRequestRows as
+      | { incoming: FriendRequestView[]; outgoing: FriendRequestView[] }
+      | undefined,
+    friendSuggestions: friendSuggestionRows as FriendProfile[] | undefined,
     chatMessages,
     zones,
     crews,

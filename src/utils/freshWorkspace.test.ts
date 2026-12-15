@@ -14,12 +14,12 @@ function demoZone(id: string): ZoneItem {
     messageCount: 412,
     description: 'demo',
     visibility: 'public',
-    createdBy: 'user@user.com',
+    createdBy: 'old-owner@example.com',
     members: [
       {
         id: 'user_1',
-        name: 'Trishit Karmakar',
-        email: 'user@user.com',
+        name: 'Test Person',
+        email: 'old-owner@example.com',
         role: 'Owner',
       },
     ],
@@ -41,11 +41,11 @@ test('a fresh account owns its default zones instead of the demo cast', () => {
 test('a fresh zone catalog carries no previous history', () => {
   const [zone] = ownDefaultZones([demoZone('general')], ACCOUNT);
   assert.equal(zone.messageCount, 0);
-  assert.ok(!zone.members.some((member) => member.email === 'user@user.com'));
+  assert.ok(!zone.members.some((member) => member.email === 'old-owner@example.com'));
 });
 
 test('initial badges come from the account name, falling back safely', () => {
-  assert.equal(initialsFor('Trishit Karmakar'), 'TK');
+  assert.equal(initialsFor('Test Person'), 'TP');
   assert.equal(initialsFor('  '), 'ME');
   assert.equal(initialsFor('member'), 'M');
 });

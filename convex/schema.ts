@@ -9,9 +9,51 @@ export default defineSchema({
     name: v.string(),
     image: v.optional(v.string()),
     clerkId: v.optional(v.string()),
+    authId: v.optional(v.string()),
+    username: v.optional(v.string()),
+    usernameLower: v.optional(v.string()),
+    emailNormalized: v.optional(v.string()),
+    avatarUrl: v.optional(v.string()),
+    status: v.optional(
+      v.union(v.literal("online"), v.literal("idle"), v.literal("dnd"), v.literal("offline")),
+    ),
+    lastSeenAt: v.optional(v.number()),
+    bio: v.optional(v.string()),
+    tag: v.optional(v.string()),
+    ownerKey: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
-  }).index("by_email", ["email"]).index("by_clerk_id", ["clerkId"]),
+  })
+    .index("by_email", ["email"])
+    .index("by_clerk_id", ["clerkId"])
+    .index("by_auth_id", ["authId"])
+    .index("by_username_lower", ["usernameLower"])
+    .index("by_email_normalized", ["emailNormalized"])
+    .index("by_owner_key", ["ownerKey"]),
+
+  friendRequests: defineTable({
+    senderId: v.id("users"),
+    receiverId: v.id("users"),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("accepted"),
+      v.literal("declined"),
+      v.literal("blocked"),
+    ),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_receiver_status", ["receiverId", "status"])
+    .index("by_sender_status", ["senderId", "status"])
+    .index("by_pair", ["senderId", "receiverId"]),
+
+  friendships: defineTable({
+    userId: v.id("users"),
+    friendId: v.id("users"),
+    createdAt: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_pair", ["userId", "friendId"]),
 
   members: defineTable({
     email: v.string(),
@@ -379,6 +421,8 @@ export default defineSchema({
       v.literal("reply"),
       v.literal("invite"),
       v.literal("role_change"),
+      v.literal("friend_request"),
+      v.literal("friend_accepted"),
     ),
     title: v.string(),
     body: v.string(),
@@ -567,6 +611,8 @@ export default defineSchema({
       v.literal("invites"),
       v.literal("direct"),
     ),
+    /** The two real user rows for a 1:1 DM; used for friendship checks. */
+    dmUserIds: v.optional(v.array(v.id("users"))),
     channelLabel: v.string(),
     summary: v.string(),
     lastMessageAt: v.number(),

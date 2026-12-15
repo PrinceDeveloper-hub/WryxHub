@@ -1,61 +1,12 @@
 import { mutation, query } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { isOwnedBy, resolveOwnerKey } from "./lib/ownerKey";
+import { resolveCaller } from "./lib/callSecurity";
+import { areUsersFriends, normalizeEmail } from "./lib/userHelpers";
 
 // Inbox = direct messages + created groups ("Clan" in the UI).
 // Every field here maps 1:1 to InboxMessage in src/types.ts.
-
-const memberValidator = v.object({
-  name: v.string(),
-  avatar: v.optional(v.string()),
-  initials: v.optional(v.string()),
-  role: v.optional(v.string()),
-});
-
-const seedMessageValidator = v.object({
-  authorName: v.string(),
-  authorAvatar: v.optional(v.string()),
-  authorInitials: v.optional(v.string()),
-  text: v.string(),
-  timestamp: v.string(),
-  kind: v.optional(
-    v.union(v.literal("text"), v.literal("system"), v.literal("call")),
-  ),
-  callKind: v.optional(v.union(v.literal("voice"), v.literal("video"))),
-  callStatus: v.optional(
-    v.union(v.literal("started"), v.literal("ended"), v.literal("missed")),
-  ),
-});
-
-const seedThreadValidator = v.object({
-  externalId: v.string(),
-  kind: v.union(v.literal("dm"), v.literal("clan")),
-  title: v.string(),
-  avatar: v.optional(v.string()),
-  initials: v.optional(v.string()),
-  ringClass: v.optional(v.string()),
-  isBot: v.optional(v.boolean()),
-  botIcon: v.optional(v.string()),
-  tag: v.optional(
-    v.union(
-      v.literal("Party Invite"),
-      v.literal("@Mention"),
-      v.literal("Direct"),
-    ),
-  ),
-  tagStyleClass: v.optional(v.string()),
-  category: v.union(
-    v.literal("mentions"),
-    v.literal("invites"),
-    v.literal("direct"),
-  ),
-  channelLabel: v.string(),
-  summary: v.string(),
-  unreadCount: v.optional(v.number()),
-  muted: v.optional(v.boolean()),
-  members: v.optional(v.array(memberValidator)),
-  messages: v.array(seedMessageValidator),
-});
 
 const MAX_MESSAGE_LENGTH = 4000;
 
@@ -186,6 +137,7 @@ export const sendMessage = mutation({
     threadExternalId: v.string(),
     ownerKey: v.optional(v.string()),
     authorName: v.string(),
+    authorEmail: v.optional(v.string()),
     authorAvatar: v.optional(v.string()),
     authorInitials: v.optional(v.string()),
     /** Optional when an attachment carries the message. */
@@ -206,6 +158,43 @@ export const sendMessage = mutation({
       .unique();
     if (!thread || !isOwnedBy(thread, ownerKey)) {
       throw new Error("Conversation not found");
+    }
+
+    // Strict friend-request-first gate for 1:1 DMs.
+    if (thread.kind === "dm") {
+      const caller = await resolveCaller(ctx, {
+        name: args.authorName,
+        email: args.authorEmail,
+      });
+      const users = await ctx.db.query("users").collect();
+      const sender =
+        (caller?.userId ? users.find((user) => user._id === caller.userId) : null) ??
+        users.find(
+          (user) =>
+            (ownerKey &&
+              (user.ownerKey === ownerKey ||
+                user.clerkId === ownerKey ||
+                user.emailNormalized === normalizeEmail(ownerKey))) ||
+            (args.authorEmail &&
+              user.emailNormalized === normalizeEmail(args.authorEmail)) ||
+            user.name.toLowerCase() === args.authorName.trim().toLowerCase(),
+        ) ??
+        null;
+      const dmIds = thread.dmUserIds ?? [];
+      const recipientId: Id<"users"> | undefined = sender
+        ? (dmIds.find((id) => String(id) !== String(sender._id)) ??
+            users.find((user) => {
+              if (String(user._id) === String(sender._id)) return false;
+              return thread.members.some(
+                (member) =>
+                  member.name.toLowerCase() === user.name.toLowerCase() &&
+                  member.name.toLowerCase() !== sender.name.toLowerCase(),
+              );
+            })?._id)
+        : undefined;
+      if (!sender || !recipientId || !(await areUsersFriends(ctx, sender._id, recipientId))) {
+        throw new Error("Accept friend request first to message or call");
+      }
     }
 
     // An attachment may go without a caption.
@@ -328,73 +317,3 @@ export const setMuted = mutation({
   },
 });
 
-/**
- * Demo bootstrap: the UI owns the seed conversations, so the first client that
- * finds its own inbox empty pushes INITIAL_INBOX here. Scoped per account, so a
- * second account starts empty too.
- */
-export const seed = mutation({
-  args: { ownerKey: v.optional(v.string()), threads: v.array(seedThreadValidator) },
-  handler: async (ctx, args) => {
-    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
-    if (!ownerKey) return { inserted: 0 };
-    const existing = (await ctx.db.query("inboxThreads").collect()).filter((row) =>
-      isOwnedBy(row, ownerKey),
-    );
-    if (existing.length > 0) return { inserted: 0 };
-
-    const now = Date.now();
-    let inserted = 0;
-
-    for (let index = 0; index < args.threads.length; index += 1) {
-      const seedThread = args.threads[index];
-      // Threads arrive newest-first; give each a descending lastMessageAt.
-      const lastMessageAt = now - index * 60_000;
-      const firstMessageAt =
-        lastMessageAt - Math.max(seedThread.messages.length - 1, 0) * 60_000;
-
-      const threadId = await ctx.db.insert("inboxThreads", {
-        externalId: seedThread.externalId,
-        ownerKey,
-        kind: seedThread.kind,
-        title: seedThread.title,
-        avatar: seedThread.avatar,
-        initials: seedThread.initials,
-        ringClass: seedThread.ringClass,
-        isBot: seedThread.isBot,
-        botIcon: seedThread.botIcon,
-        tag: seedThread.tag,
-        tagStyleClass: seedThread.tagStyleClass,
-        category: seedThread.category,
-        channelLabel: seedThread.channelLabel,
-        summary: seedThread.summary,
-        lastMessageAt,
-        unreadCount: seedThread.unreadCount ?? 0,
-        muted: seedThread.muted ?? false,
-        members: seedThread.members ?? [],
-        createdAt: firstMessageAt,
-        updatedAt: lastMessageAt,
-      });
-
-      for (let m = 0; m < seedThread.messages.length; m += 1) {
-        const message = seedThread.messages[m];
-        await ctx.db.insert("inboxMessages", {
-          threadId,
-          authorName: message.authorName,
-          authorAvatar: message.authorAvatar,
-          authorInitials: message.authorInitials,
-          text: message.text,
-          kind: message.kind ?? "text",
-          callKind: message.callKind,
-          callStatus: message.callStatus,
-          timestamp: message.timestamp,
-          createdAt: firstMessageAt + m * 60_000,
-        });
-      }
-
-      inserted += 1;
-    }
-
-    return { inserted };
-  },
-});

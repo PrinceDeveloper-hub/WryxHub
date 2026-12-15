@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
-import { IMAGES } from '../data/mockData';
 import { WorkspaceScreen } from '../types';
 import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
-import { SafeImage } from '../components/SafeImage';
 import { TopHeader } from '../components/TopHeader';
 
 interface CrewViewProps {
@@ -19,7 +17,6 @@ interface CrewViewProps {
 }
 
 export const CrewView: React.FC<CrewViewProps> = ({
-  userAvatar,
   searchQuery,
   onSearchChange,
   notificationCount,
@@ -275,89 +272,14 @@ export const CrewView: React.FC<CrewViewProps> = ({
             </h2>
             <span className="px-gutter-xs py-1 rounded-full bg-dark-surface-container clay-pill">
               <span className="font-mono text-mono-sm text-dark-tertiary tabular-nums">
-                4 Active
+                0 Active
               </span>
             </span>
           </div>
 
-          <ul className="flex flex-col gap-1.5">
-            <li className="p-2.5 rounded-lg bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
-              <div className="flex items-center gap-gutter-sm">
-                <SafeImage
-                  src={userAvatar || IMAGES.avatarTrishit}
-                  alt="Trishit Karmakar"
-                  fallbackText="TK"
-                  className="w-8 h-8 rounded-full object-cover ring-2 ring-online"
-                />
-                <div className="flex flex-col">
-                  <span className="font-label text-label-sm text-dark-on-surface">
-                    Trishit Karmakar
-                  </span>
-                  <span className="font-body text-body-sm text-dark-primary">
-                    Crew Captain
-                  </span>
-                </div>
-              </div>
-              <span className="w-2 h-2 rounded-full bg-online" aria-hidden="true" />
-            </li>
-
-            <li className="p-2.5 rounded-lg bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
-              <div className="flex items-center gap-gutter-sm">
-                <SafeImage
-                  src={IMAGES.avatarRiya}
-                  alt="Riya Sharma"
-                  fallbackText="RS"
-                  className="w-8 h-8 rounded-full object-cover ring-2 ring-dark-secondary"
-                />
-                <div className="flex flex-col">
-                  <span className="font-label text-label-sm text-dark-on-surface">
-                    Riya Sharma
-                  </span>
-                  <span className="font-body text-body-sm text-dark-secondary">
-                    Tactician
-                  </span>
-                </div>
-              </div>
-              <span className="w-2 h-2 rounded-full bg-online" aria-hidden="true" />
-            </li>
-
-            <li className="p-2.5 rounded-lg bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
-              <div className="flex items-center gap-gutter-sm">
-                <SafeImage
-                  src={IMAGES.avatarAarav}
-                  alt="Aarav"
-                  fallbackText="AA"
-                  className="w-8 h-8 rounded-full object-cover ring-2 ring-dark-primary/50"
-                />
-                <div className="flex flex-col">
-                  <span className="font-label text-label-sm text-dark-on-surface">
-                    Aarav
-                  </span>
-                  <span className="font-body text-body-sm text-dark-on-surface-variant">
-                    Entry Fragger
-                  </span>
-                </div>
-              </div>
-              <span className="w-2 h-2 rounded-full bg-online" aria-hidden="true" />
-            </li>
-
-            <li className="p-2.5 rounded-lg bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
-              <div className="flex items-center gap-gutter-sm">
-                <div className="w-8 h-8 rounded-full bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center font-label text-label-sm">
-                  MN
-                </div>
-                <div className="flex flex-col">
-                  <span className="font-label text-label-sm text-dark-on-surface">
-                    Meera Nair
-                  </span>
-                  <span className="font-body text-body-sm text-dark-on-surface-variant">
-                    Analyst
-                  </span>
-                </div>
-              </div>
-              <span className="w-2 h-2 rounded-full bg-online" aria-hidden="true" />
-            </li>
-          </ul>
+          <p className="p-2.5 rounded-lg bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant">
+            No crew members yet. Invite people to fill the roster.
+          </p>
         </div>
 
         {/* Crew Season Record - tighter */}

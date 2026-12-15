@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { IMAGES } from '../data/mockData';
 import { WorkspaceScreen, ZoneItem } from '../types';
@@ -7,6 +7,7 @@ import { SafeImage } from '../components/SafeImage';
 import { Icon } from '../components/Icon';
 import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
 import { MIN_PASSWORD_LENGTH } from '../utils/passwordStrength';
+import { cleanUsername, validateUsername } from '../utils/username';
 
 export interface AuthSubmitResult {
   fullName: string;
@@ -27,6 +28,10 @@ interface AuthViewProps {
   onSwitchMode: (screen: WorkspaceScreen) => void;
   onCompleteAuth: (displayName?: string, handle?: string, starterZones?: string[]) => void;
   onShowToast: (msg: string) => void;
+  /** Real-time username availability check for the signup form. */
+  onCheckUsername?: (
+    username: string
+  ) => Promise<{ available: boolean; message: string } | null>;
   /** Real sign-in. Returns an error message, or null on success. */
   onSubmitSignIn?: (
     email: string,
@@ -69,6 +74,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
   onSwitchMode,
   onCompleteAuth,
   onShowToast,
+  onCheckUsername,
   onSubmitSignIn,
   onSubmitSignUp,
   verificationType,
@@ -104,6 +110,56 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const [signupEmail, setSignupEmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [selectedZones, setSelectedZones] = useState<string[]>(['gaming', 'dev']);
+  const [usernameFeedback, setUsernameFeedback] = useState<{
+    kind: 'checking' | 'available' | 'taken' | 'invalid';
+    text: string;
+  } | null>(null);
+  const checkUsernameRef = useRef(onCheckUsername);
+  checkUsernameRef.current = onCheckUsername;
+
+  useEffect(() => {
+    if (mode !== 'sign-up') return;
+    const raw = gamertag.trim();
+    if (!raw) {
+      setUsernameFeedback(null);
+      return;
+    }
+    const validationError = validateUsername(raw);
+    if (validationError) {
+      setUsernameFeedback({ kind: 'invalid', text: validationError });
+      return;
+    }
+    setUsernameFeedback({ kind: 'checking', text: 'Checking username...' });
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      const checker = checkUsernameRef.current;
+      if (!checker) {
+        if (!cancelled) {
+          setUsernameFeedback({ kind: 'available', text: 'Username available' });
+        }
+        return;
+      }
+      try {
+        const result = await checker(cleanUsername(raw));
+        if (cancelled) return;
+        if (!result) {
+          setUsernameFeedback({ kind: 'available', text: 'Username available' });
+        } else if (result.available) {
+          setUsernameFeedback({ kind: 'available', text: result.message || 'Username available' });
+        } else {
+          setUsernameFeedback({ kind: 'taken', text: result.message || 'Username already taken' });
+        }
+      } catch {
+        if (!cancelled) {
+          setUsernameFeedback({ kind: 'taken', text: 'Could not check username. Try again.' });
+        }
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [gamertag, mode]);
 
   // Verification state
   const [verificationCode, setVerificationCode] = useState('');
@@ -141,10 +197,19 @@ export const AuthView: React.FC<AuthViewProps> = ({
     setError(null);
     if (!onSubmitSignUp) {
       onCompleteAuth(
-        fullName.trim() || 'Trishit Karmakar',
-        gamertag.trim() || '@trishit_gg',
+        fullName.trim() || 'New member',
+        gamertag.trim() || '@member',
         selectedZones
       );
+      return;
+    }
+    const usernameError = validateUsername(gamertag);
+    if (usernameError) {
+      setError(usernameError);
+      return;
+    }
+    if (usernameFeedback?.kind === 'taken' || usernameFeedback?.kind === 'invalid') {
+      setError(usernameFeedback.text);
       return;
     }
     setBusy(true);
@@ -152,7 +217,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
       const message = await onSubmitSignUp(
         {
           fullName: fullName.trim(),
-          gamertag: gamertag.trim(),
+          gamertag: cleanUsername(gamertag),
           email: signupEmail.trim(),
           password: signupPassword,
         },
@@ -657,22 +722,44 @@ export const AuthView: React.FC<AuthViewProps> = ({
                         type="text"
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Trishit Karmakar"
+                        placeholder="Your name"
                         className="w-full px-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
                       />
                     </div>
                     <div className="flex flex-col gap-gutter-xs">
                       <label htmlFor="signup-handle" className="font-label text-label-md text-dark-on-surface">
-                        Gamertag
+                        Username
                       </label>
-                      <input
-                        id="signup-handle"
-                        type="text"
-                        value={gamertag}
-                        onChange={(e) => setGamertag(e.target.value)}
-                        placeholder="@trishit_gg"
-                        className="w-full px-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
-                      />
+                      <div className="relative">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-mono-sm text-dark-on-surface-variant">
+                          @
+                        </span>
+                        <input
+                          id="signup-handle"
+                          type="text"
+                          value={gamertag}
+                          onChange={(e) => setGamertag(e.target.value)}
+                          placeholder="your_name"
+                          autoComplete="username"
+                          aria-describedby="signup-username-feedback"
+                          className="w-full pl-8 pr-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
+                        />
+                      </div>
+                      {usernameFeedback && (
+                        <span
+                          id="signup-username-feedback"
+                          role="status"
+                          className={`font-body text-body-sm ${
+                            usernameFeedback.kind === 'available'
+                              ? 'text-online'
+                              : usernameFeedback.kind === 'checking'
+                                ? 'text-dark-on-surface-variant'
+                                : 'text-dark-error'
+                          }`}
+                        >
+                          {usernameFeedback.text}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -686,7 +773,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                       type="email"
                       value={signupEmail}
                       onChange={(e) => setSignupEmail(e.target.value)}
-                      placeholder="trishit@wryxhub.gg"
+                                              placeholder="you@example.com"
                       className="w-full px-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
                     />
                   </div>
@@ -827,7 +914,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
               </motion.button>
               <span className="px-gutter-sm py-0.5 rounded-full bg-dark-tertiary-container text-dark-on-tertiary-container inline-flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-online" aria-hidden="true" />
-                <span className="font-label text-label-sm">4,820 Squads Online</span>
+                <span className="font-label text-label-sm">Live on Convex</span>
               </span>
             </div>
 

@@ -104,12 +104,13 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 </div>
                 <div className="flex flex-col gap-gutter-xs text-body-sm">
                   <div className="p-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset">
-                    <p className="text-dark-on-surface font-medium">Riya Sharma invited you</p>
-                    <p className="text-dark-on-surface-variant">Crystal Citadel Raid voice party</p>
-                  </div>
-                  <div className="p-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset">
-                    <p className="text-dark-on-surface font-medium">DevSquad Sprint Sync</p>
-                    <p className="text-dark-on-surface-variant">Today at 4:30 PM · General Room</p>
+                    <p className="text-dark-on-surface-variant">
+                      {notificationCount > 0
+                        ? `You have ${notificationCount} unread notification${
+                            notificationCount === 1 ? '' : 's'
+                          }.`
+                        : 'No notifications yet.'}
+                    </p>
                   </div>
                 </div>
               </motion.div>

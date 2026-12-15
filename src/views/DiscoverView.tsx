@@ -1,5 +1,11 @@
-import React, { useState } from 'react';
-import { CreatorProfile, DiscoverCrew, WorkspaceScreen } from '../types';
+import React, { useEffect, useState } from 'react';
+import {
+  CreatorProfile,
+  DiscoverCrew,
+  FriendActionResult,
+  FriendProfile,
+  WorkspaceScreen,
+} from '../types';
 import { ChangeableImage } from '../components/ChangeableImage';
 import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
@@ -17,6 +23,8 @@ interface DiscoverViewProps {
   onToggleFollowCreator: (creatorId: string) => void;
   onChangeCrewImage: (crewId: string) => void;
   onCreateCrew: () => void;
+  friendSuggestions?: FriendProfile[];
+  onAddSuggestedFriend?: (friend: FriendProfile) => Promise<FriendActionResult>;
   onStartMeeting: () => void;
   onNavigate: (screen: WorkspaceScreen) => void;
 }
@@ -32,10 +40,33 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
   onToggleFollowCreator,
   onChangeCrewImage,
   onCreateCrew,
+  friendSuggestions = [],
+  onAddSuggestedFriend,
   onStartMeeting,
   onNavigate,
 }) => {
   const [category, setCategory] = useState<'all' | 'esports' | 'rpg' | 'indie'>('all');
+  const [sentFriendIds, setSentFriendIds] = useState<string[]>([]);
+  const [friendBusyId, setFriendBusyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSentFriendIds((prev) =>
+      prev.filter((id) => !friendSuggestions.some((friend) => friend.id === id))
+    );
+  }, [friendSuggestions]);
+
+  const addSuggestedFriend = async (friend: FriendProfile) => {
+    if (!onAddSuggestedFriend || friendBusyId) return;
+    setFriendBusyId(friend.id);
+    try {
+      const result = await onAddSuggestedFriend(friend);
+      if (result.status === 'sent' || result.status === 'accepted' || result.status === 'already_sent') {
+        setSentFriendIds((prev) => (prev.includes(friend.id) ? prev : [...prev, friend.id]));
+      }
+    } finally {
+      setFriendBusyId(null);
+    }
+  };
 
   const featuredCrew = crews.find((c) => c.featured) || crews[0];
   const trendingCrews = crews.filter((c) => {
@@ -277,6 +308,61 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
               </li>
             ))}
           </ul>
+        </div>
+
+        {/* Compact Suggested Friends card */}
+        <div className="p-3 rounded-xl bg-dark-surface-container clay-card flex flex-col gap-gutter-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant">
+              Suggested Friends
+            </span>
+            <button
+              type="button"
+              onClick={() => onNavigate('friends')}
+              className="font-label text-label-sm text-dark-secondary hover:underline"
+            >
+              View All
+            </button>
+          </div>
+          {friendSuggestions.length === 0 ? (
+            <p className="font-body text-body-sm text-dark-on-surface-variant">
+              No suggestions right now.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-1.5">
+              {friendSuggestions.slice(0, 3).map((friend) => {
+                const sent = sentFriendIds.includes(friend.id);
+                return (
+                  <li key={friend.id} className="flex items-center justify-between gap-gutter-sm">
+                    <div className="flex items-center gap-gutter-sm min-w-0">
+                      <SafeImage
+                        src={friend.avatarUrl ?? ''}
+                        alt={friend.name}
+                        fallbackText={friend.name.slice(0, 2).toUpperCase()}
+                        className="w-7 h-7 rounded-full object-cover shrink-0"
+                      />
+                      <div className="flex flex-col min-w-0">
+                        <span className="font-label text-label-sm text-dark-on-surface truncate">
+                          {friend.name}
+                        </span>
+                        <span className="font-mono text-mono-sm text-dark-secondary truncate">
+                          @{friend.username}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={sent || friendBusyId === friend.id}
+                      onClick={() => void addSuggestedFriend(friend)}
+                      className="px-gutter-xs py-1 rounded font-label text-label-sm shrink-0 bg-dark-primary-container text-dark-on-primary-container clay-btn-primary disabled:opacity-50"
+                    >
+                      {sent ? 'Pending' : 'Add'}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
 
         {/* Trending Tags - tighter */}

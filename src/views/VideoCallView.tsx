@@ -78,12 +78,6 @@ interface VideoCallViewProps {
   onShowToast: (msg: string) => void;
 }
 
-const DEFAULT_CALL_PARTICIPANTS: CallParticipant[] = [
-  { id: 'p-riya', name: 'Riya Sharma', avatar: IMAGES.avatarRiya },
-  { id: 'p-aarav', name: 'Aarav', avatar: IMAGES.avatarAarav },
-  { id: 'p-meera', name: 'Meera Nair', initials: 'MN' },
-];
-
 const initialsFor = (name: string, provided?: string) =>
   provided ??
   name
@@ -124,8 +118,8 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
   onNavigate,
   onShowToast,
 }) => {
-  const userAvatar = resolveCustomImage(userSettings.avatarUrl, IMAGES.avatarTrishit);
-  const roster = participants.length > 0 ? participants : DEFAULT_CALL_PARTICIPANTS;
+  const userAvatar = resolveCustomImage(userSettings.avatarUrl, IMAGES.avatarDefault);
+  const roster = participants;
   const isVideoCall = callKind === 'video';
   const [elapsedSec, setElapsedSec] = useState(0);
   const [layoutMode, setLayoutMode] = useState<'screen' | 'grid'>(isVideoCall ? 'screen' : 'grid');

@@ -4,7 +4,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import {
   IMAGES,
   INITIAL_CREATORS,
-  INITIAL_FRIEND_SUGGESTIONS,
   INITIAL_CREWS,
   INITIAL_MUSIC_TRACKS,
   INITIAL_RELAYS,
@@ -22,7 +21,9 @@ import {
   CreatorProfile,
   CustomImageSlots,
   DiscoverCrew,
-  FriendRequestRecord,
+  FriendProfile,
+  FriendRequestView,
+  IncomingCall,
   InboxMessage,
   JitsiRoomConfig,
   ModerationReport,
@@ -43,7 +44,6 @@ import {
   toggleMessageReaction,
 } from './utils/workspaceLogic';
 import {
-  DEMO_OWNER_EMAIL,
   canManageZone,
   createZone,
   validateZoneName,
@@ -79,6 +79,8 @@ import { ImagePickerModal, ImagePickerRequest } from './components/ImagePickerMo
 import { Icon } from './components/Icon';
 import { AppShell } from './layouts/AppShell';
 import { ScreenErrorBoundary } from './components/ScreenErrorBoundary';
+import { IncomingCallPopup } from './components/calling/IncomingCallPopup';
+import { UsernameOnboardingModal } from './components/UsernameOnboardingModal';
 import { resolveRoute, screenPath, zonePath } from './routes/paths';
 import type { StudySection } from './components/study/StudySectionTabs';
 
@@ -154,7 +156,6 @@ interface PersistedState {
   zones: ZoneItem[];
   messages: ChatMessage[];
   inbox: InboxMessage[];
-  friendRequests: FriendRequestRecord[];
   crews: DiscoverCrew[];
   creators: CreatorProfile[];
   replays: ReplayClip[];
@@ -210,7 +211,6 @@ function createFreshState(account: AccountSeed): PersistedState {
     zones,
     messages: [],
     inbox: [],
-    friendRequests: [],
     crews: INITIAL_CREWS.map((crew) => ({ ...crew, joined: false })),
     creators: INITIAL_CREATORS,
     replays: INITIAL_REPLAYS,
@@ -219,11 +219,13 @@ function createFreshState(account: AccountSeed): PersistedState {
     modReports: [],
     auditLogs: [],
     relays: INITIAL_RELAYS,
-    settings: {
-      ...INITIAL_SETTINGS,
-      displayName,
-      handle: accountHandle(account.email),
-    },
+          settings: {
+        ...INITIAL_SETTINGS,
+        displayName,
+        handle: account.username
+          ? `@${account.username.replace(/^@+/, '').toLowerCase()}`
+          : accountHandle(account.email),
+      },
     customImages: DEFAULT_CUSTOM_IMAGES,
     notificationCount: 0,
     musicTracks: INITIAL_MUSIC_TRACKS,
@@ -261,9 +263,6 @@ function loadInitialState(account: AccountSeed = UNKNOWN_ACCOUNT): PersistedStat
         messages: Array.isArray(parsed.messages) ? parsed.messages : [],
         // Empty is a valid saved value: a fresh account has no conversations yet.
         inbox: Array.isArray(parsed.inbox) ? parsed.inbox : [],
-        friendRequests: Array.isArray(parsed.friendRequests)
-          ? parsed.friendRequests
-          : [],
         crews: Array.isArray(parsed.crews) ? parsed.crews : INITIAL_CREWS,
         creators: Array.isArray(parsed.creators) ? parsed.creators : INITIAL_CREATORS,
         replays: Array.isArray(parsed.replays) ? parsed.replays : INITIAL_REPLAYS,
@@ -277,7 +276,7 @@ function loadInitialState(account: AccountSeed = UNKNOWN_ACCOUNT): PersistedStat
           ? { ...DEFAULT_CUSTOM_IMAGES, ...parsed.customImages }
           : DEFAULT_CUSTOM_IMAGES,
         notificationCount:
-          typeof parsed.notificationCount === 'number' ? parsed.notificationCount : 4,
+          typeof parsed.notificationCount === 'number' ? parsed.notificationCount : 0,
         musicTracks: loadedTracks,
         activeTrackId: validActiveTrackId,
         musicQueueIds: Array.isArray(parsed.musicQueueIds) ? parsed.musicQueueIds : [],
@@ -310,8 +309,9 @@ export function App() {
   const accountId = user?.id ?? UNKNOWN_ACCOUNT.id;
   const accountName = user?.name ?? '';
   const accountEmail = user?.email ?? '';
+  const accountUsername = user?.username ?? '';
   const [state, setState] = useState<PersistedState>(() =>
-    loadInitialState({ id: accountId, name: accountName, email: accountEmail })
+    loadInitialState({ id: accountId, name: accountName, email: accountEmail, username: accountUsername })
   );
   const location = useLocation();
   const navigateUrl = useNavigate();
@@ -319,6 +319,7 @@ export function App() {
   // Study Zone sub-tab, mirrored from the URL (/zones/study/files, ...).
   const [studySection, setStudySection] = useState<StudySection | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [inboxFocus, setInboxFocus] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileZonesOpen, setMobileZonesOpen] = useState(false);
   const [modal, setModal] = useState<
@@ -326,6 +327,8 @@ export function App() {
   >(null);
   const [imagePicker, setImagePicker] = useState<ImagePickerRequest | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [friendBanner, setFriendBanner] = useState<FriendRequestView | null>(null);
+  const seenIncomingRef = useRef<Set<string> | null>(null);
 
   // Runtime music playback state (always starts paused to respect browser autoplay policies)
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
@@ -344,9 +347,86 @@ export function App() {
     if (loadedAccountRef.current === accountId) return;
     loadedAccountRef.current = accountId;
     skipPersistRef.current = true;
-    setState(loadInitialState({ id: accountId, name: accountName, email: accountEmail }));
-  }, [accountId, accountName, accountEmail]);
+    setState(
+      loadInitialState({ id: accountId, name: accountName, email: accountEmail, username: accountUsername })
+    );
+  }, [accountId, accountName, accountEmail, accountUsername]);
   const backendInbox = backend.inboxThreads?.length ? backend.inboxThreads : undefined;
+  const incomingFriendRequests = backend.friendRequestsLive?.incoming ?? [];
+  const incomingRequestSignature = incomingFriendRequests.map((request) => request.id).join('|');
+
+  // Register the signed-in user in Convex and keep presence fresh every 25s.
+  useEffect(() => {
+    if (!backend.enabled || !user?.email) return;
+    backend.actions.ensureUser({
+      name: state.settings.displayName || user.name,
+      email: user.email,
+      username: accountUsername || undefined,
+      avatarUrl: state.settings.avatarUrl,
+      ownerKey: accountId,
+    });
+    const beat = (status: 'online' | 'idle' | 'offline') => backend.actions.updatePresence(status);
+    const markOnline = () => beat('online');
+    const markIdle = () => beat('idle');
+    const markOffline = () => beat('offline');
+    const onVisibility = () => {
+      beat(document.visibilityState === 'hidden' ? 'idle' : 'online');
+    };
+    markOnline();
+    const timer = window.setInterval(markOnline, 25_000);
+    window.addEventListener('focus', markOnline);
+    window.addEventListener('blur', markIdle);
+    window.addEventListener('beforeunload', markOffline);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', markOnline);
+      window.removeEventListener('blur', markIdle);
+      window.removeEventListener('beforeunload', markOffline);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [
+    backend.enabled,
+    accountId,
+    accountUsername,
+    user?.email,
+    user?.name,
+    state.settings.displayName,
+    state.settings.avatarUrl,
+  ]);
+
+  // Keep the local profile handle in sync with the claimed Convex username.
+  useEffect(() => {
+    if (!backend.enabled) return;
+    const profile = backend.viewerProfile;
+    if (!profile?.username) return;
+    setState((prev) => {
+      const nextHandle = `@${profile.username.toLowerCase()}`;
+      if (prev.settings.handle === nextHandle) return prev;
+      return {
+        ...prev,
+        settings: { ...prev.settings, handle: nextHandle },
+      };
+    });
+  }, [backend.enabled, backend.viewerProfile?.username]);
+
+  // Show a real-time banner when a new friend request arrives.
+  useEffect(() => {
+    const seen = seenIncomingRef.current;
+    if (!seen) {
+      seenIncomingRef.current = new Set(incomingFriendRequests.map((request) => request.id));
+      return;
+    }
+    const fresh = incomingFriendRequests.find((request) => !seen.has(request.id));
+    seenIncomingRef.current = new Set(incomingFriendRequests.map((request) => request.id));
+    if (!fresh) return;
+    setFriendBanner(fresh);
+    const timer = window.setTimeout(() => {
+      setFriendBanner((current) => (current?.id === fresh.id ? null : current));
+    }, 10_000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incomingRequestSignature]);
 
   // Signatures keep the hydration effects from re-running on every render while
   // still reacting to real changes streamed from Convex.
@@ -511,7 +591,7 @@ export function App() {
   const activeTrack =
     state.musicTracks.find((t) => t.id === state.activeTrackId) || state.musicTracks[0];
   const unreadInboxCount = countUnreadInbox(backendInbox ?? state.inbox);
-  const userAvatar = resolveCustomImage(state.settings.avatarUrl, IMAGES.avatarTrishit);
+  const userAvatar = resolveCustomImage(state.settings.avatarUrl, IMAGES.avatarDefault);
   const isAdminScreen =
     state.activeScreen === 'admin-overview' ||
     state.activeScreen === 'admin-users' ||
@@ -768,7 +848,7 @@ export function App() {
         icon: payload.icon,
         description: payload.description,
         visibility: payload.visibility,
-        createdBy: currentUserEmail ?? DEMO_OWNER_EMAIL,
+        createdBy: currentUserEmail ?? '',
         createdByName: user?.name,
         members: [],
       },
@@ -921,6 +1001,7 @@ export function App() {
           threadId: options?.threadId,
           participants: participants.map((participant) => ({
             name: participant.name,
+            email: participant.email,
             avatar: participant.avatar,
             initials: participant.initials,
           })),
@@ -1027,6 +1108,69 @@ export function App() {
     }));
     if (backend.enabled) backend.actions.sendInboxMessage(target.id, 'System', label);
     answeredAtRef.current = null;
+  };
+
+  const acceptIncomingCall = (call: IncomingCall) => {
+    backend.actions.acceptCall(call.clientKey, callCaller);
+    backend.actions.setActiveCall(call.clientKey);
+    const nextScreen = call.scope === 'direct' ? 'direct-call' : 'video-call';
+    setState((prev) => ({
+      ...prev,
+      activeCallRoom: call.title,
+      activeCallKind: call.kind,
+      activeCallKey: call.clientKey,
+      activeCallParticipants: [
+        {
+          id: `call-${call.clientKey}`,
+          name: call.startedBy,
+        },
+      ],
+      activeScreen: nextScreen,
+    }));
+    const nextPath = screenPath(nextScreen);
+    if (pathname !== nextPath) navigateUrl(nextPath);
+  };
+
+  const declineIncomingCall = (call: IncomingCall) => {
+    backend.actions.declineCall(call.clientKey, callCaller);
+  };
+
+  const handleStartFriendCall = (friend: FriendProfile, kind: 'voice' | 'video') => {
+    const initials = friend.name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('');
+    handleStartCall(
+      `${friend.name} · ${kind === 'video' ? 'Video' : 'Voice'} Call`,
+      {
+        kind,
+        scope: 'direct',
+        participants: [
+          {
+            id: `call-${friend.id}`,
+            name: friend.name,
+            email: friend.email,
+            avatar: friend.avatarUrl,
+            initials: initials || undefined,
+          },
+        ],
+      }
+    );
+    showToast(`Calling ${friend.name}...`);
+  };
+
+  const openFriendMessage = (friend: FriendProfile) => {
+    const items = backendInbox ?? state.inbox;
+    const match = items.find(
+      (item) =>
+        !item.isGroup &&
+        (item.senderName.toLowerCase() === friend.name.toLowerCase() ||
+          item.senderName.toLowerCase() === friend.username.toLowerCase())
+    );
+    setInboxFocus(match?.id ?? friend.name);
+    navigate('inbox');
   };
 
   const endActiveCall = (endForAll = false) => {
@@ -1183,7 +1327,7 @@ export function App() {
     setImagePicker({
       title: 'Change Profile Avatar',
       currentSrc: userAvatar,
-      defaultSrc: IMAGES.avatarTrishit,
+      defaultSrc: IMAGES.avatarDefault,
       category: 'avatar',
       aspect: 'avatar',
       onApply: (nextSrc) => {
@@ -1370,6 +1514,7 @@ export function App() {
         activeTrack={activeTrack}
         isMusicPlaying={isMusicPlaying}
         unreadInboxCount={unreadInboxCount}
+        friendRequestCount={backend.friendRequestsLive?.incoming.length ?? 0}
         isAdminScreen={isAdminScreen}
         openModCount={openModCount}
         mobileNavOpen={mobileNavOpen}
@@ -1418,6 +1563,13 @@ export function App() {
         {state.activeScreen === 'overview' && (
           <OverviewView
             userAvatar={userAvatar}
+            friendsCount={backend.friendList?.length ?? 0}
+            onlineFriendsCount={
+              backend.friendList?.filter((friend) => friend.status === 'online').length ?? 0
+            }
+            pendingRequestCount={incomingFriendRequests.length}
+            unreadInboxCount={unreadInboxCount}
+            zones={state.zones}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             notificationCount={state.notificationCount}
@@ -1436,6 +1588,8 @@ export function App() {
         {state.activeScreen === 'inbox' && (
           <InboxView
             items={backendInbox ?? state.inbox}
+            friends={backend.friendList ?? []}
+            enforceFriendGate={backend.enabled}
             currentUserName={state.settings.displayName}
             currentUserAvatar={userAvatar}
             searchQuery={searchQuery}
@@ -1456,6 +1610,17 @@ export function App() {
               if (backend.enabled) backend.actions.setInboxMuted(id, muted);
             }}
             onCall={(target, kind) => {
+              const directFriend = target.isGroup
+                ? undefined
+                : (backend.friendList ?? []).find(
+                    (friend) =>
+                      friend.name.toLowerCase() === target.senderName.toLowerCase() ||
+                      friend.username.toLowerCase() === target.senderName.toLowerCase()
+                  );
+              if (!target.isGroup && backend.enabled && !directFriend) {
+                showToast('Accept friend request first to message or call');
+                return;
+              }
               const participants: CallParticipant[] = target.isGroup
                 ? (target.members ?? []).map((member, index) => ({
                     id: `call-${target.id}-${index}`,
@@ -1467,7 +1632,8 @@ export function App() {
                     {
                       id: `call-${target.id}`,
                       name: target.senderName,
-                      avatar: target.senderAvatar,
+                      email: directFriend?.email,
+                      avatar: target.senderAvatar ?? directFriend?.avatarUrl,
                       initials: target.senderInitials,
                     },
                   ];
@@ -1527,13 +1693,20 @@ export function App() {
             onShowToast={showToast}
             zones={state.zones}
             voicePresence={backend.voicePresence}
+            focusKey={inboxFocus}
           />
         )}
 
         {state.activeScreen === 'friends' && (
           <FriendsView
-            suggestions={INITIAL_FRIEND_SUGGESTIONS}
-            requests={state.friendRequests}
+            friends={backend.friendList ?? []}
+            incoming={backend.friendRequestsLive?.incoming ?? []}
+            outgoing={backend.friendRequestsLive?.outgoing ?? []}
+            suggestions={backend.friendSuggestions ?? []}
+            backendEnabled={backend.enabled}
+            currentUsername={
+              backend.viewerProfile?.username || state.settings.handle.replace(/^@/, '')
+            }
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             notificationCount={state.notificationCount}
@@ -1541,30 +1714,17 @@ export function App() {
               setState((prev) => ({ ...prev, notificationCount: 0 }));
               showToast('Notifications cleared.');
             }}
-            onSendRequest={({ id, name, handle }) => {
-              const requestId = id ?? `custom-${handle.toLowerCase()}`;
-              setState((prev) => {
-                if (
-                  prev.friendRequests.some(
-                    (request) =>
-                      request.id === requestId ||
-                      request.handle.toLowerCase() === handle.toLowerCase()
-                  )
-                ) {
-                  return prev;
-                }
-                return {
-                  ...prev,
-                  friendRequests: [
-                    { id: requestId, name, handle, sentAt: Date.now() },
-                    ...prev.friendRequests,
-                  ],
-                };
-              });
-              showToast(`Friend request sent to ${name}.`);
-            }}
+            onSendFriendRequest={(input) => backend.actions.sendFriendRequest(input)}
+            onRespondRequest={(requestId, action) =>
+              backend.actions.respondToFriendRequest(requestId, action)
+            }
+            onRemoveFriend={(friendId) => backend.actions.removeFriend(friendId)}
+            onMessageFriend={openFriendMessage}
+            onVoiceCall={(friend) => handleStartFriendCall(friend, 'voice')}
+            onVideoCall={(friend) => handleStartFriendCall(friend, 'video')}
             onStartMeeting={() => handleStartCall('Friends · Voice Lobby')}
             onNavigate={navigate}
+            onShowToast={showToast}
           />
         )}
 
@@ -1602,6 +1762,12 @@ export function App() {
             }}
             onChangeCrewImage={openCrewImagePicker}
             onCreateCrew={() => setModal('create-crew')}
+            friendSuggestions={backend.friendSuggestions ?? []}
+            onAddSuggestedFriend={async (friend) => {
+              const result = await backend.actions.sendFriendRequest({ targetUserId: friend.id });
+              showToast(result.message);
+              return result;
+            }}
             onStartMeeting={() => handleStartCall('Discover Squad Lobby')}
             onNavigate={navigate}
           />
@@ -1790,6 +1956,7 @@ export function App() {
             roomTitle={state.activeCallRoom}
             callKind={state.activeCallKind}
             participants={state.activeCallParticipants}
+            friends={backend.friendList ?? []}
             userSettings={state.settings}
             caller={callCaller}
             jitsiConfig={jitsiConfig}
@@ -2068,6 +2235,85 @@ export function App() {
           </Suspense>
         </ScreenErrorBoundary>
       </AppShell>
+
+        {/* CHOOSE UNIQUE USERNAME FOR NEW CLERK/OAUTH ACCOUNTS */}
+        {backend.enabled && backend.viewerProfile?.needsUsername && (
+          <UsernameOnboardingModal
+            name={state.settings.displayName || accountName}
+            email={accountEmail}
+            ownerKey={accountId}
+            onClaim={async (username) => {
+              const result = await backend.actions.claimUsername(username);
+              if (result.status === 'ok') showToast(result.message);
+              return result;
+            }}
+          />
+        )}
+
+        {/* LIVE INCOMING FRIEND REQUEST BANNER */}
+        {friendBanner && (
+          <div
+            role="status"
+            className="fixed top-4 right-4 z-[95] w-80 p-gutter-md rounded-2xl bg-dark-surface-container-lowest clay-panel border border-dark-secondary/50 shadow-xl flex flex-col gap-gutter-sm"
+          >
+            <div className="flex items-start gap-gutter-sm">
+              <span className="w-9 h-9 rounded-full bg-dark-primary-container text-dark-on-primary-container flex items-center justify-center shrink-0">
+                <Icon name="person_add" size={18} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-label text-label-md text-dark-on-surface">
+                  @{friendBanner.user.username} sent you a friend request
+                </p>
+                <p className="font-body text-body-sm text-dark-on-surface-variant truncate">
+                  {friendBanner.user.name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFriendBanner(null)}
+                aria-label="Dismiss friend request"
+                className="text-dark-on-surface-variant hover:text-dark-on-surface"
+              >
+                <Icon name="close" size={15} />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-gutter-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setFriendBanner(null);
+                  void backend.actions
+                    .respondToFriendRequest(friendBanner.id, 'decline')
+                    .then((result) => showToast(result.message));
+                }}
+                className="py-1.5 rounded-lg bg-dark-surface-container-high clay-pill text-dark-on-surface font-label text-label-sm"
+              >
+                Decline
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFriendBanner(null);
+                  void backend.actions
+                    .respondToFriendRequest(friendBanner.id, 'accept')
+                    .then((result) => showToast(result.message));
+                }}
+                className="py-1.5 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary font-label text-label-sm"
+              >
+                Accept
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* INCOMING CALL POPUPS */}
+        {backend.incomingCalls && backend.incomingCalls.length > 0 && (
+          <IncomingCallPopup
+            calls={backend.incomingCalls}
+            onAccept={acceptIncomingCall}
+            onDecline={declineIncomingCall}
+          />
+        )}
 
         {/* MODALS */}
         <AnimatePresence>

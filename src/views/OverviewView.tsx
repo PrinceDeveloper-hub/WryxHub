@@ -1,13 +1,16 @@
-import React, { useState } from 'react';
-import { IMAGES } from '../data/mockData';
-import { WorkspaceScreen } from '../types';
+import React from 'react';
+import { WorkspaceScreen, ZoneItem } from '../types';
 import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
-import { SafeImage } from '../components/SafeImage';
 import { TopHeader } from '../components/TopHeader';
 
 interface OverviewViewProps {
   userAvatar?: string;
+  friendsCount: number;
+  onlineFriendsCount: number;
+  pendingRequestCount: number;
+  unreadInboxCount: number;
+  zones: ZoneItem[];
   searchQuery: string;
   onSearchChange: (q: string) => void;
   notificationCount: number;
@@ -20,7 +23,11 @@ interface OverviewViewProps {
 }
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
-  userAvatar,
+  friendsCount,
+  onlineFriendsCount,
+  pendingRequestCount,
+  unreadInboxCount,
+  zones,
   searchQuery,
   onSearchChange,
   notificationCount,
@@ -29,9 +36,38 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onStartMeeting,
   onSelectZone,
   onNavigate,
-  onShowToast,
 }) => {
-  const [rsvped, setRsvped] = useState(false);
+  const visibleZones = zones.slice(0, 4);
+  const metrics = [
+    {
+      label: 'Friends',
+      value: friendsCount,
+      hint: `${onlineFriendsCount} online now`,
+      icon: 'group',
+      iconClass: 'text-online',
+    },
+    {
+      label: 'Online Friends',
+      value: onlineFriendsCount,
+      hint: onlineFriendsCount > 0 ? 'Live presence' : 'No one online yet',
+      icon: 'sensors',
+      iconClass: 'text-dark-secondary',
+    },
+    {
+      label: 'Friend Requests',
+      value: pendingRequestCount,
+      hint: pendingRequestCount > 0 ? 'Waiting for your response' : 'All caught up',
+      icon: 'person_add',
+      iconClass: 'text-dark-primary',
+    },
+    {
+      label: 'Unread DMs',
+      value: unreadInboxCount,
+      hint: unreadInboxCount > 0 ? 'Open Inbox to reply' : 'Inbox is clear',
+      icon: 'inbox',
+      iconClass: 'text-dark-tertiary',
+    },
+  ];
 
   return (
     <>
@@ -48,7 +84,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
         <section
           aria-label="Workspace overview"
-          className="flex-1 min-h-0 flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
+          className="flex-1 min-h-0 flex flex-col gap-gutter-md overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
         >
           <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
             <div>
@@ -56,295 +92,165 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 Command Overview
               </h1>
               <p className="font-body text-body-sm text-dark-on-surface-variant">
-                Real-time pulse across your zones, active voice rooms, and saved streams.
+                Live counts from your real Convex workspace.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={onOpenCreateParty}
-              className="inline-flex items-center gap-gutter-xs px-gutter-sm py-2 rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 transition-opacity"
-            >
-              <Icon name="add" size={16} />
-              <span className="font-label text-label-sm whitespace-nowrap">New Party</span>
-            </button>
+            <div className="flex items-center gap-gutter-xs">
+              <button
+                type="button"
+                onClick={() => onNavigate('friends')}
+                className="inline-flex items-center gap-gutter-xs px-gutter-sm py-2 rounded-xl bg-dark-surface-container clay-pill text-dark-on-surface hover:bg-dark-surface-container-high transition-colors"
+              >
+                <Icon name="person_add" size={16} />
+                <span className="font-label text-label-sm whitespace-nowrap">Find Friends</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenCreateParty}
+                className="inline-flex items-center gap-gutter-xs px-gutter-sm py-2 rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 transition-opacity"
+              >
+                <Icon name="add" size={16} />
+                <span className="font-label text-label-sm whitespace-nowrap">New Party</span>
+              </button>
+            </div>
           </div>
 
-          {/* 4 Metric Cards - tighter */}
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-gutter-sm">
-            <article className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex flex-col gap-1">
-              <div className="flex items-center justify-between">
-                <span className="font-label text-label-md text-dark-on-surface-variant">
-                  Squad Online
+            {metrics.map((metric) => (
+              <article
+                key={metric.label}
+                className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex flex-col gap-1"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-label text-label-md text-dark-on-surface-variant">
+                    {metric.label}
+                  </span>
+                  <Icon name={metric.icon} size={18} className={metric.iconClass} />
+                </div>
+                <span className="font-headline text-headline-lg text-dark-on-surface tabular-nums">
+                  {metric.value}
                 </span>
-                <Icon name="group" size={18} className="text-online" />
-              </div>
-              <span className="font-headline text-headline-lg text-dark-on-surface tabular-nums">
-                148
-              </span>
-              <span className="font-body text-body-sm text-dark-tertiary tabular-nums">
-                +14% vs yesterday
-              </span>
-            </article>
-
-            <article className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex flex-col gap-1">
-              <div className="flex items-center justify-between">
-                <span className="font-label text-label-sm text-dark-on-surface-variant">
-                  Live Parties
+                <span className="font-body text-body-sm text-dark-on-surface-variant tabular-nums">
+                  {metric.hint}
                 </span>
-                <Icon name="sensors" size={16} className="text-dark-secondary" />
-              </div>
-              <span className="font-headline text-headline-md text-dark-on-surface tabular-nums">
-                6
-              </span>
-              <span className="font-body text-body-sm text-dark-secondary">
-                24 members in voice
-              </span>
-            </article>
-
-            <article className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex flex-col gap-1">
-              <div className="flex items-center justify-between">
-                <span className="font-label text-label-sm text-dark-on-surface-variant">
-                  Hours Streamed
-                </span>
-                <Icon name="live_tv" size={16} className="text-dark-primary" />
-              </div>
-              <span className="font-headline text-headline-md text-dark-on-surface tabular-nums">
-                18.4h
-              </span>
-              <span className="font-body text-body-sm text-dark-on-surface-variant">
-                1080p · 60fps avg
-              </span>
-            </article>
-
-            <article className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex flex-col gap-1">
-              <div className="flex items-center justify-between">
-                <span className="font-label text-label-sm text-dark-on-surface-variant">
-                  Saved Replays
-                </span>
-                <Icon name="video_library" size={16} className="text-dark-secondary" />
-              </div>
-              <span className="font-headline text-headline-md text-dark-on-surface tabular-nums">
-                42
-              </span>
-              <span className="font-body text-body-sm text-dark-primary">
-                9 highlights this week
-              </span>
-            </article>
+              </article>
+            ))}
           </div>
 
-          {/* Active Zones Pulse - tighter */}
           <div className="flex flex-col gap-2">
-            <h2 className="font-headline text-headline-sm text-dark-on-surface">
-              Active Zones
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
-              <article className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
-                <div className="flex items-center gap-gutter-sm min-w-0">
-                  <span className="w-9 h-9 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary flex items-center justify-center shrink-0">
-                    <Icon name="sports_esports" size={18} />
-                  </span>
-                  <div className="flex flex-col min-w-0">
-                    <h3 className="font-title text-title-sm text-dark-on-surface">
-                      Gaming Zone
-                    </h3>
-                    <span className="font-body text-body-sm text-dark-on-surface-variant tabular-nums">
-                      64 online · Cyber-Arena Scrim live
-                    </span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onSelectZone('gaming')}
-                  className="px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill text-dark-secondary hover:bg-dark-surface-container-highest transition-colors"
-                >
-                  <span className="font-label text-label-sm">Enter</span>
-                </button>
-              </article>
-
-              <article className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
-                <div className="flex items-center gap-gutter-sm min-w-0">
-                  <span className="w-9 h-9 rounded-lg bg-dark-secondary-container text-dark-on-secondary-container clay-pill flex items-center justify-center shrink-0">
-                    <Icon name="code" size={18} />
-                  </span>
-                  <div className="flex flex-col min-w-0">
-                    <h3 className="font-title text-title-sm text-dark-on-surface">
-                      Dev Zone
-                    </h3>
-                    <span className="font-body text-body-sm text-dark-on-surface-variant tabular-nums">
-                      38 online · HUD telemetry review
-                    </span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onSelectZone('dev')}
-                  className="px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill text-dark-secondary hover:bg-dark-surface-container-highest transition-colors"
-                >
-                  <span className="font-label text-label-sm">Enter</span>
-                </button>
-              </article>
-            </div>
+            <h2 className="font-headline text-headline-sm text-dark-on-surface">Your Zones</h2>
+            {visibleZones.length === 0 ? (
+              <p className="p-3.5 rounded-xl bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant">
+                No zones yet. Create a zone to organise your spaces.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
+                {visibleZones.map((zone) => (
+                  <article
+                    key={zone.id}
+                    className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm"
+                  >
+                    <div className="flex items-center gap-gutter-sm min-w-0">
+                      <span className="w-9 h-9 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary flex items-center justify-center shrink-0">
+                        <Icon name={zone.icon} size={18} />
+                      </span>
+                      <div className="flex flex-col min-w-0">
+                        <h3 className="font-title text-title-sm text-dark-on-surface truncate">
+                          {zone.name}
+                        </h3>
+                        <span className="font-body text-body-sm text-dark-on-surface-variant tabular-nums truncate">
+                          {zone.members?.filter((member) => member.online).length ?? 0} online ·{' '}
+                          {zone.messageCount} messages
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onSelectZone(zone.id)}
+                      className="px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill text-dark-secondary hover:bg-dark-surface-container-highest transition-colors shrink-0"
+                    >
+                      <span className="font-label text-label-sm">Enter</span>
+                    </button>
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Upcoming Sessions - tighter */}
           <div className="flex flex-col gap-2">
-            <h2 className="font-headline text-headline-sm text-dark-on-surface">
-              Upcoming Sessions
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
-              <article className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
-                <div className="flex items-center gap-gutter-sm min-w-0">
-                  <span className="w-8 h-8 rounded-lg bg-dark-surface-container-lowest clay-inset text-dark-primary flex items-center justify-center shrink-0">
-                    <Icon name="calendar_month" size={16} />
+            <h2 className="font-headline text-headline-sm text-dark-on-surface">Next Steps</h2>
+            {friendsCount === 0 ? (
+              <div className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div className="flex flex-col min-w-0">
+                  <span className="font-title text-title-sm text-dark-on-surface">
+                    No friends yet — share your username or invite link to connect!
                   </span>
-                  <div className="flex flex-col min-w-0">
-                    <span className="font-title text-title-sm text-dark-on-surface truncate">
-                      DevSquad Sprint Sync
-                    </span>
-                    <span className="font-mono text-mono-sm text-dark-secondary tabular-nums">
-                      Today · 5:00 PM · General
-                    </span>
-                  </div>
+                  <span className="font-body text-body-sm text-dark-on-surface-variant">
+                    Find people by @username or email, then message or call after they accept.
+                  </span>
                 </div>
                 <button
                   type="button"
-                  onClick={onStartMeeting}
-                  className="px-gutter-sm py-1.5 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 shrink-0"
+                  onClick={() => onNavigate('friends')}
+                  className="px-gutter-sm py-1.5 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary shrink-0"
                 >
-                  <span className="font-label text-label-sm">Join</span>
+                  <span className="font-label text-label-sm">Open Friends</span>
                 </button>
-              </article>
-
-              <article className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
-                <div className="flex items-center gap-gutter-sm min-w-0">
-                  <span className="w-8 h-8 rounded-lg bg-dark-surface-container-lowest clay-inset text-dark-tertiary flex items-center justify-center shrink-0">
-                    <Icon name="emoji_events" size={16} />
+              </div>
+            ) : (
+              <div className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div className="flex flex-col min-w-0">
+                  <span className="font-title text-title-sm text-dark-on-surface">
+                    {onlineFriendsCount > 0
+                      ? `${onlineFriendsCount} friend${onlineFriendsCount === 1 ? '' : 's'} online`
+                      : 'Friends are offline right now'}
                   </span>
-                  <div className="flex flex-col min-w-0">
-                    <span className="font-title text-title-sm text-dark-on-surface truncate">
-                      Crystal Citadel Raid
-                    </span>
-                    <span className="font-mono text-mono-sm text-dark-tertiary tabular-nums">
-                      Tonight · 9:30 PM · Gaming
-                    </span>
-                  </div>
+                  <span className="font-body text-body-sm text-dark-on-surface-variant">
+                    Open Friends to message, call or add more people.
+                  </span>
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setRsvped((prev) => !prev);
-                    onShowToast(
-                      rsvped
-                        ? 'RSVP removed for Crystal Citadel Raid.'
-                        : 'Locked in! RSVP confirmed for Crystal Citadel Raid.'
-                    );
-                  }}
-                  className={`px-gutter-sm py-1.5 rounded-lg shrink-0 transition-colors ${
-                    rsvped
-                      ? 'bg-dark-tertiary-container text-dark-on-tertiary-container'
-                      : 'bg-dark-surface-container-high clay-pill text-dark-on-surface'
-                  }`}
+                  onClick={() => onNavigate('friends')}
+                  className="px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill text-dark-secondary shrink-0"
                 >
-                  <span className="font-label text-label-sm">
-                    {rsvped ? 'Going' : 'RSVP'}
-                  </span>
+                  <span className="font-label text-label-sm">Open Friends</span>
                 </button>
-              </article>
-            </div>
+              </div>
+            )}
           </div>
         </section>
       </MotionMain>
 
-      {/* 3. RIGHT SIDEBAR — LIVE ACTIVITY */}
       <MotionAside
-        aria-label="Live activity and top contributors"
-        className="h-full flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
+        aria-label="Live activity"
+        className="h-full flex flex-col gap-gutter-sm overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
       >
-        <div className="flex flex-col gap-gutter-sm">
-          <div className="flex items-center justify-between">
-            <h2 className="font-headline text-headline-sm text-dark-on-surface">
-              Squad Pulse
-            </h2>
-            <span className="px-gutter-xs py-1 rounded-full bg-dark-tertiary-container text-dark-on-tertiary-container">
-              <span className="font-label text-label-sm">Live Feed</span>
-            </span>
-          </div>
-
-          <ul className="flex flex-col gap-1.5">
-            <li className="p-3 rounded-xl bg-dark-surface-container clay-card flex items-start gap-gutter-sm">
-              <SafeImage
-                src={IMAGES.avatarRiya}
-                alt="Riya Sharma"
-                fallbackText="RS"
-                className="w-8 h-8 rounded-full object-cover shrink-0"
-              />
-              <div className="flex flex-col min-w-0">
-                <span className="font-label text-label-sm text-dark-on-surface">
-                  Riya Sharma
-                </span>
-                <p className="font-body text-body-sm text-dark-on-surface-variant">
-                  Uploaded Crystal Citadel Raid Clear VOD in Gaming.
-                </p>
-                <span className="font-mono text-mono-sm text-dark-secondary tabular-nums">
-                  12m ago
-                </span>
-              </div>
-            </li>
-
-            <li className="p-3 rounded-xl bg-dark-surface-container clay-card flex items-start gap-gutter-sm">
-              <SafeImage
-                src={IMAGES.avatarAarav}
-                alt="Aarav"
-                fallbackText="AA"
-                className="w-8 h-8 rounded-full object-cover shrink-0"
-              />
-              <div className="flex flex-col min-w-0">
-                <span className="font-label text-label-sm text-dark-on-surface">
-                  Aarav
-                </span>
-                <p className="font-body text-body-sm text-dark-on-surface-variant">
-                  Clipped Neon District 1v4 Clutch highlight.
-                </p>
-                <span className="font-mono text-mono-sm text-dark-secondary tabular-nums">
-                  28m ago
-                </span>
-              </div>
-            </li>
-
-            <li className="p-3 rounded-xl bg-dark-surface-container clay-card flex items-start gap-gutter-sm">
-              <SafeImage
-                src={userAvatar || IMAGES.avatarTrishit}
-                alt="Trishit Karmakar"
-                fallbackText="TK"
-                className="w-8 h-8 rounded-full object-cover shrink-0"
-              />
-              <div className="flex flex-col min-w-0">
-                <span className="font-label text-label-sm text-dark-on-surface">
-                  Trishit Karmakar
-                </span>
-                <p className="font-body text-body-sm text-dark-on-surface-variant">
-                  Started 1080p · 60fps screen share in Arena Sync.
-                </p>
-                <span className="font-mono text-mono-sm text-dark-secondary tabular-nums">
-                  45m ago
-                </span>
-              </div>
-            </li>
-          </ul>
+        <div className="flex items-center justify-between">
+          <h2 className="font-headline text-headline-sm text-dark-on-surface">Squad Pulse</h2>
+          <span className="px-gutter-xs py-1 rounded-full bg-dark-tertiary-container text-dark-on-tertiary-container">
+            <span className="font-label text-label-sm">Live</span>
+          </span>
         </div>
-
+        <p className="p-3 rounded-xl bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant">
+          {friendsCount === 0 && pendingRequestCount === 0
+            ? 'No recent activity yet. Add a friend to start messaging and calling.'
+            : `${pendingRequestCount} pending request${pendingRequestCount === 1 ? '' : 's'} · ${onlineFriendsCount} online`}
+        </p>
         <div className="p-3 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
           <div className="flex flex-col">
-            <span className="font-label text-label-sm text-dark-on-surface">
-              Weekly Stream Goal
-            </span>
+            <span className="font-label text-label-sm text-dark-on-surface">Friends</span>
             <span className="font-body text-body-sm text-dark-tertiary tabular-nums">
-              18.4 / 20 hrs
+              {friendsCount} total · {onlineFriendsCount} online
             </span>
           </div>
-          <span className="px-gutter-xs py-1 rounded-lg bg-dark-surface-container-lowest clay-inset font-mono text-mono-sm text-dark-secondary tabular-nums">
-            92%
-          </span>
+          <button
+            type="button"
+            onClick={() => onNavigate('friends')}
+            className="px-gutter-xs py-1 rounded-lg bg-dark-surface-container-lowest clay-inset font-mono text-mono-sm text-dark-secondary"
+          >
+            Open
+          </button>
         </div>
       </MotionAside>
     </>

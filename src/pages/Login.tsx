@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AuthView, type AuthSubmitResult } from "@/views/AuthView";
 import { clerkConfigured, useAuth, useClerkAuthHooks } from "@/lib/auth";
+import { convexClient } from "@/lib/convexClient";
+import { api } from "../../convex/_generated/api";
+import { cleanUsername, usernameLower, validateUsername } from "@/utils/username";
 import { MIN_PASSWORD_LENGTH, useLocalAuth } from "@/components/LocalAuthProvider";
 import { IMAGES, INITIAL_ZONES } from "@/data/mockData";
 import { Icon } from "@/components/Icon";
@@ -20,6 +23,25 @@ type VerificationType = 'email' | 'phone' | null;
 function errorMessage(error: ClerkError): string | null {
   if (!error) return null;
   return error.longMessage || error.message || "Something went wrong. Please try again.";
+}
+
+async function checkUsername(username: string, email?: string, ownerKey?: string) {
+  const validationError = validateUsername(username);
+  if (validationError) {
+    return { available: false, valid: false, message: validationError };
+  }
+  if (!convexClient) {
+    return { available: true, valid: true, message: "Username available" };
+  }
+  try {
+    return await convexClient.query(api.users.checkUsernameAvailable, {
+      username: usernameLower(username),
+      email: email || undefined,
+      ownerKey: ownerKey || undefined,
+    });
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -216,12 +238,18 @@ function ClerkLogin() {
     if (payload.password.length < MIN_PASSWORD_LENGTH) {
       return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
     }
+    const username = cleanUsername(payload.gamertag);
+    const usernameError = validateUsername(username);
+    if (usernameError) return usernameError;
     if (!signUp) return "Clerk not configured.";
+
+    const availability = await checkUsername(username, payload.email);
+    if (availability && !availability.available) {
+      return availability.message || "Username already taken";
+    }
 
     const [firstName, ...rest] = payload.fullName.trim().split(/\s+/);
     const lastName = rest.join(" ");
-    const username =
-      payload.gamertag?.replace(/^@/, "").trim() || payload.email.split("@")[0];
 
     return guard(async () => {
       const attempt = await signUp.password({
@@ -343,6 +371,7 @@ function ClerkLogin() {
         onShowToast={setToast}
         onSubmitSignIn={handleSignIn}
         onSubmitSignUp={handleSignUp}
+        onCheckUsername={(username) => checkUsername(username)}
         // Verification props (sign-up)
         verificationType={verificationType}
         onVerifyCode={handleVerifyCode}
@@ -443,9 +472,38 @@ function LocalLogin() {
     if (payload.password.length < MIN_PASSWORD_LENGTH) {
       return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
     }
+    const username = cleanUsername(payload.gamertag);
+    const usernameError = validateUsername(username);
+    if (usernameError) return usernameError;
 
-    const result = await signUp(payload.fullName, payload.email, payload.password, remember);
-    if (!result) return "That email already has an account. Sign in instead.";
+    const availability = await checkUsername(username, payload.email, payload.email.trim().toLowerCase());
+    if (availability && !availability.available) {
+      return availability.message || "Username already taken";
+    }
+
+    if (convexClient) {
+      try {
+        await convexClient.mutation(api.users.registerUser, {
+          name: payload.fullName,
+          email: payload.email,
+          username,
+          ownerKey: payload.email.trim().toLowerCase(),
+        });
+      } catch (error) {
+        return error instanceof Error && error.message
+          ? error.message
+          : "Could not register that account.";
+      }
+    }
+
+    const result = await signUp(
+      payload.fullName,
+      username,
+      payload.email,
+      payload.password,
+      remember
+    );
+    if (!result) return "That email or username already has an account. Sign in instead.";
 
     navigate(safeNext, { replace: true });
     return null;
@@ -469,6 +527,7 @@ function LocalLogin() {
         onShowToast={setToast}
         onSubmitSignIn={handleSignIn}
         onSubmitSignUp={handleSignUp}
+        onCheckUsername={(username) => checkUsername(username)}
       />
 
       <AuthToast toast={toast} onDismiss={() => setToast(null)} />

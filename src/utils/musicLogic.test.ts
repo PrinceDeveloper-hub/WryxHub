@@ -23,7 +23,7 @@ const SAMPLE_TRACKS: MusicTrack[] = [
     durationSec: 180,
     coverImage: '/cover1.jpg',
     liked: true,
-    addedBy: 'Trishit',
+    addedBy: 'TestPerson',
     synthProfile: 'midnight-lofi',
   },
   {
@@ -36,7 +36,7 @@ const SAMPLE_TRACKS: MusicTrack[] = [
     durationSec: 210,
     coverImage: '/cover2.jpg',
     liked: false,
-    addedBy: 'Aarav',
+    addedBy: 'SecondPerson',
     synthProfile: 'neon-synth',
   },
   {
@@ -49,7 +49,7 @@ const SAMPLE_TRACKS: MusicTrack[] = [
     durationSec: 195,
     coverImage: '/cover3.jpg',
     liked: false,
-    addedBy: 'Riya',
+    addedBy: 'ThirdPerson',
     synthProfile: 'raid-pulse',
     isCustom: true,
   },
@@ -141,7 +141,7 @@ test('createCustomTrack sets sensible defaults for vibe BPM and metadata', () =>
     artist: '',
     vibe: 'raid',
     coverImage: '/cover.jpg',
-    addedBy: 'Trishit',
+    addedBy: 'TestPerson',
   });
   assert.equal(custom.title, 'Squad Warmup');
   assert.equal(custom.artist, 'Squad Upload');

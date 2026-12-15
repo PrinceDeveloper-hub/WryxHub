@@ -1,9 +1,70 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
+import type { Doc, Id } from "./_generated/dataModel";
+import {
+  assertUsernameAvailable,
+  cleanUsernameInput,
+  ensureActorUser,
+  findActorUser,
+  findUserByUsernameLower,
+  initialsFor,
+  isValidUsername,
+  normalizeEmail,
+  presenceOf,
+  usernameLowerInput,
+  type ActorInput,
+} from "./lib/userHelpers";
+
+const statusValidator = v.union(
+  v.literal("online"),
+  v.literal("idle"),
+  v.literal("dnd"),
+  v.literal("offline"),
+);
+
+const actorFields = {
+  email: v.optional(v.string()),
+  name: v.optional(v.string()),
+  username: v.optional(v.string()),
+  avatarUrl: v.optional(v.string()),
+  ownerKey: v.optional(v.string()),
+};
+
+function formatClock(ts: number) {
+  const date = new Date(ts);
+  const hours = date.getUTCHours();
+  const minutes = date.getUTCMinutes();
+  const suffix = hours >= 12 ? "PM" : "AM";
+  const displayHour = hours % 12 || 12;
+  return `${displayHour}:${String(minutes).padStart(2, "0")} ${suffix}`;
+}
+
+async function findExistingForActor(
+  ctx: { db: { query: any } },
+  email?: string,
+  ownerKey?: string,
+): Promise<Doc<"users"> | null> {
+  const normalized = normalizeEmail(email);
+  if (normalized) {
+    const byNormalized = await ctx.db
+      .query("users")
+      .withIndex("by_email_normalized", (q: any) => q.eq("emailNormalized", normalized))
+      .unique();
+    if (byNormalized) return byNormalized as Doc<"users">;
+  }
+  if (ownerKey) {
+    const byOwner = await ctx.db
+      .query("users")
+      .withIndex("by_owner_key", (q: any) => q.eq("ownerKey", ownerKey))
+      .first();
+    if (byOwner) return byOwner as Doc<"users">;
+  }
+  return null;
+}
 
 /**
- * Creates or updates a user from Clerk data.
- * Called after successful Clerk sign-up or sign-in.
+ * Creates or updates a user from Clerk data. A username is only stored when
+ * supplied and valid; new identities without one are prompted in the app.
  */
 export const syncClerkUser = mutation({
   args: {
@@ -11,61 +72,245 @@ export const syncClerkUser = mutation({
     email: v.string(),
     name: v.string(),
     image: v.optional(v.string()),
+    username: v.optional(v.string()),
     role: v.optional(v.union(v.literal("admin"), v.literal("user"))),
   },
   handler: async (ctx, args) => {
-    const existing = await ctx.db
+    const now = Date.now();
+    const emailNormalized = normalizeEmail(args.email);
+
+    let existing = await ctx.db
       .query("users")
       .withIndex("by_clerk_id", (q) => q.eq("clerkId", args.clerkId))
       .unique();
+    if (!existing) {
+      existing = await ctx.db
+        .query("users")
+        .withIndex("by_auth_id", (q) => q.eq("authId", args.clerkId))
+        .unique();
+    }
+    if (!existing && emailNormalized) {
+      existing = await ctx.db
+        .query("users")
+        .withIndex("by_email_normalized", (q) => q.eq("emailNormalized", emailNormalized))
+        .unique();
+    }
 
-    const now = Date.now();
+    let username: string | undefined;
+    let usernameLower: string | undefined;
+    if (args.username && args.username.trim()) {
+      usernameLower = await assertUsernameAvailable(ctx, args.username, existing?._id);
+      username = cleanUsernameInput(args.username);
+    }
 
     if (existing) {
-      // Update existing user
       await ctx.db.patch(existing._id, {
+        clerkId: args.clerkId,
+        authId: args.clerkId,
         email: args.email,
+        emailNormalized,
         name: args.name,
         image: args.image,
+        avatarUrl: args.image ?? existing.avatarUrl,
+        ...(username && usernameLower
+          ? { username, usernameLower }
+          : {}),
+        status: "online",
+        lastSeenAt: now,
+        ownerKey: existing.ownerKey ?? args.clerkId,
         updatedAt: now,
         ...(args.role ? { role: args.role } : {}),
       });
       return { userId: existing._id, created: false };
-    } else {
-      // Check if user exists by email (migration from old system)
-      const byEmail = await ctx.db
-        .query("users")
-        .withIndex("by_email", (q) => q.eq("email", args.email))
-        .unique();
-
-      if (byEmail) {
-        await ctx.db.patch(byEmail._id, {
-          clerkId: args.clerkId,
-          name: args.name,
-          image: args.image,
-          updatedAt: now,
-          ...(args.role ? { role: args.role } : {}),
-        });
-        return { userId: byEmail._id, created: false };
-      }
-
-      // Create new user
-      const userId = await ctx.db.insert("users", {
-        clerkId: args.clerkId,
-        email: args.email,
-        name: args.name,
-        image: args.image,
-        createdAt: now,
-        updatedAt: now,
-      });
-      return { userId, created: true };
     }
+
+    const userId = await ctx.db.insert("users", {
+      clerkId: args.clerkId,
+      authId: args.clerkId,
+      email: args.email,
+      emailNormalized,
+      name: args.name,
+      image: args.image,
+      avatarUrl: args.image,
+      ...(username && usernameLower ? { username, usernameLower } : {}),
+      status: "online",
+      lastSeenAt: now,
+      ownerKey: args.clerkId,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return { userId, created: true };
   },
 });
 
-/**
- * Gets a user by Clerk ID.
- */
+/** Real-time username availability for the signup and username modal. */
+export const checkUsernameAvailable = query({
+  args: {
+    username: v.string(),
+    email: v.optional(v.string()),
+    ownerKey: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const normalized = usernameLowerInput(args.username);
+    if (!isValidUsername(normalized)) {
+      return {
+        available: false,
+        valid: false,
+        message: "Use 3-20 letters, numbers, _ or . only",
+      };
+    }
+    const existing = await findUserByUsernameLower(ctx, normalized);
+    if (!existing) {
+      return { available: true, valid: true, message: "Username available" };
+    }
+    const actor = await findActorUser(ctx, {
+      email: args.email,
+      ownerKey: args.ownerKey,
+    } as ActorInput);
+    if (actor && String(actor._id) === String(existing._id)) {
+      return { available: true, valid: true, message: "Username available" };
+    }
+    return {
+      available: false,
+      valid: true,
+      message: "Username already taken",
+    };
+  },
+});
+
+/** Current user's Convex profile, including whether a username is set. */
+export const getViewerProfile = query({
+  args: actorFields,
+  handler: async (ctx, args) => {
+    const actor = await findActorUser(ctx, args as ActorInput);
+    if (!actor) return null;
+    const username = actor.username ? cleanUsernameInput(actor.username) : "";
+    const usernameSet = Boolean(username && isValidUsername(actor.usernameLower));
+    return {
+      userId: actor._id as Id<"users">,
+      name: actor.name,
+      email: actor.email,
+      avatarUrl: actor.avatarUrl ?? actor.image,
+      username: usernameSet ? username : "",
+      usernameSet,
+      needsUsername: !usernameSet,
+      status: presenceOf(actor),
+      lastSeenAt: actor.lastSeenAt,
+    };
+  },
+});
+
+/** Ensures the signed-in workspace user has a row in `users`. */
+export const ensureUser = mutation({
+  args: {
+    ...actorFields,
+    status: v.optional(statusValidator),
+  },
+  handler: async (ctx, args) => {
+    const user = await ensureActorUser(ctx, args as ActorInput);
+    return {
+      userId: user._id,
+      username: user.username ?? "",
+      usernameSet: Boolean(user.usernameLower),
+    };
+  },
+});
+
+/** Alias used by auth flows: upsert without claiming a username automatically. */
+export const upsertCurrentUser = mutation({
+  args: {
+    ...actorFields,
+    avatarUrl: v.optional(v.string()),
+    status: v.optional(statusValidator),
+  },
+  handler: async (ctx, args) => {
+    const user = await ensureActorUser(ctx, args as ActorInput);
+    return {
+      userId: user._id,
+      username: user.username ?? "",
+      usernameSet: Boolean(user.usernameLower),
+    };
+  },
+});
+
+/** Registers a real local account in Convex with a unique username. */
+export const registerUser = mutation({
+  args: {
+    name: v.string(),
+    email: v.string(),
+    username: v.string(),
+    avatarUrl: v.optional(v.string()),
+    ownerKey: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const name = args.name.trim();
+    const email = normalizeEmail(args.email);
+    if (name.length < 2) throw new Error("Enter your full name.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      throw new Error("Enter a valid email address.");
+    }
+    const existing = await findExistingForActor(ctx, email, args.ownerKey);
+    const usernameLower = await assertUsernameAvailable(ctx, args.username, existing?._id);
+    const username = cleanUsernameInput(args.username);
+
+    const user = await ensureActorUser(ctx, {
+      name,
+      email,
+      username,
+      avatarUrl: args.avatarUrl,
+      ownerKey: args.ownerKey ?? email,
+      status: "online",
+    });
+    return {
+      userId: user._id,
+      username,
+      usernameLower,
+    };
+  },
+});
+
+/** Claims or changes the unique username for the signed-in user. */
+export const claimUsername = mutation({
+  args: {
+    ...actorFields,
+    username: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const actor = await ensureActorUser(ctx, args as ActorInput);
+    const usernameLower = await assertUsernameAvailable(ctx, args.username, actor._id);
+    const username = cleanUsernameInput(args.username);
+    await ctx.db.patch(actor._id, {
+      username,
+      usernameLower,
+      updatedAt: Date.now(),
+    });
+    return {
+      status: "ok",
+      username,
+      usernameLower,
+      message: `Username @${username} claimed`,
+    };
+  },
+});
+
+/** Presence heartbeat (25s) plus focus/blur/visibility updates. */
+export const updatePresence = mutation({
+  args: {
+    ...actorFields,
+    status: v.optional(statusValidator),
+  },
+  handler: async (ctx, args) => {
+    const user = await ensureActorUser(ctx, {
+      ...args,
+      status: args.status ?? "online",
+    });
+    return { userId: user._id, lastSeenAt: user.lastSeenAt, status: user.status };
+  },
+});
+
+/** Legacy alias kept for existing callers. */
+export const updateUserPresence = updatePresence;
+
 export const getUserByClerkId = query({
   args: { clerkId: v.string() },
   handler: async (ctx, args) => {
@@ -76,9 +321,6 @@ export const getUserByClerkId = query({
   },
 });
 
-/**
- * Gets a user by email.
- */
 export const getUserByEmail = query({
   args: { email: v.string() },
   handler: async (ctx, args) => {
@@ -89,19 +331,18 @@ export const getUserByEmail = query({
   },
 });
 
-/**
- * Gets the current user from Clerk token.
- */
 export const getCurrentUser = query({
   args: {},
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
-
-    const clerkId = identity.subject;
     return await ctx.db
       .query("users")
-      .withIndex("by_clerk_id", (q) => q.eq("clerkId", clerkId))
+      .withIndex("by_auth_id", (q) => q.eq("authId", identity.subject))
       .unique();
   },
 });
+
+// Keep unused helpers referenced to avoid build warnings in strict builds.
+void initialsFor;
+void formatClock;

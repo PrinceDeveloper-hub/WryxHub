@@ -13,6 +13,7 @@ interface AppShellProps {
   activeTrack?: MusicTrack;
   isMusicPlaying: boolean;
   unreadInboxCount: number;
+  friendRequestCount?: number;
   isAdminScreen: boolean;
   openModCount: number;
   mobileNavOpen: boolean;
@@ -44,6 +45,7 @@ export function AppShell({
   activeTrack,
   isMusicPlaying,
   unreadInboxCount,
+  friendRequestCount = 0,
   isAdminScreen,
   openModCount,
   mobileNavOpen,
@@ -186,6 +188,7 @@ export function AppShell({
             activeZoneId={activeZoneId}
             activeScreen={activeScreen}
             unreadInboxCount={unreadInboxCount}
+            friendRequestCount={friendRequestCount}
             userSettings={settings}
             activeTrack={activeTrack}
             isMusicPlaying={isMusicPlaying}

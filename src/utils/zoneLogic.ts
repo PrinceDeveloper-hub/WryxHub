@@ -3,58 +3,6 @@ import { ChatMessage, ZoneItem, ZoneMember, ZoneVisibility } from '../types';
 /** Every demo zone belongs to this workspace. */
 export const WORKSPACE_ID = 'wryxhub';
 
-/** The seeded demo owner. Signed-in demo users are matched by email. */
-export const DEMO_OWNER_EMAIL = 'user@user.com';
-
-const AVATARS = {
-  trishit: '/src/assets/images/avatar_trishit_1797180577913.jpg',
-  riya: '/src/assets/images/avatar_riya_1797180576364.jpg',
-  aarav: '/src/assets/images/avatar_aarav_1797180578482.jpg',
-  meera: '/src/assets/images/avatar_meera_1797180616437.jpg',
-};
-
-type PersonKey = keyof typeof AVATARS;
-
-const PEOPLE: Record<PersonKey, { id: string; name: string; email: string; avatar: string; initials: string }> = {
-  trishit: {
-    id: 'user_1',
-    name: 'Trishit Karmakar',
-    email: DEMO_OWNER_EMAIL,
-    avatar: AVATARS.trishit,
-    initials: 'TK',
-  },
-  riya: {
-    id: 'user_2',
-    name: 'Riya Sharma',
-    email: 'riya@wryxhub.dev',
-    avatar: AVATARS.riya,
-    initials: 'RS',
-  },
-  aarav: {
-    id: 'user_3',
-    name: 'Aarav',
-    email: 'aarav@wryxhub.dev',
-    avatar: AVATARS.aarav,
-    initials: 'AA',
-  },
-  meera: {
-    id: 'user_4',
-    name: 'Meera Nair',
-    email: 'meera@wryxhub.dev',
-    avatar: AVATARS.meera,
-    initials: 'MN',
-  },
-};
-
-/** Build a zone member list from people keys and their zone roles. */
-export function createZoneMembers(rows: Array<[PersonKey, ZoneMember['role']]>): ZoneMember[] {
-  return rows.map(([key, role], index) => ({
-    ...PEOPLE[key],
-    role,
-    online: index < 2,
-  }));
-}
-
 /** Turns any zone name into a URL-safe slug. */
 export function slugifyZoneName(name: string): string {
   return name
@@ -212,14 +160,8 @@ export function normalizeZone(zone: ZoneItem, zones: ZoneItem[]): ZoneItem {
     typeof zone.slug === 'string' && zone.slug.trim()
       ? zone.slug.trim().toLowerCase()
       : uniqueZoneSlug(name, zones);
-  const createdBy = zone.createdBy || DEMO_OWNER_EMAIL;
-  const members =
-    Array.isArray(zone.members) && zone.members.length > 0
-      ? zone.members
-      : createZoneMembers([
-          ['trishit', 'Owner'],
-          ['riya', 'Member'],
-        ]);
+  const createdBy = zone.createdBy || '';
+  const members = Array.isArray(zone.members) ? zone.members : [];
 
   return {
     ...zone,

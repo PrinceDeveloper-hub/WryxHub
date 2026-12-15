@@ -279,6 +279,47 @@ export interface FriendRequestRecord {
   sentAt: number;
 }
 
+export type PresenceStatus = 'online' | 'idle' | 'dnd' | 'offline';
+
+export interface FriendProfile {
+  id: string;
+  name: string;
+  username: string;
+  email: string;
+  avatarUrl?: string;
+  status: PresenceStatus;
+  lastSeenAt?: number;
+  bio?: string;
+  tag?: string;
+  mutualZones: number;
+  mutualCrews: number;
+}
+
+export interface FriendRequestView {
+  id: string;
+  direction: 'incoming' | 'outgoing';
+  status: string;
+  createdAt: number;
+  user: FriendProfile;
+}
+
+export interface FriendActionResult {
+  status: string;
+  message: string;
+}
+
+export interface ViewerProfile {
+  userId: string;
+  name: string;
+  email: string;
+  avatarUrl?: string;
+  username: string;
+  usernameSet: boolean;
+  needsUsername: boolean;
+  status: PresenceStatus;
+  lastSeenAt?: number;
+}
+
 export interface DiscoverCrew {
   id: string;
   name: string;

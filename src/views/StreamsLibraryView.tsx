@@ -164,9 +164,9 @@ export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
             <div className="absolute bottom-0 inset-x-0 p-gutter-md pt-gutter-lg bg-gradient-to-t from-dark-surface-container-lowest via-dark-surface-container-lowest/90 to-transparent flex flex-wrap items-end justify-between gap-gutter-sm">
               <div className="flex items-center gap-gutter-sm min-w-0">
                 <SafeImage
-                  src={userAvatar || IMAGES.avatarTrishit}
-                  alt="Trishit Karmakar"
-                  fallbackText="TK"
+                  src={userAvatar || IMAGES.avatarDefault}
+                  alt="Stream host"
+                  fallbackText="YOU"
                   className="w-9 h-9 rounded-full object-cover ring-2 ring-online shrink-0"
                 />
                 <div className="flex flex-col min-w-0">
@@ -177,7 +177,7 @@ export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
                     Cyber-Arena Finals — Squad Scrim
                   </h1>
                   <p className="font-body text-body-sm text-dark-on-surface-variant">
-                    Trishit Karmakar · Ranked 4v4 · Started 24m ago
+                    Your squad · Ranked 4v4 · Started 24m ago
                   </p>
                 </div>
               </div>
@@ -364,41 +364,9 @@ export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
               </span>
             </div>
 
-            <ul className="flex flex-col gap-1.5">
-              {[
-                { id: 'rep-1', title: 'Overtime Ace', meta: '02:14 · Aarav', thumb: IMAGES.replayFpsClutch },
-                { id: 'rep-3', title: 'Apex Drift Run', meta: '04:50 · Trishit', thumb: IMAGES.replayRacingDrift },
-                { id: 'rep-2', title: 'Boss Phase 3', meta: '06:32 · Riya', thumb: IMAGES.replayRpgRaid },
-              ].map((q) => (
-                <li
-                  key={q.title}
-                  onClick={() => onOpenReplay(q.id)}
-                  className="p-2.5 rounded-lg bg-dark-surface-container clay-card flex items-center gap-gutter-sm cursor-pointer hover:bg-dark-surface-container-high transition-colors"
-                >
-                  <SafeImage
-                    src={q.thumb}
-                    alt={q.title}
-                    fallbackIcon="play_circle"
-                    className="w-12 h-8 rounded object-cover shrink-0"
-                  />
-                  <div className="flex flex-col min-w-0 flex-1">
-                    <span className="font-label text-label-sm text-dark-on-surface truncate">
-                      {q.title}
-                    </span>
-                    <span className="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">
-                      {q.meta}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label={`Play ${q.title}`}
-                    className="w-7 h-7 rounded bg-dark-surface-container-high clay-pill text-dark-secondary flex items-center justify-center shrink-0"
-                  >
-                    <Icon name="play_arrow" size={14} filled />
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <p className="p-2.5 rounded-lg bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant">
+              No clips queued yet.
+            </p>
           </div>
         </div>
 
@@ -408,67 +376,12 @@ export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
               Squad Streamers
             </h3>
             <span className="font-label text-label-sm text-dark-tertiary tabular-nums">
-              2 Live
+              0 Live
             </span>
           </div>
-
-          <ul className="flex flex-col gap-1">
-            <li
-              onClick={onStartMeeting}
-              className="flex items-center justify-between p-2 rounded-lg hover:bg-dark-surface-container transition-colors cursor-pointer"
-            >
-              <div className="flex items-center gap-gutter-sm min-w-0">
-                <div className="relative shrink-0">
-                  <SafeImage
-                    src={IMAGES.avatarRiya}
-                    alt="Riya Sharma"
-                    fallbackText="RS"
-                    className="w-7 h-7 rounded-full object-cover"
-                  />
-                  <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-online ring-2 ring-dark-surface-container-low" />
-                </div>
-                <div className="flex flex-col min-w-0">
-                  <span className="font-label text-label-sm text-dark-on-surface">
-                    Riya Sharma
-                  </span>
-                  <span className="font-body text-body-sm text-dark-on-surface-variant">
-                    Crystal Citadel
-                  </span>
-                </div>
-              </div>
-              <span className="px-gutter-xs py-0.5 rounded-full bg-dark-error-container text-dark-on-error-container">
-                <span className="font-label text-label-sm">LIVE</span>
-              </span>
-            </li>
-
-            <li
-              onClick={() => onOpenReplay('rep-1')}
-              className="flex items-center justify-between p-2 rounded-lg hover:bg-dark-surface-container transition-colors cursor-pointer"
-            >
-              <div className="flex items-center gap-gutter-sm min-w-0">
-                <div className="relative shrink-0">
-                  <SafeImage
-                    src={IMAGES.avatarAarav}
-                    alt="Aarav"
-                    fallbackText="AA"
-                    className="w-7 h-7 rounded-full object-cover"
-                  />
-                  <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-online ring-2 ring-dark-surface-container-low" />
-                </div>
-                <div className="flex flex-col min-w-0">
-                  <span className="font-label text-label-sm text-dark-on-surface">
-                    Aarav
-                  </span>
-                  <span className="font-body text-body-sm text-dark-on-surface-variant">
-                    Neon District
-                  </span>
-                </div>
-              </div>
-              <span className="px-gutter-xs py-0.5 rounded-full bg-dark-surface-container clay-pill text-dark-secondary">
-                <span className="font-label text-label-sm">VOD</span>
-              </span>
-            </li>
-          </ul>
+          <p className="p-2.5 rounded-lg bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant">
+            No squad streamers are live right now.
+          </p>
         </div>
       </MotionAside>
     </>

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { IMAGES } from '../data/mockData';
 import {
   AttachmentDraft,
+  FriendProfile,
   InboxAttachment,
   InboxAttachmentKind,
   InboxMessage,
@@ -10,6 +10,7 @@ import {
   WorkspaceScreen,
   ZoneItem,
 } from '../types';
+import { presenceLabel } from '../utils/username';
 import { EMOJI_CHOICES, REACTION_GIFS } from '../data/chatMedia';
 import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
@@ -40,15 +41,11 @@ function formatBytes(size?: number) {
   return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-const DEMO_PROFILE_AVATARS: Record<string, string> = {
-  'Meera Nair': IMAGES.avatarMeera,
-  'Riya Sharma': IMAGES.avatarRiya,
-  Aarav: IMAGES.avatarAarav,
-  'Kian D\'Souza': IMAGES.avatarAarav,
-  'Sana Iqbal': IMAGES.avatarMeera,
-  'Rohan Verma': IMAGES.avatarRiya,
-  Aman: IMAGES.avatarAarav,
-  Priya: IMAGES.avatarMeera,
+const PRESENCE_DOT: Record<FriendProfile['status'], string> = {
+  online: 'bg-online',
+  idle: 'bg-amber-400',
+  dnd: 'bg-dark-error',
+  offline: 'bg-dark-outline-variant',
 };
 
 interface BubbleData {
@@ -71,6 +68,10 @@ interface BubbleData {
 
 interface InboxViewProps {
   items: InboxMessage[];
+  /** Live friends list used for presence labels and DM gating. */
+  friends?: FriendProfile[];
+  /** When true, only accepted friends can DM or call. */
+  enforceFriendGate?: boolean;
   /** Display name of the signed-in user, used to align own messages. */
   currentUserName: string;
   currentUserAvatar: string;
@@ -96,10 +97,14 @@ interface InboxViewProps {
   zones: ZoneItem[];
   /** Live voice-channel presence from Convex (one row per zone with joined users). */
   voicePresence?: VoiceChannelPresence[];
+  /** Open this thread id or contact name when coming from Friends. */
+  focusKey?: string | null;
 }
 
 export const InboxView: React.FC<InboxViewProps> = ({
   items,
+  friends = [],
+  enforceFriendGate = false,
   currentUserName,
   currentUserAvatar,
   searchQuery,
@@ -119,6 +124,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
   onShowToast,
   zones,
   voicePresence = [],
+  focusKey,
 }) => {
   const [selectedId, setSelectedId] = useState<string>(items[0]?.id ?? '');
   const [draft, setDraft] = useState('');
@@ -408,31 +414,76 @@ export const InboxView: React.FC<InboxViewProps> = ({
   const isCurrentUser = (author: string) =>
     author.trim().toLocaleLowerCase() === currentUserName.trim().toLocaleLowerCase();
 
-  // Read-only roster for the compact Clan sidebar: DM contacts plus clan members.
-  const onlineMembers: { name: string; avatar?: string; initials?: string }[] = [];
+  const friendForThread = (item: InboxMessage) => {
+    const name = item.senderName.trim().toLowerCase();
+    const bare = name.replace(/^@/, '');
+    return friends.find(
+      (friend) =>
+        friend.name.trim().toLowerCase() === name ||
+        friend.username.toLowerCase() === bare
+    );
+  };
+  const presenceOf = (item: InboxMessage) => {
+    const friend = friendForThread(item);
+    return presenceLabel(friend?.status ?? 'offline', friend?.lastSeenAt);
+  };
+  const statusOf = (item: InboxMessage): FriendProfile['status'] =>
+    friendForThread(item)?.status ?? 'offline';
+  const isDirectBlocked = (item: InboxMessage | null) =>
+    Boolean(enforceFriendGate && item && !item.isGroup && !friendForThread(item));
+  const selectedBlocked = isDirectBlocked(selectedItem);
+
+  // Live roster for the compact member panel: accepted friends plus clan members.
+  const onlineMembers: {
+    name: string;
+    avatar?: string;
+    initials?: string;
+    presence: string;
+    status: FriendProfile['status'];
+  }[] = [];
   const seenMembers = new Set<string>();
-  const addOnlineMember = (name: string, avatar?: string, initials?: string) => {
+  const addOnlineMember = (
+    name: string,
+    avatar?: string,
+    initials?: string,
+    friend?: FriendProfile
+  ) => {
     const key = name.trim().toLocaleLowerCase();
     if (!name || key === currentUserName.trim().toLocaleLowerCase() || seenMembers.has(key)) return;
     seenMembers.add(key);
-    onlineMembers.push({ name, avatar, initials });
+    onlineMembers.push({
+      name,
+      avatar: avatar ?? friend?.avatarUrl,
+      initials,
+      status: friend?.status ?? 'offline',
+      presence: friend ? presenceLabel(friend.status, friend.lastSeenAt) : 'Member',
+    });
   };
-  directThreads.forEach((item) =>
-    addOnlineMember(
-      item.senderName,
-      item.senderAvatar ?? DEMO_PROFILE_AVATARS[item.senderName],
-      item.senderInitials
-    )
-  );
+  directThreads.forEach((item) => {
+    const friend = friendForThread(item);
+    addOnlineMember(item.senderName, item.senderAvatar ?? friend?.avatarUrl, item.senderInitials, friend);
+  });
+  friends.forEach((friend) => {
+    addOnlineMember(friend.name, friend.avatarUrl ?? undefined, undefined, friend);
+  });
   clans.forEach((item) =>
-    (item.members ?? []).forEach((member) =>
-      addOnlineMember(
-        member.name,
-        member.avatar ?? DEMO_PROFILE_AVATARS[member.name],
-        member.initials
-      )
-    )
+    (item.members ?? []).forEach((member) => {
+      const name = member.name.trim().toLowerCase();
+      const friend = friends.find((f) => f.name.trim().toLowerCase() === name);
+      addOnlineMember(member.name, member.avatar ?? friend?.avatarUrl, member.initials, friend);
+    })
   );
+
+  useEffect(() => {
+    if (!focusKey) return;
+    const match = items.find(
+      (item) =>
+        !item.isGroup &&
+        (item.id === focusKey ||
+          item.senderName.toLowerCase() === focusKey.toLowerCase())
+    );
+    if (match) setSelectedId(match.id);
+  }, [focusKey, items]);
 
   const handleSelect = (id: string) => {
     setSelectedId(id);
@@ -456,6 +507,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
   const handleVoiceCall = () => {
     if (!selectedItem) return;
+    if (isDirectBlocked(selectedItem)) {
+      onShowToast('Accept friend request first to message or call');
+      return;
+    }
     setMenuOpen(false);
     onShowToast(`Starting voice call with ${selectedItem.senderName}...`);
     onCall(selectedItem, 'voice');
@@ -463,6 +518,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
   const handleVideoCall = () => {
     if (!selectedItem) return;
+    if (isDirectBlocked(selectedItem)) {
+      onShowToast('Accept friend request first to message or call');
+      return;
+    }
     setMenuOpen(false);
     onShowToast(`Starting video call with ${selectedItem.senderName}...`);
     onCall(selectedItem, 'video');
@@ -478,6 +537,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedItem) return;
+    if (isDirectBlocked(selectedItem)) {
+      onShowToast('Accept friend request first to message or call');
+      return;
+    }
     const text = draft.trim();
     if (!text && pending.length === 0) return;
     if (text) onReply(selectedItem.id, text, replyTarget ?? undefined);
@@ -808,7 +871,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
           <span className="shrink-0">
             {renderBubbleAvatar(
               author,
-              data.avatar ?? data.fallbackAvatar ?? DEMO_PROFILE_AVATARS[author],
+              data.avatar ?? data.fallbackAvatar,
               data.initials,
               'secondary'
             )}
@@ -881,7 +944,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                   type="button"
                   onClick={() => handleSelect(item.id)}
                   aria-pressed={isSelected}
-                  title={item.senderName}
+                  title={`${item.senderName} · ${presenceOf(item)}`}
                   className="flex flex-col items-center gap-0.5 shrink-0 group"
                 >
                   <span
@@ -895,16 +958,17 @@ export const InboxView: React.FC<InboxViewProps> = ({
                     {item.unread && !mutedIds.includes(item.id) && (
                       <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-dark-secondary ring-2 ring-dark-surface-container-low" />
                     )}
+                    <span
+                      className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-dark-surface-container-low ${PRESENCE_DOT[statusOf(item)]}`}
+                      aria-label={presenceOf(item)}
+                    />
                   </span>
                   <span
                     className={`font-label text-label-sm max-w-[60px] truncate ${
                       isSelected ? 'text-dark-on-surface' : 'text-dark-on-surface-variant'
                     }`}
                   >
-                    <span className="inline-flex items-center gap-gutter-xs">
-                      <span className="w-1.5 h-1.5 rounded-full bg-online" aria-hidden="true" />
-                      {item.senderName.split(' ')[0]}
-                    </span>
+                    {item.senderName.split(' ')[0]}
                   </span>
                 </button>
               );
@@ -922,9 +986,14 @@ export const InboxView: React.FC<InboxViewProps> = ({
                       {selectedItem.senderName}
                     </span>
                     <span className="inline-flex items-center gap-gutter-xs">
-                      <span className="w-2 h-2 rounded-full bg-online" aria-hidden="true" />
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          selectedItem.isGroup ? 'bg-dark-secondary' : PRESENCE_DOT[statusOf(selectedItem)]
+                        }`}
+                        aria-hidden="true"
+                      />
                       <span className="font-label text-label-sm text-dark-on-surface-variant">
-                        Active now
+                        {selectedItem.isGroup ? 'Group chat' : presenceOf(selectedItem)}
                       </span>
                       {mutedIds.includes(selectedItem.id) && (
                         <Icon
@@ -950,18 +1019,20 @@ export const InboxView: React.FC<InboxViewProps> = ({
                     <button
                       type="button"
                       onClick={handleVoiceCall}
+                      disabled={selectedBlocked}
                       aria-label="Start voice call"
-                      title="Voice call"
-                      className="w-8 h-8 rounded-lg bg-dark-surface-container clay-pill text-dark-secondary hover:text-dark-on-surface flex items-center justify-center"
+                      title={selectedBlocked ? 'Accept friend request first to call' : 'Voice call'}
+                      className="w-8 h-8 rounded-lg bg-dark-surface-container clay-pill text-dark-secondary hover:text-dark-on-surface flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Icon name="call" size={16} />
                     </button>
                     <button
                       type="button"
                       onClick={handleVideoCall}
+                      disabled={selectedBlocked}
                       aria-label="Start video call"
-                      title="Video call"
-                      className="w-8 h-8 rounded-lg bg-dark-surface-container clay-pill text-dark-secondary hover:text-dark-on-surface flex items-center justify-center"
+                      title={selectedBlocked ? 'Accept friend request first to call' : 'Video call'}
+                      className="w-8 h-8 rounded-lg bg-dark-surface-container clay-pill text-dark-secondary hover:text-dark-on-surface flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Icon name="videocam" size={16} />
                     </button>
@@ -1397,7 +1468,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                   </div>
                 ) : (
                   <p className="font-body text-body-md text-dark-on-surface-variant">
-                    No conversations yet.
+                    No conversations yet. Add a friend to start a live DM.
                   </p>
                 )}
                 {themeNotice && (
@@ -1413,6 +1484,11 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
               {/* Message composer — structure unchanged */}
               <div className="mt-auto w-full max-w-3xl mx-auto flex flex-col gap-gutter-xs">
+                {selectedBlocked && (
+                  <p className="px-gutter-sm py-2 rounded-xl bg-dark-surface-container-high clay-inset font-body text-body-sm text-dark-on-surface-variant">
+                    Accept friend request first to message or call — send a request from Friends.
+                  </p>
+                )}
                 {replyTarget && (
                   <div className="flex items-center justify-between gap-gutter-sm px-gutter-sm py-1 rounded-lg bg-dark-surface-container-high clay-pill border-l-2 border-dark-secondary">
                     <div className="min-w-0">
@@ -1625,7 +1701,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
                   <form
                     onSubmit={handleSendMessage}
-                    className="flex items-center gap-gutter-xs p-gutter-xs rounded-xl bg-dark-surface-container-lowest clay-inset"
+                    aria-disabled={selectedBlocked}
+                    className={`flex items-center gap-gutter-xs p-gutter-xs rounded-xl bg-dark-surface-container-lowest clay-inset ${
+                      selectedBlocked ? 'pointer-events-none opacity-50' : ''
+                    }`}
                   >
                     <button
                       type="button"
@@ -1819,18 +1898,31 @@ export const InboxView: React.FC<InboxViewProps> = ({
           <h3 className="font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant">
             Online Clan Members
           </h3>
-          {onlineMembers.slice(0, 6).map((member) => (
+          {onlineMembers.length === 0 && (
+            <p className="font-body text-body-sm text-dark-on-surface-variant">
+              No members yet. Add a friend to see live presence here.
+            </p>
+          )}
+          {onlineMembers.slice(0, 8).map((member) => (
             <div key={member.name} className="flex items-center gap-gutter-xs min-w-0">
-              <SafeImage
-                src={member.avatar ?? ''}
-                alt={member.name}
-                fallbackText={member.initials || member.name.slice(0, 2).toUpperCase()}
-                className="w-7 h-7 rounded-full object-cover shrink-0"
-              />
-              <span className="font-body text-body-sm text-dark-on-surface truncate">
+              <span className="relative shrink-0">
+                <SafeImage
+                  src={member.avatar ?? ''}
+                  alt={member.name}
+                  fallbackText={member.initials || member.name.slice(0, 2).toUpperCase()}
+                  className="w-7 h-7 rounded-full object-cover"
+                />
+                <span
+                  className={`absolute bottom-0 right-0 w-2 h-2 rounded-full ring-2 ring-dark-surface-container-low ${PRESENCE_DOT[member.status]}`}
+                  aria-label={member.presence}
+                />
+              </span>
+              <span className="font-body text-body-sm text-dark-on-surface truncate flex-1">
                 {member.name}
               </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-online shrink-0" aria-hidden="true" />
+              <span className="font-label text-label-sm text-dark-on-surface-variant shrink-0">
+                {member.presence}
+              </span>
             </div>
           ))}
         </div>

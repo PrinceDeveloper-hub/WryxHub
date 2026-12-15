@@ -11,6 +11,7 @@ interface LeftSidebarProps {
   activeZoneId: string;
   activeScreen: WorkspaceScreen;
   unreadInboxCount: number;
+  friendRequestCount?: number;
   userSettings: UserSettings;
   activeTrack?: MusicTrack;
   isMusicPlaying?: boolean;
@@ -30,6 +31,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   activeZoneId,
   activeScreen,
   unreadInboxCount,
+  friendRequestCount = 0,
   userSettings,
   activeTrack,
   isMusicPlaying = false,
@@ -239,18 +241,25 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => onSelectScreen('friends')}
-            className={`flex items-center gap-gutter-md px-gutter-md py-1.5 rounded-lg text-left transition-colors duration-150 ${
+            className={`flex items-center justify-between gap-gutter-md px-gutter-md py-1.5 rounded-lg text-left transition-colors duration-150 ${
               activeScreen === 'friends'
                 ? 'bg-dark-surface-container text-dark-on-surface clay-pill'
                 : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
             }`}
           >
-            <Icon
-              name="person_add"
-              size={20}
-              className={activeScreen === 'friends' ? 'text-dark-secondary' : ''}
-            />
-            <span className="font-label text-label-lg">Friends</span>
+            <span className="flex items-center gap-gutter-md">
+              <Icon
+                name="person_add"
+                size={20}
+                className={activeScreen === 'friends' ? 'text-dark-secondary' : ''}
+              />
+              <span className="font-label text-label-lg">Friends</span>
+            </span>
+            {friendRequestCount > 0 && (
+              <span className="px-gutter-sm py-0.5 rounded-full bg-dark-primary-container text-dark-on-primary-container clay-btn-primary tabular-nums">
+                <span className="font-label text-label-sm">{friendRequestCount}</span>
+              </span>
+            )}
           </motion.button>
 
           <motion.button
@@ -487,7 +496,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           >
             <div className="relative shrink-0">
               <SafeImage
-                src={resolveCustomImage(userSettings.avatarUrl, IMAGES.avatarTrishit)}
+                src={resolveCustomImage(userSettings.avatarUrl, IMAGES.avatarDefault)}
                 alt={userSettings.displayName}
                 fallbackText="TK"
                 className="w-10 h-10 rounded-full object-cover ring-2 ring-dark-primary/60"

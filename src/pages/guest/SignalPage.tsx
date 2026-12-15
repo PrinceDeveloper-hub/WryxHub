@@ -114,7 +114,7 @@ export function SignalPage() {
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Trishit Roy"
+                placeholder="Your Name"
                 className="w-full px-gutter-md py-gutter-sm rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-light-secondary dark:focus:ring-dark-secondary"
               />
             </div>

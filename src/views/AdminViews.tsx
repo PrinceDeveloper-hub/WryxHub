@@ -311,13 +311,13 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
                   <tbody className="divide-y divide-dark-outline-variant/30">
                     <tr>
                       <td className="px-gutter-md py-gutter-sm font-label text-label-md text-dark-on-surface">
-                        Trishit Karmakar
+                        System
                       </td>
                       <td className="px-gutter-md py-gutter-sm font-body text-body-sm text-dark-secondary">
                         Promoted Moderator
                       </td>
                       <td className="px-gutter-md py-gutter-sm font-body text-body-sm text-dark-on-surface-variant">
-                        Riya Sharma · Gaming
+                        Gaming
                       </td>
                       <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm text-dark-on-surface-variant text-right tabular-nums">
                         4m ago
@@ -339,7 +339,7 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
                     </tr>
                     <tr>
                       <td className="px-gutter-md py-gutter-sm font-label text-label-md text-dark-on-surface">
-                        Aarav
+                        System
                       </td>
                       <td className="px-gutter-md py-gutter-sm font-body text-body-sm text-dark-tertiary">
                         Increased Bitrate

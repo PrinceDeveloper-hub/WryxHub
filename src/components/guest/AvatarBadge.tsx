@@ -4,13 +4,10 @@ interface AvatarBadgeProps {
   className?: string;
 }
 
-const AVATAR_STYLES: Record<
-  string,
-  { initials: string; bgFrom: string; bgTo: string }
-> = {
-  Trishit: { initials: 'TR', bgFrom: '#7C3AED', bgTo: '#4C1D95' },
-  Riya: { initials: 'RI', bgFrom: '#03B5D3', bgTo: '#00687A' },
-  Aarav: { initials: 'AA', bgFrom: '#10B981', bgTo: '#005B3D' },
+const AVATAR_STYLES: Record<string, { initials: string; bgFrom: string; bgTo: string }> = {
+  'Member 1': { initials: 'TR', bgFrom: '#7C3AED', bgTo: '#4C1D95' },
+  'Member 2': { initials: 'RI', bgFrom: '#03B5D3', bgTo: '#00687A' },
+  'Member 3': { initials: 'AA', bgFrom: '#10B981', bgTo: '#005B3D' },
 };
 
 const SIZE_CLASSES: Record<NonNullable<AvatarBadgeProps['size']>, string> = {

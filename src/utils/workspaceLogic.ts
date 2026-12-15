@@ -1,5 +1,4 @@
 import { ChatMessage, InboxMessage, ZoneItem } from '../types';
-import { DEMO_OWNER_EMAIL, createZoneMembers } from './zoneLogic';
 
 export function formatSeconds(sec: number): string {
   const clamped = Math.max(0, Math.floor(sec));
@@ -34,8 +33,8 @@ export function createZoneRecord(
     messageCount: 1,
     description: description.trim() || `Collaborative space for ${trimmedName}.`,
     visibility: 'public',
-    createdBy: DEMO_OWNER_EMAIL,
-    members: createZoneMembers([['trishit', 'Owner']]),
+    createdBy: '',
+    members: [],
     shieldOn: true,
     bitrate: '128kbps',
   };

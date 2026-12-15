@@ -3,13 +3,13 @@ import { isAdminEmail } from "../lib/adminEmails";
 import { MIN_PASSWORD_LENGTH } from "../utils/passwordStrength";
 
 /**
- * Local demo authentication.
+ * Local authentication.
  *
  * There is no identity provider when VITE_CLERK_PUBLISHABLE_KEY is unset, so
  * sign-in is validated against accounts created on this device and the session
  * is kept in localStorage (or sessionStorage when the visitor clears "keep me
- * signed in"). No account is shipped with the demo: create one through
- * /signup. An email listed in VITE_ADMIN_EMAILS gets the admin role.
+ * signed in"). Accounts are registered in Convex when a deployment is set. An
+ * email listed in VITE_ADMIN_EMAILS gets the admin role.
  *
  * This is intentionally the only local auth store: `src/lib/auth.ts` adapts
  * this provider, so route guards and UI cannot disagree.
@@ -21,11 +21,16 @@ export type LocalUser = {
   id: string;
   name: string;
   email: string;
+  username?: string;
   image?: string;
   role: LocalRole;
 };
 
-export type LocalSignInResult = { email: string; role: LocalRole } | null;
+export type LocalSignInResult = {
+  email: string;
+  role: LocalRole;
+  username?: string;
+} | null;
 
 type AuthContextType = {
   isLoaded: boolean;
@@ -34,6 +39,7 @@ type AuthContextType = {
   signIn: (email: string, password: string, remember?: boolean) => Promise<LocalSignInResult>;
   signUp: (
     name: string,
+    username: string,
     email: string,
     password: string,
     remember?: boolean,
@@ -74,7 +80,7 @@ purgeLegacyAuthKeys();
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
-type StoredAccount = { name: string; email: string; salt: string; hash: string };
+type StoredAccount = { name: string; email: string; username?: string; salt: string; hash: string };
 
 function readJson<T>(storage: Storage, key: string): T | null {
   try {
@@ -107,6 +113,7 @@ function readStoredUser(): LocalUser | null {
       id: typeof record.id === "string" ? record.id : record.email,
       name: typeof record.name === "string" ? record.name : record.email,
       email: record.email,
+      username: typeof record.username === 'string' ? record.username : undefined,
       image: record.image,
       role: record.role === "admin" ? "admin" : "user",
     };
@@ -149,6 +156,7 @@ function readAccounts(): Record<string, StoredAccount> {
       clean[key] = {
         name: typeof value.name === "string" ? value.name : value.email,
         email: value.email,
+        username: typeof value.username === 'string' ? value.username : undefined,
         salt: value.salt,
         hash: value.hash,
       };
@@ -233,12 +241,13 @@ export const LocalAuthProvider = ({ children }: { children: React.ReactNode }) =
         id: normalized,
         name: account.name,
         email: normalized,
+        username: account.username,
         role: isAdminEmail(normalized) ? "admin" : "user",
       };
 
       persistUser(nextUser, remember);
       setUser(nextUser);
-      return { email: nextUser.email, role: nextUser.role };
+      return { email: nextUser.email, role: nextUser.role, username: nextUser.username };
     },
     [],
   );
@@ -246,13 +255,17 @@ export const LocalAuthProvider = ({ children }: { children: React.ReactNode }) =
   const signUp = useCallback(
     async (
       name: string,
+      username: string,
       email: string,
       password: string,
       remember = true,
     ): Promise<LocalSignInResult> => {
       const normalized = email.trim().toLowerCase();
+      const cleanName = name.trim();
+      const cleanUser = username.trim().replace(/^@+/, '').toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalized)) return null;
       if (password.length < MIN_PASSWORD_LENGTH) return null;
+      if (!/^[a-z0-9_.]{3,20}$/.test(cleanUser)) return null;
 
       const accounts = readAccounts();
       if (accounts[normalized]) return null;
@@ -260,8 +273,9 @@ export const LocalAuthProvider = ({ children }: { children: React.ReactNode }) =
       const salt = randomSalt();
       const hash = await hashPassword(password, salt);
       accounts[normalized] = {
-        name: name.trim() || normalized,
+        name: cleanName || normalized,
         email: normalized,
+        username: cleanUser,
         salt,
         hash,
       };
@@ -271,11 +285,12 @@ export const LocalAuthProvider = ({ children }: { children: React.ReactNode }) =
         id: normalized,
         name: accounts[normalized].name,
         email: normalized,
+        username: cleanUser,
         role: isAdminEmail(normalized) ? "admin" : "user",
       };
       persistUser(nextUser, remember);
       setUser(nextUser);
-      return { email: nextUser.email, role: nextUser.role };
+      return { email: nextUser.email, role: nextUser.role, username: nextUser.username };
     },
     [],
   );

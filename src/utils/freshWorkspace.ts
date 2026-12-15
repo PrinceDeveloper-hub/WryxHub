@@ -11,7 +11,7 @@ import type { ZoneItem, ZoneMember } from '../types';
 
 export type FreshAccount = { id: string; name?: string | null; email?: string | null };
 
-/** `TK` for "Trishit Karmakar"; used for the owner badge on fresh zones. */
+/** `TP` for "Test Person"; used for the owner badge on fresh zones. */
 export function initialsFor(name: string) {
   const initials = name
     .split(/\s+/)

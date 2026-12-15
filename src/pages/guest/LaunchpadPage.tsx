@@ -47,24 +47,24 @@ export function LaunchpadPage() {
           <div className="inline-flex flex-wrap items-center gap-gutter-sm self-start px-gutter-md py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container clay-pill">
             <div className="flex items-center -space-x-2">
               <AvatarBadge
-                name="Trishit"
+                name="Member 1"
                 size="sm"
                 className="border border-light-surface-container-lowest dark:border-dark-surface-container-lowest"
               />
               <AvatarBadge
-                name="Riya"
+                name="Member 2"
                 size="sm"
                 className="border border-light-surface-container-lowest dark:border-dark-surface-container-lowest"
               />
               <AvatarBadge
-                name="Aarav"
+                name="Member 3"
                 size="sm"
                 className="border border-light-surface-container-lowest dark:border-dark-surface-container-lowest"
               />
             </div>
             <span className="w-2 h-2 rounded-full bg-online" aria-hidden="true" />
             <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-              Trishit, Riya &amp; 18 builders live in #late-night-build
+              Member 1, Member 2 &amp; 18 builders live in #late-night-build
             </span>
           </div>
 
