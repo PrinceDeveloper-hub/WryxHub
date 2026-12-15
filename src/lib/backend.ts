@@ -10,11 +10,11 @@ import type {
   InboxAttachment,
   InboxMessage,
   IncomingCall,
-  JitsiRoomConfig,
   VoiceChannelPresence,
   PresenceStatus,
   ViewerProfile,
   WatchPartyState,
+  WebRTCRoomConfig,
   ZoneItem,
 } from '../types';
 
@@ -98,7 +98,7 @@ export interface BackendActions {
   deleteZone: (zoneId: string) => void;
   toggleCrewJoin: (crewId: string) => void;
 
-  /** Call lifecycle: Convex metadata/invites/presence, Jitsi carries media. */
+  /** Call lifecycle: Convex metadata/invites/presence and native WebRTC signaling. */
   startCall: (input: CallStartInput, startedBy: string, caller?: CallIdentity) => void;
   joinCall: (clientKey: string, caller: CallIdentity) => void;
   acceptCall: (clientKey: string, caller: CallIdentity) => void;
@@ -113,18 +113,26 @@ export interface BackendActions {
     patch: { isMuted?: boolean; isCameraOn?: boolean; isScreenSharing?: boolean }
   ) => void;
   sendCallMessage: (clientKey: string, caller: CallIdentity, text: string) => void;
-  getJitsiConfig: (
+  inviteToCall: (
+    clientKey: string,
+    participants: CallStartInput['participants'],
+    caller: CallIdentity
+  ) => void;
+  kickFromCall: (clientKey: string, participantId: string, caller: CallIdentity) => void;
+  transferCallHost: (clientKey: string, participantId: string, caller: CallIdentity) => void;
+  getWebRTCConfig: (
     clientKey: string,
     caller: CallIdentity,
     audioMuted?: boolean,
     videoMuted?: boolean
-  ) => Promise<JitsiRoomConfig | null>;
+  ) => Promise<WebRTCRoomConfig | null>;
 
   /** Zone voice channels. */
   joinVoiceChannel: (
     zoneId: string,
     caller: CallIdentity,
-    callClientKey?: string
+    callClientKey?: string,
+    zoneName?: string
   ) => void;
   leaveVoiceChannel: (zoneId: string, caller: CallIdentity) => void;
   heartbeatVoiceChannel: (zoneId: string, caller: CallIdentity) => void;
@@ -234,7 +242,10 @@ export const NOOP_BACKEND_ACTIONS: BackendActions = {
   setActiveCall: noop,
   setCallMedia: noop,
   sendCallMessage: noop,
-  getJitsiConfig: nullConfig,
+  inviteToCall: noop,
+  kickFromCall: noop,
+  transferCallHost: noop,
+  getWebRTCConfig: nullConfig,
   joinVoiceChannel: noop,
   leaveVoiceChannel: noop,
   heartbeatVoiceChannel: noop,

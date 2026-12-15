@@ -452,6 +452,11 @@ export const CreatePartyModal: React.FC<CreatePartyModalProps> = ({
           <button
             type="button"
             onClick={() => {
+              try {
+                window.localStorage.setItem('wryxhub_call_quality', quality);
+              } catch {
+                // Private mode can reject storage; the call still opens.
+              }
               onStartCall(roomName.trim() || 'General · Arena Sync');
               onClose();
             }}

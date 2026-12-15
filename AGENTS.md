@@ -45,7 +45,7 @@ npx convex dev    # separate terminal; pushes schema/functions
 
 - There is no lint script; do not invent `pnpm lint`. Verify with
   `pnpm typecheck` + `pnpm test`.
-- One test file: `npx tsx --test src/utils/zoneLogic.test.ts`. The `test` script
+- Test files: `npx tsx --test src/utils/*.test.ts` (6 files: `workspaceStorage`, `workspaceLogic`, `passwordStrength`, `musicLogic`, `imageLogic`, `freshWorkspace`). The `test` script
   only globs `src/utils/*.test.ts`, so put pure-logic tests there (no DOM/Vitest).
 - `tsc -b` is project-wide and incremental (`node_modules/.tmp`); there is no
   single-file check.
@@ -130,10 +130,17 @@ storage keys directly.
   `ownerKey` (resolved server-side from the Convex identity, falling back to the
   local account id) so each account's workspace is private. The larger
   `workspaces`/`channels`/`messages`/`conversations`/`meetings` model lives in
-  `convex/workspace.ts` (plus `users.ts`, `files.ts`, `livekit.ts`) and is not
+  `convex/workspace.ts` (plus `users.ts`, `files.ts`) and is not
   wired to the UI. Check before assuming a table is live.
-- Jitsi carries call media (`convex/jitsi.ts`, `docs/jitsi-self-hosting.md`);
-  `convex/livekit.ts` and `livekitRoomName` fields are legacy.
+- Call media is native browser WebRTC: `src/lib/webrtc/*` + `src/hooks/useWebRTC.ts`
+  keep one `RTCPeerConnection` per remote participant (P2P mesh, 2–8 people).
+  `convex/signaling.ts` stores SDP/ICE rows in `callSignals`; the client
+  subscribes with `watchQuery` and addresses participant document ids, never
+  client-supplied user ids. `convex/calls.ts` owns the room lifecycle.
+- Voice channels reuse the same rooms (`clientKey` `voice-<zone externalId>`,
+  scope `voice-channel`) with `voiceChannelPresence` heartbeats (60s TTL).
+  `TURN_SECRET`/`TURN_DOMAIN`/`TURN_TTL` are optional; without them calls use
+  public STUN only.
 - Study AI uses Groq via `GROQ_API_KEY` (OpenAI-compatible; `OPENAI_API_KEY`
   fallback) in `convex/studyAi.ts`; uploads go to Convex storage (15 MB cap).
 - Set deployment secrets with `npx convex env set`; only `VITE_*` reaches the

@@ -15,10 +15,11 @@ interface LocalMediaStageProps {
 }
 
 /**
- * Browser-local media preview. It is the fallback when the Convex deployment
- * has no Jitsi domain/secret yet: the call still opens, the camera and mic are
- * requested from the browser, and a missing device or permission shows a quiet
- * notice instead of a blocking "not configured" error.
+ * Browser-local media preview. It is the fallback when the Convex call room is
+ * still loading or the deployment is offline: the call opens, the camera and
+ * mic are requested from the browser, and a missing device or permission shows
+ * a quiet notice instead of a blocking "not configured" error. Live calls use
+ * WebRTCStage.
  */
 export function LocalMediaStage({
   wantCamera,

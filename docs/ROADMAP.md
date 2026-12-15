@@ -167,15 +167,17 @@ wryxhub/
 - **Routing:** React Router data router. Public routes `/`, `/product`, `/features`,
   `/use-cases`, `/pricing`, `/about`, `/contact`, `/docs`; product routes under `/app/*`
   with a loader-based auth guard.
-- **API shape:** versioned REST for reads/writes, Socket.IO for message, presence and
-  typing events, LiveKit webhooks for session state. Contracts live in `packages/shared`
-  so client and server validate with the same zod schemas.
+- **API shape:** versioned REST for reads/writes, Convex subscriptions for message,
+  presence, signaling, and call state; native WebRTC carries media peer-to-peer.
+  Contracts live in `packages/shared` so client and server validate with the same
+  zod schemas.
 - **Auth:** server sessions in httpOnly cookies (not localStorage JWTs), argon2id hashing,
   Google OAuth (PKCE), hashed single-use verification and reset tokens, RBAC middleware.
 - **Storage:** object storage behind a small adapter interface (local disk for dev,
   S3-compatible in production) with signed, short-lived URLs for private files.
-- **Media:** LiveKit as the SFU (Cloud for development, self-hostable later), tokens minted
-  server-side, recording via egress into object storage.
+- **Media:** native browser WebRTC with a peer-to-peer mesh for small rooms (2–8
+  people), SDP/ICE relayed through Convex, public STUN by default and optional
+  short-lived TURN credentials minted server-side. No hosted SFU or media SDK.
 - **AI:** a provider interface with one implementation to start; transcription from session
   tracks, summaries and translations stored as derived artifacts with provenance, gated by
   room consent settings.
@@ -231,10 +233,10 @@ per-room permission overrides, invitations, moderation, activity. *Verify:* role
 enforced server-side (403s, not hidden buttons only).
 
 **Phase 6 — Wryx Live.**
-LiveKit token minting, Take the floor from a room, floor stage in the Wing, device
-selection, screen share, raise hand, reactions, live captions, recording, side floors.
-*Verify:* 3-participant call with real tracks, rejoin after network drop, recording lands
-in storage with consent recorded.
+Native WebRTC mesh rooms, Take the floor from a room, floor stage in the Wing, device
+selection, screen share, raise hand, reactions, live captions, side floors.
+*Verify:* 3-participant call with real tracks, rejoin after network drop, and a
+consent-gated local recording saved to storage.
 
 **Phase 7 — Unified continuity (the defining feature).**
 Session as a timeline event, post-session card, transcript attachment, summary/decisions/
@@ -269,7 +271,8 @@ phase explicitly requires a change; nothing committed or pushed without permissi
    while keeping its design (recommended), or leave the port story in place?
 2. **Development database** — install MySQL locally, or point at a managed MySQL instance?
    (No Docker or MySQL client on this machine today.)
-3. **Media provider** — LiveKit Cloud for development (recommended) or self-hosted LiveKit?
+3. **TURN relay** — STUN covers most home networks; add a self-hosted TURN server with
+   short-lived server-issued credentials only if real users fail to connect?
 4. **Email delivery** — development will log verification/reset links to the console;
    production needs a provider (Resend / Postmark / SendGrid) and a verified domain.
 5. **Repository** — `git init` with local commits per phase, or continue without version

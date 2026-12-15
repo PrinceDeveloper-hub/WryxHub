@@ -3,23 +3,17 @@ import { motion } from 'framer-motion';
 import { IMAGES } from '../data/mockData';
 import type {
   CallParticipant,
-  JitsiRoomConfig,
   UserSettings,
   WatchPartyState,
+  WebRTCRoomConfig,
   WorkspaceScreen,
 } from '../types';
 import type { CallIdentity } from '../lib/backend';
-import {
-  setJitsiAudioMuted,
-  setJitsiVideoMuted,
-  toggleJitsiHand,
-  toggleJitsiScreenShare,
-  type JitsiMeetingApi,
-} from '../lib/calling/jitsi';
 import { formatCallTimer } from '../utils/workspaceLogic';
 import { resolveCustomImage } from '../utils/imageLogic';
 import { Icon } from '../components/Icon';
-import { JitsiStage } from '../components/calling/JitsiStage';
+import { WebRTCStage } from '../components/calling/WebRTCStage';
+import type { WebRTCStageActions } from '../components/calling/WebRTCStage';
 import { LocalMediaStage } from '../components/calling/LocalMediaStage';
 import { WatchPartyPanel } from '../components/calling/WatchPartyPanel';
 import { MotionAside, MotionMain } from '../components/MotionShell';
@@ -42,16 +36,13 @@ interface VideoCallViewProps {
   userSettings: UserSettings;
   callClientKey: string;
   caller: CallIdentity;
-  jitsiConfig?: JitsiRoomConfig | null;
+  webRTCConfig?: WebRTCRoomConfig | null;
   watchPartyEnabled: boolean;
   watchParty?: WatchPartyState | null;
   canControlWatchParty: boolean;
   canEndForAll: boolean;
-  /** Chat lines streamed from Convex for the active call room. */
   remoteMessages?: CallMessage[];
-  /** Persist an in-call chat message. */
   onSendChat?: (text: string) => void;
-  /** Persist local mic/camera/screen-share changes for the call roster. */
   onMediaChange?: (patch: {
     isMuted?: boolean;
     isCameraOn?: boolean;
@@ -59,7 +50,7 @@ interface VideoCallViewProps {
   }) => void;
   onHeartbeat?: () => void;
   onCallJoined?: () => void;
-  onRefreshJitsiConfig?: () => Promise<JitsiRoomConfig | null>;
+  onRefreshWebRTCConfig?: () => Promise<WebRTCRoomConfig | null>;
   onCopyInviteLink: () => void;
   onStartWatchParty: (sourceUrl: string, sourceTitle: string) => Promise<boolean>;
   onControlWatchParty: (patch: {
@@ -94,7 +85,7 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
   userSettings,
   callClientKey,
   caller,
-  jitsiConfig,
+  webRTCConfig,
   watchPartyEnabled,
   watchParty,
   canControlWatchParty,
@@ -104,7 +95,7 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
   onMediaChange,
   onHeartbeat,
   onCallJoined,
-  onRefreshJitsiConfig,
+  onRefreshWebRTCConfig,
   onCopyInviteLink,
   onStartWatchParty,
   onControlWatchParty,
@@ -119,27 +110,33 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
   onShowToast,
 }) => {
   const userAvatar = resolveCustomImage(userSettings.avatarUrl, IMAGES.avatarDefault);
-  const roster = participants;
+  const isSelfParticipant = (person: CallParticipant) =>
+    (Boolean(caller.email) &&
+      person.email?.toLocaleLowerCase() === caller.email?.toLocaleLowerCase()) ||
+    person.name.trim().toLocaleLowerCase() === caller.name.trim().toLocaleLowerCase();
+  const roster = participants.filter(
+    (person) => person.status !== 'left' && !isSelfParticipant(person)
+  );
   const isVideoCall = callKind === 'video';
   const [elapsedSec, setElapsedSec] = useState(0);
   const [layoutMode, setLayoutMode] = useState<'screen' | 'grid'>(isVideoCall ? 'screen' : 'grid');
-  const [micOn, setMicOn] = useState(!jitsiConfig?.startWithAudioMuted);
-  const [camOn, setCamOn] = useState(isVideoCall && !jitsiConfig?.startWithVideoMuted);
+  const [micOn, setMicOn] = useState(!webRTCConfig?.startWithAudioMuted);
+  const [camOn, setCamOn] = useState(isVideoCall && !webRTCConfig?.startWithVideoMuted);
   const [sharing, setSharing] = useState(false);
   const [mediaStatus, setMediaStatus] = useState<'connecting' | 'live' | 'error'>(
-    jitsiConfig?.configured ? 'connecting' : 'error',
+    webRTCConfig?.configured ? 'connecting' : 'error',
   );
-  const [jitsiError, setJitsiError] = useState<string | null>(null);
+  const [webRTCError, setWebRTCError] = useState<string | null>(null);
   const [rightTab, setRightTab] = useState<'chat' | 'people' | 'watch'>('chat');
   const [callMessages, setCallMessages] = useState<CallMessage[]>([]);
   const [draft, setDraft] = useState('');
 
-  const jitsiApiRef = useRef<JitsiMeetingApi | null>(null);
+  const webRTCActionsRef = useRef<WebRTCStageActions | null>(null);
   const heartbeatRef = useRef(onHeartbeat);
-  const refreshRef = useRef(onRefreshJitsiConfig);
+  const refreshRef = useRef(onRefreshWebRTCConfig);
   const joinedRef = useRef(onCallJoined);
   heartbeatRef.current = onHeartbeat;
-  refreshRef.current = onRefreshJitsiConfig;
+  refreshRef.current = onRefreshWebRTCConfig;
   joinedRef.current = onCallJoined;
 
   useEffect(() => {
@@ -150,39 +147,33 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!jitsiConfig?.roomName) return;
-    setMicOn(!jitsiConfig.startWithAudioMuted);
-    setCamOn(!jitsiConfig.startWithVideoMuted && callKind === 'video');
+    if (!webRTCConfig?.roomName) return;
+    setMicOn(!webRTCConfig.startWithAudioMuted);
+    setCamOn(!webRTCConfig.startWithVideoMuted && callKind === 'video');
     setSharing(false);
-    setMediaStatus(jitsiConfig.configured ? 'connecting' : 'error');
-    setJitsiError(
-      jitsiConfig.configured
-        ? null
-        : jitsiConfig.reason === 'jitsi-secret-missing'
-          ? 'JITSI_JWT_SECRET is missing from the Convex deployment.'
-          : 'Set JITSI_DOMAIN and JITSI_JWT_SECRET in Convex to enable call media.',
+    setMediaStatus(webRTCConfig.configured ? 'connecting' : 'error');
+    setWebRTCError(
+      webRTCConfig.configured ? null : 'WebRTC is not configured for this call.',
     );
   }, [
     callKind,
-    jitsiConfig?.configured,
-    jitsiConfig?.reason,
-    jitsiConfig?.roomName,
-    jitsiConfig?.startWithAudioMuted,
-    jitsiConfig?.startWithVideoMuted,
+    webRTCConfig?.configured,
+    webRTCConfig?.reason,
+    webRTCConfig?.roomName,
+    webRTCConfig?.startWithAudioMuted,
+    webRTCConfig?.startWithVideoMuted,
   ]);
 
-  // Convex presence heartbeat plus short-lived JWT refresh. Refreshing the
-  // token does not remount Jitsi, so an active call keeps its media session.
   useEffect(() => {
     const timer = window.setInterval(() => {
       heartbeatRef.current?.();
-      const expiresAt = jitsiConfig?.expiresAt;
+      const expiresAt = webRTCConfig?.expiresAt;
       if (expiresAt && Date.now() / 1000 >= expiresAt - 600) {
         void refreshRef.current?.();
       }
     }, 15_000);
     return () => window.clearInterval(timer);
-  }, [jitsiConfig?.expiresAt]);
+  }, [webRTCConfig?.expiresAt]);
 
   const remoteSignature = remoteMessages?.length
     ? `${remoteMessages.length}:${remoteMessages[remoteMessages.length - 1].id}`
@@ -212,23 +203,40 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
   };
 
   const toggleMic = () => {
+    const actions = webRTCActionsRef.current;
+    if (actions) {
+      void actions.toggleAudio().catch(() => setMicOn((prev) => !prev));
+      return;
+    }
     const next = !micOn;
     setMicOn(next);
-    if (jitsiApiRef.current) setJitsiAudioMuted(jitsiApiRef.current, !next);
     onMediaChange?.({ isMuted: !next });
   };
 
   const toggleCamera = () => {
+    const actions = webRTCActionsRef.current;
+    if (actions) {
+      void actions.toggleVideo().catch(() => setCamOn((prev) => !prev));
+      return;
+    }
     const next = !camOn;
     setCamOn(next);
-    if (jitsiApiRef.current) setJitsiVideoMuted(jitsiApiRef.current, !next);
     onMediaChange?.({ isCameraOn: next });
   };
 
   const toggleScreenShare = () => {
+    const actions = webRTCActionsRef.current;
+    if (actions) {
+      if (actions.isScreenSharing()) {
+        void actions.stopScreenShare();
+      } else {
+        setLayoutMode('screen');
+        void actions.startScreenShare();
+      }
+      return;
+    }
     const next = !sharing;
     setLayoutMode(next ? 'screen' : layoutMode);
-    if (jitsiApiRef.current) toggleJitsiScreenShare(jitsiApiRef.current);
     setSharing(next);
     onMediaChange?.({ isScreenSharing: next });
   };
@@ -240,7 +248,7 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
       message.authorName.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
-  const activeCount = roster.filter((person) => person.status !== 'left').length + 1;
+  const activeCount = roster.length + 1;
   const mediaLabel =
     mediaStatus === 'live'
       ? 'Connected'
@@ -250,7 +258,6 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
 
   return (
     <>
-      {/* 2. CENTER MAIN WORKSPACE — ACTIVE JITSI CALL */}
       <MotionMain className="flex flex-col gap-gutter-md min-w-0">
         <TopHeader
           searchPlaceholder="Search anything..."
@@ -265,7 +272,6 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
           onEndCall={onEndCall}
         />
 
-        {/* Call Status & Layout Bar */}
         <div className="rounded-2xl bg-dark-surface-container-low clay-card px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
           <div className="flex items-center gap-gutter-md min-w-0">
             <span className="px-gutter-sm py-0.5 rounded-full bg-dark-tertiary-container text-dark-on-tertiary-container inline-flex items-center gap-1 shrink-0">
@@ -276,9 +282,9 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
               <h1 className="font-title text-title-md text-dark-on-surface truncate">
                 {roomTitle}
               </h1>
-              {jitsiConfig?.configured && (
+              {webRTCConfig?.configured && (
                 <span className="font-mono text-mono-sm text-dark-secondary shrink-0 truncate">
-                  {jitsiConfig.domain}
+                  WebRTC
                 </span>
               )}
               <span
@@ -299,10 +305,13 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
             <button
               type="button"
               onClick={toggleScreenShare}
+              disabled={!webRTCConfig?.configured}
               className={`inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-full transition-colors whitespace-nowrap shrink-0 ${
                 sharing
                   ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
-                  : 'bg-dark-surface-container text-dark-on-surface-variant clay-pill hover:bg-dark-surface-container-high hover:text-dark-on-surface'
+                  : !webRTCConfig?.configured
+                    ? 'opacity-50 cursor-not-allowed'
+                    : 'bg-dark-surface-container text-dark-on-surface-variant clay-pill hover:bg-dark-surface-container-high hover:text-dark-on-surface'
               }`}
             >
               <Icon name="present_to_all" size={15} />
@@ -325,20 +334,21 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
           </div>
         </div>
 
-        {/* Main Call & Screen Share Stage */}
         <section
-          aria-label="Active Jitsi call and participant roster"
+          aria-label="Active WebRTC call and participant roster"
           className="flex-1 flex flex-col justify-between rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg gap-gutter-md"
         >
           <div className="relative rounded-2xl bg-dark-surface-container-lowest clay-card overflow-hidden">
-            {jitsiConfig?.configured ? (
-              <div className={jitsiConfig.kind === 'video' && layoutMode === 'screen' ? 'h-[360px]' : 'h-[300px]'}>
-                <JitsiStage
-                  config={jitsiConfig}
+            {webRTCConfig?.configured ? (
+              <div className={isVideoCall && layoutMode === 'screen' ? 'h-[360px]' : 'h-[300px]'}>
+                <WebRTCStage
+                  config={webRTCConfig}
                   caller={caller}
-                  apiRef={jitsiApiRef}
+                  participants={participants}
+                  actionsRef={webRTCActionsRef}
                   onJoined={() => {
                     setMediaStatus('live');
+                    setWebRTCError(null);
                     joinedRef.current?.();
                   }}
                   onLeft={() => setMediaStatus('error')}
@@ -359,15 +369,13 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
                     setMediaStatus(connected ? 'live' : 'connecting')
                   }
                   onError={(message) => {
-                    setJitsiError(message);
+                    setWebRTCError(message);
                     setMediaStatus('error');
                     onShowToast(message);
                   }}
                 />
               </div>
             ) : (
-              // Jitsi is not configured yet: use the browser's own camera and
-              // microphone instead of blocking the room with an error panel.
               <div className="h-[300px] flex flex-col gap-gutter-sm">
                 <LocalMediaStage
                   wantCamera={camOn}
@@ -378,8 +386,8 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
                   className="flex-1 min-h-0"
                 />
                 <span className="font-body text-body-sm text-dark-on-surface-variant px-gutter-sm">
-                  Local preview only. Set JITSI_DOMAIN and JITSI_JWT_SECRET on the Convex
-                  deployment to connect the room's audio and video.
+                  WebRTC is not available for this call. Connect Convex (VITE_CONVEX_URL)
+                  and allow camera or microphone access to join with media.
                 </span>
               </div>
             )}
@@ -392,7 +400,6 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
             </div>
           </div>
 
-          {/* Participant roster row; Jitsi renders real video in the stage above. */}
           <div
             className={`grid gap-gutter-md ${
               layoutMode === 'grid' ? 'grid-cols-1 sm:grid-cols-2 flex-1' : 'grid-cols-2 xl:grid-cols-4'
@@ -494,7 +501,6 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
             })}
           </div>
 
-          {/* 3D Tactile Call Control Dock */}
           <div className="pt-gutter-sm border-t border-dark-outline-variant/50 flex items-center justify-center">
             <motion.div
               initial={{ opacity: 0, y: 12 }}
@@ -533,11 +539,14 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
               <button
                 type="button"
                 onClick={toggleScreenShare}
+                disabled={!webRTCConfig?.configured}
                 aria-label={sharing ? 'Stop screen sharing' : 'Start screen sharing'}
                 className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-xl transition-opacity whitespace-nowrap shrink-0 ${
                   sharing
                     ? 'bg-dark-secondary-container text-dark-on-secondary-container clay-pill hover:opacity-90'
-                    : 'bg-dark-surface-container clay-pill text-dark-on-surface hover:bg-dark-surface-container-high'
+                    : !webRTCConfig?.configured
+                      ? 'opacity-50 cursor-not-allowed'
+                      : 'bg-dark-surface-container clay-pill text-dark-on-surface hover:bg-dark-surface-container-high'
                 }`}
               >
                 <Icon name={sharing ? 'stop_screen_share' : 'screen_share'} size={18} />
@@ -547,8 +556,8 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  if (jitsiApiRef.current) toggleJitsiHand(jitsiApiRef.current);
-                  onShowToast('Toggled your hand in Jitsi.');
+                  onSendChat?.('✋ raised a hand');
+                  onShowToast('Raise hand sent to the call.');
                 }}
                 aria-label="Raise hand"
                 className="w-10 h-10 rounded-xl bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:text-dark-secondary flex items-center justify-center transition-colors"
@@ -590,7 +599,6 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
         </section>
       </MotionMain>
 
-      {/* 3. FULL-HEIGHT RIGHT SIDEBAR — LIVE CALL CHAT & PARTICIPANTS */}
       <MotionAside
         aria-label="Live call chat and participants"
         className="flex flex-col justify-between gap-gutter-md rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg"
@@ -766,14 +774,14 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
               ) : (
                 <div className="p-gutter-md rounded-2xl bg-dark-surface-container clay-card flex flex-col gap-gutter-sm">
                   <span className="font-label text-label-md text-dark-on-surface">
-                    Jitsi connection
+                    WebRTC connection
                   </span>
                   <span className="font-mono text-mono-sm text-dark-tertiary">
                     {mediaLabel}
-                    {jitsiConfig?.configured ? ` · ${jitsiConfig.domain}` : ''}
+                    {webRTCConfig?.configured ? ` · WebRTC` : ''}
                   </span>
-                  {jitsiError && (
-                    <span className="font-body text-body-sm text-dark-error">{jitsiError}</span>
+                  {webRTCError && (
+                    <span className="font-body text-body-sm text-dark-error">{webRTCError}</span>
                   )}
                 </div>
               )}

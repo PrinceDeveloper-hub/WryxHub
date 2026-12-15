@@ -3,8 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import type {
   CallParticipant,
   FriendProfile,
-  JitsiRoomConfig,
   UserSettings,
+  WebRTCRoomConfig,
   WorkspaceScreen,
 } from '../types';
 import { presenceLabel } from '../utils/username';
@@ -12,6 +12,8 @@ import type { CallIdentity } from '../lib/backend';
 import { formatCallTimer } from '../utils/workspaceLogic';
 import { resolveCustomImage } from '../utils/imageLogic';
 import { Icon } from '../components/Icon';
+import { WebRTCStage } from '../components/calling/WebRTCStage';
+import type { WebRTCStageActions } from '../components/calling/WebRTCStage';
 import { MotionMain } from '../components/MotionShell';
 import { SafeImage } from '../components/SafeImage';
 import { TopHeader } from '../components/TopHeader';
@@ -29,12 +31,10 @@ interface DirectCallViewProps {
   roomTitle: string;
   callKind: 'voice' | 'video';
   participants: CallParticipant[];
-  /** Live friends list for remote presence labels. */
   friends?: FriendProfile[];
   userSettings: UserSettings;
   caller: CallIdentity;
-  jitsiConfig?: JitsiRoomConfig | null;
-  /** True only after the receiver accepted: the timer starts then. */
+  webRTCConfig?: WebRTCRoomConfig | null;
   answered?: boolean;
   remoteMessages?: CallMessage[];
   onSendChat?: (text: string) => void;
@@ -43,6 +43,7 @@ interface DirectCallViewProps {
     isCameraOn?: boolean;
     isScreenSharing?: boolean;
   }) => void;
+  onHeartbeat?: () => void;
   onCallJoined?: () => void;
   onCopyInviteLink: () => void;
   searchQuery: string;
@@ -52,132 +53,6 @@ interface DirectCallViewProps {
   onEndCall: () => void;
   onNavigate: (screen: WorkspaceScreen) => void;
   onShowToast: (msg: string) => void;
-}
-
-/** Local WebRTC peer connection for direct 1-on-1 fallback. */
-function useLocalPeerConnection(
-  localVideoRef: React.RefObject<HTMLVideoElement | null>,
-  remoteVideoRef: React.RefObject<HTMLVideoElement | null>,
-  isCaller: boolean,
-  onConnected: () => void,
-  onDisconnected: () => void,
-  externalLocalStreamRef: React.MutableRefObject<MediaStream | null>,
-  externalPcRef: React.MutableRefObject<RTCPeerConnection | null>
-) {
-  const [connected, setConnected] = useState(false);
-  const [connecting, setConnecting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const cleanup = () => {
-    externalLocalStreamRef.current?.getTracks().forEach((t) => t.stop());
-    externalLocalStreamRef.current = null;
-    externalPcRef.current?.close();
-    externalPcRef.current = null;
-    setConnected(false);
-    setConnecting(false);
-  };
-
-  const start = async (kind: 'voice' | 'video') => {
-    if (externalPcRef.current) return;
-    try {
-      setError(null);
-      setConnecting(true);
-
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-        video: kind === 'video',
-      });
-      externalLocalStreamRef.current = stream;
-      if (localVideoRef.current) {
-        localVideoRef.current.srcObject = stream;
-        localVideoRef.current.muted = true;
-        await localVideoRef.current.play().catch(() => {});
-      }
-
-      const pc = new RTCPeerConnection({
-        iceServers: [
-          { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'stun:stun1.l.google.com:19302' },
-        ],
-      });
-      externalPcRef.current = pc;
-
-      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
-
-      pc.ontrack = (event) => {
-        if (remoteVideoRef.current) {
-          remoteVideoRef.current.srcObject = event.streams[0];
-          remoteVideoRef.current.muted = true;
-          remoteVideoRef.current.play().catch(() => {});
-        }
-      };
-
-      pc.onicecandidate = (event) => {
-        if (event.candidate) {
-          // In a real app, signal this candidate via Convex
-          console.debug('[direct-call] ICE candidate', event.candidate);
-        }
-      };
-
-      pc.onconnectionstatechange = () => {
-        const state = pc.connectionState;
-        if (state === 'connected') {
-          setConnected(true);
-          setConnecting(false);
-          onConnected();
-        } else if (['failed', 'disconnected', 'closed'].includes(state)) {
-          setConnected(false);
-          setConnecting(false);
-          onDisconnected();
-        }
-      };
-
-      if (isCaller) {
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        // Simulate remote answer for demo
-        setTimeout(async () => {
-          try {
-            const answer = await pc.createAnswer();
-            await pc.setLocalDescription(answer);
-            await pc.setRemoteDescription(
-              new RTCSessionDescription({ type: 'answer', sdp: answer.sdp || '' })
-            );
-          } catch (e) {
-            console.warn('[direct-call] simulated answer failed', e);
-          }
-        }, 500);
-      }
-
-      if (!isCaller) {
-        setTimeout(async () => {
-          try {
-            const offer = await pc.createOffer();
-            await pc.setLocalDescription(offer);
-            const answer = await pc.createAnswer();
-            await pc.setLocalDescription(answer);
-            await pc.setRemoteDescription(
-              new RTCSessionDescription({ type: 'offer', sdp: offer.sdp || '' })
-            );
-          } catch (e) {
-            console.warn('[direct-call] simulated offer/answer failed', e);
-          }
-        }, 300);
-      }
-    } catch (e) {
-      const message = e instanceof Error ? e.message : 'Could not access local media.';
-      setError(message);
-      setConnecting(false);
-      onDisconnected();
-    }
-  };
-
-  const stop = () => {
-    cleanup();
-    onDisconnected();
-  };
-
-  return { connected, connecting, error, start, stop };
 }
 
 const initialsFor = (name: string, provided?: string) =>
@@ -196,11 +71,12 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
   friends = [],
   userSettings,
   caller,
-  jitsiConfig,
+  webRTCConfig,
   answered = false,
   remoteMessages,
   onSendChat,
   onMediaChange,
+  onHeartbeat,
   onCallJoined,
   onCopyInviteLink,
   searchQuery,
@@ -213,45 +89,31 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
 }) => {
   const userAvatar = resolveCustomImage(userSettings.avatarUrl, '');
   const isVideoCall = callKind === 'video';
+  const selfMatches = (person: CallParticipant) =>
+    (Boolean(caller.email) &&
+      person.email?.toLocaleLowerCase() === caller.email?.toLocaleLowerCase()) ||
+    person.name.trim().toLocaleLowerCase() === caller.name.trim().toLocaleLowerCase();
+  const remoteParticipants = participants.filter(
+    (person) => person.status !== 'left' && !selfMatches(person)
+  );
   const [elapsedSec, setElapsedSec] = useState(0);
-  const [micOn, setMicOn] = useState(!jitsiConfig?.startWithAudioMuted);
-  const [camOn, setCamOn] = useState(isVideoCall && !jitsiConfig?.startWithVideoMuted);
+  const [micOn, setMicOn] = useState(!webRTCConfig?.startWithAudioMuted);
+  const [camOn, setCamOn] = useState(isVideoCall && !webRTCConfig?.startWithVideoMuted);
   const [sharing, setSharing] = useState(false);
-  const [showVideo, setShowVideo] = useState(false);
   const [rightDrawer, setRightDrawer] = useState<'chat' | 'none'>('chat');
   const [callMessages, setCallMessages] = useState<CallMessage[]>([]);
   const [draft, setDraft] = useState('');
-  const [mediaMode, setMediaMode] = useState<'jitsi' | 'local' | 'none'>('none');
-
-  const localVideoRef = useRef<HTMLVideoElement>(null);
-  const remoteVideoRef = useRef<HTMLVideoElement>(null);
-  const isCaller = participants.length > 0; // simplified: if we have participants, we initiated
-
-  const useJitsi = Boolean(jitsiConfig?.configured && jitsiConfig?.domain && jitsiConfig?.token);
-  const useLocalFallback = !useJitsi && isVideoCall;
-
-  const localStreamRef = useRef<MediaStream | null>(null);
-  const pcRef = useRef<RTCPeerConnection | null>(null);
-
-  const {
-    connecting: localConnecting,
-    error: localError,
-    start: startLocal,
-    stop: stopLocal,
-  } = useLocalPeerConnection(
-    localVideoRef,
-    remoteVideoRef,
-    isCaller,
-    () => {
-      setMediaMode('local');
-      onCallJoined?.();
-    },
-    () => {
-      setMediaMode('none');
-    },
-    localStreamRef,
-    pcRef
+  const [mediaStatus, setMediaStatus] = useState<'connecting' | 'live' | 'error'>(
+    webRTCConfig?.configured ? 'connecting' : 'error',
   );
+  const [webRTCError, setWebRTCError] = useState<string | null>(null);
+
+  const webRTCActionsRef = useRef<WebRTCStageActions | null>(null);
+  const heartbeatRef = useRef(onHeartbeat);
+  heartbeatRef.current = onHeartbeat;
+
+  const useWebRTC = Boolean(webRTCConfig?.configured && webRTCConfig?.roomName);
+  const stageMounted = useWebRTC && answered;
 
   // The duration counts connected time only. While the call is ringing the
   // clock stays at 00:00 and the UI shows "Ringing…".
@@ -264,24 +126,31 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
     return () => window.clearInterval(timer);
   }, [answered]);
 
-  // Auto-start local WebRTC when no Jitsi config available
   useEffect(() => {
-    if (useLocalFallback && mediaMode === 'none') {
-      startLocal(callKind);
-    }
-    return () => {
-      if (mediaMode === 'local') stopLocal();
-    };
-  }, [useLocalFallback, mediaMode, callKind]);
+    if (!webRTCConfig?.roomName) return;
+    setMicOn(!webRTCConfig.startWithAudioMuted);
+    setCamOn(!webRTCConfig.startWithVideoMuted && callKind === 'video');
+    setSharing(false);
+    setMediaStatus(webRTCConfig.configured ? 'connecting' : 'error');
+    setWebRTCError(
+      webRTCConfig.configured ? null : 'WebRTC is not configured for this call.',
+    );
+  }, [
+    callKind,
+    webRTCConfig?.configured,
+    webRTCConfig?.reason,
+    webRTCConfig?.roomName,
+    webRTCConfig?.startWithAudioMuted,
+    webRTCConfig?.startWithVideoMuted,
+  ]);
 
-  // Switch to Jitsi if it becomes available
+  // Keep server-side presence fresh while the direct call screen is open.
   useEffect(() => {
-    if (useJitsi && mediaMode !== 'jitsi') {
-      if (mediaMode === 'local') stopLocal();
-      setMediaMode('jitsi');
-      onCallJoined?.();
-    }
-  }, [useJitsi]);
+    if (!answered) return;
+    heartbeatRef.current?.();
+    const timer = window.setInterval(() => heartbeatRef.current?.(), 15_000);
+    return () => window.clearInterval(timer);
+  }, [answered]);
 
   const remoteSignature = remoteMessages?.length
     ? `${remoteMessages.length}:${remoteMessages[remoteMessages.length - 1].id}`
@@ -311,53 +180,46 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
   };
 
   const toggleMic = () => {
-    const next = !micOn;
-    setMicOn(next);
-    if (mediaMode === 'local' && localStreamRef.current) {
-      localStreamRef.current.getAudioTracks().forEach((t) => (t.enabled = next));
+    const actions = webRTCActionsRef.current;
+    if (!actions) {
+      onShowToast(
+        webRTCConfig?.configured
+          ? 'Microphone starts once the call connects.'
+          : 'Live media needs a Convex deployment (VITE_CONVEX_URL).'
+      );
+      return;
     }
-    onMediaChange?.({ isMuted: !next });
+    void actions.toggleAudio().catch(() => setMicOn((prev) => !prev));
   };
 
   const toggleCamera = () => {
-    const next = !camOn;
-    setCamOn(next);
-    setShowVideo(next || sharing);
-    if (mediaMode === 'local' && localStreamRef.current) {
-      localStreamRef.current.getVideoTracks().forEach((t) => (t.enabled = next));
+    const actions = webRTCActionsRef.current;
+    if (!actions) {
+      onShowToast(
+        webRTCConfig?.configured
+          ? 'Camera starts once the call connects.'
+          : 'Live media needs a Convex deployment (VITE_CONVEX_URL).'
+      );
+      return;
     }
-    onMediaChange?.({ isCameraOn: next });
+    void actions.toggleVideo().catch(() => setCamOn((prev) => !prev));
   };
 
-  const toggleScreenShare = async () => {
-    const next = !sharing;
-    setSharing(next);
-    setShowVideo(next || camOn);
-    if (mediaMode === 'local') {
-      try {
-        if (next) {
-          const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
-          const screenTrack = screenStream.getVideoTracks()[0];
-          const sender = pcRef.current?.getSenders().find((s) => s.track?.kind === 'video');
-          if (sender) await sender.replaceTrack(screenTrack);
-          screenTrack.onended = () => {
-            setSharing(false);
-            setShowVideo(camOn);
-            toggleScreenShare();
-          };
-        } else if (localStreamRef.current) {
-          const videoTrack = localStreamRef.current.getVideoTracks()[0];
-          const sender = pcRef.current?.getSenders().find((s) => s.track?.kind === 'video');
-          if (sender && videoTrack) await sender.replaceTrack(videoTrack);
-        }
-        onMediaChange?.({ isScreenSharing: next });
-      } catch {
-        setSharing(false);
-        setShowVideo(camOn);
-        onShowToast('Screen share cancelled or unavailable.');
-      }
+  const toggleScreenShare = () => {
+    const actions = webRTCActionsRef.current;
+    if (!actions) {
+      onShowToast(
+        webRTCConfig?.configured
+          ? 'Screen sharing starts once the call connects.'
+          : 'Live media needs a Convex deployment (VITE_CONVEX_URL).'
+      );
+      return;
     }
-    onMediaChange?.({ isScreenSharing: next });
+    if (actions.isScreenSharing()) {
+      void actions.stopScreenShare();
+    } else {
+      void actions.startScreenShare();
+    }
   };
 
   const visibleMessages = callMessages.filter(
@@ -367,7 +229,7 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
       m.authorName.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const otherParticipant = participants[0];
+  const otherParticipant = remoteParticipants[0];
   const otherInitials = initialsFor(otherParticipant?.name ?? 'Unknown', otherParticipant?.initials);
   const otherAvatar = otherParticipant?.avatar;
   const remoteFriend = otherParticipant
@@ -401,7 +263,6 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
           onEndCall={onEndCall}
         />
 
-        {/* Call Status Bar */}
         <div className="rounded-2xl bg-dark-surface-container-low clay-card px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
           <div className="flex items-center gap-gutter-md min-w-0">
             <span className="px-gutter-sm py-0.5 rounded-full bg-dark-tertiary-container text-dark-on-tertiary-container inline-flex items-center gap-1 shrink-0">
@@ -409,13 +270,11 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
               <span className="font-label text-label-sm">
                 {!answered
                   ? 'Ringing…'
-                  : localConnecting
-                  ? 'Connecting...'
-                  : mediaMode === 'jitsi'
-                  ? 'LIVE (Jitsi)'
-                  : mediaMode === 'local'
-                  ? 'LIVE (P2P)'
-                  : 'Connected'}
+                  : mediaStatus === 'connecting'
+                    ? 'Connecting...'
+                    : mediaStatus === 'live'
+                      ? 'LIVE (WebRTC)'
+                      : 'Media unavailable'}
               </span>
             </span>
             <h1 className="font-title text-title-md text-dark-on-surface truncate">{roomTitle}</h1>
@@ -427,9 +286,9 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
                 </span>
               </span>
             )}
-            {localError && (
+            {webRTCError && (
               <span className="px-gutter-sm py-0.5 rounded-full bg-dark-error-container text-dark-on-error-container font-label text-label-sm shrink-0">
-                {localError}
+                {webRTCError}
               </span>
             )}
           </div>
@@ -438,10 +297,13 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
             <button
               type="button"
               onClick={toggleScreenShare}
+              disabled={!useWebRTC}
               className={`inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-full transition-colors whitespace-nowrap shrink-0 ${
                 sharing
                   ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
-                  : 'bg-dark-surface-container text-dark-on-surface-variant clay-pill hover:bg-dark-surface-container-high hover:text-dark-on-surface'
+                  : !useWebRTC
+                    ? 'opacity-50 cursor-not-allowed'
+                    : 'bg-dark-surface-container text-dark-on-surface-variant clay-pill hover:bg-dark-surface-container-high hover:text-dark-on-surface'
               }`}
             >
               <Icon name="present_to_all" size={15} />
@@ -450,58 +312,47 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
           </div>
         </div>
 
-        {/* Main Call Stage */}
         <section
           aria-label="Direct call"
           className="flex-1 flex flex-col justify-between rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg gap-gutter-md"
         >
           <div className="relative flex-1 flex items-center justify-center min-h-[320px]">
-            {/* Remote video - large */}
-            {showVideo && (
-              <>
-                {mediaMode === 'jitsi' && jitsiConfig?.configured ? (
-                  <div className="absolute inset-0 rounded-xl overflow-hidden bg-dark-surface-container-lowest">
-                    <iframe
-                      src={`https://${jitsiConfig.domain}/${jitsiConfig.roomName}?jwt=${jitsiConfig.token}&userInfo.displayName=${encodeURIComponent(caller.name)}&configOverwrite={"prejoinPageEnabled":false,"disableDeepLinking":true}`}
-                      title="Jitsi Call"
-                      className="w-full h-full border-0"
-                      allow="camera; microphone; fullscreen; display-capture"
-                    />
-                  </div>
-                ) : mediaMode === 'local' ? (
-                  <div className="absolute inset-0 rounded-xl overflow-hidden bg-black">
-                    <video
-                      ref={remoteVideoRef}
-                      autoPlay
-                      playsInline
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                ) : (
-                  <div className="absolute inset-0 flex items-center justify-center bg-dark-surface-container-lowest rounded-xl">
-                    <div className="text-center p-gutter-xl">
-                      <Icon name={isVideoCall ? 'videocam' : 'headphones'} size={48} className="text-dark-secondary mx-auto mb-gutter-sm" />
-                      <span className="font-title text-title-md text-dark-on-surface block">
-                        {!answered ? 'Ringing…' : localConnecting ? 'Connecting...' : 'Connected'}
-                      </span>
-                    </div>
-                  </div>
-                )}
-                {/* Local preview - PiP */}
-                {mediaMode === 'local' && localStreamRef.current && (
-                  <video
-                    ref={localVideoRef}
-                    autoPlay
-                    playsInline
-                    muted
-                    className="absolute bottom-4 right-4 w-40 h-40 sm:w-48 sm:h-48 rounded-lg border-2 border-dark-primary-container/80 bg-dark-surface-container-lowest object-cover shadow-xl z-10"
-                  />
-                )}
-              </>
-            )}
-
-            {/* Avatar fallback when no video */}
-            {!showVideo && (
+            {stageMounted && webRTCConfig ? (
+              <div className="absolute inset-0 overflow-hidden rounded-xl bg-dark-surface-container-lowest">
+                <WebRTCStage
+                  config={webRTCConfig}
+                  caller={caller}
+                  participants={participants}
+                  actionsRef={webRTCActionsRef}
+                  onJoined={() => {
+                    setMediaStatus('live');
+                    setWebRTCError(null);
+                    onCallJoined?.();
+                  }}
+                  onLeft={() => setMediaStatus('error')}
+                  onAudioChanged={(muted) => {
+                    setMicOn(!muted);
+                    onMediaChange?.({ isMuted: muted });
+                  }}
+                  onCameraChanged={(enabled) => {
+                    setCamOn(enabled);
+                    onMediaChange?.({ isCameraOn: enabled });
+                  }}
+                  onScreenShareChanged={(active) => {
+                    setSharing(active);
+                    onMediaChange?.({ isScreenSharing: active });
+                  }}
+                  onConnectionChanged={(connected) =>
+                    setMediaStatus(connected ? 'live' : 'connecting')
+                  }
+                  onError={(message) => {
+                    setWebRTCError(message);
+                    setMediaStatus('error');
+                    onShowToast(message);
+                  }}
+                />
+              </div>
+            ) : (
               <div className="flex flex-col items-center gap-gutter-lg text-center">
                 <div className="relative">
                   <div
@@ -522,7 +373,7 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
                       <span className="font-headline text-headline-lg text-dark-on-secondary-container">{otherInitials}</span>
                     )}
                   </div>
-                  {localConnecting && (
+                  {answered && !useWebRTC && (
                     <motion.div
                       animate={{ scale: [1, 1.15, 1], opacity: [0.6, 1, 0.6] }}
                       transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
@@ -537,19 +388,18 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
                   <span className="px-gutter-sm py-0.5 rounded-full bg-dark-tertiary-container text-dark-on-tertiary-container font-label text-label-sm">
                     {!answered
                       ? 'Ringing…'
-                      : localConnecting
-                      ? 'Connecting...'
-                      : mediaMode === 'jitsi'
-                      ? 'Connected (Jitsi)'
-                      : mediaMode === 'local'
-                      ? 'Connected (P2P)'
-                      : 'Connected'}
+                      : mediaStatus === 'connecting'
+                        ? 'Connecting...'
+                        : mediaStatus === 'live'
+                          ? 'Connected (WebRTC)'
+                          : useWebRTC
+                            ? 'Waiting for media…'
+                            : 'Demo mode · no live media'}
                   </span>
                 </div>
               </div>
             )}
 
-            {/* Top-left call type badge */}
             <div className="absolute top-3 left-3 inline-flex items-center gap-gutter-sm px-gutter-md py-1.5 rounded-full bg-dark-surface-container-lowest/90 border border-dark-secondary/40 clay-pill pointer-events-none">
               <Icon name={isVideoCall ? 'videocam' : 'headphones'} size={15} className="text-dark-secondary" />
               <span className="font-label text-label-md text-dark-on-surface">
@@ -558,7 +408,6 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
             </div>
           </div>
 
-          {/* Compact Control Dock */}
           <div className="pt-gutter-sm border-t border-dark-outline-variant/50 flex items-center justify-center">
             <motion.div
               initial={{ opacity: 0, y: 12 }}
@@ -595,11 +444,14 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
               <button
                 type="button"
                 onClick={toggleScreenShare}
+                disabled={!useWebRTC}
                 aria-label={sharing ? 'Stop screen sharing' : 'Start screen sharing'}
                 className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-xl transition-opacity whitespace-nowrap shrink-0 ${
                   sharing
                     ? 'bg-dark-secondary-container text-dark-on-secondary-container clay-pill hover:opacity-90'
-                    : 'bg-dark-surface-container clay-pill text-dark-on-surface hover:bg-dark-surface-container-high'
+                    : !useWebRTC
+                      ? 'opacity-50 cursor-not-allowed'
+                      : 'bg-dark-surface-container clay-pill text-dark-on-surface hover:bg-dark-surface-container-high'
                 }`}
               >
                 <Icon name={sharing ? 'stop_screen_share' : 'screen_share'} size={18} />
@@ -629,7 +481,6 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
         </section>
       </MotionMain>
 
-      {/* Right Drawer - Chat */}
       <AnimatePresence>
         {rightDrawer === 'chat' && (
           <motion.aside
@@ -699,7 +550,6 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
         )}
       </AnimatePresence>
 
-      {/* Chat toggle button for mobile */}
       <AnimatePresence>
         {rightDrawer === 'none' && (
           <motion.button
@@ -721,5 +571,3 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
     </>
   );
 }
-
-

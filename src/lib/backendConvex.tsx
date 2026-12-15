@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useAction, useMutation, useQuery } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
 import { api } from '../../convex/_generated/api';
 import type {
   ActiveCallInfo,
@@ -11,15 +11,16 @@ import type {
   FriendRequestView,
   InboxMessage,
   IncomingCall,
-  JitsiRoomConfig,
   MeetingCardData,
   VoiceChannelPresence,
   ViewerProfile,
   WatchPartyState,
+  WebRTCRoomConfig,
   ZoneItem,
   ZoneVisibility,
 } from '../types';
 import { useAuth } from './auth';
+import { convexClient } from './convexClient';
 import {
   BackendContext,
   clockLabel,
@@ -27,6 +28,7 @@ import {
   type BackendBridge,
 } from './backend';
 import { slugifyZoneName } from '../utils/zoneLogic';
+import { DEFAULT_ICE_SERVERS } from './webrtc/iceServers';
 
 function fire(promise: Promise<unknown> | void) {
   if (!promise) return;
@@ -165,7 +167,9 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
   const endCallMutation = useMutation(api.calls.end);
   const setCallMediaMutation = useMutation(api.calls.setMedia);
   const sendCallMessageMutation = useMutation(api.calls.sendMessage);
-  const jitsiConfigAction = useAction(api.jitsi.getRoomConfig);
+  const inviteToCallMutation = useMutation(api.calls.invite);
+  const kickFromCallMutation = useMutation(api.calls.kickParticipant);
+  const transferCallHostMutation = useMutation(api.calls.transferHost);
 
   const joinVoiceMutation = useMutation(api.voiceChannels.join);
   const leaveVoiceMutation = useMutation(api.voiceChannels.leave);
@@ -368,6 +372,7 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
       name: row.name,
       email: row.email,
       avatar: row.avatar,
+      status: row.status,
       isMuted: row.isMuted,
       isDeafened: row.isDeafened,
       isCameraOn: row.isCameraOn,
@@ -642,26 +647,115 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
           text,
         })
       ),
-    getJitsiConfig: async (clientKey, caller, audioMuted, videoMuted) => {
-      if (!clientKey) return null;
-      try {
-        return (await jitsiConfigAction({
+    inviteToCall: (clientKey, participants, caller) =>
+      fire(
+        inviteToCallMutation({
           clientKey,
           name: caller.name,
           email: caller.email,
-          audioMuted,
-          videoMuted,
-        })) as JitsiRoomConfig;
+          participants,
+        })
+      ),
+    kickFromCall: (clientKey, participantId, caller) =>
+      fire(
+        kickFromCallMutation({
+          clientKey,
+          participantId,
+          name: caller.name,
+          email: caller.email,
+        })
+      ),
+    transferCallHost: (clientKey, participantId, caller) =>
+      fire(
+        transferCallHostMutation({
+          clientKey,
+          participantId,
+          name: caller.name,
+          email: caller.email,
+        })
+      ),
+    getWebRTCConfig: async (clientKey, caller, audioMuted, videoMuted) => {
+      if (!clientKey || !convexClient) return null;
+      try {
+        // Joining is idempotent and ensures the guest's accepted invitation is
+        // marked joined before media starts.
+        await withTimeout(
+          convexClient.mutation(api.calls.join, {
+            clientKey,
+            name: caller.name,
+            email: caller.email,
+          }),
+          8000
+        );
+        let call = null;
+        for (let attempt = 0; attempt < 6 && !call; attempt += 1) {
+          call = await withTimeout(
+            convexClient.query(api.calls.getByClientKey, {
+              clientKey,
+              name: caller.name,
+              email: caller.email,
+            }),
+            8000
+          );
+          if (!call) {
+            await new Promise((resolve) => setTimeout(resolve, 150));
+          }
+        }
+        if (!call) return null;
+        const roomName =
+          call.webrtcRoomName ??
+          `wryxhub-${call.clientKey.toLowerCase().replace(/[^a-z0-9-]/g, '-')}`.slice(0, 64);
+
+        let iceServers: RTCIceServer[] = DEFAULT_ICE_SERVERS;
+        try {
+          const turn = await withTimeout(
+            convexClient.mutation(api.signaling.getTurnCredentials, {
+              name: caller.name,
+              email: caller.email,
+            }),
+            8000
+          );
+          if (turn?.iceServers?.length) {
+            iceServers = turn.iceServers as RTCIceServer[];
+          }
+        } catch (error) {
+          console.warn('[wryxhub webrtc] TURN lookup failed; using STUN only', error);
+        }
+
+        const self = call.participants.find((person) => {
+          const personEmail = person.email?.toLocaleLowerCase();
+          const callerEmail = caller.email?.toLocaleLowerCase();
+          return (
+            (callerEmail && personEmail === callerEmail) ||
+            person.name.toLocaleLowerCase() === caller.name.toLocaleLowerCase()
+          );
+        });
+
+        return {
+          configured: true,
+          roomName,
+          iceServers,
+          startWithAudioMuted: audioMuted ?? false,
+          startWithVideoMuted: videoMuted ?? call.kind === 'voice',
+          kind: call.kind,
+          title: call.title,
+          callClientKey: clientKey,
+          maxParticipants: call.maxParticipants ?? 6,
+          role: self?.role ?? (call.startedBy === caller.name ? 'host' : 'guest'),
+          reason: null,
+          expiresAt: null,
+        } satisfies WebRTCRoomConfig;
       } catch (error) {
-        console.warn('[wryxhub jitsi]', error);
+        console.warn('[wryxhub webrtc] Could not load room config', error);
         return null;
       }
     },
 
-    joinVoiceChannel: (zoneId, caller, callClientKey) =>
+    joinVoiceChannel: (zoneId, caller, callClientKey, zoneName) =>
       fire(
         joinVoiceMutation({
           zoneExternalId: zoneId,
+          zoneName,
           name: caller.name,
           email: caller.email,
           callClientKey,

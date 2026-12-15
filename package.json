@@ -28,7 +28,6 @@
     "date-fns": "^4.4.0",
     "framer-motion": "^12.23.12",
     "jszip": "^3.10.2",
-    "livekit-server-sdk": "^2.20.2",
     "lucide-react": "^1.85.0",
     "mammoth": "^1.13.1",
     "pdf-parse": "1.1.1",
@@ -52,8 +51,5 @@
     "tsx": "^4.23.16",
     "typescript": "~5.9.2",
     "vite": "^7.1.7"
-  },
-  "allowScripts": {
-    "livekit-server-sdk@2.20.2": true
   }
 }

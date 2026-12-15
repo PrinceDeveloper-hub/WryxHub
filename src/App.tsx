@@ -25,7 +25,6 @@ import {
   FriendRequestView,
   IncomingCall,
   InboxMessage,
-  JitsiRoomConfig,
   ModerationReport,
   MusicEqPreset,
   MusicRepeatMode,
@@ -34,6 +33,7 @@ import {
   ReplayClip,
   SafetyQueueItem,
   UserSettings,
+  WebRTCRoomConfig,
   WorkspaceScreen,
   ZoneItem,
   ZoneVisibility,
@@ -471,7 +471,9 @@ export function App() {
   useEffect(() => {
     if (!backend.enabled) return;
     backend.actions.setActiveCall(
-      state.activeScreen === 'video-call' ? state.activeCallKey || null : null
+      state.activeScreen === 'video-call' || state.activeScreen === 'direct-call'
+        ? state.activeCallKey || null
+        : null
     );
   }, [backend.enabled, state.activeScreen, state.activeCallKey]);
 
@@ -1020,34 +1022,52 @@ export function App() {
     setState((prev) => ({ ...prev, activeScreen: nextScreen }));
   };
 
-  // --- Call plumbing (identity, Jitsi config, Watch Party) ---
+  // --- Call plumbing (identity, WebRTC config, Watch Party) ---
   const callCaller = {
     name: state.settings.displayName,
     email: currentUserEmail ?? undefined,
   };
-  const [jitsiConfig, setJitsiConfig] = useState<JitsiRoomConfig | null>(null);
+  const [webRTCConfig, setWebRTCConfig] = useState<WebRTCRoomConfig | null>(null);
 
-  const loadJitsiConfig = useCallback(async () => {
+  const loadWebRTCConfig = useCallback(async () => {
     if (!backend.enabled || !state.activeCallKey) return null;
-    const config = await backend.actions.getJitsiConfig(
+    const config = await backend.actions.getWebRTCConfig(
       state.activeCallKey,
       callCaller,
       state.activeCallKind === 'voice',
       state.activeCallKind !== 'video'
     );
-    setJitsiConfig(config);
+    setWebRTCConfig(config);
     return config;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [backend.enabled, state.activeCallKey, state.activeCallKind, state.settings.displayName]);
 
-  const callScreenOpen = state.activeScreen === 'video-call';
+  const callScreenOpen =
+    state.activeScreen === 'video-call' || state.activeScreen === 'direct-call';
   useEffect(() => {
     if (!callScreenOpen) {
-      setJitsiConfig(null);
+      setWebRTCConfig(null);
+      // Leaving the call screen without pressing End/Leave must still release
+      // the room: mark the participant left (or end the call for the host) and
+      // drop voice-channel presence, so nobody shows up as joined forever.
+      if (backend.enabled && state.activeCallKey) {
+        const key = state.activeCallKey;
+        const zoneId = key.startsWith('voice-') ? key.slice('voice-'.length) : null;
+        backend.actions.endCall(key, callCaller, backend.activeCall?.role === 'host');
+        backend.actions.setActiveCall(null);
+        if (zoneId) backend.actions.leaveVoiceChannel(zoneId, callCaller);
+        setState((prev) => ({
+          ...prev,
+          activeCallKey: '',
+          activeCallRoom: '',
+          activeCallParticipants: [],
+        }));
+      }
       return;
     }
-    void loadJitsiConfig();
-  }, [callScreenOpen, loadJitsiConfig]);
+    void loadWebRTCConfig();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [callScreenOpen, loadWebRTCConfig]);
 
   // A call is answered only when the room is live and both people joined.
   const joinedCount =
@@ -1060,6 +1080,12 @@ export function App() {
     ? Boolean(backend.activeCall?.status === 'live' && joinedCount >= 2)
     : demoAnswered;
   const answeredAtRef = useRef<number | null>(null);
+
+  // The server roster is authoritative once Convex answers; the local list is
+  // only the optimistic invite list used before the first subscription update.
+  const callParticipants = backend.activeCallParticipants?.length
+    ? backend.activeCallParticipants
+    : state.activeCallParticipants;
 
   useEffect(() => {
     if (!callInProgress) {
@@ -1174,15 +1200,84 @@ export function App() {
   };
 
   const endActiveCall = (endForAll = false) => {
+    const voiceZoneId = state.activeCallKey.startsWith('voice-')
+      ? state.activeCallKey.slice('voice-'.length)
+      : null;
     if (backend.enabled && state.activeCallKey) {
       backend.actions.endCall(state.activeCallKey, callCaller, endForAll);
       backend.actions.setActiveCall(null);
     }
-    setJitsiConfig(null);
+    if (backend.enabled && voiceZoneId) {
+      backend.actions.leaveVoiceChannel(voiceZoneId, callCaller);
+    }
+    setWebRTCConfig(null);
     if (state.activeScreen === 'direct-call') logCallToInbox();
+    setState((prev) => ({
+      ...prev,
+      activeCallKey: '',
+      activeCallRoom: '',
+      activeCallParticipants: [],
+    }));
     navigate('dashboard');
     showToast(endForAll ? 'Ended the call for everyone.' : 'Left the call.');
   };
+
+  const activeVoiceZoneId = state.activeCallKey.startsWith('voice-')
+    ? state.activeCallKey.slice('voice-'.length)
+    : null;
+
+  const handleJoinVoiceChannel = (zone: ZoneItem) => {
+    if (!backend.enabled) {
+      showToast('Voice channels need a live Convex backend.');
+      return;
+    }
+    const clientKey = `voice-${zone.id}`;
+    backend.actions.joinVoiceChannel(zone.id, callCaller, clientKey, zone.name);
+    backend.actions.setActiveCall(clientKey);
+    setState((prev) => ({
+      ...prev,
+      activeCallRoom: `${zone.name} · Voice`,
+      activeCallKind: 'voice',
+      activeCallParticipants: [],
+      activeCallKey: clientKey,
+      activeScreen: 'video-call',
+    }));
+    const nextPath = screenPath('video-call');
+    if (pathname !== nextPath) navigateUrl(nextPath);
+    showToast(`Joining ${zone.name}…`);
+  };
+
+  const handleLeaveVoiceChannel = (zone: ZoneItem) => {
+    if (backend.enabled) {
+      backend.actions.leaveVoiceChannel(zone.id, callCaller);
+    }
+    if (state.activeCallKey === `voice-${zone.id}`) {
+      endActiveCall(false);
+    } else {
+      showToast(`Left ${zone.name} voice.`);
+    }
+  };
+
+  // Voice-channel presence TTL is 60s server-side; heartbeat well inside it.
+  useEffect(() => {
+    if (!backend.enabled || !activeVoiceZoneId) return;
+    backend.actions.heartbeatVoiceChannel(activeVoiceZoneId, {
+      name: state.settings.displayName,
+      email: currentUserEmail ?? undefined,
+    });
+    const timer = window.setInterval(() => {
+      backend.actions.heartbeatVoiceChannel(activeVoiceZoneId, {
+        name: state.settings.displayName,
+        email: currentUserEmail ?? undefined,
+      });
+    }, 20_000);
+    return () => window.clearInterval(timer);
+  }, [
+    activeVoiceZoneId,
+    backend.enabled,
+    currentUserEmail,
+    state.settings.displayName,
+  ]);
 
   // --- Inbox message actions (edit / delete / resend) ---
   const handleEditInboxMessage = (threadId: string, messageId: string, text: string) => {
@@ -1693,6 +1788,9 @@ export function App() {
             onShowToast={showToast}
             zones={state.zones}
             voicePresence={backend.voicePresence}
+            activeVoiceZoneId={activeVoiceZoneId}
+            onJoinVoiceChannel={handleJoinVoiceChannel}
+            onLeaveVoiceChannel={handleLeaveVoiceChannel}
             focusKey={inboxFocus}
           />
         )}
@@ -1955,11 +2053,11 @@ export function App() {
           <DirectCallView
             roomTitle={state.activeCallRoom}
             callKind={state.activeCallKind}
-            participants={state.activeCallParticipants}
+            participants={callParticipants}
             friends={backend.friendList ?? []}
             userSettings={state.settings}
             caller={callCaller}
-            jitsiConfig={jitsiConfig}
+            webRTCConfig={webRTCConfig}
             answered={callAnswered}
             remoteMessages={backend.activeCallMessages?.map((line) => ({
               id: line.id,
@@ -1976,6 +2074,11 @@ export function App() {
             onMediaChange={(patch) => {
               if (backend.enabled && state.activeCallKey) {
                 backend.actions.setCallMedia(state.activeCallKey, callCaller, patch);
+              }
+            }}
+            onHeartbeat={() => {
+              if (backend.enabled && state.activeCallKey) {
+                backend.actions.heartbeatCall(state.activeCallKey, callCaller);
               }
             }}
             onCallJoined={() => {
@@ -2009,11 +2112,11 @@ export function App() {
           <VideoCallView
             roomTitle={state.activeCallRoom}
             callKind={state.activeCallKind}
-            participants={state.activeCallParticipants}
+            participants={callParticipants}
             userSettings={state.settings}
             callClientKey={state.activeCallKey}
             caller={callCaller}
-            jitsiConfig={jitsiConfig}
+            webRTCConfig={webRTCConfig}
             watchPartyEnabled={backend.enabled}
             watchParty={backend.watchParty ?? null}
             canControlWatchParty={
@@ -2035,6 +2138,13 @@ export function App() {
             onMediaChange={(patch) => {
               if (backend.enabled && state.activeCallKey) {
                 backend.actions.setCallMedia(state.activeCallKey, callCaller, patch);
+                if (state.activeCallKey.startsWith('voice-')) {
+                  backend.actions.setVoiceMedia(
+                    state.activeCallKey.slice('voice-'.length),
+                    callCaller,
+                    patch
+                  );
+                }
               }
             }}
             onHeartbeat={() => {
@@ -2047,7 +2157,7 @@ export function App() {
                 backend.actions.joinCall(state.activeCallKey, callCaller);
               }
             }}
-            onRefreshJitsiConfig={loadJitsiConfig}
+            onRefreshWebRTCConfig={loadWebRTCConfig}
             onCopyInviteLink={() => {
               const link = `${window.location.origin}/call?room=${encodeURIComponent(
                 state.activeCallKey
@@ -2341,7 +2451,21 @@ export function App() {
           {modal === 'create-party' && (
             <CreatePartyModal
               onClose={() => setModal(null)}
-              onStartCall={(roomTitle) => handleStartCall(roomTitle)}
+              onStartCall={(roomTitle) => {
+                const invitees: CallParticipant[] = (backend.friendList ?? [])
+                  .slice(0, 6)
+                  .map((friend) => ({
+                    id: `invite-${friend.id}`,
+                    name: friend.name,
+                    email: friend.email,
+                    avatar: friend.avatarUrl,
+                  }));
+                handleStartCall(roomTitle, {
+                  kind: 'voice',
+                  scope: 'party',
+                  participants: invitees,
+                });
+              }}
             />
           )}
 

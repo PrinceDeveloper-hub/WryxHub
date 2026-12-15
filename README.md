@@ -173,7 +173,7 @@ WryxHub is built around a modern web development approach.
 | ORM | Drizzle ORM |
 | Real-Time Events | Socket.IO |
 | Voice & Video | WebRTC |
-| Media Infrastructure | LiveKit / mediasoup |
+| Media Infrastructure | Native WebRTC P2P mesh + Convex signaling |
 | Package Manager | pnpm |
 
 Some integrations and architectural components are planned and may require additional implementation or configuration.

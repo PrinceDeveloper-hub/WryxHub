@@ -17,7 +17,12 @@ import {
 import { areUsersFriends } from "./lib/userHelpers";
 
 // Call sessions shared by the inbox (1:1 + clan calls), zone voice channels and
-// party rooms. Convex holds metadata/invitations/presence; Jitsi carries media.
+// party rooms. Convex holds metadata/invitations/presence and relays native
+// WebRTC SDP/ICE signals; media flows peer-to-peer in the browser.
+
+const MIN_MESH_PARTICIPANTS = 2;
+const DEFAULT_MAX_PARTICIPANTS = 6;
+const HARD_MAX_PARTICIPANTS = 8;
 
 const participantInput = v.object({
   name: v.string(),
@@ -55,14 +60,6 @@ function toRoomName(clientKey: string) {
   return `wryxhub-${safeKey}`.slice(0, 64);
 }
 
-function makeJitsiRoomName() {
-  const uuid =
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  return `wryxhub-${uuid.replace(/[^a-z0-9]/gi, "").slice(0, 20).toLowerCase()}`;
-}
-
 type ReadCtx = { db: QueryCtx["db"] };
 type WriteCtx = { db: MutationCtx["db"] };
 
@@ -71,6 +68,38 @@ async function findCallByKey(ctx: ReadCtx, clientKey: string) {
     .query("callRooms")
     .withIndex("by_client_key", (q) => q.eq("clientKey", clientKey))
     .unique();
+}
+
+function clampParticipantLimit(limit?: number) {
+  const value = Math.floor(limit ?? DEFAULT_MAX_PARTICIPANTS);
+  if (!Number.isFinite(value)) return DEFAULT_MAX_PARTICIPANTS;
+  return Math.min(Math.max(value, MIN_MESH_PARTICIPANTS), HARD_MAX_PARTICIPANTS);
+}
+
+async function deleteSignalsForCall(ctx: WriteCtx, callId: Id<"callRooms">) {
+  const signals = await ctx.db
+    .query("callSignals")
+    .withIndex("by_call_created", (q) => q.eq("callId", callId))
+    .collect();
+  for (const signal of signals) {
+    await ctx.db.delete(signal._id);
+  }
+}
+
+async function deleteSignalsForParticipant(
+  ctx: WriteCtx,
+  callId: Id<"callRooms">,
+  participantId: string,
+) {
+  const signals = await ctx.db
+    .query("callSignals")
+    .withIndex("by_call_created", (q) => q.eq("callId", callId))
+    .collect();
+  for (const signal of signals) {
+    if (signal.senderId === participantId || signal.receiverId === participantId) {
+      await ctx.db.delete(signal._id);
+    }
+  }
 }
 
 async function findThread(ctx: ReadCtx, externalId: string) {
@@ -175,7 +204,7 @@ export const incomingFor = query({
   },
 });
 
-/** Used by the Jitsi token action; never exposes call metadata to outsiders. */
+/** Server-side room permission summary; never exposes call metadata to outsiders. */
 export const permissionFor = query({
   args: { clientKey: v.string(), ...callerArgs },
   handler: async (ctx, args) => {
@@ -187,7 +216,7 @@ export const permissionFor = query({
         status: "ended",
         callStatus: "ended" as const,
         participantStatus: "left" as const,
-        jitsiRoomName: null,
+        webrtcRoomName: null,
         kind: "video" as const,
         title: "",
         callId: null,
@@ -201,7 +230,7 @@ export const permissionFor = query({
         status: "unknown",
         callStatus: call.status,
         participantStatus: "left" as const,
-        jitsiRoomName: call.jitsiRoomName ?? call.livekitRoomName,
+        webrtcRoomName: call.webrtcRoomName,
         kind: call.kind,
         title: call.title,
         callId: null,
@@ -217,7 +246,7 @@ export const permissionFor = query({
         status: participant.status,
         callStatus: call.status,
         participantStatus: participant.status,
-        jitsiRoomName: call.jitsiRoomName ?? call.livekitRoomName,
+        webrtcRoomName: call.webrtcRoomName,
         kind: call.kind,
         title: call.title,
         callId: canJoin ? call._id : null,
@@ -229,7 +258,7 @@ export const permissionFor = query({
         status: "unknown",
         callStatus: call.status,
         participantStatus: "left" as const,
-        jitsiRoomName: call.jitsiRoomName ?? call.livekitRoomName,
+        webrtcRoomName: call.webrtcRoomName,
         kind: call.kind,
         title: call.title,
         callId: null,
@@ -304,6 +333,7 @@ export const start = mutation({
     zoneExternalId: v.optional(v.string()),
     startedBy: v.string(),
     participants: v.array(participantInput),
+    maxParticipants: v.optional(v.number()),
     timestamp: v.optional(v.string()),
     ...callerArgs,
   },
@@ -316,16 +346,11 @@ export const start = mutation({
 
     const existing = await findCallByKey(ctx, args.clientKey);
     if (existing) {
-      // Zone voice channels are re-entrant for any verified member; private
-      // calls may only be re-opened by someone already invited to them.
-      if (existing.scope === "voice-channel" || existing.scope === "party") {
-        return existing._id;
+      if (existing.status === "ended") {
+        throw new Error("This call has already ended");
       }
-      try {
-        await assertCallParticipant(ctx, existing._id, caller);
-      } catch {
-        throw new Error("You are not a participant in this call");
-      }
+      // Only someone already part of the room may reopen it.
+      await assertCallParticipant(ctx, existing._id, caller);
       return existing._id;
     }
 
@@ -360,7 +385,7 @@ export const start = mutation({
     const hostInput = args.participants.find((person) =>
       sameName(person.name, caller.name),
     );
-    const inviteOnly = args.scope === "direct" || args.scope === "clan";
+    const inviteOnly = args.scope !== "voice-channel";
     const status = inviteOnly && args.participants.length > 0 ? "ringing" : "live";
 
     const callId = await ctx.db.insert("callRooms", {
@@ -370,8 +395,8 @@ export const start = mutation({
       title: args.title,
       threadExternalId: args.threadExternalId,
       zoneExternalId: args.zoneExternalId,
-      livekitRoomName: toRoomName(args.clientKey),
-      jitsiRoomName: makeJitsiRoomName(),
+      webrtcRoomName: toRoomName(args.clientKey),
+      maxParticipants: clampParticipantLimit(args.maxParticipants),
       status,
       startedBy: caller.name,
       startedByEmail: caller.email,
@@ -456,13 +481,37 @@ export const join = mutation({
     const now = Date.now();
     let participant = await findParticipant(ctx, call._id, caller);
     if (!participant) {
-      // Zone voice channels are public to signed-in workspace members; private
-      // direct/clan calls require an invitation row created by `start`.
+      // Zone voice channels and party rooms are joinable by signed-in members
+      // who know the room key; private direct/clan calls require an invite row.
       if (call.scope !== "voice-channel" && call.scope !== "party") {
         throw new Error("You are not invited to this call");
       }
       if (call.zoneExternalId) {
-        await assertZoneAccess(ctx, call.zoneExternalId, caller);
+        // Voice channels can point at a zone that only exists in the local
+        // catalog; enforce the allowlist when the row is present, otherwise the
+        // resolved caller above is already the access check.
+        const zoneRow = await ctx.db
+          .query("zones")
+          .withIndex("by_external_id", (q) =>
+            q.eq("externalId", call.zoneExternalId!),
+          )
+          .unique();
+        if (zoneRow) {
+          await assertZoneAccess(ctx, call.zoneExternalId, caller);
+        }
+      }
+      const all = await ctx.db
+        .query("callParticipants")
+        .withIndex("by_call", (q) => q.eq("callRoomId", call._id))
+        .collect();
+      const activeCount = all.filter(
+        (person) => person.status === "joined" || person.status === "invited",
+      ).length;
+      const limit = clampParticipantLimit(call.maxParticipants);
+      if (activeCount >= limit) {
+        throw new Error(
+          `This call is full (P2P mesh supports up to ${limit} participants)`,
+        );
       }
       const participantId = await ctx.db.insert("callParticipants", {
         callRoomId: call._id,
@@ -478,6 +527,22 @@ export const join = mutation({
       });
       participant = await ctx.db.get(participantId);
     } else {
+      if (participant.status === "declined") {
+        throw new Error("This call was declined");
+      }
+      if (participant.status !== "joined") {
+        const all = await ctx.db
+          .query("callParticipants")
+          .withIndex("by_call", (q) => q.eq("callRoomId", call._id))
+          .collect();
+        const activeCount = all.filter((person) => person.status === "joined").length;
+        const limit = clampParticipantLimit(call.maxParticipants);
+        if (activeCount >= limit) {
+          throw new Error(
+            `This call is full (P2P mesh supports up to ${limit} participants)`,
+          );
+        }
+      }
       await ctx.db.patch(participant._id, {
         status: "joined",
         joinedAt: now,
@@ -565,19 +630,39 @@ export const leave = mutation({
     if (!caller) return;
     try {
       const { participant } = await assertCallParticipant(ctx, call._id, caller);
+      const now = Date.now();
       await ctx.db.patch(participant._id, {
         status: "left",
-        leftAt: Date.now(),
+        leftAt: now,
         isScreenSharing: false,
+        lastSeenAt: now,
       });
-      await ctx.db.patch(call._id, { lastActivityAt: Date.now() });
+      await deleteSignalsForParticipant(ctx, call._id, String(participant._id));
+      const remaining = await ctx.db
+        .query("callParticipants")
+        .withIndex("by_call", (q) => q.eq("callRoomId", call._id))
+        .collect();
+      const stillJoined = remaining.filter(
+        (person) => person.status === "joined" && String(person._id) !== String(participant._id),
+      );
+      if (stillJoined.length === 0 && call.scope !== "voice-channel") {
+        await ctx.db.patch(call._id, {
+          status: "ended",
+          endedAt: now,
+          endedBy: caller.name,
+          lastActivityAt: now,
+        });
+        await deleteSignalsForCall(ctx, call._id);
+      } else {
+        await ctx.db.patch(call._id, { lastActivityAt: now });
+      }
     } catch {
       // Leaving an already-ended call is a no-op.
     }
   },
 });
 
-/** Reconnect-safe presence heartbeat from an open Jitsi room. */
+/** Reconnect-safe presence heartbeat for an open call room. */
 export const heartbeat = mutation({
   args: { clientKey: v.string(), ...callerArgs },
   handler: async (ctx, args) => {
@@ -656,6 +741,7 @@ export const end = mutation({
         if (member.status === "joined") {
           await ctx.db.patch(member._id, { status: "left", leftAt: now });
         }
+        await deleteSignalsForParticipant(ctx, call._id, String(member._id));
         if (
           member.status === "invited" &&
           call.scope !== "voice-channel" &&
@@ -703,6 +789,8 @@ export const end = mutation({
           );
         }
       }
+      // Clean up signaling messages for the ended call
+      await deleteSignalsForCall(ctx, call._id);
       return call._id;
     }
 
@@ -710,9 +798,144 @@ export const end = mutation({
       status: "left",
       leftAt: now,
       isScreenSharing: false,
+      lastSeenAt: now,
     });
+    await deleteSignalsForParticipant(ctx, call._id, String(participant._id));
     await ctx.db.patch(call._id, { lastActivityAt: now });
     return call._id;
+  },
+});
+
+/** Invite additional friends to an existing party/clan call. */
+export const invite = mutation({
+  args: {
+    clientKey: v.string(),
+    participants: v.array(participantInput),
+    ...callerArgs,
+  },
+  handler: async (ctx, args) => {
+    const call = await findCallByKey(ctx, args.clientKey);
+    if (!call || call.status === "ended") throw new Error("Call not found");
+    const caller = await resolveCaller(ctx, args);
+    if (!caller) throw new Error("You must be signed in to invite people");
+    const { participants: existing } = await assertCallParticipant(
+      ctx,
+      call._id,
+      caller,
+    );
+    const limit = clampParticipantLimit(call.maxParticipants);
+    if (existing.length >= limit) {
+      throw new Error(
+        `This call is full (P2P mesh supports up to ${limit} participants)`,
+      );
+    }
+    const now = Date.now();
+    let invited = 0;
+    for (const person of args.participants) {
+      if (sameName(person.name, caller.name)) continue;
+      if (existing.length + invited >= limit) {
+        throw new Error(
+          `This call is full (P2P mesh supports up to ${limit} participants)`,
+        );
+      }
+      const duplicate = existing.some(
+        (row) =>
+          (person.email &&
+            row.email &&
+            row.email.toLocaleLowerCase() === person.email.toLocaleLowerCase()) ||
+          sameName(row.name, person.name),
+      );
+      if (duplicate) continue;
+      await ctx.db.insert("callParticipants", {
+        callRoomId: call._id,
+        name: person.name,
+        email: person.email,
+        avatar: person.avatar,
+        initials: person.initials,
+        role: "guest",
+        status: "invited",
+        isMuted: false,
+        isCameraOn: call.kind === "video",
+        isScreenSharing: false,
+        lastSeenAt: now,
+      });
+      invited += 1;
+      await notifyByEmailOrName(
+        ctx,
+        person,
+        `${caller.name} invited you to a party`,
+        call.title,
+        { clientKey: call.clientKey, callKind: call.kind },
+        "call_incoming",
+      );
+    }
+    await ctx.db.patch(call._id, { lastActivityAt: now });
+    return { invited };
+  },
+});
+
+/** Party host removes a participant from the room. */
+export const kickParticipant = mutation({
+  args: { clientKey: v.string(), participantId: v.string(), ...callerArgs },
+  handler: async (ctx, args) => {
+    const call = await findCallByKey(ctx, args.clientKey);
+    if (!call || call.status === "ended") throw new Error("Call not found");
+    const caller = await resolveCaller(ctx, args);
+    if (!caller) throw new Error("You must be signed in to manage a party");
+    const { participant: actor, participants } = await assertCallParticipant(
+      ctx,
+      call._id,
+      caller,
+    );
+    assertHost(caller, call.startedBy, actor.role);
+    const target = participants.find(
+      (person) => String(person._id) === args.participantId,
+    );
+    if (!target) throw new Error("Participant not found");
+    if (target.role === "host") throw new Error("The host cannot be removed");
+    const now = Date.now();
+    await ctx.db.patch(target._id, {
+      status: "left",
+      leftAt: now,
+      isScreenSharing: false,
+      lastSeenAt: now,
+    });
+    await deleteSignalsForParticipant(ctx, call._id, String(target._id));
+    await ctx.db.patch(call._id, { lastActivityAt: now });
+    return { removed: target.name };
+  },
+});
+
+/** Party host hands leadership to another joined participant. */
+export const transferHost = mutation({
+  args: { clientKey: v.string(), participantId: v.string(), ...callerArgs },
+  handler: async (ctx, args) => {
+    const call = await findCallByKey(ctx, args.clientKey);
+    if (!call || call.status === "ended") throw new Error("Call not found");
+    const caller = await resolveCaller(ctx, args);
+    if (!caller) throw new Error("You must be signed in to manage a party");
+    const { participant: actor, participants } = await assertCallParticipant(
+      ctx,
+      call._id,
+      caller,
+    );
+    assertHost(caller, call.startedBy, actor.role);
+    const target = participants.find(
+      (person) => String(person._id) === args.participantId,
+    );
+    if (!target) throw new Error("Participant not found");
+    if (target.status !== "joined") {
+      throw new Error("Only a joined participant can become host");
+    }
+    if (String(target._id) === String(actor._id)) return { host: target.name };
+    await ctx.db.patch(actor._id, { role: "guest" });
+    await ctx.db.patch(target._id, { role: "host" });
+    await ctx.db.patch(call._id, {
+      startedBy: target.name,
+      startedByEmail: target.email,
+      lastActivityAt: Date.now(),
+    });
+    return { host: target.name };
   },
 });
 

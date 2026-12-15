@@ -114,8 +114,10 @@ export default defineSchema({
     startedAt: v.number(),
     lastActivityAt: v.number(),
     status: v.union(v.literal("live"), v.literal("ringing"), v.literal("ended")),
-    jitsiRoomName: v.string(),
-    livekitRoomName: v.string(),
+    // Optional so calls created before the native-WebRTC migration (which used
+    // provider room names) still validate. New rows always set it.
+    webrtcRoomName: v.optional(v.string()),
+    maxParticipants: v.optional(v.number()),
     endedAt: v.optional(v.number()),
     endedBy: v.optional(v.string()),
   })
@@ -172,6 +174,30 @@ export default defineSchema({
   }).index("by_user", ["userId"]),
 
   // ============ New Communication Tables ============
+
+  // Native WebRTC signaling (SDP / ICE) between call participants.
+  // senderId / receiverId are callParticipants document ids resolved and
+  // validated server-side; clients never supply a raw user id.
+  callSignals: defineTable({
+    callId: v.id("callRooms"),
+    senderId: v.string(),
+    senderName: v.string(),
+    receiverId: v.string(),
+    type: v.union(
+      v.literal("offer"),
+      v.literal("answer"),
+      v.literal("ice-candidate"),
+      v.literal("hangup"),
+      v.literal("media-update"),
+      v.literal("ready"),
+    ),
+    payload: v.any(),
+    createdAt: v.number(),
+    processedAt: v.optional(v.number()),
+  })
+    .index("by_call_receiver", ["callId", "receiverId", "createdAt"])
+    .index("by_call_sender", ["callId", "senderId", "createdAt"])
+    .index("by_call_created", ["callId", "createdAt"]),
 
   // Workspaces/Communities
   workspaces: defineTable({
@@ -311,7 +337,7 @@ export default defineSchema({
     maxParticipants: v.optional(v.number()),
     isPrivate: v.boolean(),
     createdBy: v.id("users"),
-    livekitRoomName: v.string(),
+    webrtcRoomName: v.string(),
     createdAt: v.number(),
     endedAt: v.optional(v.number()),
   })
@@ -344,7 +370,7 @@ export default defineSchema({
     scheduledEnd: v.optional(v.number()),
     actualStart: v.optional(v.number()),
     actualEnd: v.optional(v.number()),
-    livekitRoomName: v.string(),
+    webrtcRoomName: v.string(),
     settings: v.object({
       waitingRoom: v.boolean(),
       autoRecord: v.boolean(),
@@ -360,7 +386,7 @@ export default defineSchema({
     .index("by_workspace", ["workspaceId"])
     .index("by_host", ["hostId"])
     .index("by_status", ["status"])
-    .index("by_livekit_room", ["livekitRoomName"]),
+    .index("by_webrtc_room", ["webrtcRoomName"]),
 
   // Meeting participants
   meetingParticipants: defineTable({

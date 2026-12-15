@@ -93,10 +93,14 @@ interface InboxViewProps {
   onStartMeeting: () => void;
   onNavigate: (screen: WorkspaceScreen) => void;
   onShowToast: (msg: string) => void;
-  /** Zones are shown as read-only voice-channel presence in the Clan panel. */
+  /** Zones are shown as live voice channels in the Clan panel. */
   zones: ZoneItem[];
-  /** Live voice-channel presence from Convex (one row per zone with joined users). */
+  /** Live voice-channel presence from Convex (one row per joined user). */
   voicePresence?: VoiceChannelPresence[];
+  /** Zone the signed-in user is currently connected to, if any. */
+  activeVoiceZoneId?: string | null;
+  onJoinVoiceChannel?: (zone: ZoneItem) => void;
+  onLeaveVoiceChannel?: (zone: ZoneItem) => void;
   /** Open this thread id or contact name when coming from Friends. */
   focusKey?: string | null;
 }
@@ -124,6 +128,9 @@ export const InboxView: React.FC<InboxViewProps> = ({
   onShowToast,
   zones,
   voicePresence = [],
+  activeVoiceZoneId = null,
+  onJoinVoiceChannel,
+  onLeaveVoiceChannel,
   focusKey,
 }) => {
   const [selectedId, setSelectedId] = useState<string>(items[0]?.id ?? '');
@@ -1863,33 +1870,54 @@ export const InboxView: React.FC<InboxViewProps> = ({
           <h3 className="font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant">
             Active Voice Channels
           </h3>
-          {voicePresence.length > 0 ? (
-            // Group by zoneId and show count
-            Object.entries(
-              voicePresence.reduce((acc, p) => {
-                acc[p.zoneId] = (acc[p.zoneId] || 0) + 1;
-                return acc;
-              }, {} as Record<string, number>)
-            ).map(([zoneId, count]) => {
-              const zone = zones.find((z) => z.id === zoneId);
+          {zones.length > 0 || voicePresence.length > 0 ? (
+            (zones.length > 0 ? zones.slice(0, 6) : []).map((zone) => {
+              const joinedHere = voicePresence.filter(
+                (person) => person.zoneId === zone.id && person.status === 'joined'
+              );
+              const isActive = activeVoiceZoneId === zone.id;
               return (
                 <div
-                  key={zoneId}
-                  className="flex items-center gap-gutter-xs px-gutter-xs py-1 rounded-lg bg-dark-surface-container-lowest clay-inset"
+                  key={zone.id}
+                  title={
+                    joinedHere.length > 0
+                      ? joinedHere.map((person) => person.name).join(', ')
+                      : 'No one connected'
+                  }
+                  className={`flex items-center gap-gutter-xs px-gutter-xs py-1 rounded-lg clay-inset ${
+                    isActive
+                      ? 'bg-dark-primary-container/20 ring-1 ring-dark-primary/50'
+                      : 'bg-dark-surface-container-lowest'
+                  }`}
                 >
-                  <Icon name={zone?.icon || 'headphones'} size={14} className="text-dark-secondary shrink-0" />
+                  <Icon name={zone.icon || 'headphones'} size={14} className="text-dark-secondary shrink-0" />
                   <span className="font-label text-label-md text-dark-on-surface truncate flex-1">
-                    {zone?.name || zoneId}
+                    {zone.name}
                   </span>
                   <span className="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">
-                    {count}
+                    {joinedHere.length}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      isActive
+                        ? onLeaveVoiceChannel?.(zone)
+                        : onJoinVoiceChannel?.(zone)
+                    }
+                    className={`shrink-0 rounded-full px-gutter-sm py-0.5 font-label text-label-sm ${
+                      isActive
+                        ? 'bg-dark-error-container text-dark-on-error-container'
+                        : 'bg-dark-surface-container text-dark-on-surface-variant hover:text-dark-on-surface'
+                    }`}
+                  >
+                    {isActive ? 'Leave' : 'Join'}
+                  </button>
                 </div>
               );
             })
           ) : (
             <p className="font-body text-body-sm text-dark-on-surface-variant px-gutter-xs py-gutter-xs">
-              No active voice channels
+              No voice channels yet
             </p>
           )}
         </div>

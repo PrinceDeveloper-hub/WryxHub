@@ -128,6 +128,7 @@ export interface VoiceChannelPresence {
   name: string;
   email?: string;
   avatar?: string;
+  status: "joined" | "left";
   isMuted: boolean;
   isDeafened: boolean;
   isCameraOn: boolean;
@@ -151,19 +152,19 @@ export interface WatchPartyState {
   updatedAt: number;
 }
 
-export interface JitsiRoomConfig {
+export interface WebRTCRoomConfig {
   configured: boolean;
-  domain: string | null;
   roomName: string;
-  token: string | null;
-  expiresAt: number | null;
+  iceServers: RTCIceServer[];
   startWithAudioMuted: boolean;
   startWithVideoMuted: boolean;
   kind: 'voice' | 'video';
   title: string;
   callClientKey: string;
+  maxParticipants: number;
   role: 'host' | 'guest';
   reason?: string | null;
+  expiresAt?: number | null;
 }
 
 export interface ActiveCallInfo {
