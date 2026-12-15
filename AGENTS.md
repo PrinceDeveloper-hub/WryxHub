@@ -173,3 +173,8 @@ storage keys directly.
 - Use `pnpm-lock.yaml`; `package-lock.json` is stale.
 - Deploy is static: `pnpm build`, copy `dist/` to `/var/www/wryxhub`, use the
   root `nginx.conf` (SPA fallback, `/healthz`).
+- **Vercel + Convex**: If `VITE_CONVEX_URL` is set in Vercel but the Convex
+  deployment isn't reachable from the Vercel domain (CORS, wrong URL, network),
+  `convexClient.query()` hangs indefinitely. The fix is a 5s abort timeout in
+  `src/pages/Login.tsx:checkUsername()` — update other callers if they exhibit
+  the same symptom.

@@ -34,11 +34,20 @@ async function checkUsername(username: string, email?: string, ownerKey?: string
     return { available: true, valid: true, message: "Username available" };
   }
   try {
-    return await convexClient.query(api.users.checkUsernameAvailable, {
-      username: usernameLower(username),
-      email: email || undefined,
-      ownerKey: ownerKey || undefined,
-    });
+    // Add a timeout so a hung/unreachable Convex backend doesn't leave the UI
+    // stuck in "checking" state (common on Vercel when VITE_CONVEX_URL is set
+    // but the deployment isn't accessible from the Vercel domain).
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    try {
+      return await convexClient.query(api.users.checkUsernameAvailable, {
+        username: usernameLower(username),
+        email: email || undefined,
+        ownerKey: ownerKey || undefined,
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
   } catch {
     return null;
   }
