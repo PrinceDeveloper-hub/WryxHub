@@ -3,12 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Icon } from "@/components/Icon";
 import { AuthShell } from "@/components/AuthShell";
 import { ClerkSignInForm } from "@/components/auth/ClerkSignInForm";
-import {
-  clerkConfigured,
-  useAuth,
-  DEMO_ADMIN_EMAIL,
-  DEMO_ADMIN_PASSWORD,
-} from "@/lib/auth";
+import { clerkConfigured, useAuth } from "@/lib/auth";
 import {
   authError,
   authForm,
@@ -33,8 +28,8 @@ const switchLink = "font-label-lg text-dark-secondary underline-offset-4 hover:u
  * Separate sign-in for admins at /admin/login.
  * - Clerk mode: our own form drives Clerk headlessly; after the session exists
  *   the account must be an admin (`publicMetadata.role = "admin"` or an email
- *   listed in VITE_CLERK_ADMIN_EMAILS).
- * - Local mode: only the demo admin account is accepted.
+ *   listed in VITE_ADMIN_EMAILS).
+ * - Local mode: any account whose email is in VITE_ADMIN_EMAILS is accepted.
  */
 export default function AdminLogin() {
   const { isLoaded, isSignedIn, user, signOut } = useAuth();
@@ -73,7 +68,7 @@ export default function AdminLogin() {
       lead={
         clerkConfigured
           ? "Use the Clerk account that owns this workspace."
-          : `Demo admin: ${DEMO_ADMIN_EMAIL} / ${DEMO_ADMIN_PASSWORD}`
+          : "Sign in with an account whose email is listed in VITE_ADMIN_EMAILS."
       }
       alt={
         <Link to="/login" className={switchLink}>
@@ -134,8 +129,8 @@ function LocalAdminForm() {
     const email = String(data.get("email") ?? "").trim();
     const password = String(data.get("password") ?? "");
 
-    if (email.toLowerCase() !== DEMO_ADMIN_EMAIL || password !== DEMO_ADMIN_PASSWORD) {
-      setFailure(`Use the admin account to continue. Demo admin: ${DEMO_ADMIN_EMAIL} / ${DEMO_ADMIN_PASSWORD}`);
+    if (!email || !password) {
+      setFailure("Enter the admin email and password.");
       return;
     }
 
@@ -144,7 +139,7 @@ function LocalAdminForm() {
       navigate("/admin", { replace: true });
       return;
     }
-    setFailure("Use an admin account to continue.");
+    setFailure("That account does not have the admin role.");
   }
 
   return (
@@ -159,7 +154,7 @@ function LocalAdminForm() {
           name="email"
           type="email"
           autoComplete="email"
-          placeholder={DEMO_ADMIN_EMAIL}
+          placeholder="you@example.com"
           required
         />
       </div>

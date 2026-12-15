@@ -1,5 +1,6 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
+import { isOwnedBy, resolveOwnerKey } from "./lib/ownerKey";
 
 // Zone channels (Dashboard, Crew lobby, Dev zone) and discoverable crews.
 // Shapes match ChatMessage / ZoneItem / DiscoverCrew in src/types.ts.
@@ -80,54 +81,56 @@ function formatClock(ts: number) {
 // ============ Queries =================
 
 export const listZones = query({
-  args: {},
-  handler: async (ctx) => {
-    return await ctx.db.query("zones").withIndex("by_position").collect();
+  args: { ownerKey: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+    if (!ownerKey) return [];
+    const zones = await ctx.db.query("zones").withIndex("by_position").collect();
+    return zones.filter((zone) => isOwnedBy(zone, ownerKey));
   },
 });
 
 export const listMessages = query({
   args: {
+    ownerKey: v.optional(v.string()),
     zoneId: v.optional(v.string()),
     channelId: v.optional(v.string()),
     limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const limit = Math.min(args.limit ?? 200, 500);
+    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+    // Each workspace is private: only rows stamped for this account are shown.
+    if (!ownerKey) return [];
+    const rows = (await ctx.db.query("chatMessages").collect())
+      .filter((row) => isOwnedBy(row, ownerKey))
+      .sort((a, b) => a.createdAt - b.createdAt);
 
     if (args.zoneId && args.channelId) {
-      return await ctx.db
-        .query("chatMessages")
-        .withIndex("by_zone_channel", (q) =>
-          q.eq("zoneId", args.zoneId!).eq("channelId", args.channelId!),
+      return rows
+        .filter(
+          (message) =>
+            message.zoneId === args.zoneId && message.channelId === args.channelId,
         )
-        .order("asc")
-        .take(limit);
-    }
-
-    if (args.zoneId) {
-      const messages = await ctx.db
-        .query("chatMessages")
-        .withIndex("by_zone_channel", (q) => q.eq("zoneId", args.zoneId!))
-        .collect();
-      return messages
-        .sort((a, b) => a.createdAt - b.createdAt)
         .slice(-limit);
     }
 
-    const messages = await ctx.db
-      .query("chatMessages")
-      .withIndex("by_created")
-      .order("asc")
-      .take(limit);
-    return messages;
+    if (args.zoneId) {
+      return rows.filter((message) => message.zoneId === args.zoneId).slice(-limit);
+    }
+
+    return rows.slice(-limit);
   },
 });
 
 export const listCrews = query({
-  args: {},
-  handler: async (ctx) => {
-    return await ctx.db.query("crews").collect();
+  args: { ownerKey: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+    if (!ownerKey) return [];
+    return (await ctx.db.query("crews").collect()).filter((crew) =>
+      isOwnedBy(crew, ownerKey),
+    );
   },
 });
 
@@ -147,6 +150,7 @@ export const listCrewMembers = query({
 
 export const sendMessage = mutation({
   args: {
+    ownerKey: v.optional(v.string()),
     zoneId: v.string(),
     channelId: v.string(),
     authorName: v.string(),
@@ -165,9 +169,11 @@ export const sendMessage = mutation({
 
     const now = Date.now();
     const externalId = args.externalId ?? `msg-${now}`;
+    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
 
     const messageId = await ctx.db.insert("chatMessages", {
       externalId,
+      ownerKey,
       zoneId: args.zoneId,
       channelId: args.channelId,
       authorName: args.authorName,
@@ -180,10 +186,11 @@ export const sendMessage = mutation({
       createdAt: now,
     });
 
-    const zone = await ctx.db
+    const zones = await ctx.db
       .query("zones")
       .withIndex("by_external_id", (q) => q.eq("externalId", args.zoneId))
-      .unique();
+      .collect();
+    const zone = zones.find((row) => isOwnedBy(row, ownerKey));
     if (zone) {
       await ctx.db.patch(zone._id, { messageCount: zone.messageCount + 1 });
     }
@@ -193,14 +200,17 @@ export const sendMessage = mutation({
 });
 
 export const toggleCrewJoin = mutation({
-  args: { crewExternalId: v.string() },
+  args: { crewExternalId: v.string(), ownerKey: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    const crew = await ctx.db
+    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+    if (!ownerKey) return null;
+    const crews = await ctx.db
       .query("crews")
       .withIndex("by_external_id", (q) =>
         q.eq("externalId", args.crewExternalId),
       )
-      .unique();
+      .collect();
+    const crew = crews.find((row) => isOwnedBy(row, ownerKey));
     if (!crew) return null;
 
     const joined = !crew.joined;
@@ -213,12 +223,19 @@ export const toggleCrewJoin = mutation({
 });
 
 export const toggleReaction = mutation({
-  args: { messageExternalId: v.string(), reactionId: v.string() },
+  args: {
+    messageExternalId: v.string(),
+    reactionId: v.string(),
+    ownerKey: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
-    const message = await ctx.db
+    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+    if (!ownerKey) return null;
+    const messages = await ctx.db
       .query("chatMessages")
       .withIndex("by_external_id", (q) => q.eq("externalId", args.messageExternalId))
-      .unique();
+      .collect();
+    const message = messages.find((row) => isOwnedBy(row, ownerKey));
     if (!message) return null;
 
     // Only reactions already attached to the message can be toggled; the UI
@@ -247,6 +264,7 @@ export const toggleReaction = mutation({
 export const createZone = mutation({
   args: {
     externalId: v.string(),
+    ownerKey: v.optional(v.string()),
     name: v.string(),
     icon: v.string(),
     iconColorClass: v.string(),
@@ -258,53 +276,80 @@ export const createZone = mutation({
     bannerImage: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const existing = await ctx.db
-      .query("zones")
-      .withIndex("by_external_id", (q) => q.eq("externalId", args.externalId))
-      .unique();
+    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+    if (!ownerKey) throw new Error("Sign in to create a zone");
+
+    const existing = (
+      await ctx.db
+        .query("zones")
+        .withIndex("by_external_id", (q) => q.eq("externalId", args.externalId))
+        .collect()
+    ).find((row) => isOwnedBy(row, ownerKey));
     if (existing) return existing._id;
 
-    const total = (await ctx.db.query("zones").collect()).length;
-    return await ctx.db.insert("zones", { ...args, position: total });
+    const total = (await ctx.db.query("zones").collect()).filter((row) =>
+      isOwnedBy(row, ownerKey),
+    ).length;
+    return await ctx.db.insert("zones", {
+      ...args,
+      ownerKey,
+      position: total,
+    });
   },
 });
 
 export const deleteZone = mutation({
-  args: { externalId: v.string() },
+  args: { externalId: v.string(), ownerKey: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    const zone = await ctx.db
-      .query("zones")
-      .withIndex("by_external_id", (q) => q.eq("externalId", args.externalId))
-      .unique();
-    if (!zone) return 0;
+    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+    if (!ownerKey) return 0;
 
+    // Only the caller's messages and zone row go away; another account using the
+    // same zone slug keeps its own copy.
     const messages = await ctx.db
       .query("chatMessages")
       .withIndex("by_zone_channel", (q) => q.eq("zoneId", args.externalId))
       .collect();
-    for (const message of messages) {
+    const mine = messages.filter((message) => isOwnedBy(message, ownerKey));
+    for (const message of mine) {
       await ctx.db.delete(message._id);
     }
 
-    await ctx.db.delete(zone._id);
-    return messages.length;
+    const zones = await ctx.db
+      .query("zones")
+      .withIndex("by_external_id", (q) => q.eq("externalId", args.externalId))
+      .collect();
+    for (const zone of zones.filter((row) => isOwnedBy(row, ownerKey))) {
+      await ctx.db.delete(zone._id);
+    }
+
+    return mine.length;
   },
 });
 
 /**
  * Demo bootstrap: the UI supplies its seed data on first load, so zones,
  * channels and crew chats work against Convex without duplicating content.
- * Only inserts when the tables are empty.
+ * Seeded rows belong to the calling account and only insert when that account
+ * has none, so two accounts never share a seeded history.
  */
 export const seed = mutation({
   args: {
+    ownerKey: v.optional(v.string()),
     zones: v.array(zoneValidator),
     messages: v.array(seedMessageValidator),
     crews: v.array(crewValidator),
   },
   handler: async (ctx, args) => {
-    const existingZones = await ctx.db.query("zones").take(1);
-    const existingMessages = await ctx.db.query("chatMessages").take(1);
+    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+    if (!ownerKey) return { insertedZones: 0, insertedMessages: 0, insertedCrews: 0 };
+
+    const existingZones = (await ctx.db.query("zones").collect()).filter((row) =>
+      isOwnedBy(row, ownerKey),
+    );
+    const existingMessages = (await ctx.db.query("chatMessages").collect()).filter(
+      (row) => isOwnedBy(row, ownerKey),
+    );
     if (existingZones.length > 0 || existingMessages.length > 0) {
       return { insertedZones: 0, insertedMessages: 0, insertedCrews: 0 };
     }
@@ -315,6 +360,7 @@ export const seed = mutation({
       const zone = args.zones[index];
       await ctx.db.insert("zones", {
         externalId: zone.externalId,
+        ownerKey,
         name: zone.name,
         icon: zone.icon,
         iconColorClass: zone.iconColorClass,
@@ -332,6 +378,7 @@ export const seed = mutation({
       const message = args.messages[index];
       await ctx.db.insert("chatMessages", {
         externalId: message.externalId,
+        ownerKey,
         zoneId: message.zoneId,
         channelId: message.channelId,
         authorName: message.authorName,
@@ -352,12 +399,15 @@ export const seed = mutation({
       });
     }
 
-    const existingCrews = await ctx.db.query("crews").take(1);
+    const existingCrews = (await ctx.db.query("crews").collect()).filter((row) =>
+      isOwnedBy(row, ownerKey),
+    );
     let insertedCrews = 0;
     if (existingCrews.length === 0) {
       for (const crew of args.crews) {
         await ctx.db.insert("crews", {
           externalId: crew.externalId,
+          ownerKey,
           name: crew.name,
           category: crew.category,
           members: crew.members,

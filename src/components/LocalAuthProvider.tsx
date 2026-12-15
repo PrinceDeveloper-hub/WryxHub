@@ -1,15 +1,18 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { isAdminEmail } from "../lib/adminEmails";
+import { MIN_PASSWORD_LENGTH } from "../utils/passwordStrength";
 
 /**
  * Local demo authentication.
  *
- * There is no identity provider wired up right now, so sign-in is validated
- * against the demo accounts below, plus any account created on this device,
- * and the session is kept in localStorage (or sessionStorage when the visitor
- * clears "keep me signed in").
+ * There is no identity provider when VITE_CLERK_PUBLISHABLE_KEY is unset, so
+ * sign-in is validated against accounts created on this device and the session
+ * is kept in localStorage (or sessionStorage when the visitor clears "keep me
+ * signed in"). No account is shipped with the demo: create one through
+ * /signup. An email listed in VITE_ADMIN_EMAILS gets the admin role.
  *
- * This is intentionally the only auth path: `src/lib/auth.ts` and every screen
- * read from this provider, so route guards and UI cannot disagree.
+ * This is intentionally the only local auth store: `src/lib/auth.ts` adapts
+ * this provider, so route guards and UI cannot disagree.
  */
 
 export type LocalRole = "admin" | "user";
@@ -39,22 +42,35 @@ type AuthContextType = {
 };
 
 /** The only session key. Both storage areas use this name. */
-const STORAGE_KEY = "freebuff-session";
+const STORAGE_KEY = "wryx-session";
 
 /** Created accounts live here; a session is never read from this key. */
-const ACCOUNTS_KEY = "freebuff-accounts";
+const ACCOUNTS_KEY = "wryx-accounts";
 
-/** Created accounts need at least this many password characters. */
-export const MIN_PASSWORD_LENGTH = 8;
+/** Keys written by earlier demo builds; purged so no shared account survives. */
+const LEGACY_AUTH_KEYS = ["freebuff-session", "freebuff-accounts"];
 
-/** Demo accounts. Keep in sync with the credentials shown on /login. */
-export const DEMO_ACCOUNTS: Record<
-  string,
-  { password: string; name: string; role: LocalRole }
-> = {
-  "user@user.com": { password: "User@123", name: "Test User", role: "user" },
-  "admin@admin.com": { password: "password", name: "Admin User", role: "admin" },
-};
+/** Created accounts share the Clerk minimum; the sign-up form shows it too. */
+export { MIN_PASSWORD_LENGTH };
+
+/**
+ * Drop accounts and sessions left in the browser by the old demo build. It is
+ * idempotent and safe to run on every load because the current build never
+ * writes these keys.
+ */
+function purgeLegacyAuthKeys() {
+  if (typeof window === "undefined") return;
+  for (const key of LEGACY_AUTH_KEYS) {
+    try {
+      window.localStorage.removeItem(key);
+      window.sessionStorage.removeItem(key);
+    } catch {
+      // Storage can be unavailable (private mode); nothing to purge.
+    }
+  }
+}
+
+purgeLegacyAuthKeys();
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
@@ -194,10 +210,6 @@ async function hashPassword(password: string, salt: string): Promise<string> {
   return `fnv:${stretched}`;
 }
 
-function toId(email: string) {
-  return DEMO_ACCOUNTS[email] ? `${DEMO_ACCOUNTS[email].role}_1` : email;
-}
-
 export const LocalAuthProvider = ({ children }: { children: React.ReactNode }) => {
   // Read synchronously so the first paint already knows whether a user is
   // signed in (an empty loading frame would blank the protected screens).
@@ -212,29 +224,17 @@ export const LocalAuthProvider = ({ children }: { children: React.ReactNode }) =
       const normalized = email.trim().toLowerCase();
       if (!normalized || !password) return null;
 
-      let nextUser: LocalUser | null = null;
-      const demo = DEMO_ACCOUNTS[normalized];
+      const account = readAccounts()[normalized];
+      if (!account) return null;
+      const hash = await hashPassword(password, account.salt);
+      if (hash !== account.hash) return null;
 
-      if (demo) {
-        if (demo.password !== password) return null;
-        nextUser = {
-          id: toId(normalized),
-          name: demo.name,
-          email: normalized,
-          role: demo.role,
-        };
-      } else {
-        const account = readAccounts()[normalized];
-        if (!account) return null;
-        const hash = await hashPassword(password, account.salt);
-        if (hash !== account.hash) return null;
-        nextUser = {
-          id: normalized,
-          name: account.name,
-          email: normalized,
-          role: "user",
-        };
-      }
+      const nextUser: LocalUser = {
+        id: normalized,
+        name: account.name,
+        email: normalized,
+        role: isAdminEmail(normalized) ? "admin" : "user",
+      };
 
       persistUser(nextUser, remember);
       setUser(nextUser);
@@ -253,8 +253,6 @@ export const LocalAuthProvider = ({ children }: { children: React.ReactNode }) =
       const normalized = email.trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalized)) return null;
       if (password.length < MIN_PASSWORD_LENGTH) return null;
-      // Demo accounts keep their fixed password and cannot be re-registered.
-      if (DEMO_ACCOUNTS[normalized]) return null;
 
       const accounts = readAccounts();
       if (accounts[normalized]) return null;
@@ -273,7 +271,7 @@ export const LocalAuthProvider = ({ children }: { children: React.ReactNode }) =
         id: normalized,
         name: accounts[normalized].name,
         email: normalized,
-        role: "user",
+        role: isAdminEmail(normalized) ? "admin" : "user",
       };
       persistUser(nextUser, remember);
       setUser(nextUser);

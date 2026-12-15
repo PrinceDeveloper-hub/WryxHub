@@ -474,6 +474,8 @@ export default defineSchema({
   // A zone is an independent space with its own slug, data and members.
   zones: defineTable({
     externalId: v.string(),
+    /** Account that owns this zone; see `chatMessages.ownerKey`. */
+    ownerKey: v.optional(v.string()),
     name: v.string(),
     icon: v.string(),
     iconColorClass: v.string(),
@@ -543,6 +545,8 @@ export default defineSchema({
   // Inbox threads and messages (DMs and group chats)
   inboxThreads: defineTable({
     externalId: v.string(),
+    /** Account that owns this thread; see `chatMessages.ownerKey`. */
+    ownerKey: v.optional(v.string()),
     kind: v.union(v.literal("dm"), v.literal("clan")),
     title: v.string(),
     avatar: v.optional(v.string()),
@@ -617,6 +621,12 @@ export default defineSchema({
   // Chat messages (for zones)
   chatMessages: defineTable({
     externalId: v.string(),
+    /**
+     * Account that owns this row. Each workspace is private to its account, so
+     * a brand-new account never inherits another account's history. Legacy rows
+     * predate this field and are therefore invisible to every account.
+     */
+    ownerKey: v.optional(v.string()),
     zoneId: v.string(),
     channelId: v.string(),
     authorName: v.string(),
@@ -653,6 +663,8 @@ export default defineSchema({
   // Crews (legacy - used by chat.ts)
   crews: defineTable({
     externalId: v.string(),
+    /** Account that owns this row; see `chatMessages.ownerKey`. */
+    ownerKey: v.optional(v.string()),
     name: v.string(),
     category: v.union(
       v.literal("esports"),

@@ -21,7 +21,7 @@ pnpm preview
 - `pnpm dev` starts Vite on the default local port.
 - `pnpm typecheck` runs `tsc -b` and is the repository's automated validation gate. It also checks the whole project incrementally; there is no supported single-file TypeScript command or test-script alternative.
 - `pnpm build` runs TypeScript build checking and the Vite production build.
-- There is no lint script and no test runner/script in this package; do not invent `pnpm test` or `pnpm lint`.
+- There is no lint script. Do not invent `pnpm lint`. `pnpm test` runs the `node:test` unit tests in `src/utils/*.test.ts` (no DOM/Vitest).
 - Run `npx convex dev` in a separate terminal when changing or exercising `convex/` functions. It pushes local deployment changes.
 - Copy `.env.example` to `.env.local` for local configuration. Never commit `.env.local` or secrets.
 
@@ -31,9 +31,9 @@ pnpm preview
 - `src/App.tsx` is the state and callback root: persisted workspace state, navigation, modals, toasts, image overrides, inbox/chat/crew hydration, call state, and music transport all converge here. Views receive props and callbacks rather than managing the shared workspace state themselves.
 - `src/views/` contains screen-level UI. `src/components/` contains the app shell and reusable primitives; `src/pages/` contains React Router entry pages.
 - Shared screen types and demo-domain models live in `src/types.ts`; initial data is in `src/data/mockData.ts`. Pure workspace, music, and image logic belongs in `src/utils/` so `App.tsx` stays focused on wiring and state.
-- State persistence uses `wryxhub_workspace_v4` in `localStorage`. Blob URLs are stripped when serializing because they do not survive reloads.
+- State persistence is per account: `wryxhub_workspace_v6:<accountId>` in `localStorage` (buckets from older builds — `wryxhub_workspace_v4` and every `wryxhub_workspace_v5:*` — are deleted on load). Blob URLs are stripped when serializing because they do not survive reloads.
 - Convex is a degrading enhancement: `BackendErrorBoundary` disables the live bridge on deployment/schema failures, while local demo data continues to render.
-- Auth has deliberately stable hook shapes through `src/lib/auth.ts`: Clerk mode derives admin role from `publicMetadata.role === "admin"` or `VITE_CLERK_ADMIN_EMAILS`; local mode uses `freebuff-session` and demo credentials.
+- Auth has deliberately stable hook shapes through `src/lib/auth.ts`: Clerk mode derives admin role from `publicMetadata.role === "admin"` or `VITE_ADMIN_EMAILS`; local mode uses on-device accounts (`wryx-session` / `wryx-accounts`) and ships no demo credentials.
 
 ## Adding or changing a workspace screen
 

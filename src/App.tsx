@@ -3,17 +3,11 @@ import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   IMAGES,
-  INITIAL_ADMIN_USERS,
-  INITIAL_AUDIT_LOGS,
   INITIAL_CREATORS,
   INITIAL_CREWS,
-  INITIAL_INBOX,
-  INITIAL_MESSAGES,
-  INITIAL_MOD_REPORTS,
   INITIAL_MUSIC_TRACKS,
   INITIAL_RELAYS,
   INITIAL_REPLAYS,
-  INITIAL_SAFETY_QUEUE,
   INITIAL_SETTINGS,
   INITIAL_ZONES,
 } from './data/mockData';
@@ -62,6 +56,14 @@ import {
   toggleQueueTrack,
 } from './utils/musicLogic';
 import { wryxMusicEngine } from './utils/musicEngine';
+import {
+  UNKNOWN_ACCOUNT,
+  accountHandle,
+  dropLegacyWorkspace,
+  workspaceStorageKey,
+  type AccountSeed,
+} from './utils/workspaceStorage';
+import { ownDefaultZones } from './utils/freshWorkspace';
 import { useBackend } from './lib/backend';
 import { useAuth } from './lib/auth';
 import {
@@ -122,8 +124,6 @@ function ScreenLoading() {
   );
 }
 
-const STORAGE_KEY = 'wryxhub_workspace_v4';
-
 const VIBE_DEFAULT_COVERS: Record<MusicVibe, string> = {
   lofi: IMAGES.musicCoverLofi,
   synthwave: IMAGES.musicCoverSynthwave,
@@ -177,9 +177,63 @@ function sanitizePersistedTracks(tracks?: MusicTrack[]): MusicTrack[] {
   );
 }
 
-function loadInitialState(): PersistedState {
+/**
+ * A brand-new account's workspace: its own profile, the default channel catalog
+ * owned by it, and no history. Nothing from a previous account (or from the
+ * demo cast) carries over — no messages, no DMs, no notifications, no
+ * moderation trails. Discovery content (creators, crews, replays, music) stays,
+ * because that is app content rather than account data.
+ */
+function createFreshState(account: AccountSeed): PersistedState {
+  const displayName =
+    account.name?.trim() || account.email?.split('@')[0]?.trim() || 'New member';
+  const zones = ownDefaultZones(INITIAL_ZONES, {
+    id: account.id,
+    name: displayName,
+    email: account.email,
+  });
+
+  return {
+    activeScreen: 'dashboard',
+    activeZoneId: zones[0]?.id ?? 'general',
+    activeReplayId: 'rep-1',
+    activeCallRoom: 'General · Arena Sync',
+    activeCallKind: 'video',
+    activeCallParticipants: [],
+    activeCallKey: '',
+    zones,
+    messages: [],
+    inbox: [],
+    crews: INITIAL_CREWS.map((crew) => ({ ...crew, joined: false })),
+    creators: INITIAL_CREATORS,
+    replays: INITIAL_REPLAYS,
+    adminUsers: [],
+    safetyQueue: [],
+    modReports: [],
+    auditLogs: [],
+    relays: INITIAL_RELAYS,
+    settings: {
+      ...INITIAL_SETTINGS,
+      displayName,
+      handle: accountHandle(account.email),
+    },
+    customImages: DEFAULT_CUSTOM_IMAGES,
+    notificationCount: 0,
+    musicTracks: INITIAL_MUSIC_TRACKS,
+    activeTrackId: INITIAL_MUSIC_TRACKS[0].id,
+    musicQueueIds: [],
+    musicShuffle: false,
+    musicRepeat: 'all',
+    musicVolume: 0.72,
+    musicEq: 'flat',
+    musicSquadSync: true,
+  };
+}
+
+function loadInitialState(account: AccountSeed = UNKNOWN_ACCOUNT): PersistedState {
+  dropLegacyWorkspace();
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(workspaceStorageKey(account.id));
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PersistedState>;
       const loadedTracks = sanitizePersistedTracks(parsed.musicTracks);
@@ -196,19 +250,18 @@ function loadInitialState(): PersistedState {
           ? parsed.activeCallParticipants
           : [],
         activeCallKey: parsed.activeCallKey || '',
-        zones: parsed.zones?.length ? parsed.zones : INITIAL_ZONES,
-        messages: parsed.messages?.length ? parsed.messages : INITIAL_MESSAGES,
-        // The inbox is demo content: always reseed it so conversations from
-        // INITIAL_INBOX render immediately instead of stale persisted threads.
-        inbox: INITIAL_INBOX,
-        crews: parsed.crews?.length ? parsed.crews : INITIAL_CREWS,
-        creators: parsed.creators?.length ? parsed.creators : INITIAL_CREATORS,
-        replays: parsed.replays?.length ? parsed.replays : INITIAL_REPLAYS,
-        adminUsers: parsed.adminUsers?.length ? parsed.adminUsers : INITIAL_ADMIN_USERS,
-        safetyQueue: parsed.safetyQueue ?? INITIAL_SAFETY_QUEUE,
-        modReports: parsed.modReports?.length ? parsed.modReports : INITIAL_MOD_REPORTS,
-        auditLogs: parsed.auditLogs?.length ? parsed.auditLogs : INITIAL_AUDIT_LOGS,
-        relays: parsed.relays?.length ? parsed.relays : INITIAL_RELAYS,
+        zones: Array.isArray(parsed.zones) ? parsed.zones : INITIAL_ZONES,
+        messages: Array.isArray(parsed.messages) ? parsed.messages : [],
+        // Empty is a valid saved value: a fresh account has no conversations yet.
+        inbox: Array.isArray(parsed.inbox) ? parsed.inbox : [],
+        crews: Array.isArray(parsed.crews) ? parsed.crews : INITIAL_CREWS,
+        creators: Array.isArray(parsed.creators) ? parsed.creators : INITIAL_CREATORS,
+        replays: Array.isArray(parsed.replays) ? parsed.replays : INITIAL_REPLAYS,
+        adminUsers: Array.isArray(parsed.adminUsers) ? parsed.adminUsers : [],
+        safetyQueue: Array.isArray(parsed.safetyQueue) ? parsed.safetyQueue : [],
+        modReports: Array.isArray(parsed.modReports) ? parsed.modReports : [],
+        auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
+        relays: Array.isArray(parsed.relays) ? parsed.relays : INITIAL_RELAYS,
         settings: parsed.settings ? { ...INITIAL_SETTINGS, ...parsed.settings } : INITIAL_SETTINGS,
         customImages: parsed.customImages
           ? { ...DEFAULT_CUSTOM_IMAGES, ...parsed.customImages }
@@ -239,41 +292,17 @@ function loadInitialState(): PersistedState {
   } catch {
     // Fallback to defaults if storage is unavailable
   }
-  return {
-    activeScreen: 'dashboard',
-    activeZoneId: 'general',
-    activeReplayId: 'rep-1',
-    activeCallRoom: 'General · Arena Sync',
-    activeCallKind: 'video',
-    activeCallParticipants: [],
-    activeCallKey: '',
-    zones: INITIAL_ZONES,
-    messages: INITIAL_MESSAGES,
-    inbox: INITIAL_INBOX,
-    crews: INITIAL_CREWS,
-    creators: INITIAL_CREATORS,
-    replays: INITIAL_REPLAYS,
-    adminUsers: INITIAL_ADMIN_USERS,
-    safetyQueue: INITIAL_SAFETY_QUEUE,
-    modReports: INITIAL_MOD_REPORTS,
-    auditLogs: INITIAL_AUDIT_LOGS,
-    relays: INITIAL_RELAYS,
-    settings: INITIAL_SETTINGS,
-    customImages: DEFAULT_CUSTOM_IMAGES,
-    notificationCount: 4,
-    musicTracks: INITIAL_MUSIC_TRACKS,
-    activeTrackId: INITIAL_MUSIC_TRACKS[0].id,
-    musicQueueIds: [],
-    musicShuffle: false,
-    musicRepeat: 'all',
-    musicVolume: 0.72,
-    musicEq: 'flat',
-    musicSquadSync: true,
-  };
+  return createFreshState(account);
 }
 
 export function App() {
-  const [state, setState] = useState<PersistedState>(loadInitialState);
+  const { user, signOut } = useAuth();
+  const accountId = user?.id ?? UNKNOWN_ACCOUNT.id;
+  const accountName = user?.name ?? '';
+  const accountEmail = user?.email ?? '';
+  const [state, setState] = useState<PersistedState>(() =>
+    loadInitialState({ id: accountId, name: accountName, email: accountEmail })
+  );
   const location = useLocation();
   const navigateUrl = useNavigate();
   const pathname = location.pathname;
@@ -295,8 +324,18 @@ export function App() {
 
   // Live Convex bridge (disabled when VITE_CONVEX_URL is not configured).
   const backend = useBackend();
-  const { user, signOut } = useAuth();
   const currentUserEmail = user?.email ?? null;
+
+  // Signing in as a different account in the same tab must not carry state over.
+  // (Sign-out reloads the page, so this only covers an in-place account swap.)
+  const loadedAccountRef = useRef(accountId);
+  const skipPersistRef = useRef(false);
+  useEffect(() => {
+    if (loadedAccountRef.current === accountId) return;
+    loadedAccountRef.current = accountId;
+    skipPersistRef.current = true;
+    setState(loadInitialState({ id: accountId, name: accountName, email: accountEmail }));
+  }, [accountId, accountName, accountEmail]);
   const backendInbox = backend.inboxThreads?.length ? backend.inboxThreads : undefined;
 
   // Signatures keep the hydration effects from re-running on every render while
@@ -317,28 +356,9 @@ export function App() {
     backend.crews?.map((crew) => `${crew.id}:${crew.joined ? 1 : 0}:${crew.members}`).join('|') ??
     '';
 
-  // Seed an empty deployment with the demo content once both tables are known.
-  const backendBootstrapRef = useRef(false);
-  useEffect(() => {
-    if (!backend.enabled || backendBootstrapRef.current) return;
-    if (
-      backend.inboxThreads === undefined ||
-      backend.zones === undefined ||
-      backend.chatMessages === undefined
-    ) {
-      return;
-    }
-    backendBootstrapRef.current = true;
-    if (backend.inboxThreads.length === 0) {
-      backend.actions.seedInbox(INITIAL_INBOX);
-    }
-    if (backend.zones.length === 0 && backend.chatMessages.length === 0) {
-      backend.actions.seedChat(INITIAL_ZONES, INITIAL_MESSAGES, INITIAL_CREWS);
-    }
-  }, [backend.enabled, backend.inboxThreads, backend.zones, backend.chatMessages]);
-
   // Hydrate the local demo state from Convex so messages survive reloads and
-  // stay in sync across tabs.
+  // stay in sync across tabs. Convex rows are scoped by account, so a brand-new
+  // account reads nothing here and keeps its empty workspace.
   useEffect(() => {
     const remote = backend.inboxThreads;
     if (!remote?.length) return;
@@ -398,12 +418,21 @@ export function App() {
   }, [pathname, state.zones]);
 
   useEffect(() => {
+    // A reset pass still holds the previous account's state; skip that one write
+    // so it cannot land in the new account's bucket.
+    if (skipPersistRef.current) {
+      skipPersistRef.current = false;
+      return;
+    }
     try {
       const serializableState: PersistedState = {
         ...state,
         musicTracks: sanitizePersistedTracks(state.musicTracks),
       };
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(serializableState));
+      window.localStorage.setItem(
+        workspaceStorageKey(loadedAccountRef.current),
+        JSON.stringify(serializableState)
+      );
     } catch {
       // Ignore storage quota errors
     }

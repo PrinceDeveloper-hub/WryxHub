@@ -112,11 +112,17 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
   const callerName = user?.name ?? '';
   const callerEmail = user?.email ?? '';
   const callerIdentity = { name: callerName, email: callerEmail };
+  /**
+   * Owner of the demo workspace rows in Convex. Every account gets its own
+   * zones/chat/inbox/crews, so a new account starts empty instead of loading
+   * rows left behind by whoever used this deployment before.
+   */
+  const ownerKey = user?.id ?? '';
 
-  const threadRows = useQuery(api.inbox.listThreads);
-  const messageRows = useQuery(api.chat.listMessages, { limit: 300 });
-  const zoneRows = useQuery(api.chat.listZones);
-  const crewRows = useQuery(api.chat.listCrews);
+  const threadRows = useQuery(api.inbox.listThreads, { ownerKey });
+  const messageRows = useQuery(api.chat.listMessages, { ownerKey, limit: 300 });
+  const zoneRows = useQuery(api.chat.listZones, { ownerKey });
+  const crewRows = useQuery(api.chat.listCrews, { ownerKey });
   const callRow = useQuery(
     api.calls.getByClientKey,
     activeCallKey
@@ -398,11 +404,12 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const actions: BackendActions = {
     seedInbox: (threads) =>
-      fire(seedInboxMutation({ threads: threads.map(toSeedThread) })),
+      fire(seedInboxMutation({ ownerKey, threads: threads.map(toSeedThread) })),
     sendInboxMessage: (threadId, authorName, text, authorAvatar, replyToMessageId, attachment) =>
       fire(
         sendInboxMutation({
           threadExternalId: threadId,
+          ownerKey,
           authorName,
           authorAvatar,
           text,
@@ -443,13 +450,14 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
     deleteInboxMessage: (messageId, authorName) =>
       fire(deleteInboxMutation({ messageId: messageId as never, authorName })),
     markInboxRead: (threadId) =>
-      fire(markReadMutation({ threadExternalId: threadId })),
+      fire(markReadMutation({ threadExternalId: threadId, ownerKey })),
     setInboxMuted: (threadId, muted) =>
-      fire(muteMutation({ threadExternalId: threadId, muted })),
+      fire(muteMutation({ threadExternalId: threadId, ownerKey, muted })),
 
     seedChat: (seedZones, seedMessages, seedCrews) =>
       fire(
         seedChatMutation({
+          ownerKey,
           zones: seedZones.map((zone) => ({
             externalId: zone.id,
             name: zone.name,
@@ -497,6 +505,7 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
     sendChatMessage: (message) =>
       fire(
         sendChatMutation({
+          ownerKey,
           zoneId: message.zoneId,
           channelId: message.channelId,
           authorName: message.authorName,
@@ -508,19 +517,22 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
           timestamp: message.timestamp,
         })
       ),
-    toggleCrewJoin: (crewId) => fire(toggleCrewMutation({ crewExternalId: crewId })),
+    toggleCrewJoin: (crewId) =>
+      fire(toggleCrewMutation({ crewExternalId: crewId, ownerKey })),
 
     toggleReaction: (messageId, reactionId) =>
       fire(
         toggleReactionMutation({
           messageExternalId: messageId,
           reactionId,
+          ownerKey,
         })
       ),
     createZone: (zone) =>
       fire(
         createZoneMutation({
           externalId: zone.id,
+          ownerKey,
           name: zone.name,
           icon: zone.icon,
           iconColorClass: zone.iconColorClass,
@@ -532,7 +544,7 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
           bannerImage: zone.bannerImage,
         })
       ),
-    deleteZone: (zoneId) => fire(deleteZoneMutation({ externalId: zoneId })),
+    deleteZone: (zoneId) => fire(deleteZoneMutation({ externalId: zoneId, ownerKey })),
 
     startCall: (input, startedBy, caller) =>
       fire(

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AuthView, type AuthSubmitResult } from "@/views/AuthView";
-import { useAuth, useClerkAuthHooks } from "@/lib/auth";
+import { clerkConfigured, useAuth, useClerkAuthHooks } from "@/lib/auth";
+import { MIN_PASSWORD_LENGTH, useLocalAuth } from "@/components/LocalAuthProvider";
 import { IMAGES, INITIAL_ZONES } from "@/data/mockData";
 import { Icon } from "@/components/Icon";
 import type { WorkspaceScreen } from "@/types";
@@ -15,11 +16,14 @@ type ClerkSignUp = any;
 type VerificationType = 'email' | 'phone' | null;
 
 /**
- * WryxHub sign-in / sign-up page using the AuthView layout with Clerk auth.
- * The UI comes from views/AuthView.tsx (3D showcase + form). This page wires
- * the form submissions to Clerk's useSignIn / useSignUp headlessly.
+ * The sign-in / sign-up route. Clerk when a publishable key exists, otherwise
+ * the on-device account store from LocalAuthProvider.
  */
 export default function Login() {
+  return clerkConfigured ? <ClerkLogin /> : <LocalLogin />;
+}
+
+function ClerkLogin() {
   const { isLoaded, isSignedIn } = useAuth();
   const { signIn: clerkSignInSignal, signUp: clerkSignUpSignal } = useClerkAuthHooks();
   const navigate = useNavigate();
@@ -80,7 +84,9 @@ export default function Login() {
   const handleSignUp = async (payload: AuthSubmitResult): Promise<string | null> => {
     if (payload.fullName.length < 2) return "Full name must be at least 2 characters.";
     if (!EMAIL.test(payload.email)) return "Enter a valid email address.";
-    if (payload.password.length < 15) return "Password must be at least 15 characters.";
+    if (payload.password.length < MIN_PASSWORD_LENGTH) {
+      return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+    }
     if (!signUp) return "Clerk not configured.";
 
     const attempt = await signUp.password({
@@ -217,23 +223,123 @@ export default function Login() {
         onCancelVerification={handleCancelVerification}
       />
 
-      {toast && (
-        <div
-          role="status"
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-2xl bg-dark-surface-container clay-panel border border-dark-secondary/40 text-dark-on-surface"
-        >
-          <Icon name="check_circle" size={18} className="text-online shrink-0" />
-          <span className="font-label text-label-md">{toast}</span>
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            aria-label="Dismiss notification"
-            className="ml-1 text-dark-on-surface-variant hover:text-dark-on-surface"
-          >
-            <Icon name="close" size={16} />
-          </button>
-        </div>
-      )}
+      <AuthToast toast={toast} onDismiss={() => setToast(null)} />
+    </>
+  );
+}
+
+function AuthToast({
+  toast,
+  onDismiss,
+}: {
+  toast: string | null;
+  onDismiss: () => void;
+}) {
+  if (!toast) return null;
+  return (
+    <div
+      role="status"
+      className="fixed bottom-5 right-5 z-50 flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-2xl bg-dark-surface-container clay-panel border border-dark-secondary/40 text-dark-on-surface"
+    >
+      <Icon name="check_circle" size={18} className="text-online shrink-0" />
+      <span className="font-label text-label-md">{toast}</span>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Dismiss notification"
+        className="ml-1 text-dark-on-surface-variant hover:text-dark-on-surface"
+      >
+        <Icon name="close" size={16} />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Local (no Clerk key) sign-in / sign-up. Accounts are created on this device
+ * by LocalAuthProvider; there are no shared demo credentials.
+ */
+function LocalLogin() {
+  const { isLoaded, isSignedIn, signIn, signUp } = useLocalAuth();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const { pathname } = useLocation();
+  const [mode, setMode] = useState<"sign-in" | "sign-up">(
+    pathname.startsWith("/signup") || params.get("mode") === "signup" ? "sign-up" : "sign-in"
+  );
+  const [activeZoneId, setActiveZoneId] = useState("general");
+  const [toast, setToast] = useState<string | null>(null);
+
+  const nextParam = params.get("next");
+  const safeNext =
+    nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/app";
+
+  // Signed-in visitors go straight to the workspace dashboard.
+  useEffect(() => {
+    if (isLoaded && isSignedIn) navigate(safeNext, { replace: true });
+  }, [isLoaded, isSignedIn, navigate, safeNext]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 3200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  if (!isLoaded || isSignedIn) return null;
+
+  const handleSignIn = async (
+    email: string,
+    password: string,
+    remember: boolean
+  ): Promise<string | null> => {
+    if (!EMAIL.test(email)) return "Enter a valid email address.";
+    if (!password) return "Enter your password.";
+
+    const result = await signIn(email, password, remember);
+    if (!result) return "No account matches that email and password. Create one first.";
+
+    navigate(safeNext, { replace: true });
+    return null;
+  };
+
+  const handleSignUp = async (
+    payload: AuthSubmitResult,
+    remember: boolean
+  ): Promise<string | null> => {
+    if (payload.fullName.length < 2) return "Full name must be at least 2 characters.";
+    if (!EMAIL.test(payload.email)) return "Enter a valid email address.";
+    if (payload.password.length < MIN_PASSWORD_LENGTH) {
+      return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+    }
+
+    const result = await signUp(payload.fullName, payload.email, payload.password, remember);
+    if (!result) return "That email already has an account. Sign in instead.";
+
+    navigate(safeNext, { replace: true });
+    return null;
+  };
+
+  const switchMode = (screen: WorkspaceScreen) => {
+    setMode(screen === "sign-up" ? "sign-up" : "sign-in");
+  };
+
+  return (
+    <>
+      <AuthView
+        mode={mode}
+        zones={INITIAL_ZONES}
+        activeZoneId={activeZoneId}
+        onSelectZone={setActiveZoneId}
+        authHeroImage={IMAGES.authHero3d}
+        partyImage={IMAGES.parties3d}
+        onSwitchMode={switchMode}
+        onCompleteAuth={() => {}}
+        onShowToast={setToast}
+        onSubmitSignIn={handleSignIn}
+        onSubmitSignUp={handleSignUp}
+      />
+
+      <AuthToast toast={toast} onDismiss={() => setToast(null)} />
     </>
   );
 }

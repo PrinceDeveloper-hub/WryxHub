@@ -94,9 +94,9 @@ function AppProviders({ children }: { children: React.ReactNode }) {
 
   // No Convex at all - pure localStorage mode
   return (
-    <PostHogWrapper>
-      <LocalAuthProvider>{children}</LocalAuthProvider>
-    </PostHogWrapper>
+    <LocalAuthProvider>
+      <PostHogWrapper>{children}</PostHogWrapper>
+    </LocalAuthProvider>
   );
 }
 
@@ -127,10 +127,10 @@ function RequireAuth({
   }
 
   // The Clerk user object trails the signed-in flag by a tick; wait for it so
-  // admin routes don't bounce a real admin to /admin/login.
-  if (admin && !user) return <AuthLoading />;
+  // the workspace never boots under the anonymous account bucket.
+  if (!user) return <AuthLoading />;
 
-  if (admin && user?.role !== "admin") {
+  if (admin && user.role !== "admin") {
     return <Navigate to="/admin/login" replace />;
   }
 

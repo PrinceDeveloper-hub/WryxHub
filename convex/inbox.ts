@@ -1,5 +1,6 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
+import { isOwnedBy, resolveOwnerKey } from "./lib/ownerKey";
 
 // Inbox = direct messages + created groups ("Clan" in the UI).
 // Every field here maps 1:1 to InboxMessage in src/types.ts.
@@ -95,15 +96,19 @@ function cleanText(text: string) {
 
 // ============ Queries =================
 
-/** Every thread with its messages, newest thread first. */
+/** Every thread with its messages, newest thread first. Scoped to one account. */
 export const listThreads = query({
-  args: {},
-  handler: async (ctx) => {
-    const threads = await ctx.db
-      .query("inboxThreads")
-      .withIndex("by_last_message")
-      .order("desc")
-      .collect();
+  args: { ownerKey: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+    if (!ownerKey) return [];
+    const threads = (
+      await ctx.db
+        .query("inboxThreads")
+        .withIndex("by_last_message")
+        .order("desc")
+        .collect()
+    ).filter((thread) => isOwnedBy(thread, ownerKey));
 
     return await Promise.all(
       threads.map(async (thread) => {
@@ -140,13 +145,14 @@ export const generateUploadUrl = mutation({
 });
 
 export const getThread = query({
-  args: { externalId: v.string() },
+  args: { externalId: v.string(), ownerKey: v.optional(v.string()) },
   handler: async (ctx, args) => {
+    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
     const thread = await ctx.db
       .query("inboxThreads")
       .withIndex("by_external_id", (q) => q.eq("externalId", args.externalId))
       .unique();
-    if (!thread) return null;
+    if (!thread || !isOwnedBy(thread, ownerKey)) return null;
 
     const messages = await ctx.db
       .query("inboxMessages")
@@ -159,12 +165,13 @@ export const getThread = query({
 });
 
 export const unreadCount = query({
-  args: {},
-  handler: async (ctx) => {
-    const threads = await ctx.db
-      .query("inboxThreads")
-      .withIndex("by_last_message")
-      .collect();
+  args: { ownerKey: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+    if (!ownerKey) return 0;
+    const threads = (
+      await ctx.db.query("inboxThreads").withIndex("by_last_message").collect()
+    ).filter((thread) => isOwnedBy(thread, ownerKey));
     return threads.reduce(
       (total, thread) => total + (thread.muted ? 0 : thread.unreadCount),
       0,
@@ -177,6 +184,7 @@ export const unreadCount = query({
 export const sendMessage = mutation({
   args: {
     threadExternalId: v.string(),
+    ownerKey: v.optional(v.string()),
     authorName: v.string(),
     authorAvatar: v.optional(v.string()),
     authorInitials: v.optional(v.string()),
@@ -189,13 +197,16 @@ export const sendMessage = mutation({
     attachment: v.optional(attachmentValidator),
   },
   handler: async (ctx, args) => {
+    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
     const thread = await ctx.db
       .query("inboxThreads")
       .withIndex("by_external_id", (q) =>
         q.eq("externalId", args.threadExternalId),
       )
       .unique();
-    if (!thread) throw new Error("Conversation not found");
+    if (!thread || !isOwnedBy(thread, ownerKey)) {
+      throw new Error("Conversation not found");
+    }
 
     // An attachment may go without a caption.
     const text = args.attachment
@@ -283,43 +294,53 @@ export const deleteMessage = mutation({
 });
 
 export const markRead = mutation({
-  args: { threadExternalId: v.string() },
+  args: { threadExternalId: v.string(), ownerKey: v.optional(v.string()) },
   handler: async (ctx, args) => {
+    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
     const thread = await ctx.db
       .query("inboxThreads")
       .withIndex("by_external_id", (q) =>
         q.eq("externalId", args.threadExternalId),
       )
       .unique();
-    if (!thread) return;
+    if (!thread || !isOwnedBy(thread, ownerKey)) return;
     if (thread.unreadCount === 0) return;
     await ctx.db.patch(thread._id, { unreadCount: 0 });
   },
 });
 
 export const setMuted = mutation({
-  args: { threadExternalId: v.string(), muted: v.boolean() },
+  args: {
+    threadExternalId: v.string(),
+    ownerKey: v.optional(v.string()),
+    muted: v.boolean(),
+  },
   handler: async (ctx, args) => {
+    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
     const thread = await ctx.db
       .query("inboxThreads")
       .withIndex("by_external_id", (q) =>
         q.eq("externalId", args.threadExternalId),
       )
       .unique();
-    if (!thread) return;
+    if (!thread || !isOwnedBy(thread, ownerKey)) return;
     await ctx.db.patch(thread._id, { muted: args.muted });
   },
 });
 
 /**
  * Demo bootstrap: the UI owns the seed conversations, so the first client that
- * finds an empty inbox pushes INITIAL_INBOX here. Runs only when empty, which
- * keeps it safe to call on every app load.
+ * finds its own inbox empty pushes INITIAL_INBOX here. Scoped per account, so a
+ * second account starts empty too.
  */
 export const seed = mutation({
-  args: { threads: v.array(seedThreadValidator) },
+  args: { ownerKey: v.optional(v.string()), threads: v.array(seedThreadValidator) },
   handler: async (ctx, args) => {
-    const existing = await ctx.db.query("inboxThreads").take(1);
+    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+    if (!ownerKey) return { inserted: 0 };
+    const existing = (await ctx.db.query("inboxThreads").collect()).filter((row) =>
+      isOwnedBy(row, ownerKey),
+    );
     if (existing.length > 0) return { inserted: 0 };
 
     const now = Date.now();
@@ -334,6 +355,7 @@ export const seed = mutation({
 
       const threadId = await ctx.db.insert("inboxThreads", {
         externalId: seedThread.externalId,
+        ownerKey,
         kind: seedThread.kind,
         title: seedThread.title,
         avatar: seedThread.avatar,

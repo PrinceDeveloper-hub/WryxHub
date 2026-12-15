@@ -13,7 +13,7 @@
 **Existing Features:**
 1. ✅ Landing Page - Complete with Hero, Statement, Split, Features, Closing, Footer
 2. ✅ Public Pages - Product, Pricing, About, Contact, Join, Create, FilebaseDemo
-3. ✅ Auth System - LocalStorage mock (admin@admin.com / password) with session management
+3. ✅ Auth System - localStorage accounts created on the device (no shipped credentials) with session management
 4. ✅ Admin Console - Full admin panel (Overview, Members, Rooms, Moderation, Settings)
 5. ✅ Convex Backend - Schema with users, members, rooms, reports, settings, activities, filebaseFiles
 6. ✅ Theme System - Light/dark with CSS variables, persisted, no flash

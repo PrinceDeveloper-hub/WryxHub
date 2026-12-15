@@ -5,6 +5,8 @@ import { WorkspaceScreen, ZoneItem } from '../types';
 import { resolveCustomImage } from '../utils/imageLogic';
 import { SafeImage } from '../components/SafeImage';
 import { Icon } from '../components/Icon';
+import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
+import { MIN_PASSWORD_LENGTH } from '../utils/passwordStrength';
 
 export interface AuthSubmitResult {
   fullName: string;
@@ -513,7 +515,8 @@ export const AuthView: React.FC<AuthViewProps> = ({
                         type={showPassword ? 'text' : 'password'}
                         value={signupPassword}
                         onChange={(e) => setSignupPassword(e.target.value)}
-                        placeholder="At least 8 characters"
+                        placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
+                        aria-describedby="signup-password-strength"
                         className="w-full pl-gutter-md pr-10 py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
                       />
                       <button
@@ -525,6 +528,11 @@ export const AuthView: React.FC<AuthViewProps> = ({
                         <Icon name={showPassword ? 'visibility_off' : 'visibility'} size={18} />
                       </button>
                     </div>
+                    <PasswordStrengthMeter
+                      password={signupPassword}
+                      className="mt-1"
+                      id="signup-password-strength"
+                    />
                   </div>
 
                   {/* Starter Zone Chips */}

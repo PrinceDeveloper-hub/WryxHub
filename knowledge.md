@@ -7,8 +7,9 @@
 - Data from `src/data/mockData.ts`
 - React Router only used for auth/404 pages
 
-The workspace is local-first: full mock state in the browser (`localStorage` key
-`wryxhub_workspace_v4`), seeded from `src/data/mockData.ts`. When `VITE_CONVEX_URL` is set,
+The workspace is local-first: full mock state in the browser (`localStorage`, one bucket per
+account under `wryxhub_workspace_v6:<accountId>`), seeded from `src/data/mockData.ts`. When
+`VITE_CONVEX_URL` is set,
 `src/lib/backendConvex.tsx` provides a `useBackend()` bridge so messages, inbox threads,
 zones and calls are also written to Convex and streamed back live. Without it, the no-op
 backend in `src/lib/backend.ts` keeps every screen working from local state.
@@ -175,17 +176,20 @@ when `VITE_API_BASE_URL` is set, otherwise the app keeps using local demo state.
 - Slugs are unique per workspace (`uniqueZoneSlug`). Renaming a zone keeps its slug so links
   stay valid. Duplicate names are rejected by `validateZoneName`.
 - `canAccessZone`: public zones are open; private zones need membership or the creator.
-  `canManageZone`: creator, zone Owner or zone Admin. Seeded zones use
-  `DEMO_OWNER_EMAIL = 'user@user.com'`, so edit/archive/remove controls stay hidden when you
-  sign in locally as `admin@admin.com`. That is expected, not a broken UI.
+  `canManageZone`: creator, zone Owner or zone Admin. A fresh account's default zones are
+  rewritten by `createFreshState()` to be owned by that account, so edit/archive/remove
+  controls work on the account's own zones.
 - Messages carry `zoneId`; `filterChannelMessages` and the send handler keep zones separate.
 - Old saved zones are repaired on load by `normalizeZone`; duplicate slugs are made unique.
 - `convex/zones.ts` and the `zones`/`zoneMembers`/`zoneInvitations`/`zoneMessages`/
   `zoneMessageReactions` tables hold the server API. `src/lib/backendConvex.tsx` maps Convex rows
   to `ZoneItem`; that table stores only display fields, so `slug`, `visibility`, `createdBy` and
   `members` are rebuilt there with demo defaults from `src/utils/zoneLogic.ts`
-  (`slugifyZoneName`, `DEMO_OWNER_EMAIL`, `createZoneMembers`). Server callers pass their own
-  user key; Convex does not derive identity from a Clerk token for zone writes.
+  (`slugifyZoneName`, `DEMO_OWNER_EMAIL`, `createZoneMembers`).
+- The demo tables used by the UI bridge (`zones`, `chatMessages`, `inboxThreads`, `crews`) are
+  private per account: `convex/lib/ownerKey.ts` resolves the owner from the Convex identity
+  (`identity.subject`, i.e. the Clerk `user_…`) and only falls back to the client-supplied account
+  id in local mode. Reads filter on it, so a new account sees an empty workspace.
 
 ## Auth is Clerk or local fallback
 - `VITE_CLERK_PUBLISHABLE_KEY` picks the implementation once at build time. `src/lib/auth.ts`
@@ -196,19 +200,21 @@ when `VITE_API_BASE_URL` is set, otherwise the app keeps using local demo state.
   `useSignUp()` headlessly (password, Device Trust `needs_client_trust`, MFA code/authenticator/
   backup code). Convex trusts Clerk through `convex/auth.config.ts` (`CLERK_JWT_ISSUER_DOMAIN` on
   the deployment plus a "convex" JWT template).
-- Admin = `publicMetadata.role === "admin"` or an email listed in `VITE_CLERK_ADMIN_EMAILS`.
-  Clerk demo accounts (password `WryxHubDemo2026!`): `trishit@wryxhub.dev` (admin) and
-  `member@wryxhub.dev` (member).
-- **Local mode** (no Clerk key): `src/components/LocalAuthProvider.tsx` checks demo accounts and
-  keeps the session in `localStorage` key `freebuff-session`. Sign in with
-  `admin@admin.com` / `password`.
-- Screens call `useAuth()` from `src/lib/auth.ts`, a thin adapter. Never read the session key
-  directly and do not add a second auth context or storage key. An earlier split
-  (`wryxhub.session` vs `freebuff-session`) blanked protected screens.
-- The Clerk dev instance marks username and phone as required and enforces a 15-character
-  password, so the sign-up form asks for both. SMS verification needs a provider configured
-  on the instance. Seeded demo accounts skip email/SMS/Device Trust because those attributes
-  were created as reserved through the Backend API.
+- Admin = `publicMetadata.role === "admin"` or an email listed in `VITE_ADMIN_EMAILS`
+  (`VITE_CLERK_ADMIN_EMAILS` is a legacy alias).
+- **Local mode** (no Clerk key): `src/components/LocalAuthProvider.tsx` validates accounts created
+  on the device and keeps the session in `localStorage` key `wryx-session` (accounts live in
+  `wryx-accounts`; accounts need a password of at least 8 characters). No demo accounts ship with
+  the repo — sign up at `/signup`. Add your email to `VITE_ADMIN_EMAILS` to get the admin role.
+- Screens call `useAuth()` from `src/lib/auth.ts`, a thin adapter over `LocalAuthProvider` in
+  local mode. Never read the session key directly and do not add a second auth context or
+  storage key. An earlier split of auth stores blanked protected screens.
+- Password rules live in `src/utils/passwordStrength.ts` (`MIN_PASSWORD_LENGTH = 8`, matching the
+  Clerk instance's `min_length`, plus a 0-4 score). `PasswordStrengthMeter` renders the four-bar
+  signal under new-password fields; the score is a hint, the minimum is what the submit handlers
+  enforce.
+- The Clerk dev instance marks username and phone as required, so the sign-up form asks for both.
+  SMS verification needs a provider configured on the instance. New accounts register as members.
 - Sign out lives in the sidebar profile menu and returns to `/login`.
 - `.env.local` is untracked and holds Convex/Filebase/Resend/PostHog/Clerk keys;
   `.env.example` lists their names. Only `VITE_*` reaches the browser — never put secrets there.
@@ -234,10 +240,14 @@ when `VITE_API_BASE_URL` is set, otherwise the app keeps using local demo state.
 
 ## Gotchas
 - `App.tsx` owns almost all workspace state. It loads once at start and saves on every change.
-  A bad shape under `wryxhub_workspace_v4` sticks; clear that key to reset the demo. Blob URLs
-  are stripped when saving because they do not survive a reload.
-- Other `localStorage` keys: `freebuff-session` (auth), `freebuff-theme` (initial paint) and
-  `wryxhub-theme` (mirrored by `useTheme`), `wryx-theme` (Dev Zone).
+  State is per account (`wryxhub_workspace_v6:<accountId>`); a new account starts from
+  `createFreshState()` with its own display name and handle, the default zones owned by it, and
+  no history. A bad shape under one account's key sticks; clear that key to reset it. Buckets
+  from older builds (`wryxhub_workspace_v4`, every `wryxhub_workspace_v5:*`) are deleted on
+  load, not migrated. Blob URLs are stripped when saving because they do not survive a reload.
+- Other `localStorage` keys: `wryx-session` / `wryx-accounts` (local auth),
+  `freebuff-theme` (initial paint) and `wryxhub-theme` (mirrored by `useTheme`),
+  `wryx-theme` (Dev Zone). Legacy `freebuff-session` / `freebuff-accounts` are purged on load.
 - The Dev Zone renders `views/DevZoneView.tsx`. The screens come from `public/wryxos_web.wasm`:
   Rust renders HTML, `src/devzone/wasmBridge.ts` morphs it into the host and sends clicks,
   inputs and submits back. The Rust source is not in this repo; rebuild the crate and replace

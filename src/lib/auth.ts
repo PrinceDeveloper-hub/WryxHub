@@ -1,5 +1,6 @@
 import { useAuth as useClerkAuth, useUser, useSignIn, useSignUp } from "@clerk/react";
-import { useSyncExternalStore } from "react";
+import { useLocalAuth } from "../components/LocalAuthProvider";
+import { isAdminEmail } from "./adminEmails";
 
 export type UnifiedUser = {
   id: string;
@@ -26,109 +27,32 @@ export type UnifiedAuth = {
 /** True when a Clerk publishable key is configured (see .env.local). */
 export const clerkConfigured = Boolean(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
 
-/**
- * Comma-separated emails in VITE_CLERK_ADMIN_EMAILS are treated as admins even
- * when the Clerk account has no `publicMetadata.role === "admin"`.
- */
-const adminEmails = String(import.meta.env.VITE_CLERK_ADMIN_EMAILS ?? "")
-  .split(",")
-  .map((email) => email.trim().toLowerCase())
-  .filter(Boolean);
-
-const isAdminEmail = (email?: string | null) =>
-  Boolean(email && adminEmails.includes(email.trim().toLowerCase()));
-
-const DEMO_ADMIN_EMAIL = "admin@admin.com";
-const DEMO_ADMIN_PASSWORD = "password";
-
 /* -------------------------------------------------------------------------- */
-/* Local (no-Clerk) session store                                             */
+/* Local (no-Clerk) auth adapter                                              */
 /* -------------------------------------------------------------------------- */
-
-export type LocalSession = {
-  email: string;
-  name?: string;
-  role: "admin" | "user";
-};
-
-const SESSION_KEY = "freebuff-session";
-
-function readLocalSession(): LocalSession | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as LocalSession) : null;
-  } catch {
-    return null;
-  }
-}
-
-// Cache the parsed session so useSyncExternalStore gets a stable snapshot
-// (JSON.parse would return a fresh object on every read and loop forever).
-let localSessionSnapshot: LocalSession | null = readLocalSession();
-const localSessionListeners = new Set<() => void>();
-
-function publishLocalSession() {
-  localSessionSnapshot = readLocalSession();
-  localSessionListeners.forEach((listener) => listener());
-}
-
-function subscribeLocalSession(listener: () => void) {
-  localSessionListeners.add(listener);
-  const onStorage = (event: StorageEvent) => {
-    if (event.key === SESSION_KEY) publishLocalSession();
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    localSessionListeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
-  };
-}
-
-/** Writes the demo session used when Clerk is not configured. */
-export function setLocalSession(session: LocalSession) {
-  window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  publishLocalSession();
-}
-
-export function clearLocalSession() {
-  window.localStorage.removeItem(SESSION_KEY);
-  publishLocalSession();
-}
 
 function useLocalUnifiedAuth(): UnifiedAuth {
-  const session = useSyncExternalStore(
-    subscribeLocalSession,
-    () => localSessionSnapshot,
-    () => null,
-  );
+  const local = useLocalAuth();
 
   return {
-    isLoaded: true,
-    isSignedIn: session !== null,
-    user: session
+    isLoaded: local.isLoaded,
+    isSignedIn: local.isSignedIn,
+    user: local.user
       ? {
-          id: session.email,
-          name:
-            session.name?.trim() ||
-            session.email.split("@")[0] ||
-            "Member",
-          email: session.email,
-          image: undefined,
-          role: session.role ?? "user",
+          id: local.user.id,
+          name: local.user.name,
+          email: local.user.email,
+          image: local.user.image,
+          role: local.user.role === "admin" ? "admin" : "user",
         }
       : null,
     getToken: async () => null,
-    signIn: async (email) => {
-      const role: UnifiedUser["role"] =
-        email.toLowerCase() === DEMO_ADMIN_EMAIL || isAdminEmail(email)
-          ? "admin"
-          : "user";
-      setLocalSession({ email, role });
-      return { email, role };
+    signIn: async (email, password) => {
+      const result = await local.signIn(email, password);
+      return result ? { email: result.email, role: result.role } : null;
     },
     signOut: async () => {
-      clearLocalSession();
+      local.signOut();
     },
   };
 }
@@ -205,8 +129,6 @@ export function useRequireAuth() {
   const auth = useAuth();
   return { ...auth, isLoading: !auth.isLoaded };
 }
-
-export { DEMO_ADMIN_EMAIL, DEMO_ADMIN_PASSWORD };
 
 /**
  * Clerk-specific auth hook exposing headless `useSignIn` / `useSignUp`.

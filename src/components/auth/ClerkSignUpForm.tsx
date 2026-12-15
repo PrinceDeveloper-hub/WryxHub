@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { useClerk, useSignUp } from "@clerk/react";
 import { Eye, EyeOff } from "lucide-react";
+import { PasswordStrengthMeter } from "@/components/PasswordStrengthMeter";
+import { MIN_PASSWORD_LENGTH } from "@/utils/passwordStrength";
 import {
   authError,
   authForm,
@@ -25,8 +27,6 @@ import {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE = /^\+[1-9]\d{6,14}$/;
-/** This Clerk instance is configured with a 15 character minimum. */
-const MIN_PASSWORD = 15;
 
 type VerifyStep = "email" | "phone";
 
@@ -67,6 +67,7 @@ export function ClerkSignUpForm({ onSuccess }: ClerkSignUpFormProps) {
   const [failure, setFailure] = useState("");
   const [notice, setNotice] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [passwordValue, setPasswordValue] = useState("");
   const [code, setCode] = useState("");
 
   function reportError(error: { longMessage?: string; message: string } | null) {
@@ -166,8 +167,8 @@ export function ClerkSignUpForm({ onSuccess }: ClerkSignUpFormProps) {
       setFailure("Enter your phone number in international format, e.g. +1 555 000 1234.");
       return;
     }
-    if (password.length < MIN_PASSWORD) {
-      setFailure(`Password must be at least ${MIN_PASSWORD} characters.`);
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setFailure(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
       return;
     }
 
@@ -353,7 +354,10 @@ export function ClerkSignUpForm({ onSuccess }: ClerkSignUpFormProps) {
             name="password"
             type={showPassword ? "text" : "password"}
             autoComplete="new-password"
-            placeholder={`At least ${MIN_PASSWORD} characters`}
+            placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
+            value={passwordValue}
+            onChange={(event) => setPasswordValue(event.target.value)}
+            aria-describedby="clerk-password-strength"
           />
           <button
             type="button"
@@ -368,8 +372,14 @@ export function ClerkSignUpForm({ onSuccess }: ClerkSignUpFormProps) {
             )}
           </button>
         </div>
+        <PasswordStrengthMeter
+          password={passwordValue}
+          id="clerk-password-strength"
+          className="mt-1"
+        />
         <p className="text-body-sm text-dark-outline">
-          This workspace asks for a username, a phone number and a {MIN_PASSWORD}+ character password.
+          Use at least {MIN_PASSWORD_LENGTH} characters. A longer mix of letters, numbers and
+          symbols is stronger.
         </p>
       </div>
 
