@@ -9,11 +9,18 @@ import type { WorkspaceScreen } from "@/types";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-// Clerk v6 signals - types not exported, use any
+// Clerk v6 resources are external at runtime; keep the flow code tolerant of
+// minor shape changes between SDK releases.
 type ClerkSignIn = any;
 type ClerkSignUp = any;
+type ClerkError = { longMessage?: string; message?: string } | null | undefined;
 
 type VerificationType = 'email' | 'phone' | null;
+
+function errorMessage(error: ClerkError): string | null {
+  if (!error) return null;
+  return error.longMessage || error.message || "Something went wrong. Please try again.";
+}
 
 /**
  * The sign-in / sign-up route. Clerk when a publishable key exists, otherwise
@@ -25,7 +32,7 @@ export default function Login() {
 
 function ClerkLogin() {
   const { isLoaded, isSignedIn } = useAuth();
-  const { signIn: clerkSignInSignal, signUp: clerkSignUpSignal } = useClerkAuthHooks();
+  const { signIn: clerkSignIn, signUp: clerkSignUp } = useClerkAuthHooks();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { pathname } = useLocation();
@@ -37,15 +44,31 @@ function ClerkLogin() {
 
   // Verification state for sign-up
   const [verificationType, setVerificationType] = useState<VerificationType>(null);
-  const [signUpForVerification, setSignUpForVerification] = useState<ClerkSignUp | null>(null);
+
+  // Verification state for sign-in
+  const [signInVerificationType, setSignInVerificationType] = useState<VerificationType>(null);
 
   const nextParam = params.get("next");
   const safeNext =
     nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/app";
 
-  // Clerk v6 exposes the active sign-in/sign-up resource on the hook result.
-  const signIn = (clerkSignInSignal as { signIn?: ClerkSignIn } | null)?.signIn;
-  const signUp = (clerkSignUpSignal as { signUp?: ClerkSignUp } | null)?.signUp;
+  // Clerk v6 hooks return a signal wrapper; useClerkAuthHooks unwraps the
+  // resources so `.password()`, `.verifications`, `.mfa` and `.finalize()` exist.
+  // The signal hook stays subscribed, so the resource updates across OTP steps.
+  const signIn = clerkSignIn as ClerkSignIn | null;
+  const signUp = clerkSignUp as ClerkSignUp | null;
+
+  // Catches rejected Clerk promises so the form shows an error instead of an
+  // uncaught rejection and a stuck spinner.
+  const guard = async (action: () => Promise<string | null>): Promise<string | null> => {
+    try {
+      return await action();
+    } catch (error) {
+      return error instanceof Error && error.message
+        ? error.message
+        : "Something went wrong. Please try again.";
+    }
+  };
 
   // Signed-in visitors go straight to the workspace dashboard.
   useEffect(() => {
@@ -61,24 +84,130 @@ function ClerkLogin() {
 
   if (!isLoaded || isSignedIn) return null;
 
+  const finishSignIn = async (currentSignIn: ClerkSignIn): Promise<string | null> => {
+    if (typeof currentSignIn.finalize !== "function") return "Cannot finalize sign-in.";
+    const finalizeResult = await currentSignIn.finalize();
+    return errorMessage(finalizeResult?.error);
+  };
+
+  const startSignInChallenge = async (currentSignIn: ClerkSignIn): Promise<string | null> => {
+    const offered = (currentSignIn.supportedSecondFactors ?? []).map(
+      (factor: { strategy?: string }) => factor.strategy
+    );
+    const mfa = currentSignIn.mfa;
+    if (!mfa) return "Verification is not available for this sign-in.";
+
+    let lastError: ClerkError = null;
+
+    // Prefer one-time codes that this screen can verify. If one channel is not
+    // usable (for example SMS has no provider), fall through to the next.
+    if (offered.includes("email_code") && typeof mfa.sendEmailCode === "function") {
+      const result = await mfa.sendEmailCode();
+      if (!result?.error) {
+        setSignInVerificationType("email");
+        return "VERIFICATION_REQUIRED";
+      }
+      lastError = result.error;
+    }
+
+    if (offered.includes("phone_code") && typeof mfa.sendPhoneCode === "function") {
+      const result = await mfa.sendPhoneCode();
+      if (!result?.error) {
+        setSignInVerificationType("phone");
+        return "VERIFICATION_REQUIRED";
+      }
+      lastError = result.error;
+    }
+
+    const message = errorMessage(lastError);
+    if (message) return message;
+    if (offered.includes("totp") || offered.includes("backup_code")) {
+      return "This account requires an authenticator or backup code. Use another sign-in method.";
+    }
+    if (offered.includes("passkey")) {
+      return "This account requires a passkey. Use another sign-in method.";
+    }
+    return "This account requires a verification method that this form cannot complete.";
+  };
+
+  const continueSignIn = async (currentSignIn: ClerkSignIn): Promise<string | null> => {
+    if (!currentSignIn) return "Clerk not configured.";
+    if (currentSignIn.status === "complete") return finishSignIn(currentSignIn);
+    if (
+      currentSignIn.status === "needs_second_factor" ||
+      currentSignIn.status === "needs_client_trust"
+    ) {
+      return startSignInChallenge(currentSignIn);
+    }
+    if (currentSignIn.status === "needs_new_password") {
+      return "This account must set a new password first.";
+    }
+    if (currentSignIn.status === "needs_first_factor") {
+      return currentSignIn.isTransferable
+        ? "No account matches that email or username. Create an account first."
+        : "This account cannot sign in with a password. Ask an admin to check the Clerk sign-in settings.";
+    }
+    if (currentSignIn.status === "needs_protect_check") {
+      return "Complete the security check and try again.";
+    }
+    return "Sign-in could not be completed. Please try again.";
+  };
+
+  const finishSignUp = async (currentSignUp: ClerkSignUp): Promise<string | null> => {
+    if (typeof currentSignUp.finalize !== "function") return "Cannot finalize sign-up.";
+    const finalizeResult = await currentSignUp.finalize();
+    return errorMessage(finalizeResult?.error);
+  };
+
+  const continueSignUp = async (currentSignUp: ClerkSignUp): Promise<string | null> => {
+    if (!currentSignUp) return "Clerk not configured.";
+    if (currentSignUp.status === "complete") return finishSignUp(currentSignUp);
+
+    const verifications = currentSignUp.verifications;
+    const missingFields = currentSignUp.missingFields ?? [];
+    const unverifiedFields = currentSignUp.unverifiedFields ?? [];
+
+    if (unverifiedFields.includes("email_address")) {
+      if (!verifications?.sendEmailCode) return "Email verification not available.";
+      const result = await verifications.sendEmailCode();
+      const error = errorMessage(result?.error);
+      if (error) return error;
+      setVerificationType("email");
+      return "VERIFICATION_REQUIRED";
+    }
+
+    if (unverifiedFields.includes("phone_number")) {
+      if (!verifications?.sendPhoneCode) return "Phone verification not available.";
+      const result = await verifications.sendPhoneCode();
+      const error = errorMessage(result?.error);
+      if (error) return error;
+      setVerificationType("phone");
+      return "VERIFICATION_REQUIRED";
+    }
+
+    if (missingFields.length > 0) {
+      const missing = missingFields.join(", ");
+      return `Add ${missing} to finish creating your account.`;
+    }
+
+    if (currentSignUp.status === "abandoned") {
+      return "This sign-up expired. Try again with a fresh email address.";
+    }
+
+    return "Sign-up needs an extra step that this form cannot complete.";
+  };
+
   const handleSignIn = async (email: string, password: string): Promise<string | null> => {
     if (!EMAIL.test(email)) return "Enter a valid email address.";
     if (password.length < 1) return "Enter your password.";
     if (!signIn) return "Clerk not configured.";
 
-    const attempt = await signIn.password({ identifier: email, password });
-    if (attempt.error) return attempt.error.longMessage ?? attempt.error.message;
-
-    // Walk through any MFA/Device Trust steps
-    const result = await walkSignInToCompletion(signIn);
-    if (result) return result;
-
-    // In Clerk v6, finalize() automatically activates the session
-    const finalizeResult = await signIn.finalize();
-    if (finalizeResult.error) return finalizeResult.error.longMessage ?? finalizeResult.error.message;
-
-    navigate(safeNext, { replace: true });
-    return null;
+    return guard(async () => {
+      const attempt = await signIn.password({ identifier: email, password });
+      const error = errorMessage(attempt?.error);
+      if (error) return error;
+      return continueSignIn(signIn);
+    });
   };
 
   const handleSignUp = async (payload: AuthSubmitResult): Promise<string | null> => {
@@ -89,117 +218,115 @@ function ClerkLogin() {
     }
     if (!signUp) return "Clerk not configured.";
 
-    const attempt = await signUp.password({
-      emailAddress: payload.email,
-      password: payload.password,
-      username: payload.gamertag?.replace(/^@/, "") ?? payload.email.split("@")[0],
-      firstName: payload.fullName.split(" ")[0],
-      lastName: payload.fullName.split(" ").slice(1).join(" "),
+    const [firstName, ...rest] = payload.fullName.trim().split(/\s+/);
+    const lastName = rest.join(" ");
+    const username =
+      payload.gamertag?.replace(/^@/, "").trim() || payload.email.split("@")[0];
+
+    return guard(async () => {
+      const attempt = await signUp.password({
+        emailAddress: payload.email,
+        password: payload.password,
+        username,
+        firstName,
+        ...(lastName ? { lastName } : {}),
+      });
+      const error = errorMessage(attempt?.error);
+      if (error) return error;
+      return continueSignUp(signUp);
     });
-
-    if (attempt.error) return attempt.error.longMessage ?? attempt.error.message;
-
-    // Check for missing required fields
-    if (signUp.missingFields.length > 0) {
-      const missing = signUp.missingFields.join(", ");
-      return `Add ${missing} to finish creating your account.`;
-    }
-
-    // Determine what verification is needed
-    if (signUp.unverifiedFields.includes("email_address")) {
-      const result = await signUp.verifications.sendEmailCode();
-      if (result.error) return result.error.longMessage ?? result.error.message;
-      setVerificationType('email');
-      setSignUpForVerification(signUp);
-      return "VERIFICATION_REQUIRED";
-    }
-
-    if (signUp.unverifiedFields.includes("phone_number")) {
-      const result = await signUp.verifications.sendPhoneCode();
-      if (result.error) return result.error.longMessage ?? result.error.message;
-      setVerificationType('phone');
-      setSignUpForVerification(signUp);
-      return "VERIFICATION_REQUIRED";
-    }
-
-    // If no verification needed, finalize directly
-    const finalizeResult = await signUp.finalize({ navigate: safeNext });
-    if (finalizeResult.error) return finalizeResult.error.longMessage ?? finalizeResult.error.message;
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    navigate(safeNext, { replace: true });
-    return null;
   };
 
   const switchMode = (screen: WorkspaceScreen) => {
     setMode(screen === "sign-up" ? "sign-up" : "sign-in");
-  };
-
-  // Handle verification code submission
-  const handleVerifyCode = async (code: string): Promise<string | null> => {
-    if (!signUpForVerification || !verificationType) return "No active verification.";
-
-    let result;
-    if (verificationType === 'email') {
-      result = await signUpForVerification.verifications.verifyEmailCode({ code });
-    } else {
-      result = await signUpForVerification.verifications.verifyPhoneCode({ code });
-    }
-
-    if (result.error) return result.error.longMessage ?? result.error.message;
-
-    // Check if more verifications are needed
-    if (signUpForVerification.unverifiedFields.includes("email_address")) {
-      const sendResult = await signUpForVerification.verifications.sendEmailCode();
-      if (sendResult.error) return sendResult.error.longMessage ?? sendResult.error.message;
-      setVerificationType('email');
-      return "VERIFICATION_REQUIRED";
-    }
-
-    if (signUpForVerification.unverifiedFields.includes("phone_number")) {
-      const sendResult = await signUpForVerification.verifications.sendPhoneCode();
-      if (sendResult.error) return sendResult.error.longMessage ?? sendResult.error.message;
-      setVerificationType('phone');
-      return "VERIFICATION_REQUIRED";
-    }
-
-    // Check for missing fields
-    if (signUpForVerification.missingFields.length > 0) {
-      const missing = signUpForVerification.missingFields.join(", ");
-      return `Add ${missing} to finish creating your account.`;
-    }
-
-    // Finalize signup
-    const finalizeResult = await signUpForVerification.finalize({ navigate: safeNext });
-    if (finalizeResult.error) return finalizeResult.error.longMessage ?? finalizeResult.error.message;
-
-    // Clear verification state
     setVerificationType(null);
-    setSignUpForVerification(null);
-
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    navigate(safeNext, { replace: true });
-    return null;
+    setSignInVerificationType(null);
   };
 
-  // Handle resend code
+  // Handle sign-up verification code submission
+  const handleVerifyCode = async (code: string): Promise<string | null> => {
+    if (!signUp || !verificationType) return "No active verification.";
+
+    return guard(async () => {
+      const verifications = signUp.verifications;
+      if (!verifications) return "Verification not available for this sign-up.";
+
+      const result =
+        verificationType === "email"
+          ? await verifications.verifyEmailCode({ code })
+          : await verifications.verifyPhoneCode({ code });
+      const error = errorMessage(result?.error);
+      if (error) return error;
+
+      const next = await continueSignUp(signUp);
+      if (next === null) setVerificationType(null);
+      return next;
+    });
+  };
+
+  // Handle sign-up resend code
   const handleResendCode = async (): Promise<string | null> => {
-    if (!signUpForVerification || !verificationType) return "No active verification.";
+    if (!signUp || !verificationType) return "No active verification.";
 
-    let result;
-    if (verificationType === 'email') {
-      result = await signUpForVerification.verifications.sendEmailCode();
-    } else {
-      result = await signUpForVerification.verifications.sendPhoneCode();
-    }
+    return guard(async () => {
+      const verifications = signUp.verifications;
+      if (!verifications) return "Verification not available for this sign-up.";
 
-    if (result.error) return result.error.longMessage ?? result.error.message;
-    return null;
+      const result =
+        verificationType === "email"
+          ? await verifications.sendEmailCode()
+          : await verifications.sendPhoneCode();
+      return errorMessage(result?.error);
+    });
   };
 
-  // Handle cancel verification
+  // Handle sign-up cancel verification
   const handleCancelVerification = () => {
     setVerificationType(null);
-    setSignUpForVerification(null);
+    if (signUp && typeof signUp.reset === "function") void signUp.reset();
+  };
+
+  // Handle sign-in verification code submission
+  const handleSignInVerifyCode = async (code: string): Promise<string | null> => {
+    if (!signIn || !signInVerificationType) return "No active verification.";
+
+    return guard(async () => {
+      const mfa = signIn.mfa;
+      if (!mfa) return "Verification not available for this sign-in.";
+
+      const result =
+        signInVerificationType === "email"
+          ? await mfa.verifyEmailCode({ code })
+          : await mfa.verifyPhoneCode({ code });
+      const error = errorMessage(result?.error);
+      if (error) return error;
+
+      const next = await continueSignIn(signIn);
+      if (next === null) setSignInVerificationType(null);
+      return next;
+    });
+  };
+
+  // Handle sign-in resend code
+  const handleSignInResendCode = async (): Promise<string | null> => {
+    if (!signIn || !signInVerificationType) return "No active verification.";
+
+    return guard(async () => {
+      const mfa = signIn.mfa;
+      if (!mfa) return "Verification not available for this sign-in.";
+
+      const result =
+        signInVerificationType === "email"
+          ? await mfa.sendEmailCode()
+          : await mfa.sendPhoneCode();
+      return errorMessage(result?.error);
+    });
+  };
+
+  // Handle sign-in cancel verification
+  const handleSignInCancelVerification = () => {
+    setSignInVerificationType(null);
+    if (signIn && typeof signIn.reset === "function") void signIn.reset();
   };
 
   return (
@@ -216,11 +343,16 @@ function ClerkLogin() {
         onShowToast={setToast}
         onSubmitSignIn={handleSignIn}
         onSubmitSignUp={handleSignUp}
-        // Verification props
+        // Verification props (sign-up)
         verificationType={verificationType}
         onVerifyCode={handleVerifyCode}
         onResendCode={handleResendCode}
         onCancelVerification={handleCancelVerification}
+        // Verification props (sign-in)
+        signInVerificationType={signInVerificationType}
+        onSignInVerifyCode={handleSignInVerifyCode}
+        onSignInResendCode={handleSignInResendCode}
+        onSignInCancelVerification={handleSignInCancelVerification}
       />
 
       <AuthToast toast={toast} onDismiss={() => setToast(null)} />
@@ -342,41 +474,4 @@ function LocalLogin() {
       <AuthToast toast={toast} onDismiss={() => setToast(null)} />
     </>
   );
-}
-
-/**
- * Walks the Clerk sign-in through MFA / Device Trust until complete or user input needed.
- * Returns error message if failed, null if ready for finalize.
- */
-async function walkSignInToCompletion(signIn: ClerkSignIn): Promise<string | null> {
-  if (!signIn) return "Clerk not configured.";
-  if (signIn.status === "complete") return null;
-
-  if (signIn.status === "needs_client_trust" || signIn.status === "needs_second_factor") {
-    const offered = signIn.supportedSecondFactors.map((f: { strategy: string }) => f.strategy);
-    const strategies = ["email_code", "phone_code", "totp", "backup_code"];
-    for (const strategy of strategies) {
-      if (!offered.includes(strategy)) continue;
-      let result: { error: { longMessage?: string; message: string } | null } | null = null;
-      if (strategy === "email_code") result = await signIn.mfa.sendEmailCode();
-      else if (strategy === "phone_code") result = await signIn.mfa.sendPhoneCode();
-      else result = { error: null };
-
-      if (!result?.error) {
-        if (strategy === "email_code") {
-          return "Check your email and enter the Clerk verification code to continue.";
-        }
-        if (strategy === "phone_code") {
-          return "Check your phone and enter the Clerk verification code to continue.";
-        }
-        return "Complete the Clerk second-factor verification to continue.";
-      }
-    }
-    return "This account requires a second factor that this demo cannot complete.";
-  }
-
-  if (signIn.status === "needs_new_password") return "This account must set a new password first.";
-  if (signIn.status === "needs_first_factor") return "No account matches that email or username.";
-
-  return "Sign-in could not be completed.";
 }

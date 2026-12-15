@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useClerk, useSignIn } from "@clerk/react";
+import { useSignIn } from "@clerk/react";
 import { Eye, EyeOff } from "lucide-react";
 import {
   authError,
@@ -61,7 +61,6 @@ interface ClerkSignInFormProps {
 }
 
 export function ClerkSignInForm({ onSuccess, submitLabel = "Sign in" }: ClerkSignInFormProps) {
-  const clerk = useClerk();
   const { signIn } = useSignIn();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
@@ -77,21 +76,10 @@ export function ClerkSignInForm({ onSuccess, submitLabel = "Sign in" }: ClerkSig
   }
 
   async function finish() {
-    const sessionId = (signIn as { createdSessionId?: string }).createdSessionId;
-    if (sessionId) {
-      await clerk.setActive({ session: sessionId });
-    } else {
-      const finalizeResult = await signIn.finalize();
-      if (finalizeResult.error) {
-        reportError(finalizeResult.error);
-        return;
-      }
-      const { createdSessionId } = finalizeResult as typeof finalizeResult & {
-        createdSessionId?: string;
-      };
-      if (createdSessionId) {
-        await clerk.setActive({ session: createdSessionId });
-      }
+    const finalizeResult = await signIn.finalize();
+    if (finalizeResult.error) {
+      reportError(finalizeResult.error);
+      return;
     }
     onSuccess?.();
   }
@@ -189,15 +177,18 @@ export function ClerkSignInForm({ onSuccess, submitLabel = "Sign in" }: ClerkSig
     }
 
     setBusy(true);
-    const { error } = await signIn.password({ identifier: login, password });
-    if (error) {
+    try {
+      const { error } = await signIn.password({ identifier: login, password });
+      if (error) {
+        reportError(error);
+        return;
+      }
+      await advance();
+    } catch (err) {
+      setFailure(err instanceof Error ? err.message : "Sign-in failed. Please try again.");
+    } finally {
       setBusy(false);
-      reportError(error);
-      return;
     }
-
-    await advance();
-    setBusy(false);
   }
 
   async function handleCode(event: FormEvent<HTMLFormElement>) {
@@ -212,25 +203,29 @@ export function ClerkSignInForm({ onSuccess, submitLabel = "Sign in" }: ClerkSig
 
     setFailure("");
     setBusy(true);
-    const { error } =
-      challenge === "email_code"
-        ? await signIn.mfa.verifyEmailCode({ code: trimmed })
-        : challenge === "phone_code"
-          ? await signIn.mfa.verifyPhoneCode({ code: trimmed })
-          : challenge === "totp"
-            ? await signIn.mfa.verifyTOTP({ code: trimmed })
-            : await signIn.mfa.verifyBackupCode({ code: trimmed });
+    try {
+      const { error } =
+        challenge === "email_code"
+          ? await signIn.mfa.verifyEmailCode({ code: trimmed })
+          : challenge === "phone_code"
+            ? await signIn.mfa.verifyPhoneCode({ code: trimmed })
+            : challenge === "totp"
+              ? await signIn.mfa.verifyTOTP({ code: trimmed })
+              : await signIn.mfa.verifyBackupCode({ code: trimmed });
 
-    if (error) {
+      if (error) {
+        reportError(error);
+        return;
+      }
+
+      setChallenge(null);
+      setCode("");
+      await advance();
+    } catch (err) {
+      setFailure(err instanceof Error ? err.message : "Verification failed. Please try again.");
+    } finally {
       setBusy(false);
-      reportError(error);
-      return;
     }
-
-    setChallenge(null);
-    setCode("");
-    await advance();
-    setBusy(false);
   }
 
   async function resend() {

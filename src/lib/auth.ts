@@ -97,11 +97,10 @@ function useClerkUnifiedAuth(): UnifiedAuth {
       if (!signIn) return null;
       try {
         const attempt = await signIn.password({ identifier: email, password });
-        // Clerk v6 returns { error, createdSessionId? } but types don't include createdSessionId
-        const attemptAny = attempt as { error: unknown; createdSessionId?: string };
-        if (attemptAny.error) return null;
-        if (!attemptAny.createdSessionId) return null;
-        await signIn.finalize();
+        if (attempt.error) return null;
+        if (signIn.status !== "complete") return null;
+        const finalized = await signIn.finalize();
+        if (finalized.error) return null;
         return {
           email,
           role: isAdminEmail(email) ? "admin" : "user",
@@ -138,5 +137,9 @@ export function useClerkAuthHooks() {
   if (!clerkConfigured) {
     return { signIn: null, signUp: null };
   }
-  return { signIn: useSignIn(), signUp: useSignUp() };
+  // Clerk v6 hooks return a signal wrapper (`{ signIn, errors, fetchStatus }`).
+  // Callers need the resource itself so they can call `.password()`, `.finalize()`, etc.
+  const signInSignal = useSignIn();
+  const signUpSignal = useSignUp();
+  return { signIn: signInSignal.signIn, signUp: signUpSignal.signUp };
 }

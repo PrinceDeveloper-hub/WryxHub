@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useClerk, useSignUp } from "@clerk/react";
+import { useSignUp } from "@clerk/react";
 import { Eye, EyeOff } from "lucide-react";
 import { PasswordStrengthMeter } from "@/components/PasswordStrengthMeter";
 import { MIN_PASSWORD_LENGTH } from "@/utils/passwordStrength";
@@ -60,7 +60,6 @@ function normalizePhone(raw: string) {
 }
 
 export function ClerkSignUpForm({ onSuccess }: ClerkSignUpFormProps) {
-  const clerk = useClerk();
   const { signUp } = useSignUp();
   const [step, setStep] = useState<VerifyStep | null>(null);
   const [busy, setBusy] = useState(false);
@@ -92,21 +91,10 @@ export function ClerkSignUpForm({ onSuccess }: ClerkSignUpFormProps) {
   /** Moves the sign-up forward: verify what is unverified, then finalize. */
   async function advance() {
     if (signUp.status === "complete") {
-      const sessionId = (signUp as { createdSessionId?: string }).createdSessionId;
-      if (sessionId) {
-        await clerk.setActive({ session: sessionId });
-      } else {
-        const finalizeResult = await signUp.finalize();
-        if (finalizeResult.error) {
-          reportError(finalizeResult.error);
-          return;
-        }
-        const { createdSessionId } = finalizeResult as typeof finalizeResult & {
-          createdSessionId?: string;
-        };
-        if (createdSessionId) {
-          await clerk.setActive({ session: createdSessionId });
-        }
+      const finalizeResult = await signUp.finalize();
+      if (finalizeResult.error) {
+        reportError(finalizeResult.error);
+        return;
       }
       onSuccess();
       return;
@@ -176,22 +164,26 @@ export function ClerkSignUpForm({ onSuccess }: ClerkSignUpFormProps) {
     const lastName = rest.join(" ");
 
     setBusy(true);
-    const { error } = await signUp.password({
-      emailAddress,
-      password,
-      username,
-      phoneNumber,
-      firstName,
-      ...(lastName ? { lastName } : {}),
-    });
-    if (error) {
-      setBusy(false);
-      reportError(error);
-      return;
-    }
+    try {
+      const { error } = await signUp.password({
+        emailAddress,
+        password,
+        username,
+        phoneNumber,
+        firstName,
+        ...(lastName ? { lastName } : {}),
+      });
+      if (error) {
+        reportError(error);
+        return;
+      }
 
-    await advance();
-    setBusy(false);
+      await advance();
+    } catch (err) {
+      setFailure(err instanceof Error ? err.message : "Sign-up failed. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleCode(event: FormEvent<HTMLFormElement>) {
@@ -206,21 +198,25 @@ export function ClerkSignUpForm({ onSuccess }: ClerkSignUpFormProps) {
 
     setFailure("");
     setBusy(true);
-    const { error } =
-      step === "email"
-        ? await signUp.verifications.verifyEmailCode({ code: trimmed })
-        : await signUp.verifications.verifyPhoneCode({ code: trimmed });
+    try {
+      const { error } =
+        step === "email"
+          ? await signUp.verifications.verifyEmailCode({ code: trimmed })
+          : await signUp.verifications.verifyPhoneCode({ code: trimmed });
 
-    if (error) {
+      if (error) {
+        reportError(error);
+        return;
+      }
+
+      setStep(null);
+      setCode("");
+      await advance();
+    } catch (err) {
+      setFailure(err instanceof Error ? err.message : "Verification failed. Please try again.");
+    } finally {
       setBusy(false);
-      reportError(error);
-      return;
     }
-
-    setStep(null);
-    setCode("");
-    await advance();
-    setBusy(false);
   }
 
   async function resend() {

@@ -39,11 +39,17 @@ interface AuthViewProps {
     remember: boolean
   ) => Promise<string | null>;
 
-  // Verification props
+  // Verification props (sign-up)
   verificationType?: VerificationType;
   onVerifyCode?: (code: string) => Promise<string | null>;
   onResendCode?: () => Promise<string | null>;
   onCancelVerification?: () => void;
+
+  // Verification props (sign-in)
+  signInVerificationType?: VerificationType;
+  onSignInVerifyCode?: (code: string) => Promise<string | null>;
+  onSignInResendCode?: () => Promise<string | null>;
+  onSignInCancelVerification?: () => void;
 }
 
 const STARTER_ZONE_OPTIONS = [
@@ -69,6 +75,10 @@ export const AuthView: React.FC<AuthViewProps> = ({
   onVerifyCode,
   onResendCode,
   onCancelVerification,
+  signInVerificationType,
+  onSignInVerifyCode,
+  onSignInResendCode,
+  onSignInCancelVerification,
 }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [authZonesOpen, setAuthZonesOpen] = useState(false);
@@ -115,9 +125,14 @@ export const AuthView: React.FC<AuthViewProps> = ({
       return;
     }
     setBusy(true);
-    const message = await onSubmitSignIn(email.trim(), password, keepSignedIn);
-    setBusy(false);
-    if (message) setError(message);
+    try {
+      const message = await onSubmitSignIn(email.trim(), password, keepSignedIn);
+      if (message) setError(message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Sign-in failed. Please try again.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleSignUp = async (event: React.FormEvent) => {
@@ -133,23 +148,28 @@ export const AuthView: React.FC<AuthViewProps> = ({
       return;
     }
     setBusy(true);
-    const message = await onSubmitSignUp(
-      {
-        fullName: fullName.trim(),
-        gamertag: gamertag.trim(),
-        email: signupEmail.trim(),
-        password: signupPassword,
-      },
-      keepSignedIn
-    );
-    setBusy(false);
-    if (message === 'VERIFICATION_REQUIRED') {
-      // Verification UI will be shown via verificationType prop
-      setVerificationCode('');
-      setVerificationError(null);
-      return;
+    try {
+      const message = await onSubmitSignUp(
+        {
+          fullName: fullName.trim(),
+          gamertag: gamertag.trim(),
+          email: signupEmail.trim(),
+          password: signupPassword,
+        },
+        keepSignedIn
+      );
+      if (message === 'VERIFICATION_REQUIRED') {
+        // Verification UI will be shown via verificationType prop
+        setVerificationCode('');
+        setVerificationError(null);
+        return;
+      }
+      if (message) setError(message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Sign-up failed. Please try again.');
+    } finally {
+      setBusy(false);
     }
-    if (message) setError(message);
   };
 
   const handleProvider = (provider: string) => {
@@ -166,17 +186,18 @@ export const AuthView: React.FC<AuthViewProps> = ({
     
     setVerificationBusy(true);
     setVerificationError(null);
-    
-    const message = await onVerifyCode(verificationCode);
-    
-    setVerificationBusy(false);
-    if (message === 'VERIFICATION_REQUIRED') {
-      // Another verification step needed - UI will update via verificationType prop
-      setVerificationCode('');
-      return;
-    }
-    if (message) {
-      setVerificationError(message);
+    try {
+      const message = await onVerifyCode(verificationCode);
+      if (message === 'VERIFICATION_REQUIRED') {
+        // Another verification step needed - UI will update via verificationType prop
+        setVerificationCode('');
+        return;
+      }
+      if (message) setVerificationError(message);
+    } catch (err) {
+      setVerificationError(err instanceof Error ? err.message : 'Verification failed. Please try again.');
+    } finally {
+      setVerificationBusy(false);
     }
   };
 
@@ -185,14 +206,17 @@ export const AuthView: React.FC<AuthViewProps> = ({
     
     setVerificationBusy(true);
     setVerificationError(null);
-    
-    const message = await onResendCode();
-    
-    setVerificationBusy(false);
-    if (message) {
-      setVerificationError(message);
-    } else {
-      setVerificationCode('');
+    try {
+      const message = await onResendCode();
+      if (message) {
+        setVerificationError(message);
+      } else {
+        setVerificationCode('');
+      }
+    } catch (err) {
+      setVerificationError(err instanceof Error ? err.message : 'Could not resend the code.');
+    } finally {
+      setVerificationBusy(false);
     }
   };
 
@@ -200,6 +224,52 @@ export const AuthView: React.FC<AuthViewProps> = ({
     setVerificationCode('');
     setVerificationError(null);
     if (onCancelVerification) onCancelVerification();
+  };
+
+  // Sign-in verification handlers
+  const handleSignInVerifyCode = async () => {
+    if (!onSignInVerifyCode || !verificationCode || verificationCode.length !== 6) return;
+    
+    setVerificationBusy(true);
+    setVerificationError(null);
+    try {
+      const message = await onSignInVerifyCode(verificationCode);
+      if (message === 'VERIFICATION_REQUIRED') {
+        // Another verification step needed - UI will update via signInVerificationType prop
+        setVerificationCode('');
+        return;
+      }
+      if (message) setVerificationError(message);
+    } catch (err) {
+      setVerificationError(err instanceof Error ? err.message : 'Verification failed. Please try again.');
+    } finally {
+      setVerificationBusy(false);
+    }
+  };
+
+  const handleSignInResendCode = async () => {
+    if (!onSignInResendCode) return;
+    
+    setVerificationBusy(true);
+    setVerificationError(null);
+    try {
+      const message = await onSignInResendCode();
+      if (message) {
+        setVerificationError(message);
+      } else {
+        setVerificationCode('');
+      }
+    } catch (err) {
+      setVerificationError(err instanceof Error ? err.message : 'Could not resend the code.');
+    } finally {
+      setVerificationBusy(false);
+    }
+  };
+
+  const handleSignInCancelVerification = () => {
+    setVerificationCode('');
+    setVerificationError(null);
+    if (onSignInCancelVerification) onSignInCancelVerification();
   };
 
   // Render verification UI if needed
@@ -308,6 +378,123 @@ export const AuthView: React.FC<AuthViewProps> = ({
             <button
               type="button"
               onClick={handleCancelVerification}
+              disabled={verificationBusy}
+              className="font-label text-label-md text-dark-secondary hover:underline disabled:opacity-50"
+            >
+              Change verification method
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // Render sign-in verification UI if needed
+  const renderSignInVerificationUI = () => {
+    if (!signInVerificationType) return null;
+
+    return (
+      <div className="mt-gutter-md p-gutter-md rounded-xl bg-dark-surface-container clay-card border border-dark-outline-variant">
+        <div className="flex flex-col gap-gutter-sm">
+          <div className="flex items-center gap-gutter-sm text-center">
+            <Icon
+              name={signInVerificationType === 'email' ? 'mail' : 'phone'}
+              size={20}
+              className="text-dark-primary"
+            />
+            <span className="font-label text-label-md text-dark-on-surface">
+              {signInVerificationType === 'email' ? 'Email' : 'Phone'} Verification
+            </span>
+          </div>
+          <p className="font-body text-body-sm text-dark-on-surface-variant text-center">
+            {signInVerificationType === 'email'
+              ? 'Enter the 6-digit code sent to your email'
+              : 'Enter the 6-digit code sent via SMS'}
+          </p>
+
+          <div className="flex justify-center gap-gutter-xs mt-gutter-sm">
+            {[...Array(6)].map((_, i) => (
+              <input
+                key={i}
+                type="text"
+                maxLength={1}
+                value={verificationCode[i] || ''}
+                onChange={(e) => {
+                  const value = e.target.value.slice(0, 1);
+                  if (!/^\d*$/.test(value)) return;
+                  const newCode = verificationCode.split('');
+                  newCode[i] = value;
+                  setVerificationCode(newCode.join(''));
+                  if (value && i < 5) {
+                    const nextInput = document.querySelector(`[data-otp-index="${i + 1}"]`);
+                    (nextInput as HTMLInputElement)?.focus();
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Backspace' && !verificationCode[i] && i > 0) {
+                    const prevInput = document.querySelector(`[data-otp-index="${i - 1}"]`);
+                    (prevInput as HTMLInputElement)?.focus();
+                  }
+                }}
+                data-otp-index={i}
+                className="w-10 h-10 text-center font-mono text-lg rounded-lg bg-dark-surface-container clay-inset border border-dark-outline-variant focus:border-dark-primary focus:outline-none focus:ring-2 focus:ring-dark-primary/50"
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                disabled={verificationBusy}
+              />
+            ))}
+          </div>
+
+          {verificationError && (
+            <p className="font-body text-body-sm text-dark-error text-center" role="alert">
+              {verificationError}
+            </p>
+          )}
+
+          <div className="flex flex-col gap-gutter-sm mt-gutter-sm">
+            <button
+              type="button"
+              onClick={handleSignInVerifyCode}
+              disabled={verificationBusy || verificationCode.length !== 6}
+              className="w-full py-gutter-md rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 transition-opacity flex items-center justify-center gap-gutter-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {verificationBusy ? (
+                <>
+                  <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                      fill="none"
+                    />
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                    />
+                  </svg>
+                  <span className="font-label text-label-md">Verifying...</span>
+                </>
+              ) : (
+                <span className="font-label text-label-lg">Verify &amp; Continue</span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSignInResendCode}
+              disabled={verificationBusy}
+              className="w-full py-gutter-md rounded-xl bg-dark-surface-container clay-pill text-dark-on-surface hover:bg-dark-surface-container-high transition-colors disabled:opacity-50"
+            >
+              {verificationBusy ? 'Sending...' : 'Resend Code'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSignInCancelVerification}
               disabled={verificationBusy}
               className="font-label text-label-md text-dark-secondary hover:underline disabled:opacity-50"
             >
@@ -759,110 +946,117 @@ export const AuthView: React.FC<AuthViewProps> = ({
             <span className="flex-1 h-px bg-dark-outline-variant/60" />
           </div>
 
-          <form onSubmit={handleSignIn} method="post" className="flex flex-col gap-gutter-md">
-            {/* Email */}
-            <div className="flex flex-col gap-gutter-xs">
-              <label htmlFor="signin-email" className="font-label text-label-md text-dark-on-surface">
-                Email or Gamertag
-              </label>
-              <div className="relative">
-                <Icon
-                  name="alternate_email"
-                  size={18}
-                  className="text-dark-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                />
-                <input
-                  id="signin-email"
-                  type="text"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@wryxhub.gg"
-                  className="w-full pl-10 pr-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
-                />
-              </div>
-            </div>
+          {!signInVerificationType ? (
+            <>
+              <form onSubmit={handleSignIn} method="post" className="flex flex-col gap-gutter-md">
+                {/* Email */}
+                <div className="flex flex-col gap-gutter-xs">
+                  <label htmlFor="signin-email" className="font-label text-label-md text-dark-on-surface">
+                    Email or Gamertag
+                  </label>
+                  <div className="relative">
+                    <Icon
+                      name="alternate_email"
+                      size={18}
+                      className="text-dark-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    />
+                    <input
+                      id="signin-email"
+                      type="text"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@wryxhub.gg"
+                      className="w-full pl-10 pr-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
+                    />
+                  </div>
+                </div>
 
-            {/* Password with Reveal */}
-            <div className="flex flex-col gap-gutter-xs">
-              <div className="flex items-center justify-between">
-                <label htmlFor="signin-password" className="font-label text-label-md text-dark-on-surface">
-                  Password
+                {/* Password with Reveal */}
+                <div className="flex flex-col gap-gutter-xs">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="signin-password" className="font-label text-label-md text-dark-on-surface">
+                      Password
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onShowToast(`Password reset link sent to ${email || 'your inbox'}.`)
+                      }
+                      className="font-label text-label-sm text-dark-secondary hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Icon
+                      name="lock"
+                      size={18}
+                      className="text-dark-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    />
+                    <input
+                      id="signin-password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      className="w-full pl-10 pr-10 py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-dark-on-surface-variant hover:text-dark-secondary"
+                    >
+                      <Icon name={showPassword ? 'visibility_off' : 'visibility'} size={18} />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Remember Device */}
+                <label className="inline-flex items-center gap-gutter-sm cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={keepSignedIn}
+                    onChange={(e) => setKeepSignedIn(e.target.checked)}
+                    className="w-4 h-4 rounded bg-dark-surface-container-lowest border-dark-outline-variant text-dark-primary-container focus:ring-dark-secondary/50"
+                  />
+                  <span className="font-body text-body-sm text-dark-on-surface-variant">
+                    Keep me signed in on this rig
+                  </span>
                 </label>
+
+                {/* Validation message */}
+                {error && (
+                  <p role="alert" className="font-body text-body-sm text-dark-error">
+                    {error}
+                  </p>
+                )}
+
+                {/* Primary Sign In Button */}
+                <button
+                  type="submit"
+                  className="mt-gutter-xs w-full py-gutter-md rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 transition-opacity flex items-center justify-center gap-gutter-sm"
+                >
+                  <span className="font-label text-label-lg">Sign In to WryxHub</span>
+                  <Icon name="arrow_forward" size={18} />
+                </button>
+              </form>
+
+              <p className="font-body text-body-md text-dark-on-surface-variant text-center">
+                New to WryxHub?{' '}
                 <button
                   type="button"
-                  onClick={() =>
-                    onShowToast(`Password reset link sent to ${email || 'your inbox'}.`)
-                  }
-                  className="font-label text-label-sm text-dark-secondary hover:underline"
+                  onClick={() => onSwitchMode('sign-up')}
+                  className="font-label text-label-lg text-dark-secondary hover:underline"
                 >
-                  Forgot password?
+                  Create an account
                 </button>
-              </div>
-              <div className="relative">
-                <Icon
-                  name="lock"
-                  size={18}
-                  className="text-dark-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                />
-                <input
-                  id="signin-password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  className="w-full pl-10 pr-10 py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-dark-on-surface-variant hover:text-dark-secondary"
-                >
-                  <Icon name={showPassword ? 'visibility_off' : 'visibility'} size={18} />
-                </button>
-              </div>
-            </div>
-
-            {/* Remember Device */}
-            <label className="inline-flex items-center gap-gutter-sm cursor-pointer">
-              <input
-                type="checkbox"
-                checked={keepSignedIn}
-                onChange={(e) => setKeepSignedIn(e.target.checked)}
-                className="w-4 h-4 rounded bg-dark-surface-container-lowest border-dark-outline-variant text-dark-primary-container focus:ring-dark-secondary/50"
-              />
-              <span className="font-body text-body-sm text-dark-on-surface-variant">
-                Keep me signed in on this rig
-              </span>
-            </label>
-
-            {/* Validation message */}
-            {error && (
-              <p role="alert" className="font-body text-body-sm text-dark-error">
-                {error}
               </p>
-            )}
-
-            {/* Primary Sign In Button */}
-            <button
-              type="submit"
-              className="mt-gutter-xs w-full py-gutter-md rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 transition-opacity flex items-center justify-center gap-gutter-sm"
-            >
-              <span className="font-label text-label-lg">Sign In to WryxHub</span>
-              <Icon name="arrow_forward" size={18} />
-            </button>
-          </form>
-
-          <p className="font-body text-body-md text-dark-on-surface-variant text-center">
-            New to WryxHub?{' '}
-            <button
-              type="button"
-              onClick={() => onSwitchMode('sign-up')}
-              className="font-label text-label-lg text-dark-secondary hover:underline"
-            >
-              Create an account
-            </button>
-          </p>
+            </>
+          ) : (
+            // Sign-in Verification UI
+            renderSignInVerificationUI()
+          )}
         </section>
       </motion.main>
     </div>
