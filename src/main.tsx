@@ -1,7 +1,6 @@
-import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
 import { ClerkProvider, useAuth as useClerkAuth } from "@clerk/react";
-import React from "react";
+import React, { useCallback, useMemo } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import App from "./App";
@@ -31,6 +30,50 @@ const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
 // Adapter so Convex can read the localStorage auth. It must be used *inside*
 // LocalAuthProvider (see LocalConvexProvider below).
+// Cache a failed "convex" template token fetch so a missing JWT template in
+// Clerk does not spam the network with repeated 422s / reconnect attempts.
+let convexTemplateFailed = false;
+
+function useClerkConvexAuth() {
+  const auth = useClerkAuth() as any;
+  const { isLoaded, isSignedIn, getToken, sessionId, sessionClaims } = auth;
+  const audIsConvex = sessionClaims?.aud === "convex";
+
+  const fetchAccessToken = useCallback(
+    async ({ forceRefreshToken }: { forceRefreshToken: boolean }) => {
+      if (!isSignedIn) return null;
+      if (convexTemplateFailed && !audIsConvex) return null;
+      try {
+        if (audIsConvex) {
+          return await getToken({ skipCache: forceRefreshToken });
+        }
+        return await getToken({ template: "convex", skipCache: forceRefreshToken });
+      } catch {
+        if (!audIsConvex) {
+          if (!convexTemplateFailed) {
+            convexTemplateFailed = true;
+            console.warn(
+              "Clerk convex JWT template failed. Create a JWT template named convex in Clerk Dashboard, or Convex will run without a signed-in identity."
+            );
+          }
+          return null;
+        }
+        return null;
+      }
+    },
+    [getToken, isSignedIn, sessionId, audIsConvex]
+  );
+
+  return useMemo(
+    () => ({
+      isLoading: !isLoaded,
+      isAuthenticated: Boolean(isSignedIn),
+      fetchAccessToken,
+    }),
+    [isLoaded, isSignedIn, fetchAccessToken]
+  );
+}
+
 function useLocalConvexAuth() {
   const { isLoaded } = useLocalAuth();
   return {
@@ -61,11 +104,11 @@ function AppProviders({ children }: { children: React.ReactNode }) {
   if (clerkPublishableKey && convexClient) {
     return (
       <ClerkProvider publishableKey={clerkPublishableKey}>
-        <ConvexProviderWithClerk client={convexClient} useAuth={useClerkAuth}>
+        <ConvexProviderWithAuth client={convexClient} useAuth={useClerkConvexAuth}>
           <ConvexBackendProviders>
             <PostHogWrapper>{children}</PostHogWrapper>
           </ConvexBackendProviders>
-        </ConvexProviderWithClerk>
+        </ConvexProviderWithAuth>
       </ClerkProvider>
     );
   }

@@ -118,8 +118,13 @@ export const UsernameOnboardingModal: React.FC<UsernameOnboardingModalProps> = (
               autoComplete="username"
               autoFocus
               aria-describedby="claim-username-feedback"
-              className="w-full pl-8 pr-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-mono text-mono-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
+              className="w-full pl-8 pr-10 py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-mono text-mono-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
             />
+            {availability?.available && (
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                <Icon name="check_circle" size={18} filled className="text-online" />
+              </span>
+            )}
           </div>
           <p id="claim-username-feedback" className="font-body text-body-sm text-dark-on-surface-variant">
             {USERNAME_MIN_LENGTH}-{USERNAME_MAX_LENGTH} characters. Letters, numbers, _ and . only.
@@ -127,7 +132,7 @@ export const UsernameOnboardingModal: React.FC<UsernameOnboardingModalProps> = (
           {feedback && (
             <p
               role="status"
-              className={`font-body text-body-sm ${
+              className={`font-body text-body-sm inline-flex items-center gap-1 ${
                 feedback.kind === 'available'
                   ? 'text-online'
                   : feedback.kind === 'checking'
@@ -135,6 +140,9 @@ export const UsernameOnboardingModal: React.FC<UsernameOnboardingModalProps> = (
                     : 'text-dark-error'
               }`}
             >
+              {feedback.kind === 'available' && (
+                <Icon name="check_circle" size={16} filled className="text-online shrink-0" />
+              )}
               {feedback.text}
             </p>
           )}

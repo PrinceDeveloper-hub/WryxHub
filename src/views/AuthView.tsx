@@ -742,14 +742,19 @@ export const AuthView: React.FC<AuthViewProps> = ({
                           placeholder="your_name"
                           autoComplete="username"
                           aria-describedby="signup-username-feedback"
-                          className="w-full pl-8 pr-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
+                          className="w-full pl-8 pr-10 py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
                         />
+                        {usernameFeedback?.kind === 'available' && (
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                            <Icon name="check_circle" size={18} filled className="text-online" />
+                          </span>
+                        )}
                       </div>
                       {usernameFeedback && (
                         <span
                           id="signup-username-feedback"
                           role="status"
-                          className={`font-body text-body-sm ${
+                          className={`font-body text-body-sm inline-flex items-center gap-1 ${
                             usernameFeedback.kind === 'available'
                               ? 'text-online'
                               : usernameFeedback.kind === 'checking'
@@ -757,6 +762,9 @@ export const AuthView: React.FC<AuthViewProps> = ({
                                 : 'text-dark-error'
                           }`}
                         >
+                          {usernameFeedback.kind === 'available' && (
+                            <Icon name="check_circle" size={16} filled className="text-online shrink-0" />
+                          )}
                           {usernameFeedback.text}
                         </span>
                       )}
