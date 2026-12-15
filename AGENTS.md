@@ -187,6 +187,20 @@ storage keys directly.
   root `nginx.conf` (SPA fallback, `/healthz`).
 - **Vercel + Convex**: If `VITE_CONVEX_URL` is set in Vercel but the Convex
   deployment isn't reachable from the Vercel domain (CORS, wrong URL, network),
-  `convexClient.query()` hangs indefinitely. The fix is a 5s abort timeout in
-  `src/pages/Login.tsx:checkUsername()` — update other callers if they exhibit
-  the same symptom.
+  `convexClient.query()` / `mutation()` hangs indefinitely. Fixed with
+  `Promise.race` timeouts (5–8s) in:
+  - `src/pages/Login.tsx:checkUsername()` (5s)
+  - `src/pages/Login.tsx:handleSignUp` registerUser mutation (5s)
+  - `src/lib/backendConvex.tsx:withTimeout()` helper (8s) used by friend actions
+  - Add to other callers if they exhibit the same symptom.
+- **Convex client init**: `src/lib/convexClient.ts` now validates `VITE_CONVEX_URL`
+  format and logs clear warnings if missing/invalid.
+- **Friend actions**: Mutations (`sendFriendRequest`, `respondToFriendRequest`,
+  `removeFriend`, `claimUsername`) now have 8s timeouts via `withTimeout()` so
+  "Adding..." / "Accepting..." buttons never stick on network failure.
+- **Deploy checklist**:
+  1. Set `VITE_CONVEX_URL` in Vercel Project Settings → Environment Variables
+  2. Run `npx convex deploy` (or `npx convex dev` for preview) to push schema/functions
+  3. Verify Convex dashboard shows the deployment URL matches `VITE_CONVEX_URL`
+  4. `pnpm typecheck && pnpm test` before deploy
+  5. Vercel redeploys automatically on push; `npx convex deploy` is separate

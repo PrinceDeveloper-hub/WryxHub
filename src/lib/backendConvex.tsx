@@ -37,6 +37,18 @@ function fire(promise: Promise<unknown> | void) {
 }
 
 /**
+ * Race a promise against a timeout. If the timeout wins, rejects with a
+ * timeout error. This prevents mutations from hanging indefinitely when
+ * the Convex backend is unreachable (common on Vercel with bad VITE_CONVEX_URL).
+ */
+async function withTimeout<T>(promise: Promise<T>, ms = 8000): Promise<T> {
+  const timeoutPromise = new Promise<never>((_, reject) =>
+    setTimeout(() => reject(new Error(`Convex request timed out after ${ms}ms`)), ms)
+  );
+  return Promise.race([promise, timeoutPromise]);
+}
+
+/**
  * Safety net for a broken deployment (schema drift, failed deploy, offline).
  * `useQuery` throws during render, so the boundary sits *outside* the provider
  * and falls back to the local-only demo by simply skipping the bridge.
@@ -421,36 +433,48 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
       ),
     claimUsername: (username) =>
       friendAction(async () =>
-        (await claimUsernameMutation({
-          ...friendIdentity,
-          username,
-        })) as FriendActionResult,
+        (await withTimeout(
+          claimUsernameMutation({
+            ...friendIdentity,
+            username,
+          }),
+          8000
+        )) as FriendActionResult,
       ),
     sendFriendRequest: (input) =>
       friendAction(async () =>
-        (await sendFriendRequestMutation({
-          ...friendIdentity,
-          ownerKey,
-          identifier: input.identifier,
-          targetUserId: input.targetUserId,
-        })) as FriendActionResult,
+        (await withTimeout(
+          sendFriendRequestMutation({
+            ...friendIdentity,
+            ownerKey,
+            identifier: input.identifier,
+            targetUserId: input.targetUserId,
+          }),
+          8000
+        )) as FriendActionResult,
       ),
     respondToFriendRequest: (requestId, action) =>
       friendAction(async () =>
-        (await respondFriendRequestMutation({
-          ...friendIdentity,
-          ownerKey,
-          requestId: requestId as never,
-          action,
-        })) as FriendActionResult,
+        (await withTimeout(
+          respondFriendRequestMutation({
+            ...friendIdentity,
+            ownerKey,
+            requestId: requestId as never,
+            action,
+          }),
+          8000
+        )) as FriendActionResult,
       ),
     removeFriend: async (friendId) => {
       try {
-        await removeFriendMutation({
-          ...friendIdentity,
-          ownerKey,
-          friendId: friendId as never,
-        });
+        await withTimeout(
+          removeFriendMutation({
+            ...friendIdentity,
+            ownerKey,
+            friendId: friendId as never,
+          }),
+          8000
+        );
       } catch (error) {
         console.warn('[wryxhub friends]', error);
       }
