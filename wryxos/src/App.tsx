@@ -1,0 +1,933 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { FullscreenNoVncHud } from './components/FullscreenNoVncHud';
+import { OsDock } from './components/OsDock';
+import { OsMenuBar } from './components/OsMenuBar';
+import { OsWindowFrame } from './components/OsWindowFrame';
+import { VmControlHeader } from './components/VmControlHeader';
+import { WryxHubOtherViews } from './components/WryxHubOtherViews';
+import { WryxHubSidebar } from './components/WryxHubSidebar';
+import { BrowserApp } from './components/apps/BrowserApp';
+import { CodeEditorApp } from './components/apps/CodeEditorApp';
+import { FileManagerApp } from './components/apps/FileManagerApp';
+import { LinuxTerminalApp } from './components/apps/LinuxTerminalApp';
+import { SettingsApp } from './components/apps/SettingsApp';
+import { SystemMonitorApp } from './components/apps/SystemMonitorApp';
+import {
+  INITIAL_CODE_FILES,
+  INITIAL_FS_ENTRIES,
+  INITIAL_PROCESSES,
+  WALLPAPER_SRC,
+} from './data/initialFs';
+import {
+  AppId,
+  CodeFile,
+  FsEntry,
+  HubSection,
+  ProcessItem,
+  TelemetrySnapshot,
+  VmStatus,
+  WindowLayoutMode,
+  WindowState,
+} from './types/wryxos';
+
+function createInitialWindows(): Record<AppId, WindowState> {
+  return {
+    editor: {
+      id: 'editor',
+      title: 'WryxCode — desktop-session.ts',
+      isOpen: true,
+      isMinimized: false,
+      isMaximized: false,
+      zIndex: 21,
+      x: 128,
+      y: 24,
+      width: 540,
+      height: 390,
+    },
+    terminal: {
+      id: 'terminal',
+      title: 'wryx@ubuntu-vm: ~/projects/wryxhub',
+      isOpen: true,
+      isMinimized: false,
+      isMaximized: false,
+      zIndex: 22,
+      x: 390,
+      y: 230,
+      width: 560,
+      height: 340,
+    },
+    files: {
+      id: 'files',
+      title: 'File Manager — /home/wryx/projects',
+      isOpen: false,
+      isMinimized: false,
+      isMaximized: false,
+      zIndex: 20,
+      x: 200,
+      y: 72,
+      width: 520,
+      height: 340,
+    },
+    monitor: {
+      id: 'monitor',
+      title: 'System Monitor',
+      isOpen: false,
+      isMinimized: false,
+      isMaximized: false,
+      zIndex: 20,
+      x: 270,
+      y: 105,
+      width: 470,
+      height: 310,
+    },
+    browser: {
+      id: 'browser',
+      title: 'Chromium — Ubuntu VM Browser',
+      isOpen: false,
+      isMinimized: false,
+      isMaximized: false,
+      zIndex: 23,
+      x: 132,
+      y: 24,
+      width: 640,
+      height: 410,
+    },
+    settings: {
+      id: 'settings',
+      title: 'WryxOS Settings',
+      isOpen: false,
+      isMinimized: false,
+      isMaximized: false,
+      zIndex: 20,
+      x: 320,
+      y: 130,
+      width: 470,
+      height: 330,
+    },
+  };
+}
+
+export default function App() {
+  const [activeSection, setActiveSection] = useState<HubSection>('dev-zone');
+  const [unreadInbox, setUnreadInbox] = useState(3);
+  const [vmStatus, setVmStatus] = useState<VmStatus>('running');
+  const [layoutMode, setLayoutMode] = useState<WindowLayoutMode>('desktop');
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [streamStatus, setStreamStatus] = useState('noVNC Live');
+  const [scrimLevel, setScrimLevel] = useState<'subtle' | 'deep'>('subtle');
+  const [wallpaperError, setWallpaperError] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const [windows, setWindows] = useState<Record<AppId, WindowState>>(createInitialWindows);
+  const topZRef = useRef(26);
+
+  const [codeFiles, setCodeFiles] = useState<CodeFile[]>(INITIAL_CODE_FILES);
+  const [activeFileId, setActiveFileId] = useState<string>('desktop-session');
+  const [fsEntries, setFsEntries] = useState<Record<string, FsEntry[]>>(INITIAL_FS_ENTRIES);
+  const [currentFilePath, setCurrentFilePath] = useState<string>('/home/wryx/projects');
+  const [processes, setProcesses] = useState<ProcessItem[]>(INITIAL_PROCESSES);
+
+  const [telemetry, setTelemetry] = useState<TelemetrySnapshot>({
+    cpuTotal: 28.4,
+    cores: [34, 26, 29, 24],
+    ramUsedGb: 3.8,
+    ramTotalGb: 8.0,
+    swapUsedGb: 0.1,
+    swapTotalGb: 2.0,
+    diskUsedGb: 18.4,
+    diskTotalGb: 64,
+    rxMbps: 14.2,
+    txMbps: 3.1,
+    latencyMs: 14,
+  });
+
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const desktopRef = useRef<HTMLDivElement>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+  }, []);
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const t = window.setTimeout(() => setToastMessage(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [toastMessage]);
+
+  // Live telemetry simulation while VM is running
+  const refreshTelemetry = useCallback(() => {
+    setTelemetry((prev) => {
+      const jitter = () => (Math.random() - 0.5) * 4;
+      const c0 = Math.max(8, Math.min(92, prev.cores[0] + jitter()));
+      const c1 = Math.max(6, Math.min(92, prev.cores[1] + jitter()));
+      const c2 = Math.max(7, Math.min(92, prev.cores[2] + jitter()));
+      const c3 = Math.max(5, Math.min(92, prev.cores[3] + jitter()));
+      const cpuTotal = (c0 + c1 + c2 + c3) / 4;
+      const ramUsedGb = Math.max(3.2, Math.min(6.4, prev.ramUsedGb + (Math.random() - 0.5) * 0.2));
+      const rxMbps = Math.max(4.0, Math.min(42.0, prev.rxMbps + (Math.random() - 0.5) * 2.5));
+      const txMbps = Math.max(1.0, Math.min(18.0, prev.txMbps + (Math.random() - 0.5) * 1.1));
+      const latencyMs = Math.max(11, Math.min(22, Math.round(prev.latencyMs + (Math.random() - 0.5) * 2)));
+      return {
+        ...prev,
+        cpuTotal,
+        cores: [c0, c1, c2, c3],
+        ramUsedGb,
+        rxMbps,
+        txMbps,
+        latencyMs,
+      };
+    });
+  }, []);
+
+  useEffect(() => {
+    if (vmStatus !== 'running') return;
+    const interval = window.setInterval(refreshTelemetry, 2000);
+    return () => window.clearInterval(interval);
+  }, [vmStatus, refreshTelemetry]);
+
+  // Close desktop context menu on outside click
+  useEffect(() => {
+    const closeMenu = () => setContextMenu(null);
+    document.addEventListener('click', closeMenu);
+    return () => document.removeEventListener('click', closeMenu);
+  }, []);
+
+  // Sync fullscreen exit with Escape key or browser fullscreenchange
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isFullscreen) {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+        setIsFullscreen(false);
+      }
+    };
+    const onFsChange = () => {
+      if (!document.fullscreenElement && isFullscreen) {
+        setIsFullscreen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('fullscreenchange', onFsChange);
+    };
+  }, [isFullscreen]);
+
+  const enterFullscreen = () => {
+    if (vmStatus !== 'running') return;
+    setLayoutMode('desktop');
+    setIsFullscreen(true);
+    // Open Chromium & Terminal in fullscreen noVNC view to mirror WryxOS_Fullscreen__noVNC_.html
+    setWindows((prev) => {
+      topZRef.current += 2;
+      return {
+        ...prev,
+        browser: {
+          ...prev.browser,
+          isOpen: true,
+          isMinimized: false,
+          zIndex: topZRef.current - 1,
+          x: 132,
+          y: 24,
+          width: 640,
+          height: 410,
+        },
+        terminal: {
+          ...prev.terminal,
+          isOpen: true,
+          isMinimized: false,
+          zIndex: topZRef.current,
+          x: 320,
+          y: 310,
+          width: 620,
+          height: 330,
+        },
+      };
+    });
+    if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  };
+
+  const exitFullscreen = () => {
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+    setIsFullscreen(false);
+  };
+
+  const focusWindow = (id: AppId) => {
+    topZRef.current += 1;
+    const z = topZRef.current;
+    setWindows((prev) => ({
+      ...prev,
+      [id]: { ...prev[id], zIndex: z },
+    }));
+  };
+
+  const openApp = (id: AppId) => {
+    if (layoutMode !== 'desktop') {
+      setLayoutMode('desktop');
+    }
+    topZRef.current += 1;
+    const z = topZRef.current;
+    setWindows((prev) => ({
+      ...prev,
+      [id]: {
+        ...prev[id],
+        isOpen: true,
+        isMinimized: false,
+        zIndex: z,
+      },
+    }));
+  };
+
+  const handleDockClick = (id: AppId) => {
+    if (layoutMode !== 'desktop') {
+      if (id === 'terminal') {
+        setLayoutMode('focused-terminal');
+        return;
+      }
+      if (id === 'editor') {
+        setLayoutMode('focused-editor');
+        return;
+      }
+      if (id === 'monitor') {
+        setLayoutMode('focused-monitor');
+        return;
+      }
+      setLayoutMode('desktop');
+      openApp(id);
+      return;
+    }
+
+    const win = windows[id];
+    if (!win.isOpen || win.isMinimized) {
+      openApp(id);
+    } else {
+      focusWindow(id);
+    }
+  };
+
+  const minimizeWindow = (id: AppId) => {
+    setWindows((prev) => ({
+      ...prev,
+      [id]: { ...prev[id], isMinimized: true },
+    }));
+  };
+
+  const maximizeWindow = (id: AppId) => {
+    setWindows((prev) => ({
+      ...prev,
+      [id]: { ...prev[id], isMaximized: !prev[id].isMaximized },
+    }));
+  };
+
+  const closeWindow = (id: AppId) => {
+    setWindows((prev) => ({
+      ...prev,
+      [id]: { ...prev[id], isOpen: false, isMaximized: false },
+    }));
+  };
+
+  const moveWindow = (id: AppId, x: number, y: number) => {
+    setWindows((prev) => ({
+      ...prev,
+      [id]: { ...prev[id], x, y },
+    }));
+  };
+
+  const resizeWindow = (id: AppId, width: number, height: number) => {
+    setWindows((prev) => ({
+      ...prev,
+      [id]: { ...prev[id], width, height },
+    }));
+  };
+
+  const handleRestartVm = () => {
+    setVmStatus('restarting');
+    showToast('Restarting WryxOS Cloud VM...');
+    window.setTimeout(() => {
+      setVmStatus('running');
+      showToast('WryxOS Cloud VM online (ubuntu-24.04-lts)');
+    }, 900);
+  };
+
+  const handleTogglePower = () => {
+    if (vmStatus === 'stopped') {
+      setVmStatus('restarting');
+      window.setTimeout(() => {
+        setVmStatus('running');
+        showToast('VM booted cleanly · noVNC stream ready');
+      }, 700);
+    } else {
+      if (isFullscreen) exitFullscreen();
+      setVmStatus('stopped');
+      showToast('WryxOS Cloud VM powered off');
+    }
+  };
+
+  const handleCreateDirectory = (parentPath: string, name: string) => {
+    const cleanName = name.replace(/[/\\]/g, '').trim();
+    if (!cleanName) return;
+    const newPath = `${parentPath}/${cleanName}`;
+    setFsEntries((prev) => {
+      const existing = prev[parentPath] || [];
+      if (existing.some((e) => e.name === cleanName)) return prev;
+      return {
+        ...prev,
+        [parentPath]: [
+          ...existing,
+          {
+            name: cleanName,
+            type: 'dir',
+            path: newPath,
+            size: '4096',
+            modified: 'Dec 14 07:20',
+            permissions: 'drwxr-xr-x',
+          },
+        ],
+        [newPath]: [],
+      };
+    });
+    showToast(`Created folder ${newPath}`);
+  };
+
+  const handleCreateNewFolderShortcut = () => {
+    const folderName = `workspace-${Math.floor(Math.random() * 90 + 10)}`;
+    handleCreateDirectory(currentFilePath, folderName);
+    openApp('files');
+  };
+
+  const handleCodeContentChange = (fileId: string, content: string) => {
+    setCodeFiles((prev) =>
+      prev.map((f) => (f.id === fileId ? { ...f, content, dirty: true } : f))
+    );
+  };
+
+  const handleSaveFile = (fileId: string) => {
+    setCodeFiles((prev) =>
+      prev.map((f) => (f.id === fileId ? { ...f, dirty: false } : f))
+    );
+    const saved = codeFiles.find((f) => f.id === fileId);
+    if (saved) showToast(`Saved ${saved.path}`);
+  };
+
+  const handleSaveAll = () => {
+    setCodeFiles((prev) => prev.map((f) => ({ ...f, dirty: false })));
+    showToast('All modified files synced to VM volume');
+  };
+
+  const handleSelectCodeFile = (fileId: string) => {
+    setActiveFileId(fileId);
+    const chosen = codeFiles.find((f) => f.id === fileId);
+    if (chosen) {
+      setWindows((prev) => ({
+        ...prev,
+        editor: {
+          ...prev.editor,
+          title: `WryxCode — ${chosen.name}`,
+        },
+      }));
+    }
+  };
+
+  const handleOpenCodeFileFromFiles = (fileId: string) => {
+    handleSelectCodeFile(fileId);
+    openApp('editor');
+  };
+
+  const handleKillProcess = (pid: number) => {
+    setProcesses((prev) => prev.filter((p) => p.pid !== pid));
+    showToast(`Sent SIGTERM to PID ${pid}`);
+  };
+
+  const handleReconnectStream = () => {
+    setStreamStatus('Reconnecting...');
+    window.setTimeout(() => {
+      setStreamStatus('noVNC Live');
+      showToast('noVNC WebSocket stream re-established (14ms)');
+    }, 700);
+  };
+
+  const activeFileHasUnsaved = codeFiles.some((f) => f.dirty);
+
+  const desktopShortcuts = isFullscreen
+    ? [
+        { id: 'files' as AppId, label: 'This PC', icon: 'computer', color: 'text-dark-secondary', path: '/home/wryx' },
+        { id: 'browser' as AppId, label: 'Chromium', icon: 'public', color: 'text-dark-primary' },
+        { id: 'terminal' as AppId, label: 'Terminal', icon: 'terminal', color: 'text-success' },
+        { id: 'files' as AppId, label: 'Projects', icon: 'folder_open', color: 'text-dark-tertiary', path: '/home/wryx/projects' },
+      ]
+    : [
+        { id: 'files' as AppId, label: 'This PC', icon: 'computer', color: 'text-dark-secondary', path: '/home/wryx' },
+        { id: 'files' as AppId, label: 'Projects', icon: 'folder_open', color: 'text-dark-primary', path: '/home/wryx/projects' },
+        { id: 'terminal' as AppId, label: 'Terminal', icon: 'terminal', color: 'text-success' },
+        { id: 'editor' as AppId, label: 'WryxCode', icon: 'code_blocks', color: 'text-dark-secondary' },
+        { id: 'monitor' as AppId, label: 'Monitor', icon: 'monitoring', color: 'text-dark-tertiary' },
+      ];
+
+  return (
+    <div id="app-root" className="min-h-screen w-full flex bg-dark-surface-container-lowest">
+      {!isFullscreen && (
+        <WryxHubSidebar
+          activeSection={activeSection}
+          onSelectSection={setActiveSection}
+          unreadInbox={unreadInbox}
+        />
+      )}
+
+      {activeSection !== 'dev-zone' && !isFullscreen ? (
+        <WryxHubOtherViews
+          section={activeSection}
+          onReturnToDevZone={() => setActiveSection('dev-zone')}
+          onClearInbox={() => setUnreadInbox(0)}
+          unreadInbox={unreadInbox}
+        />
+      ) : (
+        <main
+          id="wryxos-shell"
+          className={`flex-1 min-w-0 min-h-screen flex flex-col bg-dark-surface ${
+            isFullscreen ? 'fixed inset-0 z-50' : ''
+          }`}
+        >
+          {!isFullscreen && (
+            <VmControlHeader
+              vmStatus={vmStatus}
+              telemetry={telemetry}
+              layoutMode={layoutMode}
+              onRestart={handleRestartVm}
+              onTogglePower={handleTogglePower}
+              onEnterFullscreen={enterFullscreen}
+              onSaveAll={handleSaveAll}
+              onRefreshStats={() => {
+                refreshTelemetry();
+                showToast('VM telemetry refreshed');
+              }}
+              hasUnsavedFiles={activeFileHasUnsaved}
+            />
+          )}
+
+          {/* WRYXOS DESKTOP ENVIRONMENT */}
+          <section
+            aria-label="WryxOS Desktop"
+            className="relative flex-1 min-h-[720px] overflow-hidden flex flex-col justify-between bg-dark-surface-container-lowest"
+          >
+            {/* Wallpaper + Scrim */}
+            {!wallpaperError ? (
+              <img
+                src={WALLPAPER_SRC}
+                alt=""
+                referrerPolicy="no-referrer"
+                onError={() => setWallpaperError(true)}
+                className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
+              />
+            ) : (
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-br from-dark-surface-container-lowest via-dark-primary-container/20 to-dark-secondary-container/20 pointer-events-none"
+              />
+            )}
+            <div
+              className={`absolute inset-0 pointer-events-none transition-colors ${
+                scrimLevel === 'deep'
+                  ? 'bg-dark-surface-container-lowest/55'
+                  : 'bg-dark-surface-container-lowest/25'
+              }`}
+            />
+
+            {/* TOP OS MENU BAR */}
+            <OsMenuBar
+              isFullscreen={isFullscreen}
+              streamStatus={streamStatus}
+              telemetry={telemetry}
+              layoutMode={layoutMode}
+              onOpenApp={openApp}
+              onSetLayoutMode={(mode) => {
+                setLayoutMode(mode);
+                if (mode === 'focused-editor') {
+                  handleSelectCodeFile('vm');
+                }
+              }}
+              onCreateFolder={handleCreateNewFolderShortcut}
+              onExitFullscreen={exitFullscreen}
+              onEnterFullscreen={enterFullscreen}
+              onResetWindows={() => setWindows(createInitialWindows())}
+            />
+
+            {/* VM STOPPED / RESTARTING OVERLAY */}
+            {vmStatus !== 'running' ? (
+              <div className="relative z-20 flex-1 flex items-center justify-center p-gutter-lg">
+                <div className="max-w-md w-full rounded-lg bg-dark-surface-container-low/95 backdrop-blur-xl border border-dark-outline-variant/60 shadow-2xl p-gutter-lg flex flex-col items-center text-center gap-gutter-md">
+                  <div
+                    className={`w-12 h-12 rounded-full flex items-center justify-center ${
+                      vmStatus === 'restarting'
+                        ? 'bg-warning/20 text-warning'
+                        : 'bg-danger/20 text-danger'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
+                      {vmStatus === 'restarting' ? 'restart_alt' : 'power_settings_new'}
+                    </span>
+                  </div>
+                  <div>
+                    <h2 className="font-headline text-headline-md text-dark-on-surface">
+                      {vmStatus === 'restarting'
+                        ? 'Restarting WryxOS Cloud VM...'
+                        : 'WryxOS Cloud VM is Powered Off'}
+                    </h2>
+                    <p className="font-body text-body-sm text-dark-on-surface-variant mt-1">
+                      {vmStatus === 'restarting'
+                        ? 'Reinitializing KVM namespace, x11vnc display :0, and WebSocket tunnel.'
+                        : 'Persistent volume /dev/vda1 (18.4 GB) is safely preserved. Start the VM to resume your session.'}
+                    </p>
+                  </div>
+                  {vmStatus === 'stopped' && (
+                    <button
+                      type="button"
+                      onClick={handleTogglePower}
+                      className="px-4 py-2 rounded bg-dark-primary-container text-dark-on-primary-container hover:bg-dark-primary hover:text-dark-on-primary font-label text-label-lg transition-colors"
+                    >
+                      Start WryxOS VM
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : layoutMode === 'focused-terminal' ? (
+              <LinuxTerminalApp
+                variant="focused"
+                fsEntries={fsEntries}
+                codeFiles={codeFiles}
+                processes={processes}
+                telemetry={telemetry}
+                onCreateDirectory={handleCreateDirectory}
+                onMinimize={() => {
+                  setLayoutMode('desktop');
+                  minimizeWindow('terminal');
+                }}
+                onMaximize={() => setLayoutMode('desktop')}
+                onClose={() => {
+                  setLayoutMode('desktop');
+                  closeWindow('terminal');
+                }}
+              />
+            ) : layoutMode === 'focused-editor' ? (
+              <CodeEditorApp
+                variant="focused"
+                files={codeFiles}
+                activeFileId={activeFileId}
+                onSelectFile={handleSelectCodeFile}
+                onChangeContent={handleCodeContentChange}
+                onSaveFile={handleSaveFile}
+                onMinimize={() => {
+                  setLayoutMode('desktop');
+                  minimizeWindow('editor');
+                }}
+                onMaximize={() => setLayoutMode('desktop')}
+                onClose={() => {
+                  setLayoutMode('desktop');
+                  closeWindow('editor');
+                }}
+              />
+            ) : layoutMode === 'focused-monitor' ? (
+              <SystemMonitorApp
+                variant="focused"
+                telemetry={telemetry}
+                processes={processes}
+                onKillProcess={handleKillProcess}
+                onMinimize={() => {
+                  setLayoutMode('desktop');
+                  minimizeWindow('monitor');
+                }}
+                onMaximize={() => setLayoutMode('desktop')}
+                onClose={() => {
+                  setLayoutMode('desktop');
+                  closeWindow('monitor');
+                }}
+              />
+            ) : (
+              /* DESKTOP CANVAS: SHORTCUTS + FLOATING WINDOWS */
+              <div
+                ref={desktopRef}
+                id="desktop-surface"
+                onContextMenu={(e) => {
+                  if ((e.target as HTMLElement).closest('.os-window')) return;
+                  e.preventDefault();
+                  const rect = desktopRef.current?.getBoundingClientRect();
+                  if (!rect) return;
+                  setContextMenu({
+                    x: Math.min(rect.width - 220, Math.max(8, e.clientX - rect.left)),
+                    y: Math.min(rect.height - 150, Math.max(8, e.clientY - rect.top)),
+                  });
+                }}
+                className="relative flex-1 w-full overflow-hidden p-gutter-md"
+              >
+                {/* Desktop Shortcuts Grid (Left Column) */}
+                <div className="relative z-10 flex flex-col gap-gutter-sm w-24">
+                  {desktopShortcuts.map((shortcut) => (
+                    <button
+                      key={shortcut.label}
+                      type="button"
+                      onClick={() => {
+                        if (shortcut.path) setCurrentFilePath(shortcut.path);
+                        openApp(shortcut.id);
+                      }}
+                      className="group flex flex-col items-center gap-1 p-2 rounded-md hover:bg-dark-surface-container-high/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary transition-colors duration-state-change"
+                    >
+                      <div
+                        className={`w-11 h-11 rounded-md bg-dark-surface-container/85 backdrop-blur-md border border-dark-outline-variant/50 flex items-center justify-center shadow-md ${shortcut.color}`}
+                      >
+                        <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
+                          {shortcut.icon}
+                        </span>
+                      </div>
+                      <span
+                        className={`${
+                          isFullscreen ? 'px-1.5 py-0.5 rounded bg-dark-surface-container-lowest/80' : 'drop-shadow'
+                        } font-label text-label-sm text-dark-on-surface text-center`}
+                      >
+                        {shortcut.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Fullscreen noVNC HUD */}
+                {isFullscreen && (
+                  <FullscreenNoVncHud
+                    telemetry={telemetry}
+                    streamStatus={streamStatus}
+                    onReconnect={handleReconnectStream}
+                    onNotice={showToast}
+                  />
+                )}
+
+                {/* WINDOW: CODE EDITOR */}
+                <OsWindowFrame
+                  win={windows.editor}
+                  icon="code"
+                  iconColorClass="text-dark-secondary"
+                  onFocus={focusWindow}
+                  onMinimize={minimizeWindow}
+                  onMaximize={maximizeWindow}
+                  onClose={closeWindow}
+                  onMove={moveWindow}
+                  onResize={resizeWindow}
+                >
+                  <CodeEditorApp
+                    variant="windowed"
+                    files={codeFiles}
+                    activeFileId={activeFileId}
+                    onSelectFile={handleSelectCodeFile}
+                    onChangeContent={handleCodeContentChange}
+                    onSaveFile={handleSaveFile}
+                    onFocusMode={() => {
+                      if (isFullscreen) exitFullscreen();
+                      setLayoutMode('focused-editor');
+                    }}
+                  />
+                </OsWindowFrame>
+
+                {/* WINDOW: LINUX TERMINAL */}
+                <OsWindowFrame
+                  win={windows.terminal}
+                  icon="terminal"
+                  iconColorClass="text-success"
+                  bgClassName="bg-dark-surface-container-lowest/95"
+                  onFocus={focusWindow}
+                  onMinimize={minimizeWindow}
+                  onMaximize={maximizeWindow}
+                  onClose={closeWindow}
+                  onMove={moveWindow}
+                  onResize={resizeWindow}
+                >
+                  <LinuxTerminalApp
+                    variant={isFullscreen ? 'fullscreen' : 'compact'}
+                    fsEntries={fsEntries}
+                    codeFiles={codeFiles}
+                    processes={processes}
+                    telemetry={telemetry}
+                    onCreateDirectory={handleCreateDirectory}
+                    onFocusMode={() => {
+                      if (isFullscreen) exitFullscreen();
+                      setLayoutMode('focused-terminal');
+                    }}
+                  />
+                </OsWindowFrame>
+
+                {/* WINDOW: FILE MANAGER */}
+                <OsWindowFrame
+                  win={{
+                    ...windows.files,
+                    title: `File Manager — ${currentFilePath}`,
+                  }}
+                  icon="folder"
+                  iconColorClass="text-dark-primary"
+                  onFocus={focusWindow}
+                  onMinimize={minimizeWindow}
+                  onMaximize={maximizeWindow}
+                  onClose={closeWindow}
+                  onMove={moveWindow}
+                  onResize={resizeWindow}
+                >
+                  <FileManagerApp
+                    fsEntries={fsEntries}
+                    currentPath={currentFilePath}
+                    onNavigate={setCurrentFilePath}
+                    onCreateFolder={handleCreateDirectory}
+                    onOpenCodeFile={handleOpenCodeFileFromFiles}
+                  />
+                </OsWindowFrame>
+
+                {/* WINDOW: SYSTEM MONITOR */}
+                <OsWindowFrame
+                  win={windows.monitor}
+                  icon="monitoring"
+                  iconColorClass="text-dark-tertiary"
+                  onFocus={focusWindow}
+                  onMinimize={minimizeWindow}
+                  onMaximize={maximizeWindow}
+                  onClose={closeWindow}
+                  onMove={moveWindow}
+                  onResize={resizeWindow}
+                >
+                  <SystemMonitorApp
+                    variant="windowed"
+                    telemetry={telemetry}
+                    processes={processes}
+                    onKillProcess={handleKillProcess}
+                    onFocusMode={() => {
+                      if (isFullscreen) exitFullscreen();
+                      setLayoutMode('focused-monitor');
+                    }}
+                  />
+                </OsWindowFrame>
+
+                {/* WINDOW: CHROMIUM BROWSER */}
+                <OsWindowFrame
+                  win={windows.browser}
+                  icon="public"
+                  iconColorClass="text-dark-secondary"
+                  onFocus={focusWindow}
+                  onMinimize={minimizeWindow}
+                  onMaximize={maximizeWindow}
+                  onClose={closeWindow}
+                  onMove={moveWindow}
+                  onResize={resizeWindow}
+                >
+                  <BrowserApp
+                    onOpenEditor={() => openApp('editor')}
+                    onOpenMonitor={() => openApp('monitor')}
+                  />
+                </OsWindowFrame>
+
+                {/* WINDOW: WRYXOS SETTINGS */}
+                <OsWindowFrame
+                  win={windows.settings}
+                  icon="tune"
+                  iconColorClass="text-dark-primary"
+                  onFocus={focusWindow}
+                  onMinimize={minimizeWindow}
+                  onMaximize={maximizeWindow}
+                  onClose={closeWindow}
+                  onMove={moveWindow}
+                  onResize={resizeWindow}
+                >
+                  <SettingsApp
+                    scrimLevel={scrimLevel}
+                    onToggleScrim={() =>
+                      setScrimLevel((s) => (s === 'subtle' ? 'deep' : 'subtle'))
+                    }
+                    layoutMode={layoutMode}
+                    onSelectLayout={(mode) => {
+                      if (isFullscreen) exitFullscreen();
+                      setLayoutMode(mode);
+                    }}
+                    onEnterFullscreen={enterFullscreen}
+                  />
+                </OsWindowFrame>
+
+                {/* DESKTOP RIGHT-CLICK CONTEXT MENU */}
+                {contextMenu && (
+                  <ul
+                    role="menu"
+                    style={{ left: contextMenu.x, top: contextMenu.y }}
+                    className="absolute w-52 rounded-md bg-dark-surface-container-low/95 backdrop-blur-xl border border-dark-outline-variant/60 shadow-2xl py-1.5 z-50"
+                  >
+                    <li
+                      role="menuitem"
+                      onClick={() => {
+                        openApp('terminal');
+                        setContextMenu(null);
+                      }}
+                      className="flex items-center gap-2.5 px-3 py-1.5 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                        terminal
+                      </span>
+                      <span className="font-body text-body-sm">Open Terminal Here</span>
+                    </li>
+                    <li
+                      role="menuitem"
+                      onClick={() => {
+                        handleCreateNewFolderShortcut();
+                        setContextMenu(null);
+                      }}
+                      className="flex items-center gap-2.5 px-3 py-1.5 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                        create_new_folder
+                      </span>
+                      <span className="font-body text-body-sm">New Folder</span>
+                    </li>
+                    <li role="separator" className="my-1 border-t border-dark-outline-variant/40" />
+                    <li
+                      role="menuitem"
+                      onClick={() => {
+                        openApp('settings');
+                        setContextMenu(null);
+                      }}
+                      className="flex items-center gap-2.5 px-3 py-1.5 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                        wallpaper
+                      </span>
+                      <span className="font-body text-body-sm">Personalize Desktop</span>
+                    </li>
+                  </ul>
+                )}
+              </div>
+            )}
+
+            {/* TOAST NOTIFICATION */}
+            {toastMessage && (
+              <div
+                role="status"
+                className="fixed bottom-24 right-6 z-50 px-3.5 py-2 rounded-md bg-dark-surface-container-high/95 backdrop-blur-xl border border-dark-outline-variant/60 shadow-2xl font-mono text-mono-sm text-dark-on-surface"
+              >
+                {toastMessage}
+              </div>
+            )}
+
+            {/* BOTTOM APP DOCK */}
+            {vmStatus === 'running' && (
+              <OsDock
+                windows={windows}
+                layoutMode={layoutMode}
+                isFullscreen={isFullscreen}
+                onDockClick={handleDockClick}
+              />
+            )}
+          </section>
+        </main>
+      )}
+    </div>
+  );
+}

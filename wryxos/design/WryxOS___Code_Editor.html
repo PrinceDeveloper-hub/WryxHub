@@ -1,0 +1,460 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WryxOS — Code Editor (Monaco)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="1f049561086168e3===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#22C55E',
+        'on-success': '#052E16',
+        'warning': '#F59E0B',
+        'on-warning': '#451A03',
+        'danger': '#EF4444',
+        'on-danger': '#1C1C1C',
+        'light-primary': '#630ED4',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#7C3AED',
+        'light-on-primary-container': '#EDE0FF',
+        'light-secondary': '#0058BE',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#2170E4',
+        'light-on-secondary-container': '#FEFCFF',
+        'light-tertiary': '#7D3D00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#A15100',
+        'light-on-tertiary-container': '#FFE0CD',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FEF7FF',
+        'light-on-background': '#1D1A24',
+        'light-surface': '#FEF7FF',
+        'light-surface-dim': '#DFD7E6',
+        'light-surface-bright': '#FEF7FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F9F1FF',
+        'light-surface-container': '#F3EBFA',
+        'light-surface-container-high': '#EDE5F4',
+        'light-surface-container-highest': '#E8DFEE',
+        'light-on-surface': '#1D1A24',
+        'light-surface-variant': '#E9DEF4',
+        'light-on-surface-variant': '#4A4455',
+        'light-outline': '#7B7487',
+        'light-outline-variant': '#CCC3D8',
+        'light-inverse-surface': '#332F39',
+        'light-inverse-on-surface': '#F6EEFC',
+        'light-inverse-primary': '#D2BBFF',
+        'dark-primary': '#D2BBFF',
+        'dark-on-primary': '#3F008E',
+        'dark-primary-container': '#7C3AED',
+        'dark-on-primary-container': '#EDE0FF',
+        'dark-secondary': '#ADC6FF',
+        'dark-on-secondary': '#002E6A',
+        'dark-secondary-container': '#0566D9',
+        'dark-on-secondary-container': '#E6ECFF',
+        'dark-tertiary': '#FFB784',
+        'dark-on-tertiary': '#4F2500',
+        'dark-tertiary-container': '#A15100',
+        'dark-on-tertiary-container': '#FFE0CD',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#15121B',
+        'dark-on-background': '#E8DFEE',
+        'dark-surface': '#15121B',
+        'dark-surface-dim': '#15121B',
+        'dark-surface-bright': '#3C3742',
+        'dark-surface-container-lowest': '#100D16',
+        'dark-surface-container-low': '#1D1A24',
+        'dark-surface-container': '#221E28',
+        'dark-surface-container-high': '#2C2833',
+        'dark-surface-container-highest': '#37333E',
+        'dark-on-surface': '#E8DFEE',
+        'dark-surface-variant': '#4A4455',
+        'dark-on-surface-variant': '#CCC3D8',
+        'dark-outline': '#958DA1',
+        'dark-outline-variant': '#4A4455',
+        'dark-inverse-surface': '#E8DFEE',
+        'dark-inverse-on-surface': '#332F39',
+        'dark-inverse-primary': '#732EE4',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Space Grotesk"', 'sans-serif'],
+        'body': ['"Ubuntu"', 'sans-serif'],
+        'label': ['"Ubuntu"', 'sans-serif'],
+        'mono': ['"Space Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&amp;family=Ubuntu:wght@400;500;700&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased selection:bg-dark-primary-container selection:text-dark-on-primary-container">
+  <div class="min-h-screen w-full flex bg-dark-surface-container-lowest">
+
+    <!-- WRYXHUB GLOBAL SIDEBAR SHELL -->
+    <aside class="w-60 shrink-0 min-h-screen bg-dark-surface-container-low border-r border-dark-outline-variant/40 flex flex-col justify-between p-gutter-md">
+      <div class="flex flex-col gap-gutter-lg">
+        <div class="flex items-center gap-gutter-sm px-gutter-sm">
+          <div class="w-8 h-8 rounded bg-dark-primary-container flex items-center justify-center text-dark-on-primary-container shadow-md">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">deployed_code</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-headline-md text-dark-on-surface leading-none" data-design-text-token="headline-md">WryxHub</span>
+            <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Cloud Workspace</span>
+          </div>
+        </div>
+
+        <nav aria-label="WryxHub Navigation" class="flex flex-col gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="px-gutter-sm font-label text-label-sm text-dark-on-surface-variant uppercase tracking-wider" data-design-text-token="label-sm">Platform</span>
+            <a href="#overview" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">dashboard</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Overview</span>
+            </a>
+            <a href="#inbox" class="flex items-center justify-between px-gutter-sm py-gutter-xs rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors duration-state-change">
+              <span class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-headline-md" aria-hidden="true">inbox</span>
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Inbox</span>
+              </span>
+              <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-dark-primary-container text-dark-on-primary-container">
+                <span class="font-label text-label-sm tabular-nums" data-design-text-token="label-sm">3</span>
+              </span>
+            </a>
+            <a href="#discover" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">explore</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Discover</span>
+            </a>
+            <a href="#crew" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">group</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Crew</span>
+            </a>
+            <a href="#streams" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">live_tv</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Streams &amp; Replays</span>
+            </a>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="px-gutter-sm font-label text-label-sm text-dark-on-surface-variant uppercase tracking-wider" data-design-text-token="label-sm">Zones</span>
+            <a href="#general" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">forum</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">General</span>
+            </a>
+            <a href="#gaming" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">stadia_controller</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Gaming</span>
+            </a>
+            <a href="#study" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">menu_book</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Study</span>
+            </a>
+            <a href="#design" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">palette</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Design</span>
+            </a>
+            <a href="#dev-zone" aria-current="page" class="flex items-center justify-between px-gutter-sm py-gutter-xs rounded bg-dark-primary-container text-dark-on-primary-container shadow-sm">
+              <span class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-headline-md" aria-hidden="true">desktop_windows</span>
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Dev Zone</span>
+              </span>
+              <span class="font-mono text-mono-sm text-dark-on-primary-container" data-design-text-token="mono-sm">OS</span>
+            </a>
+          </div>
+        </nav>
+      </div>
+
+      <div class="flex flex-col gap-gutter-sm pt-gutter-md border-t border-dark-outline-variant/40">
+        <div class="rounded-md bg-dark-surface-container p-gutter-sm border border-dark-outline-variant/40 flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <div class="w-8 h-8 rounded bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">music_note</span>
+            </div>
+            <div class="flex flex-col min-w-0">
+              <span class="font-label text-label-sm text-dark-on-surface truncate" data-design-text-token="label-sm">Midnight Synth</span>
+              <span class="font-body text-body-sm text-dark-on-surface-variant truncate" data-design-text-token="body-sm">Focus Lo-Fi</span>
+            </div>
+          </div>
+          <button type="button" aria-label="Pause music" class="w-7 h-7 rounded-full bg-dark-surface-container-high text-dark-on-surface hover:bg-dark-surface-bright flex items-center justify-center shrink-0 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">pause</span>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between px-gutter-xs py-gutter-xs rounded">
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrD9Kp8gna5aML9sqZ-mF1gvusPs5tB6CEGREgdw0Uy0kJhdNZQFP2acecMMWKzbi7eoODL5Ot1RQnV5-ZICgtE4i_-F-u-OUHZI434BwpRzf5vjGT99qd8z8DP1GVSvYIRd4yA_Bm8qWpq0ocBnOZETKkBJhRrlbKaV9KRcL5w2DZQOyuThsyfihk_lA2Mq9zK1O0oRuZt5PSoNFaWYQIqfBE8wvGNTVZ-2yFvauNaSNJJG" alt="Alex Rivera" class="w-8 h-8 rounded-full object-cover border border-dark-outline-variant/60 shrink-0" data-stitch-original-src="9645315efa7e75a1===../../images/avatar_alex.jpg">
+            <div class="flex flex-col min-w-0">
+              <span class="font-label text-label-lg text-dark-on-surface truncate" data-design-text-token="label-lg">Alex Rivera</span>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant truncate" data-design-text-token="mono-sm">@arivera</span>
+            </div>
+          </div>
+          <a href="#hub-settings" aria-label="WryxHub Settings" class="w-7 h-7 rounded text-dark-on-surface-variant hover:text-dark-on-surface flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">settings</span>
+          </a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- WRYXOS MAIN WORKSPACE -->
+    <main class="flex-1 min-w-0 min-h-screen flex flex-col bg-dark-surface">
+      <!-- VM CONTROL BAR -->
+      <header class="px-gutter-md py-gutter-sm bg-dark-surface-container-low border-b border-dark-outline-variant/50 flex flex-wrap items-center justify-between gap-gutter-sm shrink-0">
+        <div class="flex items-center gap-gutter-md flex-wrap">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="font-title text-title-sm text-dark-on-surface" data-design-text-token="title-sm">WryxOS Cloud VM</span>
+            <span class="font-mono text-mono-sm text-dark-on-surface-variant" data-design-text-token="mono-sm">ubuntu-24.04-lts</span>
+          </div>
+          <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-success/20 text-success border border-success/30">
+            <span class="w-1.5 h-1.5 rounded-full bg-success"></span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Running</span>
+          </span>
+          <div class="hidden md:flex items-center gap-gutter-md font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">
+            <span>/home/wryx/projects/wryxhub</span>
+            <span aria-hidden="true">·</span>
+            <span>Monaco FS Sync</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-gutter-sm">
+          <button type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-bright transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">save</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Save All</span>
+          </button>
+          <button type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-dark-primary-container text-dark-on-primary-container hover:bg-dark-primary hover:text-dark-on-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">fullscreen</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Fullscreen</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- DESKTOP CANVAS -->
+      <section aria-label="WryxOS Desktop" class="relative flex-1 min-h-[720px] overflow-hidden flex flex-col justify-between bg-dark-surface-container-lowest">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrCUJEnGYo72stsRqOV5hJBIuYxrOgBv63jWmHTgwYwku4WTIV_jFxKcDD5uoRxCraN9hONPAOh_D3LgxOS1HbZ44z3118sGMr195kYiHan0hy0mCTOx-B3oMWG-1za21cAuuNl9E5a9iXJ0JXY7tcmaogbN-OnPdPliDfRlWbn7f5bXPDBNUN6Qi-SksNKqBWI2O-6Qe_G7TxysQdcHleVeMifuzebs3m9Gbtvam0cWbyRcx1_KpBX1QA" alt class="absolute inset-0 w-full h-full object-cover pointer-events-none select-none" data-stitch-original-src="06de0c81349a98dd===../../images/wryxos_wallpaper.jpg">
+        <div class="absolute inset-0 bg-dark-surface-container-lowest/30 pointer-events-none"></div>
+
+        <!-- TOP OS MENU BAR -->
+        <div class="relative z-30 h-9 px-gutter-md bg-dark-surface-container-lowest/85 backdrop-blur-xl border-b border-dark-outline-variant/40 flex items-center justify-between">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="flex items-center gap-1.5 px-2.5 py-1 font-title text-title-sm text-dark-on-surface">
+              <span class="material-symbols-outlined text-body-md text-dark-secondary" aria-hidden="true">code</span>
+              <span>WryxCode</span>
+            </span>
+            <span class="px-2 py-1 font-label text-label-lg text-dark-on-surface">File</span>
+            <span class="px-2 py-1 font-label text-label-lg text-dark-on-surface-variant">Edit</span>
+            <span class="px-2 py-1 font-label text-label-lg text-dark-on-surface-variant">Selection</span>
+            <span class="px-2 py-1 font-label text-label-lg text-dark-on-surface-variant">View</span>
+            <span class="px-2 py-1 font-label text-label-lg text-dark-on-surface-variant">Terminal</span>
+          </div>
+          <div class="flex items-center gap-gutter-md font-mono text-mono-sm text-dark-on-surface tabular-nums">
+            <span>Dec 14 · 07:16 AM</span>
+          </div>
+        </div>
+
+        <!-- FOCUSED MONACO CODE EDITOR WINDOW -->
+        <div class="relative z-20 flex-1 p-gutter-md flex items-center justify-center">
+          <article class="w-full max-w-5xl h-[610px] rounded-lg bg-dark-surface-container-lowest/95 backdrop-blur-xl border border-dark-outline-variant/60 shadow-2xl flex flex-col overflow-hidden">
+            <!-- Window Titlebar -->
+            <header class="px-gutter-md py-gutter-sm bg-dark-surface-container-high/90 border-b border-dark-outline-variant/40 flex items-center justify-between">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-body-md text-dark-secondary" aria-hidden="true">code</span>
+                <span class="font-title text-title-sm text-dark-on-surface" data-design-text-token="title-sm">WryxCode (Monaco) — wryxhub</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full bg-warning"></span>
+                <span class="w-3 h-3 rounded-full bg-success"></span>
+                <span class="w-3 h-3 rounded-full bg-danger"></span>
+              </div>
+            </header>
+
+            <!-- Editor Main Split -->
+            <div class="flex-1 flex min-h-0">
+              <!-- Activity Bar -->
+              <div class="w-12 shrink-0 bg-dark-surface-container-lowest border-r border-dark-outline-variant/40 py-gutter-sm flex flex-col items-center gap-gutter-md text-dark-on-surface-variant">
+                <span class="material-symbols-outlined text-headline-md text-dark-primary" aria-hidden="true">folder_copy</span>
+                <span class="material-symbols-outlined text-headline-md" aria-hidden="true">search</span>
+                <span class="material-symbols-outlined text-headline-md" aria-hidden="true">commit</span>
+                <span class="material-symbols-outlined text-headline-md" aria-hidden="true">extension</span>
+              </div>
+
+              <!-- Project File Explorer -->
+              <div class="w-52 shrink-0 bg-dark-surface-container-low/80 border-r border-dark-outline-variant/40 p-gutter-sm flex flex-col gap-1">
+                <span class="px-1.5 py-1 font-label text-label-sm text-dark-on-surface-variant uppercase tracking-wider">Explorer · wryxhub</span>
+                <div class="px-1.5 py-1 font-mono text-mono-sm text-dark-on-surface flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-body-sm text-dark-primary" aria-hidden="true">folder_open</span>
+                  <span>convex/</span>
+                </div>
+                <button type="button" data-file-select="vm" class="w-full text-left pl-6 pr-2 py-1 rounded bg-dark-primary-container/30 text-dark-primary font-mono text-mono-sm flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-body-sm" aria-hidden="true">description</span>
+                  <span>vm.ts</span>
+                </button>
+                <button type="button" data-file-select="schema" class="w-full text-left pl-6 pr-2 py-1 rounded hover:bg-dark-surface-container-high text-dark-on-surface-variant font-mono text-mono-sm flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-body-sm" aria-hidden="true">description</span>
+                  <span>schema.ts</span>
+                </button>
+                <div class="px-1.5 py-1 font-mono text-mono-sm text-dark-on-surface flex items-center gap-1.5 mt-1">
+                  <span class="material-symbols-outlined text-body-sm text-dark-secondary" aria-hidden="true">folder_open</span>
+                  <span>src/dev-zone/</span>
+                </div>
+                <button type="button" data-file-select="wryxos" class="w-full text-left pl-6 pr-2 py-1 rounded hover:bg-dark-surface-container-high text-dark-on-surface-variant font-mono text-mono-sm flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-body-sm" aria-hidden="true">code</span>
+                  <span>WryxOS.tsx</span>
+                </button>
+                <div class="pl-2 py-1 font-mono text-mono-sm text-dark-on-surface-variant flex items-center gap-1.5 mt-1">
+                  <span class="material-symbols-outlined text-body-sm" aria-hidden="true">data_object</span>
+                  <span>package.json</span>
+                </div>
+              </div>
+
+              <!-- Monaco Editor Area + Integrated Terminal -->
+              <div class="flex-1 flex flex-col min-w-0">
+                <!-- Editor Tabs -->
+                <div class="bg-dark-surface-container-low border-b border-dark-outline-variant/40 flex items-center">
+                  <div class="px-gutter-md py-gutter-xs bg-dark-surface-container-lowest border-r border-dark-outline-variant/40 border-t-2 border-t-dark-primary font-mono text-mono-sm text-dark-on-surface flex items-center gap-2">
+                    <span class="text-dark-secondary">TS</span>
+                    <span id="active-editor-tab">convex/vm.ts</span>
+                  </div>
+                  <div class="px-gutter-md py-gutter-xs border-r border-dark-outline-variant/40 font-mono text-mono-sm text-dark-on-surface-variant">
+                    <span>convex/schema.ts</span>
+                  </div>
+                  <div class="px-gutter-md py-gutter-xs border-r border-dark-outline-variant/40 font-mono text-mono-sm text-dark-on-surface-variant">
+                    <span>WryxOS.tsx</span>
+                  </div>
+                </div>
+
+                <!-- Monaco Code Canvas -->
+                <div id="monaco-code-area" class="flex-1 p-gutter-md font-mono text-mono-sm leading-relaxed overflow-auto bg-dark-surface-container-lowest text-dark-on-surface">
+                  <div><span class="text-dark-on-surface-variant select-none mr-4">01</span><span class="text-dark-primary">import</span> { action } <span class="text-dark-primary">from</span> <span class="text-success">&#34;./_generated/server&#34;</span>;</div>
+                  <div><span class="text-dark-on-surface-variant select-none mr-4">02</span><span class="text-dark-primary">import</span> { v } <span class="text-dark-primary">from</span> <span class="text-success">&#34;convex/values&#34;</span>;</div>
+                  <div><span class="text-dark-on-surface-variant select-none mr-4">03</span></div>
+                  <div><span class="text-dark-on-surface-variant select-none mr-4">04</span><span class="text-dark-primary">export const</span> <span class="text-dark-secondary">issueVncSession</span> = action({</div>
+                  <div><span class="text-dark-on-surface-variant select-none mr-4">05</span>  args: { vmId: v.id(<span class="text-success">&#34;vms&#34;</span>) },</div>
+                  <div><span class="text-dark-on-surface-variant select-none mr-4">06</span>  handler: <span class="text-dark-primary">async</span> (ctx, { vmId }) =&gt; {</div>
+                  <div><span class="text-dark-on-surface-variant select-none mr-4">07</span>    <span class="text-dark-primary">const</span> identity = <span class="text-dark-primary">await</span> ctx.auth.getUserIdentity();</div>
+                  <div><span class="text-dark-on-surface-variant select-none mr-4">08</span>    <span class="text-dark-primary">if</span> (!identity) <span class="text-dark-primary">throw new</span> Error(<span class="text-success">&#34;Unauthorized&#34;</span>);</div>
+                  <div><span class="text-dark-on-surface-variant select-none mr-4">09</span>    <span class="text-dark-primary">return await</span> provisioner.createShortLivedToken(vmId, identity.subject);</div>
+                  <div><span class="text-dark-on-surface-variant select-none mr-4">10</span>  },</div>
+                  <div><span class="text-dark-on-surface-variant select-none mr-4">11</span>});</div>
+                </div>
+
+                <!-- Integrated Linux Terminal Drawer -->
+                <div class="h-32 border-t border-dark-outline-variant/50 bg-dark-surface-container-low/90 p-gutter-sm flex flex-col gap-1 font-mono text-mono-sm">
+                  <div class="flex items-center justify-between text-dark-on-surface-variant border-b border-dark-outline-variant/30 pb-1">
+                    <span class="font-label text-label-sm uppercase">Integrated Terminal · bash</span>
+                    <span>~/projects/wryxhub</span>
+                  </div>
+                  <div class="text-success">✓ TypeScript compiled cleanly (0 errors) · Convex dev synced</div>
+                  <div><span class="text-success">wryx@wryxos-vm</span>:<span class="text-dark-secondary">~/projects/wryxhub</span>$ _</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Status Bar -->
+            <footer class="px-gutter-md py-1 bg-dark-primary-container text-dark-on-primary-container flex items-center justify-between font-mono text-mono-sm">
+              <span>main* · Convex + Ubuntu VM</span>
+              <span>Ln 9, Col 42 · Spaces: 2 · UTF-8 · TypeScript</span>
+            </footer>
+          </article>
+        </div>
+
+        <!-- BOTTOM DOCK -->
+        <div class="relative z-30 pb-gutter-md flex justify-center">
+          <nav aria-label="WryxOS Application Dock" class="px-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-low/80 backdrop-blur-xl border border-dark-outline-variant/60 shadow-2xl flex items-center gap-gutter-sm">
+            <div class="flex flex-col items-center gap-1 p-1.5 rounded-md">
+              <div class="w-11 h-11 rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant/60 flex items-center justify-center text-success shadow">
+                <span class="material-symbols-outlined text-headline-lg" aria-hidden="true">terminal</span>
+              </div>
+              <span class="w-1.5 h-1.5 rounded-full bg-dark-primary opacity-0"></span>
+            </div>
+            <div class="flex flex-col items-center gap-1 p-1.5 rounded-md">
+              <div class="w-11 h-11 rounded-md bg-dark-primary-container/25 border border-dark-primary/40 flex items-center justify-center text-dark-primary shadow">
+                <span class="material-symbols-outlined text-headline-lg" aria-hidden="true">folder</span>
+              </div>
+              <span class="w-1.5 h-1.5 rounded-full bg-dark-primary opacity-0"></span>
+            </div>
+            <div class="flex flex-col items-center gap-1 p-1.5 rounded-md bg-dark-surface-container-high">
+              <div class="w-11 h-11 rounded-md bg-dark-secondary-container/25 border border-dark-secondary/40 flex items-center justify-center text-dark-secondary shadow">
+                <span class="material-symbols-outlined text-headline-lg" aria-hidden="true">code</span>
+              </div>
+              <span class="w-1.5 h-1.5 rounded-full bg-dark-primary"></span>
+            </div>
+            <div class="flex flex-col items-center gap-1 p-1.5 rounded-md">
+              <div class="w-11 h-11 rounded-md bg-dark-tertiary-container/25 border border-dark-tertiary/40 flex items-center justify-center text-dark-tertiary shadow">
+                <span class="material-symbols-outlined text-headline-lg" aria-hidden="true">monitoring</span>
+              </div>
+              <span class="w-1.5 h-1.5 rounded-full bg-dark-primary opacity-0"></span>
+            </div>
+            <div class="w-px h-8 bg-dark-outline-variant/40 mx-1" aria-hidden="true"></div>
+            <div class="flex flex-col items-center gap-1 p-1.5 rounded-md">
+              <div class="w-11 h-11 rounded-md bg-dark-surface-container-high border border-dark-outline-variant/60 flex items-center justify-center text-dark-on-surface shadow">
+                <span class="material-symbols-outlined text-headline-lg" aria-hidden="true">tune</span>
+              </div>
+              <span class="w-1.5 h-1.5 rounded-full bg-dark-primary opacity-0"></span>
+            </div>
+          </nav>
+        </div>
+      </section>
+    </main>
+  </div>
+
+
+</body></html>

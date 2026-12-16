@@ -1,0 +1,342 @@
+﻿import React, { useEffect, useRef, useState } from 'react';
+import { coreExec, coreReady, coreSetCwd, initWryxCore } from '../../lib/wryxosCore';
+import { CodeFile, FsEntry, ProcessItem, TelemetrySnapshot } from '../../types/wryxos';
+
+interface TerminalLine {
+  id: string;
+  kind: 'prompt' | 'output' | 'success' | 'error';
+  cwd?: string;
+  cmd?: string;
+  text: string;
+}
+
+interface TerminalTab {
+  id: string;
+  label: string;
+  shell: 'bash' | 'zsh';
+  cwd: string;
+  lines: TerminalLine[];
+  history: string[];
+}
+
+interface LinuxTerminalAppProps {
+  variant: 'compact' | 'focused' | 'fullscreen';
+  fsEntries: Record<string, FsEntry[]>;
+  codeFiles: CodeFile[];
+  processes: ProcessItem[];
+  telemetry: TelemetrySnapshot;
+  onCreateDirectory: (parentPath: string, name: string) => void;
+  onFocusMode?: () => void;
+  onMinimize?: () => void;
+  onMaximize?: () => void;
+  onClose?: () => void;
+}
+
+const INITIAL_BASH_LINES: TerminalLine[] = [
+  { id: 'b1', kind: 'output', text: 'Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-45-generic x86_64)' },
+  { id: 'b2', kind: 'output', text: 'Isolated KVM Namespace - Persistent Volume: /dev/vda1 (64G)' },
+  { id: 'b3', kind: 'prompt', cwd: '~/projects/wryxhub', cmd: 'pwd && ls -la', text: '' },
+  { id: 'b4', kind: 'output', text: '/home/wryx/projects/wryxhub' },
+  { id: 'b5', kind: 'output', text: 'drwxr-xr-x  6 wryx wryx  4096 Dec 14 07:04 convex/' },
+  { id: 'b6', kind: 'output', text: 'drwxr-xr-x 12 wryx wryx  4096 Dec 14 07:08 src/' },
+  { id: 'b7', kind: 'output', text: '-rw-r--r--  1 wryx wryx  1842 Dec 14 06:58 package.json' },
+  { id: 'b8', kind: 'prompt', cwd: '~/projects/wryxhub', cmd: 'ps aux --sort=-%cpu | head -n 5', text: '' },
+  { id: 'b9', kind: 'output', text: 'USER       PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND' },
+  { id: 'b10', kind: 'output', text: 'wryx      1188 11.8  3.2 842100 264120 ?       Sl   03:02   4:12 /usr/bin/x11vnc' },
+  { id: 'b11', kind: 'output', text: 'wryx      1042  4.2  2.1 612400 172040 ?       Sl   03:01   1:18 node wryx-agent.js' },
+  { id: 'b12', kind: 'output', text: 'wryx      1409  0.3  0.2  14200   5420 pts/0   Ss   07:12   0:00 -bash' },
+];
+
+const INITIAL_ZSH_LINES: TerminalLine[] = [
+  { id: 'z1', kind: 'output', text: 'zsh 5.9 (x86_64-ubuntu-linux-gnu) - convex-dev watcher' },
+  { id: 'z2', kind: 'prompt', cwd: '~/projects/wryxhub', cmd: 'npx convex dev --once', text: '' },
+  { id: 'z3', kind: 'success', text: 'Convex functions ready! (1.14s) - wss://wryx-dev.convex.cloud' },
+];
+
+const FULLSCREEN_LINES: TerminalLine[] = [
+  { id: 'f1', kind: 'prompt', cwd: '~', cmd: 'systemctl status x11vnc novnc-proxy', text: '' },
+  { id: 'f2', kind: 'success', text: '* x11vnc.service - WryxOS Remote Framebuffer Daemon (active, running)' },
+  { id: 'f3', kind: 'success', text: '* novnc-proxy.service - Authenticated WebSocket Tunnel (active, running)' },
+  { id: 'f4', kind: 'prompt', cwd: '~', cmd: 'free -h', text: '' },
+  { id: 'f5', kind: 'output', text: 'Mem: 8.0Gi total - 3.8Gi used - 4.2Gi available' },
+  { id: 'f6', kind: 'prompt', cwd: '~', cmd: 'df -h /home/wryx', text: '' },
+  { id: 'f7', kind: 'output', text: '/dev/vda1  64G  18.4G  45.6G  29% /home/wryx' },
+];
+
+function formatShortCwd(fullPath: string): string {
+  if (fullPath === '/home/wryx') return '~';
+  if (fullPath.startsWith('/home/wryx/')) return '~/' + fullPath.slice('/home/wryx/'.length);
+  return fullPath;
+}
+
+function resolvePath(cwd: string, target: string): string {
+  if (!target || target === '~') return '/home/wryx';
+  if (target.startsWith('~/')) return '/home/wryx/' + target.slice(2).replace(/\/+$/, '');
+  const base = target.startsWith('/') ? [] : cwd.split('/').filter(Boolean);
+  for (const part of target.split('/')) {
+    if (!part || part === '.') continue;
+    if (part === '..') base.pop();
+    else base.push(part);
+  }
+  return '/' + base.join('/');
+}
+
+export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
+  variant,
+  fsEntries,
+  codeFiles,
+  processes,
+  telemetry,
+  onCreateDirectory,
+  onFocusMode,
+  onMinimize,
+  onMaximize,
+  onClose,
+}) => {
+  const [tabs, setTabs] = useState<TerminalTab[]>(() => [
+    {
+      id: 'tab-bash',
+      label: '1: bash - ~/projects/wryxhub',
+      shell: 'bash',
+      cwd: '/home/wryx/projects/wryxhub',
+      lines: variant === 'fullscreen' ? FULLSCREEN_LINES : INITIAL_BASH_LINES,
+      history: ['pwd && ls -la', 'ps aux --sort=-%cpu | head -n 5'],
+    },
+    {
+      id: 'tab-zsh',
+      label: '2: zsh - convex-dev',
+      shell: 'zsh',
+      cwd: '/home/wryx/projects/wryxhub',
+      lines: INITIAL_ZSH_LINES,
+      history: ['npx convex dev --once'],
+    },
+  ]);
+  const [activeTabId, setActiveTabId] = useState('tab-bash');
+  const [inputValue, setInputValue] = useState('');
+  const [historyIndex, setHistoryIndex] = useState<number>(-1);
+  const [rustReady, setRustReady] = useState(false);
+  const outputRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    initWryxCore().then((ex) => { if (mounted) setRustReady(Boolean(ex)); });
+    return () => { mounted = false; };
+  }, []);
+
+  const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0];
+
+  useEffect(() => {
+    if (outputRef.current) outputRef.current.scrollTop = outputRef.current.scrollHeight;
+  }, [activeTab?.lines.length, activeTabId]);
+
+  const appendLines = (tabId: string, newLines: TerminalLine[], nextCwd?: string, cmdText?: string) => {
+    setTabs((prev) => prev.map((tab) => {
+      if (tab.id !== tabId) return tab;
+      return {
+        ...tab,
+        cwd: nextCwd ?? tab.cwd,
+        label: nextCwd ? `${tab.label.split(' - ')[0]} - ${formatShortCwd(nextCwd)}` : tab.label,
+        lines: [...tab.lines, ...newLines],
+        history: cmdText ? [cmdText, ...tab.history] : tab.history,
+      };
+    }));
+  };
+
+  const handleCreateTab = () => {
+    const nextNum = tabs.length + 1;
+    const newId = `tab-${Date.now()}`;
+    setTabs((prev) => [...prev, {
+      id: newId,
+      label: `${nextNum}: bash - ~`,
+      shell: 'bash',
+      cwd: '/home/wryx',
+      lines: [{ id: `init-${newId}`, kind: 'output', text: 'Ubuntu 24.04.1 LTS (pts/' + nextNum + ') - Type "help" for available commands.' }],
+      history: [],
+    }]);
+    setActiveTabId(newId);
+    setInputValue('');
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const raw = inputValue.trim();
+    if (!raw) return;
+    setInputValue('');
+    setHistoryIndex(-1);
+    if (raw === 'clear') {
+      setTabs((prev) => prev.map((t) => (t.id === activeTab.id ? { ...t, lines: [] } : t)));
+      return;
+    }
+    const shortCwd = formatShortCwd(activeTab.cwd);
+    const promptLine: TerminalLine = { id: `p-${Date.now()}-${Math.random()}`, kind: 'prompt', cwd: shortCwd, cmd: raw, text: '' };
+
+    // Rust/WASM core path (same design, logic in Rust). Falls back to JS if core isn't loaded.
+    if (coreReady()) {
+      try {
+        coreSetCwd(activeTab.cwd);
+        const res = coreExec(raw);
+        if (res.clear) {
+          setTabs((prev) => prev.map((t) => (t.id === activeTab.id ? { ...t, lines: [], cwd: res.cwd || t.cwd, history: [raw, ...t.history], label: `${t.label.split(' - ')[0]} - ${formatShortCwd(res.cwd || t.cwd)}` } : t)));
+          return;
+        }
+        const outLines: TerminalLine[] = res.lines.map((l, i) => ({ id: `r-${Date.now()}-${i}`, kind: l.kind, text: l.text }));
+        // keep React-side FS in sync for UI components (File Manager) when mkdir runs
+        const partsForSync = raw.split(/\s+/);
+        if (partsForSync[0] === 'mkdir' && partsForSync[1] && !res.lines.some((l) => l.kind === 'error')) {
+          onCreateDirectory(activeTab.cwd, partsForSync.slice(1).join(' '));
+        }
+        appendLines(activeTab.id, [promptLine, ...outLines], res.cwd || activeTab.cwd, raw);
+        return;
+      } catch {
+        // fall through to JS fallback
+      }
+    }
+
+    const parts = raw.split(/\s+/);
+    const cmd = parts[0];
+    const arg = parts.slice(1).join(' ');
+    const results: TerminalLine[] = [];
+    let nextCwd: string | undefined;
+
+    if (cmd === 'help') results.push({ id: `r-${Date.now()}`, kind: 'output', text: 'Commands: ls, ls -la, cd <dir>, pwd, cat <file>, mkdir <name>, whoami, uname -a, neofetch, df -h, free -h, ps, systemctl status, date, uptime, clear' });
+    else if (cmd === 'pwd') results.push({ id: `r-${Date.now()}`, kind: 'output', text: activeTab.cwd });
+    else if (cmd === 'whoami') results.push({ id: `r-${Date.now()}`, kind: 'output', text: 'wryx' });
+    else if (cmd === 'date') results.push({ id: `r-${Date.now()}`, kind: 'output', text: new Date().toUTCString() });
+    else if (cmd === 'uptime') results.push({ id: `r-${Date.now()}`, kind: 'output', text: '07:18:22 up 4:18, 1 user, load average: 0.42, 0.38, 0.31' });
+    else if (cmd === 'uname') results.push({ id: `r-${Date.now()}`, kind: 'output', text: 'Linux wryxos-vm 6.8.0-45-generic #45-Ubuntu SMP x86_64 GNU/Linux' });
+    else if (cmd === 'neofetch') results.push(
+      { id: `nf1-${Date.now()}`, kind: 'success', text: 'wryx@wryxos-vm' },
+      { id: `nf2-${Date.now()}`, kind: 'output', text: 'OS: Ubuntu 24.04.1 LTS (WryxOS Cloud VM) x86_64' },
+      { id: `nf3-${Date.now()}`, kind: 'output', text: 'Kernel: 6.8.0-45-generic - KVM Namespace' },
+      { id: `nf4-${Date.now()}`, kind: 'output', text: `CPU: 4 vCPU (${telemetry.cpuTotal.toFixed(1)}% load) - Mem: ${telemetry.ramUsedGb.toFixed(1)} / ${telemetry.ramTotalGb.toFixed(1)} GB` },
+      { id: `nf5-${Date.now()}`, kind: 'output', text: 'Display: noVNC RFB 3.8 - TightPNG - 14ms' }
+    );
+    else if (cmd === 'df') results.push({ id: `r-${Date.now()}`, kind: 'output', text: `Filesystem      Size  Used Avail Use% Mounted on\n/dev/vda1        64G ${telemetry.diskUsedGb.toFixed(1)}G ${(telemetry.diskTotalGb - telemetry.diskUsedGb).toFixed(1)}G  29% /home/wryx` });
+    else if (cmd === 'free') { const avail = (telemetry.ramTotalGb - telemetry.ramUsedGb).toFixed(1); results.push({ id: `r-${Date.now()}`, kind: 'output', text: `Mem: ${telemetry.ramTotalGb.toFixed(1)}Gi total - ${telemetry.ramUsedGb.toFixed(1)}Gi used - ${avail}Gi available` }); }
+    else if (cmd === 'ls') {
+      const targetPath = arg && !arg.startsWith('-') ? resolvePath(activeTab.cwd, arg) : activeTab.cwd;
+      const entries = fsEntries[targetPath];
+      if (!entries) results.push({ id: `r-${Date.now()}`, kind: 'error', text: `ls: cannot access '${arg}': No such file or directory` });
+      else if (arg.includes('-l') || arg.includes('-la')) entries.forEach((entry, idx) => { results.push({ id: `ls-${Date.now()}-${idx}`, kind: 'output', text: `${entry.permissions}  wryx wryx  ${entry.size.padStart(6, ' ')} ${entry.modified} ${entry.name}${entry.type === 'dir' ? '/' : ''}` }); });
+      else results.push({ id: `r-${Date.now()}`, kind: 'output', text: entries.map((e) => (e.type === 'dir' ? e.name + '/' : e.name)).join('  ') });
+    } else if (cmd === 'cd') {
+      const resolved = resolvePath(activeTab.cwd, arg || '~');
+      if (fsEntries[resolved]) nextCwd = resolved;
+      else results.push({ id: `r-${Date.now()}`, kind: 'error', text: `bash: cd: ${arg}: No such file or directory` });
+    } else if (cmd === 'mkdir') {
+      if (!arg) results.push({ id: `r-${Date.now()}`, kind: 'error', text: 'mkdir: missing operand' });
+      else { onCreateDirectory(activeTab.cwd, arg); results.push({ id: `r-${Date.now()}`, kind: 'success', text: `Created directory '${arg}' in ${formatShortCwd(activeTab.cwd)}` }); }
+    } else if (cmd === 'cat') {
+      const match = codeFiles.find((f) => f.name === arg || f.path === arg || `${activeTab.cwd}/${arg}`.endsWith(f.path));
+      if (match) match.content.split('\n').forEach((ln, idx) => { results.push({ id: `cat-${Date.now()}-${idx}`, kind: 'output', text: ln }); });
+      else results.push({ id: `r-${Date.now()}`, kind: 'error', text: `cat: ${arg || '<file>'}: File not found in workspace` });
+    } else if (cmd === 'ps') {
+      results.push({ id: `ps-hdr-${Date.now()}`, kind: 'output', text: 'PID    USER   %CPU   MEM     COMMAND' });
+      processes.forEach((p, idx) => { results.push({ id: `ps-${Date.now()}-${idx}`, kind: 'output', text: `${String(p.pid).padEnd(6)} ${p.user.padEnd(6)} ${p.cpu.toFixed(1).padStart(4)}%  ${String(p.memoryMb).padStart(4)}MB  ${p.command}` }); });
+    } else if (cmd === 'systemctl') {
+      results.push({ id: `sc1-${Date.now()}`, kind: 'success', text: '* x11vnc.service - WryxOS Remote Framebuffer Daemon (active, running)' });
+      results.push({ id: `sc2-${Date.now()}`, kind: 'success', text: '* novnc-proxy.service - Authenticated WebSocket Tunnel (active, running)' });
+    } else if (cmd === 'echo') results.push({ id: `r-${Date.now()}`, kind: 'output', text: arg });
+    else results.push({ id: `r-${Date.now()}`, kind: 'error', text: `${activeTab.shell}: ${cmd}: command not found (try: help, ls, pwd, cat, neofetch, df -h, free -h, ps, clear)` });
+
+    appendLines(activeTab.id, [promptLine, ...results], nextCwd, raw);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (activeTab.history.length === 0) return;
+      const nextIdx = Math.min(activeTab.history.length - 1, historyIndex + 1);
+      setHistoryIndex(nextIdx);
+      setInputValue(activeTab.history[nextIdx]);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (historyIndex <= 0) { setHistoryIndex(-1); setInputValue(''); }
+      else { const nextIdx = historyIndex - 1; setHistoryIndex(nextIdx); setInputValue(activeTab.history[nextIdx]); }
+    }
+  };
+
+  const terminalBody = (
+    <div className="flex-1 flex flex-col min-h-0 bg-dark-surface-container-lowest/95">
+      <div ref={outputRef} onClick={() => inputRef.current?.focus()} className="flex-1 p-gutter-md font-mono text-mono-sm leading-relaxed overflow-auto flex flex-col gap-1 text-dark-on-surface cursor-text">
+        {activeTab.lines.map((line) => {
+          if (line.kind === 'prompt') return (<div key={line.id}><span className="text-success">wryx@wryxos-vm</span>:<span className="text-dark-secondary">{line.cwd}</span>$ {line.cmd}</div>);
+          if (line.kind === 'success') return <div key={line.id} className="text-success whitespace-pre-wrap">{line.text}</div>;
+          if (line.kind === 'error') return <div key={line.id} className="text-danger whitespace-pre-wrap">{line.text}</div>;
+          return <div key={line.id} className="text-dark-on-surface-variant whitespace-pre-wrap">{line.text}</div>;
+        })}
+      </div>
+      <form onSubmit={handleSubmit} className="px-gutter-md py-gutter-sm border-t border-dark-outline-variant/40 bg-dark-surface-container-low/80 flex items-center gap-2 shrink-0">
+        <span className="font-mono text-mono-sm text-success shrink-0">wryx@wryxos-vm:{formatShortCwd(activeTab.cwd)}$</span>
+        <input ref={inputRef} type="text" value={inputValue} onChange={(e) => setInputValue(e.target.value)} onKeyDown={handleKeyDown} placeholder={variant === 'focused' ? 'Try: df -h, free -h, neofetch, ps, ls -la, clear...' : 'Type ls, whoami, neofetch, or clear...'} className="flex-1 bg-transparent border-none outline-none p-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant" />
+        <span className="font-label text-label-sm text-dark-on-surface-variant shrink-0">{rustReady ? 'rust/wasm' : 'js fallback'}</span>
+      </form>
+    </div>
+  );
+
+  if (variant === 'focused') {
+    return (
+      <div className="relative z-20 flex-1 p-gutter-lg flex items-center justify-center min-h-0">
+        <article className="w-full max-w-4xl h-[580px] rounded-lg bg-dark-surface-container-lowest/95 backdrop-blur-xl border border-dark-outline-variant/60 shadow-2xl flex flex-col overflow-hidden">
+          <header className="bg-dark-surface-container-high/90 border-b border-dark-outline-variant/40 flex flex-col shrink-0">
+            <div className="flex items-center justify-between px-gutter-md py-gutter-sm">
+              <div className="flex items-center gap-gutter-sm">
+                <span className="material-symbols-outlined text-body-md text-success" aria-hidden="true">terminal</span>
+                <span className="font-title text-title-sm text-dark-on-surface">WryxTerm - {activeTab.shell} (wryx@wryxos-vm)</span>
+              </div>
+              <div className="flex items-center gap-gutter-sm">
+                <button type="button" onClick={onFocusMode} className="text-dark-on-surface-variant hover:text-dark-on-surface" aria-label="Exit focused mode"><span className="material-symbols-outlined text-body-sm" aria-hidden="true">close_fullscreen</span></button>
+                <button type="button" onClick={onMinimize} className="text-dark-on-surface-variant hover:text-dark-on-surface" aria-label="Minimize"><span className="material-symbols-outlined text-body-sm" aria-hidden="true">minimize</span></button>
+                <button type="button" onClick={onMaximize} className="text-dark-on-surface-variant hover:text-dark-on-surface" aria-label="Maximize"><span className="material-symbols-outlined text-body-sm" aria-hidden="true">crop_square</span></button>
+                <button type="button" onClick={onClose} className="text-dark-on-surface-variant hover:text-danger" aria-label="Close terminal"><span className="material-symbols-outlined text-body-sm" aria-hidden="true">close</span></button>
+              </div>
+            </div>
+            <div className="flex items-center bg-dark-surface-container-lowest/60 px-gutter-sm pt-1">
+              {tabs.map((tab) => (
+                <button key={tab.id} type="button" onClick={() => setActiveTabId(tab.id)} className={`px-gutter-md py-gutter-xs text-label-md rounded-t flex items-center gap-gutter-xs border-t border-x ${activeTabId === tab.id ? 'bg-dark-surface-container-lowest/95 text-dark-on-surface border-dark-outline-variant/40 -mb-px' : 'bg-transparent text-dark-on-surface-variant border-transparent hover:bg-dark-surface-container-low/60'}`}>
+                  <span className="material-symbols-outlined text-body-xs" aria-hidden="true">terminal</span>
+                  {tab.label}
+                </button>
+              ))}
+              <button type="button" onClick={handleCreateTab} className="px-gutter-sm py-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface" aria-label="New terminal tab"><span className="material-symbols-outlined text-body-sm" aria-hidden="true">add</span></button>
+              <div className="ml-auto flex items-center gap-gutter-md px-gutter-sm pb-1">
+                <span className="font-label text-label-sm text-dark-on-surface-variant flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-success"></span>pts/0</span>
+                <span className="font-label text-label-sm text-dark-on-surface-variant">UTF-8</span>
+              </div>
+            </div>
+          </header>
+          {terminalBody}
+        </article>
+      </div>
+    );
+  }
+
+  if (variant === 'fullscreen') {
+    return (
+      <div className="w-full max-w-4xl h-72 rounded-lg bg-dark-surface-container-lowest/95 backdrop-blur-xl border border-dark-outline-variant/60 shadow-2xl flex flex-col overflow-hidden">
+        <header className="flex items-center justify-between px-gutter-md py-gutter-sm bg-dark-surface-container-high/90 border-b border-dark-outline-variant/40 shrink-0">
+          <div className="flex items-center gap-gutter-sm">
+            <span className="material-symbols-outlined text-body-sm text-success" aria-hidden="true">terminal</span>
+            <span className="font-title text-title-sm text-dark-on-surface">wryx@wryxos-vm: ~</span>
+          </div>
+        </header>
+        {terminalBody}
+      </div>
+    );
+  }
+
+  return (
+    <article className="w-full h-full flex flex-col overflow-hidden">
+      <header className="bg-dark-surface-container-high/90 border-b border-dark-outline-variant/40 shrink-0">
+        <div className="flex items-center justify-between px-gutter-md py-gutter-xs">
+          <span className="font-mono text-mono-sm text-dark-on-surface-variant">bash - {formatShortCwd(activeTab.cwd)}</span>
+          <div className="flex items-center gap-1">
+            <button type="button" onClick={handleCreateTab} className="text-dark-on-surface-variant hover:text-dark-on-surface" aria-label="New tab"><span className="material-symbols-outlined text-body-xs" aria-hidden="true">add</span></button>
+          </div>
+        </div>
+      </header>
+      {terminalBody}
+    </article>
+  );
+};

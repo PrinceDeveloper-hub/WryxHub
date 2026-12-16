@@ -50,6 +50,14 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   const isZoneView = activeScreen === 'dashboard';
   const activeZone = zones.find((z) => z.id === activeZoneId) || zones[0];
 
+  // Dev is the WryxOS launcher, not a chat zone. Keep it out of the chat list
+  // so quitting the OS always lands on a real chat zone (General).
+  const isDevZone = (zone: ZoneItem) =>
+    zone.id === 'dev' ||
+    zone.slug === 'dev' ||
+    zone.name.trim().toLowerCase() === 'dev';
+  const chatZones = zones.filter((zone) => !isDevZone(zone));
+
   React.useEffect(() => {
     if (!zonesOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -85,9 +93,9 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               <span className="font-headline text-headline-md text-dark-on-surface tracking-tight leading-none whitespace-nowrap">
                 WryxHub
               </span>
-              {activeZone && (
+              {(activeZone || activeScreen === 'dev-zone') && (
                 <span className="font-label text-label-sm text-dark-secondary/90 leading-tight truncate mt-0.5">
-                  {activeZone.name}
+                  {activeScreen === 'dev-zone' ? 'WryxOS' : activeZone?.name}
                 </span>
               )}
             </span>
@@ -138,7 +146,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               </div>
 
               <div className="grid grid-cols-2 gap-gutter-xs">
-                {zones.map((zone, idx) => {
+                {chatZones.map((zone, idx) => {
                   const isActive =
                     zone.id === activeZoneId &&
                     (isZoneView || activeScreen === 'video-call');
@@ -172,7 +180,29 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   type="button"
                   initial={{ opacity: 0, scale: 0.94 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.16, delay: zones.length * 0.02 }}
+                  transition={{ duration: 0.16, delay: chatZones.length * 0.02 }}
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => onSelectScreen('dev-zone')}
+                  className={`px-gutter-sm py-1.5 rounded-lg flex items-center gap-gutter-sm text-left transition-colors duration-150 ${
+                    activeScreen === 'dev-zone'
+                      ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
+                      : 'bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-on-surface'
+                  }`}
+                >
+                  <Icon
+                    name="desktop_windows"
+                    size={18}
+                    className="shrink-0 text-dark-secondary"
+                  />
+                  <span className="font-label text-label-md truncate">WryxOS</span>
+                </motion.button>
+
+                <motion.button
+                  type="button"
+                  initial={{ opacity: 0, scale: 0.94 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.16, delay: (chatZones.length + 1) * 0.02 }}
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.96 }}
                   onClick={onOpenCreateZone}

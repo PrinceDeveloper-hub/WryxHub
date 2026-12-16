@@ -1,0 +1,6 @@
+{
+  "name": "WryxOS — WryxHub Dev Zone",
+  "description": "Cloud Linux desktop workspace featuring interactive WryxOS window management, bash/zsh terminal, Monaco-style code editor, live VM system monitor, and fullscreen noVNC remote stream.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

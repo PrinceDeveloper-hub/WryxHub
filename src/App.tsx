@@ -584,6 +584,23 @@ export function App() {
     }));
   };
 
+  // Quitting WryxOS must land on the General chat zone. Staying on the dev
+  // zone would make /zones/dev resolve back to the VM and reopen it.
+  const quitDevZone = () => {
+    setSearchQuery('');
+    setMobileNavOpen(false);
+    setMobileZonesOpen(false);
+    const generalZone =
+      state.zones.find((z) => z.slug === 'general' || z.id === 'general') ?? state.zones[0];
+    setState((prev) => ({
+      ...prev,
+      activeZoneId: generalZone?.id ?? 'general',
+      activeScreen: 'dashboard',
+    }));
+    const nextPath = generalZone ? zonePath(generalZone) : screenPath('dashboard');
+    if (pathname !== nextPath) navigateUrl(nextPath);
+  };
+
   const activeZone =
     state.zones.find((z) => z.id === state.activeZoneId) || state.zones[0];
   const activeReplay =
@@ -2229,7 +2246,7 @@ export function App() {
 
         {state.activeScreen === 'dev-zone' && (
           <div className="lg:col-span-2 min-w-0 min-h-0 flex flex-col">
-            <DevZoneView onClose={() => navigate('dashboard')} />
+            <DevZoneView onClose={quitDevZone} />
           </div>
         )}
 

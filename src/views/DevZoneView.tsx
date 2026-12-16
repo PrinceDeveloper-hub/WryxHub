@@ -24,7 +24,6 @@ const BOOT_LINES = [
 export function DevZoneView({ onClose }: { onClose?: () => void }) {
   const [stage, setStage] = useState<Stage>('confirm');
   const [line, setLine] = useState(0);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const shellRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -57,16 +56,13 @@ export function DevZoneView({ onClose }: { onClose?: () => void }) {
   }, []);
 
   useEffect(() => {
-    const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'F11') return;
       event.preventDefault();
       void toggleFullscreen();
     };
-    document.addEventListener('fullscreenchange', onChange);
     window.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('fullscreenchange', onChange);
       window.removeEventListener('keydown', onKey);
     };
   }, [toggleFullscreen]);
@@ -83,7 +79,7 @@ export function DevZoneView({ onClose }: { onClose?: () => void }) {
     >
       {stage === 'ready' ? (
         <div className="flex-1 min-h-0 flex flex-col">
-          <WryxOS />
+          <WryxOS onQuit={exit} />
         </div>
       ) : (
         <div className="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden">
@@ -138,7 +134,7 @@ export function DevZoneView({ onClose }: { onClose?: () => void }) {
                 W
               </motion.span>
               <span className="font-label text-label-md text-dark-on-surface-variant">
-                Starting WryxOS…
+                Starting WryxOSâ€¦
               </span>
               <div className="w-full h-1 rounded-full bg-dark-surface-container-high overflow-hidden">
                 <motion.div
@@ -159,30 +155,10 @@ export function DevZoneView({ onClose }: { onClose?: () => void }) {
           )}
         </div>
       )}
-
-      {/* VM controls: fullscreen and exit */}
-      <div className="absolute top-3 right-3 z-[60] flex items-center gap-1 px-1 py-1 rounded-full bg-dark-surface-container-high/90 clay-pill">
-        <button
-          type="button"
-          onClick={() => void toggleFullscreen()}
-          aria-label={isFullscreen ? 'Exit fullscreen (F11)' : 'Enter fullscreen (F11)'}
-          title={isFullscreen ? 'Exit fullscreen (F11)' : 'Fullscreen (F11)'}
-          className="w-7 h-7 rounded-full flex items-center justify-center text-dark-on-surface-variant hover:text-dark-on-surface"
-        >
-          <span className="material-symbols-outlined text-[16px]">
-            {isFullscreen ? 'fullscreen_exit' : 'fullscreen'}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={exit}
-          aria-label="Close WryxOS"
-          title="Close WryxOS"
-          className="w-7 h-7 rounded-full flex items-center justify-center text-dark-on-surface-variant hover:text-dark-on-surface"
-        >
-          <span className="material-symbols-outlined text-[16px]">close</span>
-        </button>
-      </div>
-    </div>
+</div>
   );
 }
+
+
+
+
