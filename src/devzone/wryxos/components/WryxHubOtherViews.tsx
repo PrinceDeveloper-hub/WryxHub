@@ -28,7 +28,7 @@ const SECTION_META: Record<
     icon: 'inbox',
     items: [
       { label: 'VM Snapshot Completed', detail: 'Daily incremental snapshot /dev/vda1 verified (18.4 GB).', meta: '06:58 AM' },
-      { label: 'PR #142 · Add WryxTerm multi-tab PTY', detail: 'Merged into main by @arivera.', meta: '06:15 AM' },
+      { label: 'PR #142 · Add KERNEXT multi-tab PTY', detail: 'Merged into main by @arivera.', meta: '06:15 AM' },
       { label: 'Convex Schema Synced', detail: 'vms table index by_owner deployed cleanly.', meta: 'Yesterday' },
     ],
   },

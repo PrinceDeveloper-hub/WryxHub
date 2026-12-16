@@ -56,7 +56,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
           {(
             [
               { id: 'desktop', label: 'Multi-Window Desktop' },
-              { id: 'focused-terminal', label: 'Linux Terminal' },
+              { id: 'focused-terminal', label: 'Wryxterm' },
               { id: 'focused-editor', label: 'Code Editor' },
               { id: 'focused-monitor', label: 'System Monitor' },
             ] as const

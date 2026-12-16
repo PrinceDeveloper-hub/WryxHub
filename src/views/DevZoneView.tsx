@@ -9,7 +9,7 @@ const BOOT_LINES = [
   'loading kernel modules...',
   'mounting /dev/wryx0',
   'starting compositor',
-  'starting wryx shell',
+  'starting Wryxterm (KERNEXT shell)',
   'desktop ready',
 ];
 

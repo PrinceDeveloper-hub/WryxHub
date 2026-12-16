@@ -96,7 +96,7 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
   const [tabs, setTabs] = useState<TerminalTab[]>(() => [
     {
       id: 'tab-bash',
-      label: '1: bash - ~/projects/wryxhub',
+      label: '1: wryxterm - ~/projects/wryxhub',
       shell: 'bash',
       cwd: '/home/wryx/projects/wryxhub',
       lines: variant === 'fullscreen' ? FULLSCREEN_LINES : INITIAL_BASH_LINES,
@@ -148,7 +148,7 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
     const newId = `tab-${Date.now()}`;
     setTabs((prev) => [...prev, {
       id: newId,
-      label: `${nextNum}: bash - ~`,
+      label: `${nextNum}: wryxterm - ~`,
       shell: 'bash',
       cwd: '/home/wryx',
       lines: [{ id: `init-${newId}`, kind: 'output', text: 'Ubuntu 24.04.1 LTS (pts/' + nextNum + ') - Type "help" for available commands.' }],
@@ -206,7 +206,7 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
     else if (cmd === 'uptime') results.push({ id: `r-${Date.now()}`, kind: 'output', text: '07:18:22 up 4:18, 1 user, load average: 0.42, 0.38, 0.31' });
     else if (cmd === 'uname') results.push({ id: `r-${Date.now()}`, kind: 'output', text: 'Linux wryxos-vm 6.8.0-45-generic #45-Ubuntu SMP x86_64 GNU/Linux' });
     else if (cmd === 'neofetch') results.push(
-      { id: `nf1-${Date.now()}`, kind: 'success', text: 'wryx@wryxos-vm' },
+      { id: `nf1-${Date.now()}`, kind: 'success', text: 'wryxterm' },
       { id: `nf2-${Date.now()}`, kind: 'output', text: 'OS: Ubuntu 24.04.1 LTS (WryxOS Cloud VM) x86_64' },
       { id: `nf3-${Date.now()}`, kind: 'output', text: 'Kernel: 6.8.0-45-generic - KVM Namespace' },
       { id: `nf4-${Date.now()}`, kind: 'output', text: `CPU: 4 vCPU (${telemetry.cpuTotal.toFixed(1)}% load) - Mem: ${telemetry.ramUsedGb.toFixed(1)} / ${telemetry.ramTotalGb.toFixed(1)} GB` },
@@ -223,7 +223,7 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
     } else if (cmd === 'cd') {
       const resolved = resolvePath(activeTab.cwd, arg || '~');
       if (fsEntries[resolved]) nextCwd = resolved;
-      else results.push({ id: `r-${Date.now()}`, kind: 'error', text: `bash: cd: ${arg}: No such file or directory` });
+      else results.push({ id: `r-${Date.now()}`, kind: 'error', text: `wryxterm: cd: ${arg}: No such file or directory` });
     } else if (cmd === 'mkdir') {
       if (!arg) results.push({ id: `r-${Date.now()}`, kind: 'error', text: 'mkdir: missing operand' });
       else { onCreateDirectory(activeTab.cwd, arg); results.push({ id: `r-${Date.now()}`, kind: 'success', text: `Created directory '${arg}' in ${formatShortCwd(activeTab.cwd)}` }); }
@@ -261,14 +261,14 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
     <div className="flex-1 flex flex-col min-h-0 bg-dark-surface-container-lowest/95">
       <div ref={outputRef} onClick={() => inputRef.current?.focus()} className="flex-1 p-gutter-md font-mono text-mono-sm leading-relaxed overflow-auto flex flex-col gap-1 text-dark-on-surface cursor-text">
         {activeTab.lines.map((line) => {
-          if (line.kind === 'prompt') return (<div key={line.id}><span className="text-success">wryx@wryxos-vm</span>:<span className="text-dark-secondary">{line.cwd}</span>$ {line.cmd}</div>);
+          if (line.kind === 'prompt') return (<div key={line.id}><span className="text-success">wryxterm</span> <span className="text-dark-secondary">{line.cwd}</span> $ {line.cmd}</div>);
           if (line.kind === 'success') return <div key={line.id} className="text-success whitespace-pre-wrap">{line.text}</div>;
           if (line.kind === 'error') return <div key={line.id} className="text-danger whitespace-pre-wrap">{line.text}</div>;
           return <div key={line.id} className="text-dark-on-surface-variant whitespace-pre-wrap">{line.text}</div>;
         })}
       </div>
       <form onSubmit={handleSubmit} className="px-gutter-md py-gutter-sm border-t border-dark-outline-variant/40 bg-dark-surface-container-low/80 flex items-center gap-2 shrink-0">
-        <span className="font-mono text-mono-sm text-success shrink-0">wryx@wryxos-vm:{formatShortCwd(activeTab.cwd)}$</span>
+        <span className="font-mono text-mono-sm text-success shrink-0">wryxterm {formatShortCwd(activeTab.cwd)} $</span>
         <input ref={inputRef} type="text" value={inputValue} onChange={(e) => setInputValue(e.target.value)} onKeyDown={handleKeyDown} placeholder={variant === 'focused' ? 'Try: df -h, free -h, neofetch, ps, ls -la, clear...' : 'Type ls, whoami, neofetch, or clear...'} className="flex-1 bg-transparent border-none outline-none p-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant" />
         <span className="font-label text-label-sm text-dark-on-surface-variant shrink-0">{rustReady ? 'rust/wasm' : 'js fallback'}</span>
       </form>
@@ -283,7 +283,7 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
             <div className="flex items-center justify-between px-gutter-md py-gutter-sm">
               <div className="flex items-center gap-gutter-sm">
                 <span className="material-symbols-outlined text-body-md text-success" aria-hidden="true">terminal</span>
-                <span className="font-title text-title-sm text-dark-on-surface">WryxTerm - {activeTab.shell} (wryx@wryxos-vm)</span>
+                <span className="font-title text-title-sm text-dark-on-surface">Wryxterm - {activeTab.shell} (WryxOS VM)</span>
               </div>
               <div className="flex items-center gap-gutter-sm">
                 <button type="button" onClick={onFocusMode} className="text-dark-on-surface-variant hover:text-dark-on-surface" aria-label="Exit focused mode"><span className="material-symbols-outlined text-body-sm" aria-hidden="true">close_fullscreen</span></button>
@@ -318,7 +318,7 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
         <header className="flex items-center justify-between px-gutter-md py-gutter-sm bg-dark-surface-container-high/90 border-b border-dark-outline-variant/40 shrink-0">
           <div className="flex items-center gap-gutter-sm">
             <span className="material-symbols-outlined text-body-sm text-success" aria-hidden="true">terminal</span>
-            <span className="font-title text-title-sm text-dark-on-surface">wryx@wryxos-vm: ~</span>
+            <span className="font-title text-title-sm text-dark-on-surface">wryxterm ~</span>
           </div>
         </header>
         {terminalBody}
@@ -330,7 +330,7 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
     <article className="w-full h-full flex flex-col overflow-hidden">
       <header className="bg-dark-surface-container-high/90 border-b border-dark-outline-variant/40 shrink-0">
         <div className="flex items-center justify-between px-gutter-md py-gutter-xs">
-          <span className="font-mono text-mono-sm text-dark-on-surface-variant">bash - {formatShortCwd(activeTab.cwd)}</span>
+          <span className="font-mono text-mono-sm text-dark-on-surface-variant">wryxterm - {formatShortCwd(activeTab.cwd)}</span>
           <div className="flex items-center gap-1">
             <button type="button" onClick={handleCreateTab} className="text-dark-on-surface-variant hover:text-dark-on-surface" aria-label="New tab"><span className="material-symbols-outlined text-body-xs" aria-hidden="true">add</span></button>
           </div>

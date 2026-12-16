@@ -28,7 +28,7 @@ export const FullscreenNoVncHud: React.FC<FullscreenNoVncHudProps> = ({
 
   const handleClipboardSync = () => {
     if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText('wryx@wryxos-vm:~/projects/wryxhub').catch(() => {});
+      navigator.clipboard.writeText('wryxterm:~/projects/wryxhub').catch(() => {});
     }
     onNotice('Clipboard synced with Ubuntu VM (:0)');
   };

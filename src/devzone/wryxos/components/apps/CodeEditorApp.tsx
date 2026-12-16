@@ -493,11 +493,11 @@ export const CodeEditorApp: React.FC<CodeEditorAppProps> = ({
               </div>
             )}
 
-            {/* Integrated Linux Terminal Drawer */}
+            {/* Integrated Wryxterm Drawer */}
             <div className="h-32 border-t border-dark-outline-variant/50 bg-dark-surface-container-low/90 p-gutter-sm flex flex-col gap-1 font-mono text-mono-sm shrink-0">
               <div className="flex items-center justify-between text-dark-on-surface-variant border-b border-dark-outline-variant/30 pb-1">
                 <span className="font-label text-label-sm uppercase">
-                  Integrated Terminal · bash
+                  Integrated Terminal · wryxterm
                 </span>
                 <span>~/projects/wryxhub</span>
               </div>

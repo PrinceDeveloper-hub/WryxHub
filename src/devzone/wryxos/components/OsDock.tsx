@@ -17,7 +17,7 @@ const DOCK_ITEMS: {
 }[] = [
   {
     id: 'terminal',
-    title: 'Terminal',
+    title: 'Wryxterm',
     icon: 'terminal',
     boxClass: 'bg-dark-surface-container-lowest border border-dark-outline-variant/60 text-success',
   },

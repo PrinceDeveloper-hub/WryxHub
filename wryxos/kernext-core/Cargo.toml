@@ -1,0 +1,22 @@
+[package]
+name = "kernext-core"
+version = "0.1.0"
+edition = "2021"
+description = "KERNEXT shell core compiled to WASM for the WryxOS terminal"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+name = "kernext_core"
+
+[dependencies]
+# Reuse the real branding/engine from the pasted KERNEXT project so the
+# WryxOS terminal runs KERNEXT logic rather than a copy of its strings.
+shell-core = { path = "../../terminal/crates/shell-core" }
+
+[profile.release]
+lto = true
+opt-level = "z"
+codegen-units = 1
+panic = "abort"
+strip = true

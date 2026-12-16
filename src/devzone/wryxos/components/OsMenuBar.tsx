@@ -151,7 +151,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
               <span className="material-symbols-outlined text-body-md" aria-hidden="true">
                 terminal
               </span>
-              <span className="font-body text-body-sm">Terminal (Bash)</span>
+              <span className="font-body text-body-sm">Wryxterm (KERNEXT)</span>
             </li>
             <li
               role="menuitem"
@@ -249,7 +249,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
               }}
               className="flex items-center justify-between px-3 py-1.5 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
             >
-              <span className="font-body text-body-sm">Open Terminal</span>
+              <span className="font-body text-body-sm">Open Wryxterm</span>
               <span className="font-mono text-mono-sm text-dark-on-surface-variant">Ctrl+Alt+T</span>
             </li>
             <li
@@ -293,7 +293,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
               }}
               className="flex items-center justify-between px-3 py-1.5 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
             >
-              <span className="font-body text-body-sm">Focus: Linux Terminal</span>
+              <span className="font-body text-body-sm">Focus: Wryxterm</span>
               {layoutMode === 'focused-terminal' && (
                 <span className="material-symbols-outlined text-body-sm text-success">check</span>
               )}

@@ -126,7 +126,32 @@ export const INITIAL_FS_ENTRIES: Record<string, FsEntry[]> = {
   '/home/wryx/projects/wryxhub': [
     { name: 'convex', type: 'dir', path: '/home/wryx/projects/wryxhub/convex', size: '4096', modified: 'Dec 14 07:04', permissions: 'drwxr-xr-x' },
     { name: 'src', type: 'dir', path: '/home/wryx/projects/wryxhub/src', size: '4096', modified: 'Dec 14 07:08', permissions: 'drwxr-xr-x' },
+    { name: 'terminal', type: 'dir', path: '/home/wryx/projects/wryxhub/terminal', size: '4096', modified: 'Dec 16 09:12', permissions: 'drwxr-xr-x' },
     { name: 'package.json', type: 'file', path: '/home/wryx/projects/wryxhub/package.json', size: '1842', modified: 'Dec 14 06:58', permissions: '-rw-r--r--', linkedFileId: 'package-json' },
+  ],
+  // The pasted KERNEXT project that powers the WryxOS terminal.
+  '/home/wryx/projects/wryxhub/terminal': [
+    { name: 'apps', type: 'dir', path: '/home/wryx/projects/wryxhub/terminal/apps', size: '4096', modified: 'Dec 16 09:12', permissions: 'drwxr-xr-x' },
+    { name: 'crates', type: 'dir', path: '/home/wryx/projects/wryxhub/terminal/crates', size: '4096', modified: 'Dec 16 09:12', permissions: 'drwxr-xr-x' },
+    { name: 'docs', type: 'dir', path: '/home/wryx/projects/wryxhub/terminal/docs', size: '4096', modified: 'Dec 16 09:12', permissions: 'drwxr-xr-x' },
+    { name: 'scripts', type: 'dir', path: '/home/wryx/projects/wryxhub/terminal/scripts', size: '4096', modified: 'Dec 16 09:12', permissions: 'drwxr-xr-x' },
+    { name: 'Cargo.toml', type: 'file', path: '/home/wryx/projects/wryxhub/terminal/Cargo.toml', size: '1180', modified: 'Dec 16 09:12', permissions: '-rw-r--r--' },
+    { name: 'AGENTS.md', type: 'file', path: '/home/wryx/projects/wryxhub/terminal/AGENTS.md', size: '8442', modified: 'Dec 16 09:12', permissions: '-rw-r--r--' },
+    { name: 'README.md', type: 'file', path: '/home/wryx/projects/wryxhub/terminal/README.md', size: '4210', modified: 'Dec 16 09:12', permissions: '-rw-r--r--' },
+  ],
+  '/home/wryx/projects/wryxhub/terminal/crates': [
+    { name: 'shell-core', type: 'dir', path: '/home/wryx/projects/wryxhub/terminal/crates/shell-core', size: '4096', modified: 'Dec 16 09:12', permissions: 'drwxr-xr-x' },
+    { name: 'shell-builtins', type: 'dir', path: '/home/wryx/projects/wryxhub/terminal/crates/shell-builtins', size: '4096', modified: 'Dec 16 09:12', permissions: 'drwxr-xr-x' },
+    { name: 'shell-runtime', type: 'dir', path: '/home/wryx/projects/wryxhub/terminal/crates/shell-runtime', size: '4096', modified: 'Dec 16 09:12', permissions: 'drwxr-xr-x' },
+    { name: 'shell-config', type: 'dir', path: '/home/wryx/projects/wryxhub/terminal/crates/shell-config', size: '4096', modified: 'Dec 16 09:12', permissions: 'drwxr-xr-x' },
+    { name: 'shell-api', type: 'dir', path: '/home/wryx/projects/wryxhub/terminal/crates/shell-api', size: '4096', modified: 'Dec 16 09:12', permissions: 'drwxr-xr-x' },
+    { name: 'shell-line-editor', type: 'dir', path: '/home/wryx/projects/wryxhub/terminal/crates/shell-line-editor', size: '4096', modified: 'Dec 16 09:12', permissions: 'drwxr-xr-x' },
+  ],
+  '/home/wryx/projects/wryxhub/terminal/apps': [
+    { name: 'shell-cli', type: 'dir', path: '/home/wryx/projects/wryxhub/terminal/apps/shell-cli', size: '4096', modified: 'Dec 16 09:12', permissions: 'drwxr-xr-x' },
+    { name: 'shell-server', type: 'dir', path: '/home/wryx/projects/wryxhub/terminal/apps/shell-server', size: '4096', modified: 'Dec 16 09:12', permissions: 'drwxr-xr-x' },
+    { name: 'web', type: 'dir', path: '/home/wryx/projects/wryxhub/terminal/apps/web', size: '4096', modified: 'Dec 16 09:12', permissions: 'drwxr-xr-x' },
+    { name: 'desktop', type: 'dir', path: '/home/wryx/projects/wryxhub/terminal/apps/desktop', size: '4096', modified: 'Dec 16 09:12', permissions: 'drwxr-xr-x' },
   ],
   '/home/wryx/projects/wryxhub/convex': [
     { name: 'vm.ts', type: 'file', path: '/home/wryx/projects/wryxhub/convex/vm.ts', size: '940', modified: 'Dec 14 07:04', permissions: '-rw-r--r--', linkedFileId: 'vm' },
@@ -146,7 +171,7 @@ export const INITIAL_PROCESSES: ProcessItem[] = [
   { pid: 1842, name: 'chromium-browser', command: '/usr/bin/chromium --app=http://localhost:3000', user: 'wryx', cpu: 8.4, memoryMb: 612, state: 'Running' },
   { pid: 1042, name: 'node wryx-agent.js', command: 'node /opt/wryx/wryx-agent.js', user: 'wryx', cpu: 4.2, memoryMb: 172, state: 'Running', protected: true },
   { pid: 1620, name: 'vite-dev-server', command: 'node node_modules/.bin/vite --port 3000', user: 'wryx', cpu: 3.1, memoryMb: 148, state: 'Running' },
-  { pid: 1409, name: 'bash', command: '-bash', user: 'wryx', cpu: 0.3, memoryMb: 5.4, state: 'Sleeping' },
+  { pid: 1409, name: 'wryxterm', command: 'wryxterm', user: 'wryx', cpu: 0.3, memoryMb: 5.4, state: 'Sleeping' },
   { pid: 904, name: 'novnc-proxy', command: '/usr/bin/websockify 6080 localhost:5900', user: 'wryx', cpu: 0.6, memoryMb: 38, state: 'Running', protected: true },
 ];
 

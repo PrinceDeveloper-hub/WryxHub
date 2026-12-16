@@ -12,10 +12,15 @@ interface WasmExports {
   wryx_set_cwd(ptr: number, len: number): number;
   wryx_exec(ptr: number, len: number): number;
   wryx_history(ptr: number, len: number, direction: number, index: number): number;
+  // KERNEXT-only exports (present in kernext_core.wasm, absent in the legacy core).
+  wryx_shell_name?(): number;
+  wryx_banner?(): number;
 }
 
 let wasm: WasmExports | null = null;
 let ready: Promise<WasmExports | null> | null = null;
+let shellName = 'kernext';
+let bannerLines: TermLine[] | null = null;
 const enc = new TextEncoder();
 const dec = new TextDecoder('utf-8');
 
@@ -38,9 +43,9 @@ function withStr<T>(ex: WasmExports, s: string, fn: (ptr: number, len: number) =
   }
 }
 
-async function load(): Promise<WasmExports | null> {
+async function instantiate(url: string): Promise<WasmExports | null> {
   try {
-    const res = await fetch('/wryxos_core.wasm');
+    const res = await fetch(url);
     if (!res.ok) return null;
     const bytes = await res.arrayBuffer();
     const { instance } = await WebAssembly.instantiate(bytes, {});
@@ -53,12 +58,41 @@ async function load(): Promise<WasmExports | null> {
   }
 }
 
+async function load(): Promise<WasmExports | null> {
+  // KERNEXT is the shell WryxOS starts. Fall back to the legacy core only if
+  // the KERNEXT artifact is unavailable (e.g. it hasn't been built yet).
+  const ex = (await instantiate('/kernext_core.wasm')) ?? (await instantiate('/wryxos_core.wasm'));
+  if (!ex) return null;
+
+  if (typeof ex.wryx_shell_name === 'function') {
+    const len = ex.wryx_shell_name();
+    const name = readOut(ex, len).trim();
+    if (name) shellName = name;
+  }
+  if (typeof ex.wryx_banner === 'function') {
+    try {
+      const len = ex.wryx_banner();
+      const parsed = JSON.parse(readOut(ex, len)) as TermLine[];
+      if (Array.isArray(parsed)) bannerLines = parsed;
+    } catch {
+      bannerLines = null;
+    }
+  }
+  return ex;
+}
+
 export function initWryxCore(): Promise<WasmExports | null> {
   if (!ready) ready = load().then((ex) => { wasm = ex; return ex; });
   return ready;
 }
 
 export function coreReady(): boolean { return wasm !== null; }
+
+/** The shell name compiled into the KERNEXT core (`kernext`). */
+export function coreShellName(): string { return shellName; }
+
+/** The KERNEXT startup banner, or `null` when the legacy core is in use. */
+export function coreBanner(): TermLine[] | null { return bannerLines; }
 
 export function coreGetCwd(): string {
   if (!wasm) return '/home/wryx/projects/wryxhub';

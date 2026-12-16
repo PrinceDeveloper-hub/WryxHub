@@ -52,7 +52,7 @@ function createInitialWindows(): Record<AppId, WindowState> {
     },
     terminal: {
       id: 'terminal',
-      title: 'wryx@ubuntu-vm: ~/projects/wryxhub',
+      title: 'wryxterm ~ (WryxOS VM)',
       isOpen: true,
       isMinimized: false,
       isMaximized: false,

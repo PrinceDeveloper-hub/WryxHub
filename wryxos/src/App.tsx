@@ -51,7 +51,7 @@ function createInitialWindows(): Record<AppId, WindowState> {
     },
     terminal: {
       id: 'terminal',
-      title: 'wryx@ubuntu-vm: ~/projects/wryxhub',
+      title: 'wryxterm ~ (WryxOS VM)',
       isOpen: true,
       isMinimized: false,
       isMaximized: false,
@@ -872,7 +872,7 @@ export default function App() {
                       <span className="material-symbols-outlined text-body-md" aria-hidden="true">
                         terminal
                       </span>
-                      <span className="font-body text-body-sm">Open Terminal Here</span>
+                      <span className="font-body text-body-sm">Open Wryxterm Here</span>
                     </li>
                     <li
                       role="menuitem"
