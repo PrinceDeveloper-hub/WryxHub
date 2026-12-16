@@ -27,7 +27,6 @@ import {
 import {
   AppId,
   CodeFile,
-  FsEntry,
   HubSection,
   ProcessItem,
   TelemetrySnapshot,
@@ -35,6 +34,14 @@ import {
   WindowLayoutMode,
   WindowState,
 } from './types/wryxos';
+import { fs, useFsEvents, type FsEntry as SystemFsEntry } from './system';
+import { lifecycleManager } from './system/lifecycle';
+import { processManager } from './system/process';
+import { memoryManager } from './system/memory';
+import { resourceMonitor } from './system/monitor';
+import { serviceManager } from './system/services';
+import { appManager } from './system/applications';
+import { initStorage, persistSnapshot } from './storage';
 
 function createInitialWindows(): Record<AppId, WindowState> {
   const windows: Record<AppId, WindowState> = {
@@ -136,7 +143,7 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
 
   const [codeFiles, setCodeFiles] = useState<CodeFile[]>(INITIAL_CODE_FILES);
   const [activeFileId, setActiveFileId] = useState<string>('desktop-session');
-  const [fsEntries, setFsEntries] = useState<Record<string, FsEntry[]>>(INITIAL_FS_ENTRIES);
+  const [fsEntries, setFsEntries] = useState<Record<string, SystemFsEntry[]>>({});
   const [currentFilePath, setCurrentFilePath] = useState<string>('/home/wryx/projects');
   const [processes, setProcesses] = useState<ProcessItem[]>(INITIAL_PROCESSES);
 
@@ -198,6 +205,102 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
     return () => window.clearInterval(interval);
   }, [vmStatus, refreshTelemetry]);
 
+  // Initialize storage engine
+  useEffect(() => {
+    let mounted = true;
+
+    async function initStorageEngine() {
+      try {
+        await initStorage();
+        if (!mounted) return;
+
+        // Try to load existing snapshot
+        const { loadSnapshot, restoreFromSnapshot } = await import('./storage');
+        const snapshot = await loadSnapshot();
+        if (snapshot && mounted) {
+          await restoreFromSnapshot(snapshot);
+          // Reload fsEntries from restored state
+          const freshSnapshot = await fs.snapshot();
+          const entriesMap: Record<string, SystemFsEntry[]> = {};
+          for (const dir of freshSnapshot.entries) {
+            entriesMap[dir.path] = dir.items;
+          }
+          for (const dir of freshSnapshot.entries) {
+            if (!entriesMap[dir.path]) entriesMap[dir.path] = [];
+          }
+          setFsEntries(entriesMap);
+          setCurrentFilePath(freshSnapshot.cwd);
+        }
+      } catch (error) {
+        console.warn('Storage initialization failed, using in-memory only:', error);
+      }
+    }
+
+    initStorageEngine();
+  }, [vmStatus]);
+
+  // Initialize filesystem from WASM core and subscribe to mutations
+  useEffect(() => {
+    let mounted = true;
+
+    async function initFs() {
+      try {
+        const snapshot = await fs.snapshot();
+        if (!mounted) return;
+        const entriesMap: Record<string, SystemFsEntry[]> = {};
+        for (const dir of snapshot.entries) {
+          entriesMap[dir.path] = dir.items;
+        }
+        for (const dir of snapshot.entries) {
+          if (!entriesMap[dir.path]) entriesMap[dir.path] = [];
+        }
+        setFsEntries(entriesMap);
+        setCurrentFilePath(snapshot.cwd);
+      } catch {
+        setFsEntries(INITIAL_FS_ENTRIES as Record<string, SystemFsEntry[]>);
+      }
+    }
+
+    initFs();
+  }, [vmStatus]);
+
+  // Subscribe to filesystem mutation events
+  const fsEvents = useFsEvents();
+  useEffect(() => {
+    if (fsEvents.length === 0) return;
+    let mounted = true;
+
+    async function syncEvents() {
+      const affected = new Set<string>(fsEvents.map((e: { seq: number; type: string; path: string }) => e.path));
+      for (const path of affected) {
+        try {
+          const parent = path.includes('/') ? path.substring(0, path.lastIndexOf('/')) : '/';
+          const list = await fs.listDirectory(parent || '/');
+          if (!mounted) return;
+          setFsEntries((prev) => ({ ...prev, [parent || '/']: list }));
+          if (path !== parent) {
+            const meta = await fs.getMetadata(path);
+            if (!mounted) return;
+            setFsEntries((prev) => {
+              const arr = prev[parent || '/'] || [];
+              const idx = arr.findIndex((e) => e.path === path);
+              if (idx >= 0) {
+                const next = [...arr];
+                next[idx] = meta;
+                return { ...prev, [parent || '/']: next };
+              }
+              return { ...prev, [parent || '/']: [...arr, meta] };
+            });
+          }
+        } catch {
+          // ignore transient errors
+        }
+      }
+    }
+
+    syncEvents();
+  }, [fsEvents]);
+
   // Close desktop context menu on outside click
   useEffect(() => {
     const closeMenu = () => setContextMenu(null);
@@ -228,6 +331,72 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
     };
 
   }, [isFullscreen]);
+
+  // Periodic snapshot persistence to active storage backend
+  useEffect(() => {
+    if (vmStatus !== 'running') return;
+    const interval = window.setInterval(async () => {
+      try {
+        await persistSnapshot();
+      } catch {
+        // Ignore persistence errors
+      }
+    }, 30000);
+    return () => window.clearInterval(interval);
+  }, [vmStatus]);
+
+  // Initialize core system services when VM starts
+  useEffect(() => {
+    if (vmStatus !== 'running') return;
+
+    async function initSystem() {
+      try {
+        // Set WASM memory for memory manager
+        const { coreReady, wasm } = await import('./lib/wryxosCore');
+        if (coreReady() && wasm) {
+          memoryManager.setWasmMemory(wasm.memory);
+        }
+
+        // Initialize process manager with existing processes
+        for (const proc of INITIAL_PROCESSES) {
+          const p = await processManager.createProcess({
+            name: proc.name,
+            command: proc.command,
+            type: 'system',
+            ppid: 1,
+          });
+          p.state = 'running';
+          p.startedAt = Date.now();
+          p.cpuTimeMs = proc.cpu * 1000;
+          p.memoryBytes = proc.memoryMb * 1024 * 1024;
+        }
+
+        // Start resource monitor
+        resourceMonitor.startMonitoring(2000);
+
+        // Start service manager health checks
+        serviceManager.startHealthChecks(30000);
+
+        // Load applications
+        await appManager.loadApplications();
+
+        // Mark lifecycle as running
+        lifecycleManager.boot();
+      } catch (error) {
+        console.error('System initialization failed:', error);
+      }
+    }
+
+    initSystem();
+
+    return () => {
+      resourceMonitor.stopMonitoring();
+      serviceManager.stopHealthChecks();
+      processManager.destroy();
+      memoryManager.destroy();
+      lifecycleManager.shutdown('VM stopped');
+    };
+  }, [vmStatus]);
 
 
   const exitFullscreen = () => {
@@ -376,30 +545,16 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
     showToast('WryxOS Cloud VM powered off');
     onQuit?.();
   };
-  const handleCreateDirectory = (parentPath: string, name: string) => {
+  const handleCreateDirectory = async (parentPath: string, name: string) => {
     const cleanName = name.replace(/[/\\]/g, '').trim();
     if (!cleanName) return;
     const newPath = `${parentPath}/${cleanName}`;
-    setFsEntries((prev) => {
-      const existing = prev[parentPath] || [];
-      if (existing.some((e) => e.name === cleanName)) return prev;
-      return {
-        ...prev,
-        [parentPath]: [
-          ...existing,
-          {
-            name: cleanName,
-            type: 'dir',
-            path: newPath,
-            size: '4096',
-            modified: 'Dec 14 07:20',
-            permissions: 'drwxr-xr-x',
-          },
-        ],
-        [newPath]: [],
-      };
-    });
-    showToast(`Created folder ${newPath}`);
+    try {
+      await fs.createDirectory(newPath);
+      showToast(`Created folder ${newPath}`);
+    } catch (error) {
+      showToast(`Failed to create folder: ${error}`);
+    }
   };
 
   const handleCreateNewFolderShortcut = () => {
@@ -414,16 +569,31 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
     );
   };
 
-  const handleSaveFile = (fileId: string) => {
+  const handleSaveFile = async (fileId: string) => {
+    const file = codeFiles.find((f) => f.id === fileId);
+    if (!file) return;
     setCodeFiles((prev) =>
       prev.map((f) => (f.id === fileId ? { ...f, dirty: false } : f))
     );
-    const saved = codeFiles.find((f) => f.id === fileId);
-    if (saved) showToast(`Saved ${saved.path}`);
+    try {
+      await fs.writeFile(file.path, file.content, file.id);
+      showToast(`Saved ${file.path}`);
+    } catch (error) {
+      showToast(`Save failed: ${error}`);
+    }
   };
 
-  const handleSaveAll = () => {
+  const handleSaveAll = async () => {
     setCodeFiles((prev) => prev.map((f) => ({ ...f, dirty: false })));
+    for (const file of codeFiles) {
+      if (file.dirty) {
+        try {
+          await fs.writeFile(file.path, file.content, file.id);
+        } catch {
+          // ignore individual failures
+        }
+      }
+    }
     showToast('All modified files synced to VM volume');
   };
 

@@ -39,6 +39,9 @@ pub struct KernelFs {
     pub cwd: String,
     pub entries: Vec<(String, Vec<FsEntry>)>,
     pub files: Vec<(String, String)>,
+    /// Editor file ids attached to virtual paths. UI metadata only; the VFS
+    /// remains authoritative for names, kinds, metadata and contents.
+    pub linked: Vec<(String, String)>,
     pub history: Vec<String>,
     pub vars: Vec<(String, String)>,
     pub exported: Vec<String>,
@@ -136,6 +139,7 @@ impl KernelFs {
             cwd: hub.to_string(),
             entries,
             files,
+            linked: Vec::new(),
             history: Vec::new(),
             vars: vec![
                 ("HOME".into(), "/home/wryx".into()),
@@ -216,6 +220,21 @@ impl KernelFs {
         } else {
             self.files.push((path.to_string(), content));
         }
+    }
+
+    pub fn linked_id(&self, path: &str) -> Option<String> {
+        self.linked.iter().find(|(p, _)| p == path).map(|(_, id)| id.clone())
+    }
+
+    pub fn set_linked_id(&mut self, path: &str, id: Option<&str>) {
+        self.linked.retain(|(p, _)| p != path);
+        if let Some(id) = id {
+            self.linked.push((path.to_string(), id.to_string()));
+        }
+    }
+
+    pub fn remove_path_links(&mut self, path: &str) {
+        self.linked.retain(|(p, _)| p != path && !p.starts_with(&format!("{path}/")));
     }
 }
 

@@ -10,9 +10,9 @@ crate-type = ["cdylib", "rlib"]
 name = "kernext_core"
 
 [dependencies]
-# Reuse the real branding/engine from the pasted KERNEXT project so the
-# WryxOS terminal runs KERNEXT logic rather than a copy of its strings.
-shell-core = { path = "../../terminal/crates/shell-core" }
+# Vendored subset of KERNEXT shell-core branding constants. The full KERNEXT
+# project stays external and unchanged; the WASM build is self-contained.
+shell-core = { path = "vendor/shell-core" }
 
 [profile.release]
 lto = true

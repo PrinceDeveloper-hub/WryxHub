@@ -7,14 +7,17 @@
 
 pub mod commands;
 pub mod fs;
+pub mod json;
+pub mod sysapi;
 
 use std::cell::RefCell;
+use std::sync::atomic::{AtomicI32, Ordering};
 
 use commands::{banner_lines, dispatch};
 use fs::KernelFs;
 use shell_core::SHELL_NAME;
 
-fn json_escape(s: &str) -> String {
+pub(crate) fn json_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 8);
     for ch in s.chars() {
         match ch {
@@ -71,6 +74,28 @@ struct OutBuf(RefCell<Vec<u8>>);
 thread_local! {
     static STATE: RefCell<KernelFs> = RefCell::new(KernelFs::new());
     static OUT: OutBuf = OutBuf(RefCell::new(Vec::new()));
+    static EVENTS: RefCell<Vec<(i32, String, String)>> = RefCell::new(Vec::new());
+}
+
+static FS_EVENT_SEQ: AtomicI32 = AtomicI32::new(1);
+
+pub(crate) fn push_fs_event(kind: &str, path: &str) {
+    let seq = FS_EVENT_SEQ.fetch_add(1, Ordering::Relaxed);
+    EVENTS.with(|events| {
+        let mut events = events.borrow_mut();
+        events.push((seq, kind.to_string(), path.to_string()));
+        if events.len() > 256 {
+            events.remove(0);
+        }
+    });
+}
+
+fn read_utf8<'a>(ptr: *const u8, len: i32) -> Result<&'a str, String> {
+    if ptr.is_null() || len <= 0 {
+        return Ok("");
+    }
+    let bytes = unsafe { std::slice::from_raw_parts(ptr, len as usize) };
+    std::str::from_utf8(bytes).map_err(|error| format!("invalid utf-8 input: {error}"))
 }
 
 fn set_out(s: String) -> i32 {
@@ -143,7 +168,7 @@ pub extern "C" fn wryx_exec(ptr: *const u8, len: i32) -> i32 {
         return set_out(ok_result(&cwd, vec![], false));
     }
 
-    STATE.with(|s| {
+    let (out_len, changed, changed_path) = STATE.with(|s| {
         let mut state = s.borrow_mut();
         state.history.insert(0, trimmed.to_string());
         if state.history.len() > 200 {
@@ -152,9 +177,16 @@ pub extern "C" fn wryx_exec(ptr: *const u8, len: i32) -> i32 {
         let parts: Vec<String> = trimmed.split_whitespace().map(|s| s.to_string()).collect();
         let name = parts.first().cloned().unwrap_or_default();
         let args = if parts.len() > 1 { parts[1..].to_vec() } else { Vec::new() };
+        let mutating = matches!(name.as_str(), "mkdir" | "touch" | "cp" | "mv" | "rm");
         let outcome = dispatch(&mut state, &name, &args);
-        set_out(ok_result(&state.cwd, outcome.lines, outcome.clear))
-    })
+        let cwd = state.cwd.clone();
+        let len = set_out(ok_result(&cwd, outcome.lines, outcome.clear));
+        (len, mutating, cwd)
+    });
+    if changed {
+        push_fs_event("shell", &changed_path);
+    }
+    out_len
 }
 
 #[no_mangle]
@@ -189,4 +221,62 @@ pub extern "C" fn wryx_shell_name() -> i32 {
 #[no_mangle]
 pub extern "C" fn wryx_banner() -> i32 {
     set_out(lines_json(&banner_lines()))
+}
+
+/// Returns the filesystem system API version.
+#[no_mangle]
+pub extern "C" fn wryx_fs_api_version() -> i32 {
+    sysapi::FS_API_VERSION
+}
+
+/// Returns a JSON snapshot of the entire virtual filesystem state.
+#[no_mangle]
+pub extern "C" fn wryx_fs_snapshot() -> i32 {
+    let json = STATE.with(|s| sysapi::snapshot_json(&s.borrow()));
+    set_out(json)
+}
+
+/// Restores the virtual filesystem from a JSON snapshot. Returns JSON result.
+#[no_mangle]
+pub extern "C" fn wryx_fs_restore(ptr: *const u8, len: i32) -> i32 {
+    let input = match read_utf8(ptr, len) {
+        Ok(value) => value,
+        Err(message) => return set_out(sysapi::error(&message)),
+    };
+    match sysapi::restore_from_json(input) {
+        Ok(state) => {
+            STATE.with(|s| *s.borrow_mut() = state);
+            push_fs_event("restore", "/");
+            set_out(sysapi::result(&[("ok", "true".into())]))
+        }
+        Err(message) => set_out(sysapi::error(&message)),
+    }
+}
+
+/// Applies a single filesystem operation and returns JSON result.
+#[no_mangle]
+pub extern "C" fn wryx_fs_op(ptr: *const u8, len: i32) -> i32 {
+    let input = match read_utf8(ptr, len) {
+        Ok(value) => value,
+        Err(message) => return set_out(sysapi::error(&message)),
+    };
+    let result = STATE.with(|s| sysapi::apply_op(&mut s.borrow_mut(), input));
+    set_out(result)
+}
+
+/// Returns JSON array of filesystem mutation events since last drain.
+#[no_mangle]
+pub extern "C" fn wryx_fs_events() -> i32 {
+    let json = EVENTS.with(|e| sysapi::events_json(&e.borrow()));
+    set_out(json)
+}
+
+/// Drains (clears) the filesystem mutation event buffer.
+#[no_mangle]
+pub extern "C" fn wryx_fs_events_drain() -> i32 {
+    EVENTS.with(|e| {
+        let mut events = e.borrow_mut();
+        events.clear();
+    });
+    set_out(sysapi::result(&[("ok", "true".into())]))
 }

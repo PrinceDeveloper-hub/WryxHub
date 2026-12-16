@@ -1,0 +1,10 @@
+[package]
+name = "shell-core"
+version = "0.1.0"
+edition = "2021"
+description = "KERNEXT branding constants used by the WryxOS WASM core"
+license = "MIT"
+
+[lib]
+name = "shell_core"
+path = "src/lib.rs"

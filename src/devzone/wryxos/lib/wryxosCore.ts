@@ -1,7 +1,7 @@
 ﻿export type TermLine = { kind: 'prompt' | 'output' | 'success' | 'error'; text: string };
 export type ExecResult = { ok: boolean; cwd: string; clear: boolean; lines: TermLine[] };
 
-interface WasmExports {
+export interface WasmExports {
   memory: WebAssembly.Memory;
   wryx_alloc(len: number): number;
   wryx_dealloc(ptr: number, len: number): void;
@@ -17,7 +17,7 @@ interface WasmExports {
   wryx_banner?(): number;
 }
 
-let wasm: WasmExports | null = null;
+export let wasm: WasmExports | null = null;
 let ready: Promise<WasmExports | null> | null = null;
 let shellName = 'kernext';
 let bannerLines: TermLine[] | null = null;
