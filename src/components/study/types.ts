@@ -97,7 +97,10 @@ export interface FocusSessionLog {
 }
 
 export interface FocusTimerState {
-  presetMins: number;
+  presetSecs: number;
+  focusSecs: number;
+  breakSecs: number;
+  mode: 'focus' | 'break';
   remainingSecs: number;
   isRunning: boolean;
   currentTask: string;

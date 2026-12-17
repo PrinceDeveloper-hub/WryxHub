@@ -24,6 +24,8 @@ interface DashboardScreenProps {
   userAvatar?: string;
   todayStudyMinutes: number;
   todayFocusMinutes: number;
+  focusSecs: number;
+  breakSecs: number;
   quizzesCompletedToday: number;
   totalQuizzes: number;
   avgAccuracy: number;
@@ -41,6 +43,21 @@ function formatDurationHm(totalMinutes: number): string {
   const h = Math.floor(totalMinutes / 60);
   const m = totalMinutes % 60;
   return `${h}h ${m}m`;
+}
+
+function formatTimerLength(totalSecs: number): string {
+  const hours = Math.floor(totalSecs / 3600);
+  const minutes = Math.floor((totalSecs % 3600) / 60);
+  const seconds = totalSecs % 60;
+  if (hours > 0) {
+    return seconds > 0
+      ? `${hours}h ${minutes}m ${seconds}s`
+      : minutes > 0
+        ? `${hours}h ${minutes}m`
+        : `${hours}h`;
+  }
+  if (seconds > 0) return `${minutes}m ${seconds}s`;
+  return `${minutes}m`;
 }
 
 function getDayPhase() {
@@ -88,6 +105,8 @@ export function DashboardScreen({
   userAvatar,
   todayStudyMinutes,
   todayFocusMinutes,
+  focusSecs,
+  breakSecs,
   quizzesCompletedToday,
   totalQuizzes,
   avgAccuracy,
@@ -696,7 +715,7 @@ export function DashboardScreen({
                   Focus Session
                 </div>
                 <div className="font-v4-mono text-[0.7rem] text-light-on-surface-variant [.study-theme-dark_&]:text-[#7f8ea3] mt-0.5 truncate">
-                  25m / 50m focus • 15m break • {formatDurationHm(todayFocusMinutes)} today
+                  {formatTimerLength(focusSecs)} focus • {formatTimerLength(breakSecs)} break • {formatDurationHm(todayFocusMinutes)} today
                 </div>
               </div>
               <span

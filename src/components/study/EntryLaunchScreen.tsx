@@ -224,7 +224,7 @@ export function EntryLaunchScreen({
               Focus Sessions
             </h2>
             <p className="text-[0.8rem] text-light-on-surface-variant [.study-theme-dark_&]:text-[#7f8ea3] leading-relaxed">
-              Deep-work 25m and 50m intervals plus a 15m break, with ambient progress rings and session logging.
+              Customisable deep-work and break intervals with ambient progress rings and session logging.
             </p>
           </button>
 

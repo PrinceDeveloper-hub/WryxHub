@@ -44,8 +44,13 @@ import '@/components/study/study.css';
 
 const STUDY_THEME_KEY = 'wryxhub-study-theme';
 const STUDY_ENTERED_KEY = 'wryxhub-study-entered';
-const FOCUS_BREAK_MINS = 15;
-const DEFAULT_FOCUS_MINS = 25;
+const FOCUS_SETTINGS_KEY = 'wryxhub-study-focus-settings';
+const DEFAULT_FOCUS_SECS = 25 * 60;
+const DEFAULT_BREAK_SECS = 15 * 60;
+const FOCUS_MIN_SECS = 1;
+const FOCUS_MAX_SECS = 3 * 60 * 60;
+const BREAK_MIN_SECS = 1;
+const BREAK_MAX_SECS = 60 * 60;
 
 const TAB_TO_SCREEN: Record<string, ScreenId> = {
   entry: 'entry',
@@ -177,6 +182,54 @@ function formatApiError(err: unknown, action: string): string {
 
 function weekdayIndex(date: Date): number {
   return (date.getDay() + 6) % 7;
+}
+
+function clampDuration(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+function durationSecsToLoggedMins(totalSecs: number): number {
+  return Math.max(1, Math.ceil(Math.max(0, totalSecs) / 60));
+}
+
+function readFocusSettings(): { focusSecs: number; breakSecs: number } {
+  try {
+    const raw = window.localStorage.getItem(FOCUS_SETTINGS_KEY);
+    if (!raw) {
+      return { focusSecs: DEFAULT_FOCUS_SECS, breakSecs: DEFAULT_BREAK_SECS };
+    }
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const rawFocusSecs =
+      typeof parsed.focusSecs === 'number'
+        ? parsed.focusSecs
+        : typeof parsed.focusMins === 'number'
+          ? parsed.focusMins * 60
+          : DEFAULT_FOCUS_SECS;
+    const rawBreakSecs =
+      typeof parsed.breakSecs === 'number'
+        ? parsed.breakSecs
+        : typeof parsed.breakMins === 'number'
+          ? parsed.breakMins * 60
+          : DEFAULT_BREAK_SECS;
+    return {
+      focusSecs: clampDuration(rawFocusSecs, FOCUS_MIN_SECS, FOCUS_MAX_SECS),
+      breakSecs: clampDuration(rawBreakSecs, BREAK_MIN_SECS, BREAK_MAX_SECS),
+    };
+  } catch {
+    return { focusSecs: DEFAULT_FOCUS_SECS, breakSecs: DEFAULT_BREAK_SECS };
+  }
+}
+
+function writeFocusSettings(focusSecs: number, breakSecs: number) {
+  try {
+    window.localStorage.setItem(
+      FOCUS_SETTINGS_KEY,
+      JSON.stringify({ focusSecs, breakSecs })
+    );
+  } catch {
+    // The timer still works without persisted preferences.
+  }
 }
 
 type LocalFocusTimerState = FocusTimerState & { completionSeq: number };
@@ -323,17 +376,27 @@ export function StudyZoneView({ userName, userAvatar }: StudyZoneViewProps) {
 
   const [quizResults, setQuizResults] = useState<QuizResultSummary[]>([]);
   const [focusLogs, setFocusLogs] = useState<FocusSessionLog[]>([]);
-  const [focusTimer, setFocusTimer] = useState<LocalFocusTimerState>({
-    presetMins: DEFAULT_FOCUS_MINS,
-    remainingSecs: DEFAULT_FOCUS_MINS * 60,
-    isRunning: false,
-    currentTask: '',
-    justCompleted: false,
-    completedKind: null,
-    completionSeq: 0,
+  const [focusTimer, setFocusTimer] = useState<LocalFocusTimerState>(() => {
+    const settings = readFocusSettings();
+    return {
+      presetSecs: settings.focusSecs,
+      focusSecs: settings.focusSecs,
+      breakSecs: settings.breakSecs,
+      mode: 'focus',
+      remainingSecs: settings.focusSecs,
+      isRunning: false,
+      currentTask: '',
+      justCompleted: false,
+      completedKind: null,
+      completionSeq: 0,
+    };
   });
   const focusLogSeqRef = useRef(0);
   const handledCompletionSeqRef = useRef(0);
+
+  useEffect(() => {
+    writeFocusSettings(focusTimer.focusSecs, focusTimer.breakSecs);
+  }, [focusTimer.focusSecs, focusTimer.breakSecs]);
 
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const notificationSeqRef = useRef(0);
@@ -387,7 +450,7 @@ export function StudyZoneView({ userName, userAvatar }: StudyZoneViewProps) {
       setFocusTimer((prev) => {
         if (!prev.isRunning) return prev;
         if (prev.remainingSecs <= 1) {
-          const kind = prev.presetMins === FOCUS_BREAK_MINS ? 'break' : 'focus';
+          const kind = prev.mode;
           return {
             ...prev,
             remainingSecs: 0,
@@ -412,10 +475,12 @@ export function StudyZoneView({ userName, userAvatar }: StudyZoneViewProps) {
       return;
     }
     handledCompletionSeqRef.current = focusTimer.completionSeq;
-    const kind =
-      focusTimer.completedKind ??
-      (focusTimer.presetMins === FOCUS_BREAK_MINS ? 'break' : 'focus');
-    recordFocusSession(focusTimer.currentTask, focusTimer.presetMins, kind);
+    const kind = focusTimer.completedKind ?? focusTimer.mode;
+    recordFocusSession(
+      focusTimer.currentTask,
+      durationSecsToLoggedMins(focusTimer.presetSecs),
+      kind
+    );
     // recordFocusSession uses latest handlers intentionally; only completionSeq triggers logging.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusTimer]);
@@ -662,7 +727,7 @@ export function StudyZoneView({ userName, userAvatar }: StudyZoneViewProps) {
 
   const handleToggleFocusTimer = () => {
     setFocusTimer((prev) => {
-      const total = prev.presetMins * 60;
+      const total = prev.presetSecs;
       const startingFresh = prev.justCompleted || prev.remainingSecs <= 0;
       return {
         ...prev,
@@ -678,17 +743,40 @@ export function StudyZoneView({ userName, userAvatar }: StudyZoneViewProps) {
     setFocusTimer((prev) => ({
       ...prev,
       isRunning: false,
-      remainingSecs: prev.presetMins * 60,
+      remainingSecs: prev.presetSecs,
       justCompleted: false,
       completedKind: null,
     }));
   };
 
-  const handleSelectFocusPreset = (mins: number) => {
+  const handleSelectFocusPreset = (totalSecs: number, mode: 'focus' | 'break') => {
+    const safeSecs =
+      mode === 'break'
+        ? clampDuration(totalSecs, BREAK_MIN_SECS, BREAK_MAX_SECS)
+        : clampDuration(totalSecs, FOCUS_MIN_SECS, FOCUS_MAX_SECS);
     setFocusTimer((prev) => ({
       ...prev,
-      presetMins: mins,
-      remainingSecs: mins * 60,
+      focusSecs: mode === 'focus' ? safeSecs : prev.focusSecs,
+      breakSecs: mode === 'break' ? safeSecs : prev.breakSecs,
+      mode,
+      presetSecs: safeSecs,
+      remainingSecs: safeSecs,
+      isRunning: false,
+      justCompleted: false,
+      completedKind: null,
+    }));
+  };
+
+  const handleApplyFocusDurations = (focusSecs: number, breakSecs: number) => {
+    const safeFocusSecs = clampDuration(focusSecs, FOCUS_MIN_SECS, FOCUS_MAX_SECS);
+    const safeBreakSecs = clampDuration(breakSecs, BREAK_MIN_SECS, BREAK_MAX_SECS);
+    setFocusTimer((prev) => ({
+      ...prev,
+      focusSecs: safeFocusSecs,
+      breakSecs: safeBreakSecs,
+      mode: 'focus',
+      presetSecs: safeFocusSecs,
+      remainingSecs: safeFocusSecs,
       isRunning: false,
       justCompleted: false,
       completedKind: null,
@@ -700,16 +788,16 @@ export function StudyZoneView({ userName, userAvatar }: StudyZoneViewProps) {
   };
 
   const handleCompleteFocusEarly = () => {
-    const total = focusTimer.presetMins * 60;
+    const total = focusTimer.presetSecs;
     if (focusTimer.remainingSecs >= total) return;
-    const kind = focusTimer.presetMins === FOCUS_BREAK_MINS ? 'break' : 'focus';
+    const kind = focusTimer.mode;
     const elapsedSecs = Math.max(0, total - focusTimer.remainingSecs);
-    const minutes = Math.min(focusTimer.presetMins, Math.max(1, Math.floor(elapsedSecs / 60)));
+    const minutes = durationSecsToLoggedMins(elapsedSecs);
     recordFocusSession(focusTimer.currentTask, minutes, kind);
     setFocusTimer((prev) => ({
       ...prev,
       isRunning: false,
-      remainingSecs: prev.presetMins * 60,
+      remainingSecs: prev.presetSecs,
       justCompleted: true,
       completedKind: kind,
     }));
@@ -776,6 +864,8 @@ export function StudyZoneView({ userName, userAvatar }: StudyZoneViewProps) {
                 userAvatar={userAvatar}
                 todayStudyMinutes={todayStudyMinutes}
                 todayFocusMinutes={todayFocusMinutes}
+                focusSecs={focusTimer.focusSecs}
+                breakSecs={focusTimer.breakSecs}
                 quizzesCompletedToday={totalQuizzes}
                 totalQuizzes={totalQuizzes}
                 avgAccuracy={avgAccuracy}
@@ -887,6 +977,7 @@ export function StudyZoneView({ userName, userAvatar }: StudyZoneViewProps) {
                 onToggleRun={handleToggleFocusTimer}
                 onReset={handleResetFocusTimer}
                 onSelectPreset={handleSelectFocusPreset}
+                onApplyDurations={handleApplyFocusDurations}
                 onChangeTask={handleChangeFocusTask}
                 onCompleteEarly={handleCompleteFocusEarly}
               />
