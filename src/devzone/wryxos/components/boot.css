@@ -21,8 +21,1369 @@
   animation: wryx-boot-spin 1.4s linear infinite;
 }
 
+/* ------------------------------------------------------------------------- */
+/* Cosmic WryxOS boot identity                                               */
+/* ------------------------------------------------------------------------- */
+
+.wryx-cine {
+  position: relative;
+  flex: 1 1 0%;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #01020a;
+  color: #eef2ff;
+  isolation: isolate;
+}
+
+/* Backdrop: deep space, nebula and stars ---------------------------------- */
+
+.wryx-cine-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.wryx-cosmos-sky {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 62% 48% at 16% 24%, rgba(109, 40, 217, 0.42) 0%, transparent 66%),
+    radial-gradient(ellipse 56% 44% at 86% 22%, rgba(29, 78, 216, 0.4) 0%, transparent 68%),
+    radial-gradient(ellipse 78% 38% at 50% 66%, rgba(91, 33, 182, 0.44) 0%, transparent 72%),
+    radial-gradient(ellipse 42% 32% at 62% 48%, rgba(56, 189, 248, 0.14) 0%, transparent 70%),
+    linear-gradient(180deg, #01020a 0%, #030515 42%, #070a24 68%, #010208 100%);
+  opacity: 0;
+  animation: wryx-sky-in 2.4s ease-out both;
+}
+
+.wryx-cosmos-nebula {
+  position: absolute;
+  inset: -12%;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.wryx-cosmos-nebula-a {
+  background:
+    radial-gradient(ellipse 38% 34% at 22% 26%, rgba(168, 85, 247, 0.34) 0%, transparent 68%),
+    radial-gradient(ellipse 30% 28% at 34% 12%, rgba(124, 58, 237, 0.28) 0%, transparent 70%),
+    radial-gradient(ellipse 32% 26% at 74% 58%, rgba(59, 130, 246, 0.22) 0%, transparent 70%);
+  animation: wryx-nebula-drift-a 26s ease-in-out infinite alternate;
+  opacity: 0;
+  animation-fill-mode: both;
+}
+
+.wryx-cosmos-nebula-b {
+  background:
+    radial-gradient(ellipse 34% 28% at 80% 24%, rgba(56, 189, 248, 0.26) 0%, transparent 68%),
+    radial-gradient(ellipse 36% 30% at 68% 14%, rgba(99, 102, 241, 0.24) 0%, transparent 70%),
+    radial-gradient(ellipse 42% 30% at 28% 62%, rgba(139, 92, 246, 0.22) 0%, transparent 72%);
+  animation: wryx-nebula-drift-b 32s ease-in-out infinite alternate;
+  opacity: 0;
+  animation-fill-mode: both;
+}
+
+.wryx-cosmos-stars {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: wryx-fade-in 2.8s ease-out 0.35s both;
+}
+
+.wryx-cosmos-star {
+  position: absolute;
+  border-radius: 9999px;
+  background: var(--star-color, #e0e7ff);
+  box-shadow: 0 0 6px rgba(196, 181, 253, 0.55);
+  opacity: var(--star-base, 0.5);
+  animation: wryx-star-twinkle var(--twinkle-dur, 4s) ease-in-out var(--twinkle-delay, 0s) infinite;
+}
+
+.wryx-cine-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 50% 46%,
+    transparent 38%,
+    rgba(2, 4, 16, 0.55) 74%,
+    rgba(1, 2, 8, 0.92) 100%
+  );
+}
+
+/* Horizon, mountains and water ------------------------------------------- */
+
+.wryx-cosmos-landscape {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 56%;
+  height: 16%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.wryx-cosmos-horizon-bloom {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: min(96vw, 1320px);
+  height: 42vh;
+  transform: translate3d(-50%, -50%, 0);
+  background: radial-gradient(
+    ellipse at center,
+    rgba(125, 211, 252, 0.34) 0%,
+    rgba(96, 165, 250, 0.22) 24%,
+    rgba(124, 58, 237, 0.2) 44%,
+    transparent 72%
+  );
+  opacity: 0;
+  animation: wryx-horizon-bloom-in 3.6s ease-out 1.1s both;
+  will-change: opacity;
+}
+
+.wryx-cosmos-mountains {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  animation: wryx-fade-in 2.6s ease-out 0.8s both;
+}
+
+.wryx-cosmos-horizon-glow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% - 1px);
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(139, 92, 246, 0.65) 22%,
+    rgba(125, 211, 252, 0.95) 50%,
+    rgba(139, 92, 246, 0.65) 78%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 18px 3px rgba(96, 165, 250, 0.5),
+    0 0 54px 12px rgba(124, 58, 237, 0.28);
+  opacity: 0;
+  animation: wryx-horizon-line-in 3.2s ease-out 0.9s both;
+}
+
+.wryx-cosmos-water {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 72%;
+  bottom: 0;
+  z-index: 1;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(16, 24, 72, 0.9) 0%, rgba(6, 10, 34, 0.92) 38%, #010208 100%);
+  pointer-events: none;
+}
+
+.wryx-cosmos-water-glow {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: min(88vw, 1180px);
+  height: 60%;
+  transform: translate3d(-50%, -35%, 0);
+  background: radial-gradient(
+    ellipse at center,
+    rgba(125, 211, 252, 0.32) 0%,
+    rgba(99, 102, 241, 0.2) 34%,
+    transparent 70%
+  );
+  opacity: 0;
+  animation: wryx-water-glow-in 4s ease-out 1.4s both;
+}
+
+.wryx-cosmos-reflection {
+  position: absolute;
+  left: 50%;
+  bottom: 28%;
+  width: clamp(250px, 35vmin, 440px);
+  transform: translateX(-50%) scaleY(-1);
+  transform-origin: bottom center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  opacity: 0;
+  filter: blur(1.6px) saturate(0.85);
+  -webkit-mask-image: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.78) 0%,
+    rgba(0, 0, 0, 0.34) 42%,
+    transparent 86%
+  );
+  mask-image: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.78) 0%,
+    rgba(0, 0, 0, 0.34) 42%,
+    transparent 86%
+  );
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.wryx-cosmos-mark-static {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.wryx-cosmos-wordmark-reflection {
+  display: inline-block;
+  font-family: "Raleway", sans-serif;
+  font-weight: 700;
+  font-size: clamp(0.95rem, 2.2vmin, 1.55rem);
+  letter-spacing: 0.42em;
+  padding-left: 0.42em;
+  background: linear-gradient(90deg, #b794ff 0%, #7dd3fc 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  opacity: 0.8;
+}
+
+.wryx-cosmos-shimmer {
+  position: absolute;
+  height: 1px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(167, 139, 250, 0.5) 35%,
+    rgba(125, 211, 252, 0.7) 50%,
+    rgba(167, 139, 250, 0.5) 65%,
+    transparent 100%
+  );
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.wryx-cosmos-shimmer-a {
+  left: 18%;
+  top: 16%;
+  width: 38%;
+  animation: wryx-shimmer-a 9s ease-in-out 2.6s infinite;
+}
+
+.wryx-cosmos-shimmer-b {
+  right: 16%;
+  top: 34%;
+  width: 32%;
+  animation: wryx-shimmer-b 12s ease-in-out 4.2s infinite;
+}
+
+.wryx-cosmos-shimmer-c {
+  left: 32%;
+  top: 56%;
+  width: 26%;
+  animation: wryx-shimmer-c 10.5s ease-in-out 5.4s infinite;
+}
+
+/* Hero composition -------------------------------------------------------- */
+
+.wryx-cine-stage {
+  position: absolute;
+  left: 50%;
+  top: 43%;
+  z-index: 4;
+  width: min(92vw, 60rem);
+  transform: translate3d(-50%, -50%, 0);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.45rem, 1.7vh, 1.15rem);
+  padding: 0 1.5rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.wryx-cine-logo-wrap {
+  position: relative;
+  width: clamp(280px, 44vmin, 560px);
+  aspect-ratio: 520 / 330;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+}
+
+.wryx-cosmos-logo-glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 118%;
+  aspect-ratio: 1;
+  transform: translate3d(-50%, -50%, 0);
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(139, 92, 246, 0.42) 0%,
+    rgba(59, 130, 246, 0.22) 34%,
+    rgba(56, 189, 248, 0.08) 52%,
+    transparent 70%
+  );
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity, transform;
+}
+
+.wryx-cosmos-logo {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+  filter:
+    drop-shadow(0 0 16px rgba(124, 58, 237, 0.5))
+    drop-shadow(0 0 38px rgba(56, 189, 248, 0.24));
+}
+
+.wryx-cosmos-facet {
+  opacity: 0;
+  transform: scale(0.8);
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.wryx-cosmos-bevel {
+  opacity: 0;
+}
+
+.wryx-cosmos-logo-sweep {
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 0 0;
+  will-change: transform, opacity;
+}
+
+/* Orbit ring -------------------------------------------------------------- */
+
+.wryx-cine-orbit {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 1;
+  width: 146%;
+  height: 146%;
+  transform: translate3d(-50%, -50%, 0);
+  overflow: visible;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wryx-orbit-base {
+  fill: none;
+  stroke: rgba(165, 180, 252, 0.34);
+  stroke-width: 1.1;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.wryx-orbit-trail {
+  fill: none;
+  stroke: url(#wryxCineOrbitGrad);
+  stroke-linecap: round;
+  opacity: 0;
+}
+
+.wryx-orbit-trail-a {
+  stroke-width: 2.6;
+  stroke-dasharray: 0.16 0.84;
+}
+
+.wryx-orbit-trail-b {
+  stroke-width: 1.3;
+  stroke-dasharray: 0.09 0.91;
+  opacity: 0;
+}
+
+.wryx-orbit-node {
+  opacity: 0;
+}
+
+.wryx-orbit-node-a {
+  fill: #e0f2fe;
+  filter: drop-shadow(0 0 7px rgba(125, 211, 252, 0.95));
+}
+
+.wryx-orbit-node-b {
+  fill: #c4b5fd;
+  filter: drop-shadow(0 0 6px rgba(167, 139, 250, 0.9));
+}
+
+/* Converging sparks ------------------------------------------------------- */
+
+.wryx-cine-spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  width: var(--size, 2px);
+  height: var(--size, 2px);
+  margin-left: calc(var(--size, 2px) / -2);
+  margin-top: calc(var(--size, 2px) / -2);
+  border-radius: 9999px;
+  background: var(--spark-color, #c4b5fd);
+  box-shadow: 0 0 8px 2px rgba(125, 211, 252, 0.55);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Wordmark ---------------------------------------------------------------- */
+
+.wryx-cosmos-wordmark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.44em;
+  padding-left: 0.44em;
+  font-family: "Raleway", sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.25rem, 2.9vmin, 2.05rem);
+  line-height: 1;
+  user-select: none;
+}
+
+.wryx-cosmos-wordmark-letter {
+  display: inline-block;
+  opacity: 0;
+  transform: translate3d(0, 12px, 0) scale(0.96);
+  text-shadow: 0 0 22px rgba(124, 58, 237, 0.4);
+  will-change: transform, opacity;
+}
+
+.wryx-cosmos-wordmark-letter:nth-child(1) {
+  color: #c4a4ff;
+}
+
+.wryx-cosmos-wordmark-letter:nth-child(2) {
+  color: #a78bfa;
+}
+
+.wryx-cosmos-wordmark-letter:nth-child(3) {
+  color: #8b9cf9;
+}
+
+.wryx-cosmos-wordmark-letter:nth-child(4) {
+  color: #6fa8fb;
+}
+
+.wryx-cosmos-wordmark-letter:nth-child(5) {
+  color: #4fb8fc;
+}
+
+.wryx-cosmos-wordmark-letter:nth-child(6) {
+  color: #4cd7f6;
+}
+
+/* Caption ----------------------------------------------------------------- */
+
+.wryx-cosmos-caption {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(1.6rem, 5vh, 3.4rem);
+  z-index: 8;
+  transform: translate3d(-50%, 0, 0);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.wryx-cosmos-caption-text {
+  font-family: "Reddit Mono", monospace;
+  font-size: clamp(0.62rem, 1.05vmin, 0.78rem);
+  font-weight: 400;
+  letter-spacing: 0.34em;
+  text-transform: none;
+  color: rgba(226, 232, 255, 0.86);
+  text-shadow: 0 0 14px rgba(125, 211, 252, 0.28);
+  padding-left: 0.34em;
+}
+
+.wryx-cosmos-caption-line {
+  width: clamp(150px, 18vw, 220px);
+  height: 1.5px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #a78bfa 0%, #7c3aed 28%, #38bdf8 72%, #7dd3fc 100%);
+  box-shadow: 0 0 12px rgba(96, 165, 250, 0.65);
+  transform: scaleX(0);
+  transform-origin: center;
+}
+
+.wryx-cosmos-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    transparent 44%,
+    rgba(1, 2, 8, 0.42) 82%,
+    rgba(1, 2, 8, 0.7) 100%
+  );
+}
+
+/* Phase 1 — intro (3.2s) --------------------------------------------------- */
+
+.wryx-cine--intro .wryx-cosmos-logo-glow {
+  opacity: 0;
+}
+
+/* Phase 2 — construction (6.8s) ------------------------------------------- */
+
+.wryx-cine--construct .wryx-cosmos-facet-1 {
+  animation: wryx-facet-in 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.25s both;
+}
+
+.wryx-cine--construct .wryx-cosmos-facet-2 {
+  animation: wryx-facet-in 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.9s both;
+}
+
+.wryx-cine--construct .wryx-cosmos-facet-3 {
+  animation: wryx-facet-in 1.15s cubic-bezier(0.16, 1, 0.3, 1) 1.55s both;
+}
+
+.wryx-cine--construct .wryx-cosmos-facet-4 {
+  animation: wryx-facet-in 1.15s cubic-bezier(0.16, 1, 0.3, 1) 2.2s both;
+}
+
+.wryx-cine--construct .wryx-cosmos-facet-core {
+  animation: wryx-facet-in 1.05s cubic-bezier(0.16, 1, 0.3, 1) 2.85s both;
+}
+
+.wryx-cine--construct .wryx-cosmos-bevel {
+  animation: wryx-fade-in 0.9s ease-out 3.1s both;
+}
+
+.wryx-cine--construct .wryx-cine-orbit {
+  animation: wryx-fade-in 0.9s ease-out 1.2s both;
+}
+
+.wryx-cine--construct .wryx-orbit-base {
+  animation: wryx-orbit-draw 3.4s cubic-bezier(0.22, 0.61, 0.36, 1) 1.25s both;
+}
+
+.wryx-cine--construct .wryx-cosmos-logo-glow {
+  animation: wryx-glow-rise 2.8s ease-out 2.2s both;
+}
+
+.wryx-cine--construct .wryx-cine-spark {
+  animation: wryx-spark-converge 2.6s cubic-bezier(0.16, 1, 0.3, 1) var(--spark-delay, 0s) both;
+}
+
+.wryx-cine--construct .wryx-cine-logo-wrap {
+  animation: wryx-logo-assemble 4.8s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+/* Persistent completed-logo states for later phases ---------------------- */
+
+.wryx-cine--reveal .wryx-cosmos-facet,
+.wryx-cine--energy .wryx-cosmos-facet,
+.wryx-cine--signature .wryx-cosmos-facet {
+  opacity: 1;
+  transform: none;
+}
+
+.wryx-cine--reveal .wryx-cosmos-bevel,
+.wryx-cine--energy .wryx-cosmos-bevel,
+.wryx-cine--signature .wryx-cosmos-bevel {
+  opacity: 1;
+}
+
+.wryx-cine--reveal .wryx-cine-orbit,
+.wryx-cine--energy .wryx-cine-orbit,
+.wryx-cine--signature .wryx-cine-orbit {
+  opacity: 1;
+}
+
+.wryx-cine--reveal .wryx-orbit-base,
+.wryx-cine--energy .wryx-orbit-base,
+.wryx-cine--signature .wryx-orbit-base {
+  stroke-dashoffset: 0;
+  opacity: 0.62;
+}
+
+.wryx-cine--reveal .wryx-orbit-trail-a,
+.wryx-cine--energy .wryx-orbit-trail-a,
+.wryx-cine--signature .wryx-orbit-trail-a {
+  opacity: 0.95;
+  animation: wryx-orbit-dash 7.5s linear infinite;
+}
+
+.wryx-cine--reveal .wryx-orbit-trail-b,
+.wryx-cine--energy .wryx-orbit-trail-b,
+.wryx-cine--signature .wryx-orbit-trail-b {
+  opacity: 0.6;
+  animation: wryx-orbit-dash-reverse 11.5s linear infinite;
+}
+
+.wryx-cine--reveal .wryx-orbit-node,
+.wryx-cine--energy .wryx-orbit-node,
+.wryx-cine--signature .wryx-orbit-node {
+  opacity: 1;
+}
+
+.wryx-cine--reveal .wryx-cine-spark,
+.wryx-cine--energy .wryx-cine-spark,
+.wryx-cine--signature .wryx-cine-spark {
+  display: none;
+}
+
+.wryx-cine--reveal .wryx-cosmos-logo-glow,
+.wryx-cine--energy .wryx-cosmos-logo-glow,
+.wryx-cine--signature .wryx-cosmos-logo-glow {
+  opacity: 0.68;
+}
+
+.wryx-cine--reveal .wryx-cosmos-wordmark-letter,
+.wryx-cine--energy .wryx-cosmos-wordmark-letter,
+.wryx-cine--signature .wryx-cosmos-wordmark-letter {
+  opacity: 1;
+  transform: none;
+}
+
+/* Phase 3 — reveal (5.6s) -------------------------------------------------- */
+
+.wryx-cine--reveal .wryx-cine-logo-wrap {
+  animation: wryx-logo-ignite 1.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.wryx-cine--reveal .wryx-cosmos-logo-glow {
+  animation: wryx-glow-burst 2.8s ease-out both;
+}
+
+.wryx-cine--reveal .wryx-cosmos-logo-sweep {
+  animation: wryx-logo-sweep 2.6s cubic-bezier(0.4, 0, 0.2, 1) 0.3s both;
+}
+
+.wryx-cine--reveal .wryx-cosmos-wordmark-letter {
+  animation: wryx-letter-in 1.05s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(0.45s + var(--letter-index, 0) * 0.14s);
+}
+
+.wryx-cine--reveal .wryx-cosmos-reflection {
+  animation: wryx-reflection-in 2.6s ease-out 1.1s both;
+}
+
+/* Phase 4 — energy (7.6s) + Phase 5 — signature (6.8s) -------------------- */
+
+.wryx-cine--energy .wryx-cine-logo-wrap,
+.wryx-cine--signature .wryx-cine-logo-wrap {
+  animation: wryx-logo-pulse 6.4s ease-in-out infinite;
+}
+
+.wryx-cine--energy .wryx-cosmos-logo-glow,
+.wryx-cine--signature .wryx-cosmos-logo-glow {
+  animation: wryx-glow-breathe 6.4s ease-in-out infinite;
+}
+
+.wryx-cine--energy .wryx-cosmos-logo-sweep,
+.wryx-cine--signature .wryx-cosmos-logo-sweep {
+  animation: wryx-logo-sweep-loop 8.5s ease-in-out infinite;
+}
+
+.wryx-cine--energy .wryx-cosmos-reflection,
+.wryx-cine--signature .wryx-cosmos-reflection {
+  opacity: 0.62;
+}
+
+.wryx-cine--signature .wryx-cosmos-logo-glow {
+  opacity: 0.72;
+}
+
+.wryx-cine--signature .wryx-cosmos-caption {
+  animation: wryx-caption-in 0.9s ease-out 0.55s both;
+}
+
+.wryx-cine--signature .wryx-cosmos-caption-line {
+  animation: wryx-caption-line-in 1.25s cubic-bezier(0.16, 1, 0.3, 1) 0.8s both;
+}
+
+/* Controls + exit --------------------------------------------------------- */
+
+.wryx-cine-abort {
+  position: absolute;
+  right: clamp(1rem, 3vw, 2.25rem);
+  bottom: clamp(1rem, 3vh, 2rem);
+  z-index: 9;
+  padding: 0.35rem 0.7rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(10, 14, 36, 0.35);
+  color: rgba(203, 213, 255, 0.5);
+  font-family: "Commissioner", sans-serif;
+  font-size: 0.65rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  opacity: 0.6;
+  transition:
+    opacity 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.wryx-cine-abort:hover,
+.wryx-cine-abort:focus-visible {
+  opacity: 1;
+  color: #e2e8ff;
+  border-color: rgba(167, 139, 250, 0.45);
+  outline: none;
+}
+
+.wryx-cine--exiting {
+  animation: wryx-cine-exit 0.42s cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+/* Failure state ----------------------------------------------------------- */
+
+.wryx-cine--failed {
+  background: #01020a;
+}
+
+.wryx-cine--failed .wryx-cosmos-sky {
+  opacity: 0.6;
+  animation: none;
+}
+
+.wryx-cine--failed .wryx-cosmos-nebula-a,
+.wryx-cine--failed .wryx-cosmos-nebula-b {
+  opacity: 0.3;
+  animation: none;
+}
+
+.wryx-cine--failed .wryx-cosmos-stars {
+  opacity: 0.45;
+  animation: none;
+}
+
+.wryx-cine-failure {
+  position: relative;
+  z-index: 7;
+  width: min(38rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.85rem;
+  padding: clamp(1.5rem, 4vmin, 2.5rem);
+  border-radius: 24px;
+  background: rgba(8, 11, 30, 0.8);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+}
+
+.wryx-cine-failure-logo {
+  width: clamp(100px, 16vmin, 140px);
+  height: auto;
+  opacity: 0.6;
+  filter: saturate(0.75) drop-shadow(0 0 18px rgba(124, 58, 237, 0.3));
+  margin-bottom: 0.2rem;
+}
+
+.wryx-cine-failure-logo .wryx-cosmos-facet {
+  opacity: 1;
+  transform: none;
+}
+
+.wryx-cine-failure-logo .wryx-cosmos-bevel {
+  opacity: 1;
+}
+
+.wryx-cine-failure-eyebrow {
+  margin: 0;
+  font-family: "Commissioner", sans-serif;
+  font-size: 0.65rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: rgba(196, 181, 253, 0.72);
+}
+
+.wryx-cine-failure-title {
+  margin: 0;
+  font-family: "Raleway", sans-serif;
+  font-size: clamp(1.35rem, 3vmin, 1.8rem);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #f1efff;
+}
+
+.wryx-cine-failure-message {
+  margin: 0;
+  font-family: "Reddit Mono", monospace;
+  font-size: 0.72rem;
+  line-height: 1.55;
+  color: #fca5a5;
+  word-break: break-word;
+}
+
+.wryx-cine-failure-help {
+  margin: 0;
+  max-width: 30rem;
+  font-family: "Commissioner", sans-serif;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: rgba(203, 213, 255, 0.68);
+}
+
+.wryx-cine-failure-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.55rem;
+  margin-top: 0.35rem;
+}
+
+.wryx-cine-btn {
+  appearance: none;
+  border-radius: 9999px;
+  padding: 0.55rem 1.05rem;
+  border: 1px solid transparent;
+  font-family: "Commissioner", sans-serif;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.wryx-cine-btn:hover {
+  transform: translateY(-1px);
+}
+
+.wryx-cine-btn:focus-visible {
+  outline: 2px solid rgba(196, 181, 253, 0.8);
+  outline-offset: 2px;
+}
+
+.wryx-cine-btn-primary {
+  background: linear-gradient(135deg, #7c3aed, #4f46e5 60%, #0ea5e9);
+  color: #f8fafc;
+  box-shadow: 0 8px 28px rgba(99, 102, 241, 0.28);
+}
+
+.wryx-cine-btn-secondary {
+  background: rgba(30, 41, 84, 0.65);
+  color: #e2e8ff;
+  border-color: rgba(125, 211, 252, 0.3);
+}
+
+.wryx-cine-btn-ghost {
+  background: transparent;
+  color: rgba(203, 213, 255, 0.7);
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+.wryx-cine-failure-log {
+  width: 100%;
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: 10px;
+  background: rgba(2, 4, 14, 0.5);
+  border: 1px solid rgba(148, 163, 184, 0.1);
+  font-family: "Reddit Mono", monospace;
+  font-size: 0.64rem;
+  line-height: 1.6;
+  color: rgba(203, 213, 255, 0.6);
+  text-align: left;
+}
+
+.wryx-cine-failure-leave {
+  appearance: none;
+  background: none;
+  border: none;
+  padding: 0.25rem 0.5rem;
+  color: rgba(203, 213, 255, 0.45);
+  font-family: "Commissioner", sans-serif;
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.wryx-cine-failure-leave:hover {
+  color: #e2e8ff;
+}
+
+/* Keyframes --------------------------------------------------------------- */
+
+@keyframes wryx-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes wryx-sky-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes wryx-star-twinkle {
+  0%,
+  100% {
+    opacity: var(--star-base, 0.5);
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+@keyframes wryx-nebula-drift-a {
+  0% {
+    opacity: 0;
+    transform: translate3d(-1.5%, -1%, 0) scale(1);
+  }
+  18% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0.65;
+    transform: translate3d(2%, 1.5%, 0) scale(1.06);
+  }
+}
+
+@keyframes wryx-nebula-drift-b {
+  0% {
+    opacity: 0;
+    transform: translate3d(1.5%, 1%, 0) scale(1.04);
+  }
+  22% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0.6;
+    transform: translate3d(-2%, -1.5%, 0) scale(1);
+  }
+}
+
+@keyframes wryx-horizon-bloom-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(-50%, -50%, 0) scale(1);
+  }
+}
+
+@keyframes wryx-horizon-line-in {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.55);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes wryx-water-glow-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes wryx-shimmer-a {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translate3d(-6%, 0, 0) scaleX(0.8);
+  }
+  35% {
+    opacity: 0.55;
+    transform: translate3d(4%, 0, 0) scaleX(1);
+  }
+  70% {
+    opacity: 0.25;
+    transform: translate3d(10%, 0, 0) scaleX(1.1);
+  }
+}
+
+@keyframes wryx-shimmer-b {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translate3d(6%, 0, 0) scaleX(0.85);
+  }
+  40% {
+    opacity: 0.42;
+    transform: translate3d(-4%, 0, 0) scaleX(1.05);
+  }
+  72% {
+    opacity: 0.18;
+    transform: translate3d(-10%, 0, 0) scaleX(1.12);
+  }
+}
+
+@keyframes wryx-shimmer-c {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translate3d(-4%, 0, 0) scaleX(0.8);
+  }
+  45% {
+    opacity: 0.32;
+    transform: translate3d(5%, 0, 0) scaleX(1.08);
+  }
+}
+
+@keyframes wryx-facet-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.72) translate3d(0, 8px, 0);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes wryx-orbit-draw {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
+  12% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0.55;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes wryx-orbit-dash {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -1;
+  }
+}
+
+@keyframes wryx-orbit-dash-reverse {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes wryx-glow-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale(0.82);
+  }
+  to {
+    opacity: 0.48;
+    transform: translate3d(-50%, -50%, 0) scale(1);
+  }
+}
+
+@keyframes wryx-glow-burst {
+  0% {
+    opacity: 0.42;
+    transform: translate3d(-50%, -50%, 0) scale(0.94);
+  }
+  40% {
+    opacity: 0.9;
+    transform: translate3d(-50%, -50%, 0) scale(1.08);
+  }
+  100% {
+    opacity: 0.68;
+    transform: translate3d(-50%, -50%, 0) scale(1);
+  }
+}
+
+@keyframes wryx-glow-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translate3d(-50%, -50%, 0) scale(1);
+  }
+  50% {
+    opacity: 0.78;
+    transform: translate3d(-50%, -50%, 0) scale(1.045);
+  }
+}
+
+@keyframes wryx-spark-converge {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--dx, 0px), var(--dy, 0px), 0) scale(0.5);
+  }
+  18% {
+    opacity: 0.9;
+  }
+  72% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(1.15);
+  }
+}
+
+@keyframes wryx-logo-assemble {
+  0% {
+    transform: scale(0.94);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes wryx-logo-ignite {
+  0% {
+    transform: scale(0.94);
+    filter: brightness(1.15);
+  }
+  45% {
+    transform: scale(1.025);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes wryx-logo-sweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-220px);
+  }
+  12% {
+    opacity: 0.95;
+  }
+  82% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(640px);
+  }
+}
+
+@keyframes wryx-logo-sweep-loop {
+  0% {
+    opacity: 0;
+    transform: translateX(-220px);
+  }
+  7% {
+    opacity: 0.7;
+  }
+  32% {
+    opacity: 0.65;
+    transform: translateX(640px);
+  }
+  40%,
+  100% {
+    opacity: 0;
+    transform: translateX(640px);
+  }
+}
+
+@keyframes wryx-letter-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes wryx-reflection-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0.62;
+  }
+}
+
+@keyframes wryx-logo-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.012);
+  }
+}
+
+@keyframes wryx-caption-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes wryx-caption-line-in {
+  0% {
+    transform: scaleX(0);
+    opacity: 0.4;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes wryx-cine-exit {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.018);
+  }
+}
+
+/* Reduced motion ---------------------------------------------------------- */
+/* Keep the 30-second phase progression (fades / facet assembly) but remove
+   continuous ambient motion: twinkle, drift, orbit dash, pulse, shimmer. */
+
+.wryx-cine.is-reduced .wryx-cosmos-star,
+.wryx-cine.is-reduced .wryx-cosmos-nebula,
+.wryx-cine.is-reduced .wryx-cosmos-shimmer,
+.wryx-cine.is-reduced .wryx-orbit-trail,
+.wryx-cine.is-reduced .wryx-orbit-node,
+.wryx-cine.is-reduced .wryx-cine-logo-wrap,
+.wryx-cine.is-reduced .wryx-cosmos-logo-glow,
+.wryx-cine.is-reduced .wryx-cosmos-logo-sweep {
+  animation: none;
+}
+
+.wryx-cine.is-reduced .wryx-cosmos-nebula-a,
+.wryx-cine.is-reduced .wryx-cosmos-nebula-b {
+  opacity: 0.62;
+}
+
+.wryx-cine.is-reduced .wryx-cosmos-sky,
+.wryx-cine.is-reduced .wryx-cosmos-stars,
+.wryx-cine.is-reduced .wryx-cosmos-mountains,
+.wryx-cine.is-reduced .wryx-cosmos-horizon-glow,
+.wryx-cine.is-reduced .wryx-cosmos-horizon-bloom,
+.wryx-cine.is-reduced .wryx-cosmos-water-glow {
+  animation: none;
+  opacity: 1;
+}
+
+.wryx-cine.is-reduced .wryx-cine-spark {
+  display: none;
+}
+
+.wryx-cine.is-reduced.wryx-cine--exiting {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wryx-boot-spin {
     animation: none;
+  }
+
+  .wryx-cine.wryx-cine--exiting {
+    animation: none !important;
+  }
+
+  .wryx-cine .wryx-cosmos-star,
+  .wryx-cine .wryx-cosmos-nebula,
+  .wryx-cine .wryx-cosmos-shimmer,
+  .wryx-cine .wryx-orbit-trail,
+  .wryx-cine .wryx-orbit-node,
+  .wryx-cine .wryx-cine-logo-wrap,
+  .wryx-cine .wryx-cosmos-logo-glow,
+  .wryx-cine .wryx-cosmos-logo-sweep {
+    animation: none !important;
+  }
+
+  .wryx-cine .wryx-cosmos-nebula-a,
+  .wryx-cine .wryx-cosmos-nebula-b {
+    opacity: 0.62;
+  }
+
+  .wryx-cine .wryx-cosmos-sky,
+  .wryx-cine .wryx-cosmos-stars,
+  .wryx-cine .wryx-cosmos-mountains,
+  .wryx-cine .wryx-cosmos-horizon-glow,
+  .wryx-cine .wryx-cosmos-horizon-bloom,
+  .wryx-cine .wryx-cosmos-water-glow {
+    animation: none !important;
+    opacity: 1;
+  }
+
+  .wryx-cine .wryx-cine-spark {
+    display: none;
+  }
+}
+
+/* Small screens ----------------------------------------------------------- */
+
+@media (max-height: 620px) {
+  .wryx-cine-stage {
+    top: 40%;
+    gap: 0.35rem;
+  }
+
+  .wryx-cine-logo-wrap {
+    width: clamp(220px, 38vmin, 360px);
+  }
+
+  .wryx-cosmos-caption {
+    bottom: 1rem;
   }
 }

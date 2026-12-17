@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   BOOT_MODES,
@@ -16,16 +16,14 @@ import {
 } from '../system/bootPreferences';
 import {
   BOOT_MANAGER_VERSION,
-  BOOT_STAGE_LABELS,
-  BOOT_STAGE_SEQUENCE,
   bootManager,
-  bootStageProgress,
   detectBootEnvironment,
   exportBootDiagnostics,
   type BootEnvironmentReport,
   type BootEvent,
   type BootStage,
 } from '../system/boot';
+import { BootCinematic, BootFailureScreen } from './BootCinematic';
 import './boot.css';
 
 type Phase = 'menu' | 'booting' | 'failed';
@@ -77,13 +75,6 @@ const LEVEL_COLOR: Record<BootLogEntry['level'], string> = {
   error: 'text-danger',
 };
 
-const LEVEL_ICON: Record<BootLogEntry['level'], string> = {
-  info: 'info',
-  ok: 'check_circle',
-  warn: 'warning',
-  error: 'error',
-};
-
 function formatClock(date: Date): string {
   return date.toLocaleTimeString(undefined, { hour12: false });
 }
@@ -105,10 +96,15 @@ export interface BootScreenProps {
 export function BootScreen({ onReady, onCancel }: BootScreenProps) {
   const [prefs, setPrefs] = useState<BootPreferences>(() => loadBootPreferences());
   const [selected, setSelected] = useState(0);
-  const [phase, setPhase] = useState<Phase>('menu');
+  // The boot menu is hidden by default: opening the Dev Zone starts the
+  // configured startup mode immediately. The menu remains reachable from the
+  // failure recovery screen.
+  const [phase, setPhase] = useState<Phase>('booting');
   const [events, setEvents] = useState<BootEvent[]>([]);
   const [activeStage, setActiveStage] = useState<BootStage>('power_on');
   const [failure, setFailure] = useState<string | null>(null);
+  const [bootReady, setBootReady] = useState(false);
+  const [cinematicExiting, setCinematicExiting] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const [holdTimer, setHoldTimer] = useState(false);
   const [countdown, setCountdown] = useState(prefs.timeoutSeconds);
@@ -119,25 +115,58 @@ export function BootScreen({ onReady, onCancel }: BootScreenProps) {
   const [clock, setClock] = useState(() => new Date());
   const [draft, setDraft] = useState<BootPreferences>(prefs);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const exitTimerRef = useRef<number | null>(null);
+  const exitingRef = useRef(false);
+  const autoBootedRef = useRef(false);
 
-  const startBoot = useCallback(
-    async (mode: BootMode) => {
-      setPhase('booting');
-      setFailure(null);
-      setEvents([]);
-      setActiveStage('power_on');
-      const result = await bootManager.boot(mode);
-      setEnv(result.environment);
-      setLog(getBootLog());
-      if (result.ok) {
-        onReady(mode);
-        return;
-      }
-      setFailure(result.error ?? 'The boot sequence did not complete');
-      setPhase('failed');
-    },
-    [onReady],
-  );
+  const startBoot = useCallback(async (mode: BootMode) => {
+    if (exitTimerRef.current !== null) {
+      window.clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = null;
+    }
+    exitingRef.current = false;
+    setCinematicExiting(false);
+    setBootReady(false);
+    setPhase('booting');
+    setFailure(null);
+    setEvents([]);
+    setActiveStage('power_on');
+    const result = await bootManager.boot(mode);
+    setEnv(result.environment);
+    setLog(getBootLog());
+    if (result.ok) {
+      // Desktop hand-off is owned by the cinematic sequence: it waits for the
+      // real boot result AND lets the logo sequence settle gracefully.
+      setBootReady(true);
+      return;
+    }
+    setFailure(result.error ?? 'The boot sequence did not complete');
+    setPhase('failed');
+  }, []);
+
+  const handleCinematicComplete = useCallback(() => {
+    if (exitingRef.current) return;
+    exitingRef.current = true;
+    setCinematicExiting(true);
+    const reduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    exitTimerRef.current = window.setTimeout(
+      () => {
+        exitTimerRef.current = null;
+        onReady(bootManager.getMode());
+      },
+      reduced ? 60 : 400,
+    );
+  }, [onReady]);
+
+  // Start booting immediately on mount (boot menu hidden by default).
+  useEffect(() => {
+    if (autoBootedRef.current) return;
+    autoBootedRef.current = true;
+    void startBoot(resolveStartupMode(loadBootPreferences()));
+  }, [startBoot]);
 
   // Stream real boot events into the screen.
   useEffect(() => {
@@ -149,7 +178,18 @@ export function BootScreen({ onReady, onCancel }: BootScreenProps) {
 
   // Focus the boot surface so arrow keys work without a click.
   useEffect(() => {
-    rootRef.current?.focus();
+    if (phase === 'menu' && !advanced) {
+      rootRef.current?.focus();
+    }
+  }, [phase, advanced]);
+
+  useEffect(() => {
+    return () => {
+      if (exitTimerRef.current !== null) {
+        window.clearTimeout(exitTimerRef.current);
+        exitTimerRef.current = null;
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -279,16 +319,6 @@ export function BootScreen({ onReady, onCancel }: BootScreenProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [phase, advanced, selected, moveSelection, activateEntry, onCancel, startBoot]);
 
-  const currentStage = useMemo<BootStage>(() => {
-    if (activeStage !== 'boot_failed' && activeStage !== 'recovery') return activeStage;
-    const last = [...events]
-      .reverse()
-      .find((event) => BOOT_STAGE_SEQUENCE.includes(event.stage));
-    return last?.stage ?? 'power_on';
-  }, [activeStage, events]);
-
-  const currentIndex = BOOT_STAGE_SEQUENCE.indexOf(currentStage);
-  const progress = Math.round(bootStageProgress(currentStage) * 100);
   const selectedEntry = MENU_ENTRIES[selected] ?? MENU_ENTRIES[0];
 
   const handleSavePreferences = () => {
@@ -339,6 +369,42 @@ export function BootScreen({ onReady, onCancel }: BootScreenProps) {
     setNotice('Boot log cleared');
   };
 
+  if (phase === 'booting') {
+    return (
+      <BootCinematic
+        stage={activeStage}
+        ready={bootReady}
+        exiting={cinematicExiting}
+        onComplete={handleCinematicComplete}
+        onAbort={() => bootManager.abort()}
+      />
+    );
+  }
+
+  if (phase === 'failed') {
+    return (
+      <BootFailureScreen
+        failure={failure ?? 'The boot sequence did not complete'}
+        events={events}
+        onSafeMode={() => void startBoot('safe')}
+        onRecovery={() => void startBoot('recovery')}
+        onBackToMenu={() => {
+          if (exitTimerRef.current !== null) {
+            window.clearTimeout(exitTimerRef.current);
+            exitTimerRef.current = null;
+          }
+          exitingRef.current = false;
+          setCinematicExiting(false);
+          setBootReady(false);
+          setFailure(null);
+          setPhase('menu');
+          bootManager.reset();
+        }}
+        onCancel={onCancel}
+      />
+    );
+  }
+
   return (
     <div
       ref={rootRef}
@@ -383,11 +449,7 @@ export function BootScreen({ onReady, onCancel }: BootScreenProps) {
           <div className="text-right">
             <p className="font-mono text-mono-xs text-dark-on-surface-variant">{formatClock(clock)}</p>
             <p className="font-mono text-mono-xs text-dark-secondary">
-              {phase === 'booting'
-                ? BOOT_STAGE_LABELS[activeStage]
-                : phase === 'failed'
-                  ? 'Boot failed'
-                  : 'Awaiting selection'}
+              {advanced ? 'Advanced options' : 'Awaiting selection'}
             </p>
           </div>
         </header>
@@ -618,143 +680,6 @@ export function BootScreen({ onReady, onCancel }: BootScreenProps) {
                     </ul>
                   </div>
                 </motion.div>
-              ) : phase === 'failed' ? (
-                <motion.div
-                  key="failed"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  className="flex flex-col gap-gutter-md p-gutter-lg rounded-2xl bg-dark-surface-container/90 border border-dark-error/50"
-                >
-                  <div className="flex items-center gap-gutter-sm">
-                    <span className="w-10 h-10 rounded-full bg-dark-error/20 text-dark-error flex items-center justify-center">
-                      <span className="material-symbols-outlined" aria-hidden="true">
-                        report
-                      </span>
-                    </span>
-                    <div>
-                      <h2 className="font-headline text-title-sm text-dark-on-surface">
-                        WryxOS could not finish booting
-                      </h2>
-                      <p className="font-mono text-mono-xs text-dark-error break-words">
-                        {failure}
-                      </p>
-                    </div>
-                  </div>
-
-                  <p className="font-body text-body-sm text-dark-on-surface-variant">
-                    The boot manager ran a recovery pass and reported every step in the boot log.
-                    Your files were not erased. Choose how to continue:
-                  </p>
-
-                  <div className="flex flex-wrap gap-gutter-xs">
-                    <button
-                      type="button"
-                      onClick={() => void startBoot('safe')}
-                      className="px-3 py-1.5 rounded-full bg-dark-primary-container text-dark-on-primary-container clay-btn-primary font-label text-label-md"
-                    >
-                      Continue in Safe Mode
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void startBoot('recovery')}
-                      className="px-3 py-1.5 rounded-full bg-dark-secondary-container text-dark-on-secondary-container clay-pill font-label text-label-md"
-                    >
-                      Open Recovery
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPhase('menu');
-                        setFailure(null);
-                        bootManager.reset();
-                      }}
-                      className="px-3 py-1.5 rounded-full bg-dark-surface-container-high text-dark-on-surface-variant clay-pill font-label text-label-md"
-                    >
-                      Back to boot menu
-                    </button>
-                  </div>
-
-                  <div className="max-h-40 overflow-auto flex flex-col gap-0.5 font-mono text-mono-xs">
-                    {events.slice(-10).map((event, index) => (
-                      <span key={`${event.timestamp}-${index}`} className={LEVEL_COLOR[event.level]}>
-                        {LEVEL_ICON[event.level]} {event.message}
-                        {event.detail ? ` — ${event.detail}` : ''}
-                      </span>
-                    ))}
-                  </div>
-                </motion.div>
-              ) : phase === 'booting' ? (
-                <motion.div
-                  key="booting"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  className="flex flex-col gap-gutter-md p-gutter-lg rounded-2xl bg-dark-surface-container/85 border border-dark-outline-variant/50 min-h-0"
-                >
-                  <div className="flex items-center justify-between gap-gutter-sm">
-                    <div>
-                      <h2 className="font-headline text-title-sm text-dark-on-surface">
-                        Starting {BOOT_MODE_INFO[bootManager.getMode()].label}
-                      </h2>
-                      <p className="font-mono text-mono-xs text-dark-on-surface-variant">
-                        {BOOT_STAGE_LABELS[currentStage]} · {progress}%
-                      </p>
-                    </div>
-                    <span className="material-symbols-outlined text-dark-secondary wryx-boot-spin" aria-hidden="true">
-                      progress_activity
-                    </span>
-                  </div>
-
-                  <div className="w-full h-1 rounded-full bg-dark-surface-container-high overflow-hidden">
-                    <motion.div
-                      animate={{ width: `${progress}%` }}
-                      transition={{ duration: 0.35 }}
-                      className="h-full bg-gradient-to-r from-dark-primary-container to-dark-secondary"
-                    />
-                  </div>
-
-                  <ol className="flex flex-col gap-1 font-mono text-mono-sm">
-                    {BOOT_STAGE_SEQUENCE.map((stage, index) => {
-                      const state =
-                        index < currentIndex ? 'done' : index === currentIndex ? 'active' : 'pending';
-                      return (
-                        <li
-                          key={stage}
-                          className={`flex items-center gap-2 ${
-                            state === 'done'
-                              ? 'text-success'
-                              : state === 'active'
-                                ? 'text-dark-secondary'
-                                : 'text-dark-outline'
-                          }`}
-                        >
-                          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                            {state === 'done'
-                              ? 'check_circle'
-                              : state === 'active'
-                                ? 'progress_activity'
-                                : 'radio_button_unchecked'}
-                          </span>
-                          {BOOT_STAGE_LABELS[stage]}
-                        </li>
-                      );
-                    })}
-                  </ol>
-
-                  <div className="mt-auto max-h-40 overflow-auto flex flex-col gap-0.5 font-mono text-mono-xs">
-                    {events.slice(-8).map((event, index) => (
-                      <span key={`${event.timestamp}-${index}`} className={LEVEL_COLOR[event.level]}>
-                        {event.message}
-                        {event.detail ? ` — ${event.detail}` : ''}
-                      </span>
-                    ))}
-                  </div>
-
-                  <p className="font-mono text-mono-xs text-dark-on-surface-variant">
-                    Press Esc to abort the boot sequence.
-                  </p>
-                </motion.div>
               ) : (
                 <motion.ul
                   key="menu"
@@ -884,31 +809,18 @@ export function BootScreen({ onReady, onCancel }: BootScreenProps) {
 
         <footer className="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-dark-outline-variant/30">
           <p className="font-mono text-mono-xs text-dark-on-surface-variant">
-            {phase === 'menu' && !advanced && prefs.timeoutSeconds > 0 && !holdTimer
+            {!advanced && prefs.timeoutSeconds > 0 && !holdTimer
               ? `Auto-boot in ${countdown}s · press any arrow key to hold`
-              : phase === 'menu'
-                ? 'Select a boot entry'
-                : phase === 'booting'
-                  ? 'Boot sequence running…'
-                  : 'Boot failed · choose a recovery path'}
+              : 'Select a boot entry'}
           </p>
           <div className="flex items-center gap-gutter-xs">
-            {phase === 'menu' && !advanced && (
+            {!advanced && (
               <button
                 type="button"
                 onClick={() => activateEntry(selectedEntry)}
                 className="px-4 py-1.5 rounded-full bg-dark-primary-container text-dark-on-primary-container clay-btn-primary font-label text-label-md"
               >
                 Boot {selectedEntry.kind === 'advanced' ? 'options' : selectedEntry.label}
-              </button>
-            )}
-            {phase === 'booting' && (
-              <button
-                type="button"
-                onClick={() => bootManager.abort()}
-                className="px-4 py-1.5 rounded-full bg-dark-surface-container-high text-dark-on-surface-variant clay-pill font-label text-label-md"
-              >
-                Abort boot
               </button>
             )}
             <button
