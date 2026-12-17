@@ -44,6 +44,12 @@ export default defineConfig({
     },
   },
   server: {
+    // Vite dev serves transformed modules without stable hashes. Disable the
+    // browser HTTP cache so stale/invalid cache entries (ERR_CACHE_READ_FAILURE)
+    // cannot break lazy-loaded screens after edits or dev-server restarts.
+    headers: {
+      "Cache-Control": "no-store",
+    },
     watch: {
       // Headless Chrome profiles and other tool scratch dirs contain files that
       // Windows locks, which would otherwise crash the watcher with EBUSY.

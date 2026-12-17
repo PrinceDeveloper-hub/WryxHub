@@ -21,7 +21,6 @@ import { SystemMonitorApp } from './components/apps/SystemMonitorApp';
 import {
   INITIAL_CODE_FILES,
   INITIAL_FS_ENTRIES,
-  INITIAL_PROCESSES,
   WALLPAPER_SRC,
 } from './data/initialFs';
 import {
@@ -34,20 +33,26 @@ import {
   WindowLayoutMode,
   WindowState,
 } from './types/wryxos';
-import { fs, useFsEvents, type FsEntry as SystemFsEntry } from './system';
+import {
+  bootManager,
+  fs,
+  getDefaultAppForPath,
+  memoryManager,
+  processManager,
+  registerOpenPathHandler,
+  useFsEvents,
+  type FsEntry as SystemFsEntry,
+} from './system';
+import type { BootMode } from './system/bootPreferences';
 import { lifecycleManager } from './system/lifecycle';
-import { processManager } from './system/process';
-import { memoryManager } from './system/memory';
-import { resourceMonitor } from './system/monitor';
-import { serviceManager } from './system/services';
-import { appManager } from './system/applications';
-import { initStorage, persistSnapshot } from './storage';
+import * as offline from './system/offline';
+import { persistSnapshot } from './storage';
 
-function createInitialWindows(): Record<AppId, WindowState> {
+function createInitialWindows(mode: BootMode = 'normal'): Record<AppId, WindowState> {
   const windows: Record<AppId, WindowState> = {
     editor: {
       id: 'editor',
-      title: 'WryxCode â€” desktop-session.ts',
+      title: 'WryxCode — desktop-session.ts',
       isOpen: true,
       isMinimized: false,
       isMaximized: false,
@@ -59,7 +64,7 @@ function createInitialWindows(): Record<AppId, WindowState> {
     },
     terminal: {
       id: 'terminal',
-      title: 'wryxterm ~ (WryxOS VM)',
+      title: 'wryxterm ~ (WryxOS)',
       isOpen: true,
       isMinimized: false,
       isMaximized: false,
@@ -71,7 +76,7 @@ function createInitialWindows(): Record<AppId, WindowState> {
     },
     files: {
       id: 'files',
-      title: 'File Manager â€” /home/wryx/projects',
+      title: 'File Manager — /home/wryx/projects',
       isOpen: false,
       isMinimized: false,
       isMaximized: false,
@@ -95,7 +100,7 @@ function createInitialWindows(): Record<AppId, WindowState> {
     },
     browser: {
       id: 'browser',
-      title: 'Chromium â€” Ubuntu VM Browser',
+      title: 'Chromium — WryxOS Browser',
       isOpen: false,
       isMinimized: false,
       isMaximized: false,
@@ -119,46 +124,71 @@ function createInitialWindows(): Record<AppId, WindowState> {
     },
   };
 
-  // Start with a clean desktop: no terminal/editor windows are open until the
-  // user launches them, and quitting never leaves app windows behind.
+  // Start from a clean desktop. The selected boot mode decides whether any
+  // application window opens at login; quitting never leaves windows behind.
+  const openOnBoot: AppId[] =
+    mode === 'developer'
+      ? ['terminal', 'monitor']
+      : mode === 'recovery' || mode === 'safe'
+        ? ['settings']
+        : mode === 'linux'
+          ? ['terminal']
+          : [];
   (Object.keys(windows) as AppId[]).forEach((id) => {
-    windows[id] = { ...windows[id], isOpen: false, isMinimized: false, isMaximized: false };
+    windows[id] = {
+      ...windows[id],
+      isOpen: openOnBoot.includes(id),
+      isMinimized: false,
+      isMaximized: false,
+    };
   });
   return windows;
 }
 
-export default function App({ onQuit }: { onQuit?: () => void }) {
+export default function App({
+  onQuit,
+  bootMode = 'normal',
+}: {
+  onQuit?: () => void;
+  bootMode?: BootMode;
+}) {
   const [activeSection, setActiveSection] = useState<HubSection>('dev-zone');
   const [unreadInbox, setUnreadInbox] = useState(3);
   const [vmStatus, setVmStatus] = useState<VmStatus>('running');
   const [layoutMode, setLayoutMode] = useState<WindowLayoutMode>('desktop');
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [streamStatus, setStreamStatus] = useState('noVNC Live');
+  const [streamStatus, setStreamStatus] = useState('Local Desktop');
   const [scrimLevel, setScrimLevel] = useState<'subtle' | 'deep'>('subtle');
   const [wallpaperError, setWallpaperError] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const [windows, setWindows] = useState<Record<AppId, WindowState>>(createInitialWindows);
+  const [windows, setWindows] = useState<Record<AppId, WindowState>>(() =>
+    createInitialWindows(bootMode),
+  );
   const topZRef = useRef(26);
 
   const [codeFiles, setCodeFiles] = useState<CodeFile[]>(INITIAL_CODE_FILES);
   const [activeFileId, setActiveFileId] = useState<string>('desktop-session');
   const [fsEntries, setFsEntries] = useState<Record<string, SystemFsEntry[]>>({});
   const [currentFilePath, setCurrentFilePath] = useState<string>('/home/wryx/projects');
-  const [processes, setProcesses] = useState<ProcessItem[]>(INITIAL_PROCESSES);
+  const [processes, setProcesses] = useState<ProcessItem[]>([]);
 
+  // Telemetry only reports values the browser can actually observe:
+  // JS heap (Chromium performance.memory) or WryxOS tracked memory, the
+  // Storage API estimate, and the Network Information API when present.
+  // Host CPU utilisation is not exposed by browsers and is reported as 0.
   const [telemetry, setTelemetry] = useState<TelemetrySnapshot>({
-    cpuTotal: 28.4,
-    cores: [34, 26, 29, 24],
-    ramUsedGb: 3.8,
-    ramTotalGb: 8.0,
-    swapUsedGb: 0.1,
-    swapTotalGb: 2.0,
-    diskUsedGb: 18.4,
-    diskTotalGb: 64,
-    rxMbps: 14.2,
-    txMbps: 3.1,
-    latencyMs: 14,
+    cpuTotal: 0,
+    cores: [0, 0, 0, 0],
+    ramUsedGb: 0,
+    ramTotalGb: 0,
+    swapUsedGb: 0,
+    swapTotalGb: 0,
+    diskUsedGb: 0,
+    diskTotalGb: 0,
+    rxMbps: 0,
+    txMbps: 0,
+    latencyMs: 0,
   });
 
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
@@ -168,101 +198,157 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
     setToastMessage(msg);
   }, []);
 
+  const hydrateFilesystem = useCallback(async () => {
+    try {
+      const snapshot = await fs.snapshot();
+      const entriesMap: Record<string, SystemFsEntry[]> = {};
+      for (const dir of snapshot.entries) {
+        entriesMap[dir.path] = dir.items;
+      }
+      setFsEntries(entriesMap);
+      setCurrentFilePath(snapshot.cwd);
+    } catch {
+      setFsEntries(INITIAL_FS_ENTRIES as Record<string, SystemFsEntry[]>);
+    }
+
+    // Hydrate the UI process list from the real WryxOS process table instead
+    // of the mock dataset.
+    setProcesses(
+      processManager.getAllProcesses().map((proc) => ({
+        pid: proc.pid,
+        name: proc.name,
+        command: proc.command,
+        user: 'wryx',
+        cpu: 0,
+        memoryMb: Math.round(proc.memoryBytes / (1024 * 1024)),
+        state: proc.state === 'running' ? 'Running' : 'Sleeping',
+        protected: proc.type === 'system',
+      })),
+    );
+  }, []);
+
+  const teardownTimerRef = useRef<number | null>(null);
+
   useEffect(() => {
     if (!toastMessage) return;
     const t = window.setTimeout(() => setToastMessage(null), 2600);
     return () => window.clearTimeout(t);
   }, [toastMessage]);
 
-  // Live telemetry simulation while VM is running
+  // Live telemetry from observable browser/runtime sources (no simulation).
   const refreshTelemetry = useCallback(() => {
-    setTelemetry((prev) => {
-      const jitter = () => (Math.random() - 0.5) * 4;
-      const c0 = Math.max(8, Math.min(92, prev.cores[0] + jitter()));
-      const c1 = Math.max(6, Math.min(92, prev.cores[1] + jitter()));
-      const c2 = Math.max(7, Math.min(92, prev.cores[2] + jitter()));
-      const c3 = Math.max(5, Math.min(92, prev.cores[3] + jitter()));
-      const cpuTotal = (c0 + c1 + c2 + c3) / 4;
-      const ramUsedGb = Math.max(3.2, Math.min(6.4, prev.ramUsedGb + (Math.random() - 0.5) * 0.2));
-      const rxMbps = Math.max(4.0, Math.min(42.0, prev.rxMbps + (Math.random() - 0.5) * 2.5));
-      const txMbps = Math.max(1.0, Math.min(18.0, prev.txMbps + (Math.random() - 0.5) * 1.1));
-      const latencyMs = Math.max(11, Math.min(22, Math.round(prev.latencyMs + (Math.random() - 0.5) * 2)));
-      return {
-        ...prev,
-        cpuTotal,
-        cores: [c0, c1, c2, c3],
-        ramUsedGb,
-        rxMbps,
-        txMbps,
-        latencyMs,
-      };
-    });
+    const memoryStats = memoryManager.getStats();
+    const usedBytes = memoryStats.jsHeapUsed ?? memoryStats.virtualUsed + memoryStats.wasmBytes;
+    const totalBytes = memoryStats.jsHeapLimit ?? memoryStats.virtualLimit;
+    const GB = 1024 * 1024 * 1024;
+
+    const connection =
+      typeof navigator !== 'undefined'
+        ? ((navigator as any).connection as
+            | { downlink?: number; rtt?: number }
+            | undefined)
+        : undefined;
+    const downlinkMbps =
+      connection && typeof connection.downlink === 'number' && Number.isFinite(connection.downlink)
+        ? connection.downlink
+        : 0;
+    const rttMs =
+      connection && typeof connection.rtt === 'number' && Number.isFinite(connection.rtt)
+        ? connection.rtt
+        : 0;
+
+    void (async () => {
+      let diskUsedGb = 0;
+      let diskTotalGb = 0;
+      try {
+        if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
+          const estimate = await navigator.storage.estimate();
+          diskUsedGb = (estimate.usage ?? 0) / GB;
+          diskTotalGb = (estimate.quota ?? 0) / GB;
+        }
+      } catch {
+        // Storage estimate is not available in this browser.
+      }
+
+      setTelemetry({
+        cpuTotal: 0,
+        cores: [0, 0, 0, 0],
+        ramUsedGb: usedBytes / GB,
+        ramTotalGb: totalBytes / GB,
+        swapUsedGb: 0,
+        swapTotalGb: 0,
+        diskUsedGb,
+        diskTotalGb,
+        rxMbps: downlinkMbps,
+        txMbps: 0,
+        latencyMs: rttMs,
+      });
+    })();
   }, []);
 
   useEffect(() => {
     if (vmStatus !== 'running') return;
+    refreshTelemetry();
     const interval = window.setInterval(refreshTelemetry, 2000);
     return () => window.clearInterval(interval);
   }, [vmStatus, refreshTelemetry]);
 
-  // Initialize storage engine
+  // Boot hand-off. The WryxOS Boot Manager performs the real core, storage,
+  // service and application initialization before this component mounts; here
+  // we only hydrate React state from the booted system. If the desktop is
+  // mounted without a completed boot (hot reload), the boot sequence runs now.
   useEffect(() => {
+    if (vmStatus !== 'running') return;
+    // A remount within the grace window (React StrictMode probe) cancels the
+    // pending shutdown so services are not torn down mid-boot.
+    if (teardownTimerRef.current !== null) {
+      window.clearTimeout(teardownTimerRef.current);
+      teardownTimerRef.current = null;
+    }
     let mounted = true;
 
-    async function initStorageEngine() {
+    async function hydrate() {
       try {
-        await initStorage();
-        if (!mounted) return;
-
-        // Try to load existing snapshot
-        const { loadSnapshot, restoreFromSnapshot } = await import('./storage');
-        const snapshot = await loadSnapshot();
-        if (snapshot && mounted) {
-          await restoreFromSnapshot(snapshot);
-          // Reload fsEntries from restored state
-          const freshSnapshot = await fs.snapshot();
-          const entriesMap: Record<string, SystemFsEntry[]> = {};
-          for (const dir of freshSnapshot.entries) {
-            entriesMap[dir.path] = dir.items;
-          }
-          for (const dir of freshSnapshot.entries) {
-            if (!entriesMap[dir.path]) entriesMap[dir.path] = [];
-          }
-          setFsEntries(entriesMap);
-          setCurrentFilePath(freshSnapshot.cwd);
+        const needsBoot =
+          bootManager.getStage() !== 'ready' || !lifecycleManager.isRunning();
+        if (needsBoot) {
+          await bootManager.boot(bootMode);
         }
       } catch (error) {
-        console.warn('Storage initialization failed, using in-memory only:', error);
+        console.warn('Boot sequence did not complete:', error);
       }
+      if (!mounted) return;
+      offline.startBackgroundTasks();
+      await hydrateFilesystem();
     }
 
-    initStorageEngine();
-  }, [vmStatus]);
+    void hydrate();
 
-  // Initialize filesystem from WASM core and subscribe to mutations
+    return () => {
+      mounted = false;
+      // Defer teardown one tick; lifecycle shutdown runs the registered hooks
+      // (persist snapshot, stop services, stop monitoring, go offline).
+      teardownTimerRef.current = window.setTimeout(() => {
+        teardownTimerRef.current = null;
+        if (!lifecycleManager.isRunning()) return;
+        offline.stopBackgroundTasks();
+        void lifecycleManager.shutdown('VM stopped');
+      }, 50);
+    };
+  }, [vmStatus, bootMode, hydrateFilesystem]);
+
+  // Announce the selected boot mode once the desktop is mounted.
   useEffect(() => {
-    let mounted = true;
-
-    async function initFs() {
-      try {
-        const snapshot = await fs.snapshot();
-        if (!mounted) return;
-        const entriesMap: Record<string, SystemFsEntry[]> = {};
-        for (const dir of snapshot.entries) {
-          entriesMap[dir.path] = dir.items;
-        }
-        for (const dir of snapshot.entries) {
-          if (!entriesMap[dir.path]) entriesMap[dir.path] = [];
-        }
-        setFsEntries(entriesMap);
-        setCurrentFilePath(snapshot.cwd);
-      } catch {
-        setFsEntries(INITIAL_FS_ENTRIES as Record<string, SystemFsEntry[]>);
-      }
-    }
-
-    initFs();
-  }, [vmStatus]);
+    const notices: Record<BootMode, string> = {
+      normal: '',
+      safe: 'Safe Mode · essential services only',
+      recovery: 'Recovery Mode · inspect and repair the system',
+      developer: 'Developer Mode · diagnostics enabled',
+      linux: 'Linux Integration Mode · Native Mode unless WryxBridge is connected',
+    };
+    const notice = notices[bootMode];
+    if (notice) showToast(notice);
+  }, [bootMode, showToast]);
 
   // Subscribe to filesystem mutation events
   const fsEvents = useFsEvents();
@@ -344,60 +430,6 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
     }, 30000);
     return () => window.clearInterval(interval);
   }, [vmStatus]);
-
-  // Initialize core system services when VM starts
-  useEffect(() => {
-    if (vmStatus !== 'running') return;
-
-    async function initSystem() {
-      try {
-        // Set WASM memory for memory manager
-        const { coreReady, wasm } = await import('./lib/wryxosCore');
-        if (coreReady() && wasm) {
-          memoryManager.setWasmMemory(wasm.memory);
-        }
-
-        // Initialize process manager with existing processes
-        for (const proc of INITIAL_PROCESSES) {
-          const p = await processManager.createProcess({
-            name: proc.name,
-            command: proc.command,
-            type: 'system',
-            ppid: 1,
-          });
-          p.state = 'running';
-          p.startedAt = Date.now();
-          p.cpuTimeMs = proc.cpu * 1000;
-          p.memoryBytes = proc.memoryMb * 1024 * 1024;
-        }
-
-        // Start resource monitor
-        resourceMonitor.startMonitoring(2000);
-
-        // Start service manager health checks
-        serviceManager.startHealthChecks(30000);
-
-        // Load applications
-        await appManager.loadApplications();
-
-        // Mark lifecycle as running
-        lifecycleManager.boot();
-      } catch (error) {
-        console.error('System initialization failed:', error);
-      }
-    }
-
-    initSystem();
-
-    return () => {
-      resourceMonitor.stopMonitoring();
-      serviceManager.stopHealthChecks();
-      processManager.destroy();
-      memoryManager.destroy();
-      lifecycleManager.shutdown('VM stopped');
-    };
-  }, [vmStatus]);
-
 
   const exitFullscreen = () => {
     if (document.fullscreenElement && document.exitFullscreen) {
@@ -508,12 +540,28 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
   };
 
   const handleRestartVm = () => {
+    if (vmStatus === 'restarting') return;
     setVmStatus('restarting');
-    showToast('Restarting WryxOS Cloud VM...');
-    window.setTimeout(() => {
-      setVmStatus('running');
-      showToast('WryxOS Cloud VM online (ubuntu-24.04-lts)');
-    }, 900);
+    showToast('Restarting WryxOS…');
+    void (async () => {
+      try {
+        // Real restart: shutdown hooks persist the snapshot and stop services,
+        // then the boot manager runs the full boot sequence again.
+        await lifecycleManager.shutdown('VM restart requested');
+        const result = await bootManager.boot(bootMode);
+        if (!result.ok) {
+          setVmStatus('stopped');
+          showToast(`Restart failed: ${result.error ?? 'unknown error'}`);
+          return;
+        }
+        await hydrateFilesystem();
+        setVmStatus('running');
+        showToast(result.recovered ? 'WryxOS restarted (recovered)' : 'WryxOS restarted');
+      } catch (error) {
+        setVmStatus('stopped');
+        showToast(`Restart failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    })();
   };
 
   const closeAllWindows = () => {
@@ -529,20 +577,29 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
   const handleTogglePower = () => {
     if (vmStatus === 'stopped') {
       setVmStatus('restarting');
-      window.setTimeout(() => {
-        setVmStatus('running');
-        showToast('VM booted cleanly â€” noVNC stream ready');
-      }, 700);
+      void (async () => {
+        const result = await bootManager.boot(bootMode);
+        if (result.ok) {
+          await hydrateFilesystem();
+          setVmStatus('running');
+          showToast('WryxOS online');
+        } else {
+          setVmStatus('stopped');
+          showToast(`Boot failed: ${result.error ?? 'unknown error'}`);
+        }
+      })();
       return;
     }
 
-    // Power Off quits the OS: no app/terminal windows stay open.
+    // Power Off quits the OS: shutdown hooks persist state and stop services.
     closeAllWindows();
     setLayoutMode('desktop');
     setActiveSection('dev-zone');
     if (isFullscreen) exitFullscreen();
     setVmStatus('stopped');
-    showToast('WryxOS Cloud VM powered off');
+    offline.stopBackgroundTasks();
+    void lifecycleManager.shutdown('Power off');
+    showToast('WryxOS powered off');
     onQuit?.();
   };
   const handleCreateDirectory = async (parentPath: string, name: string) => {
@@ -594,7 +651,7 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
         }
       }
     }
-    showToast('All modified files synced to VM volume');
+    showToast('All modified files saved to WryxFS');
   };
 
   const handleSelectCodeFile = (fileId: string) => {
@@ -605,7 +662,7 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
         ...prev,
         editor: {
           ...prev.editor,
-          title: `WryxCode â€” ${chosen.name}`,
+          title: `WryxCode — ${chosen.name}`,
         },
       }));
     }
@@ -616,17 +673,78 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
     openApp('editor');
   };
 
+  // WryxOpen: open a WryxFS path with the application associated with its
+  // extension (WryxCode for text/code, Wryxterm for shell scripts).
+  const codeFilesRef = useRef(codeFiles);
+  codeFilesRef.current = codeFiles;
+  const openAppRef = useRef(openApp);
+  openAppRef.current = openApp;
+  const handleOpenPath = useCallback(
+    async (path: string, appId?: string): Promise<boolean> => {
+      const targetApp = appId ?? getDefaultAppForPath(path) ?? 'editor';
+      if (targetApp === 'terminal') {
+        openAppRef.current('terminal');
+        showToast(`Wryxterm ready for ${path}`);
+        return true;
+      }
+      if (targetApp !== 'editor') {
+        showToast(`WryxOpen: ${targetApp} cannot open ${path}`);
+        return false;
+      }
+
+      const existing = codeFilesRef.current.find(
+        (f) => f.path === path || f.path === path.replace(/^\//, '') || `/${f.path}` === path,
+      );
+      if (existing) {
+        setActiveFileId(existing.id);
+        openAppRef.current('editor');
+        return true;
+      }
+
+      try {
+        const { content } = await fs.readFile(path);
+        const name = path.slice(path.lastIndexOf('/') + 1) || path;
+        const ext = name.includes('.') ? name.slice(name.lastIndexOf('.')).toLowerCase() : '';
+        const language: CodeFile['language'] =
+          ext === '.json' ? 'json' : ext === '.yaml' || ext === '.yml' ? 'yaml' : ext === '.tsx' || ext === '.jsx' ? 'tsx' : 'typescript';
+        const id = `fs-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const file: CodeFile = {
+          id,
+          name,
+          path,
+          folder: path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '',
+          language,
+          content,
+        };
+        setCodeFiles((prev) => [...prev, file]);
+        setActiveFileId(id);
+        openAppRef.current('editor');
+        showToast(`Opened ${path} in WryxCode`);
+        return true;
+      } catch (error) {
+        showToast(`WryxOpen: ${error instanceof Error ? error.message : String(error)}`);
+        return false;
+      }
+    },
+    [showToast],
+  );
+
+  useEffect(() => registerOpenPathHandler(handleOpenPath), [handleOpenPath]);
+
   const handleKillProcess = (pid: number) => {
     setProcesses((prev) => prev.filter((p) => p.pid !== pid));
-    showToast(`Sent SIGTERM to PID ${pid}`);
+    void processManager
+      .terminateProcess(pid)
+      .then(() => showToast(`Terminated WryxOS process ${pid}`))
+      .catch(() => showToast(`Process ${pid} is no longer running`));
   };
 
   const handleReconnectStream = () => {
-    setStreamStatus('Reconnecting...');
-    window.setTimeout(() => {
-      setStreamStatus('noVNC Live');
-      showToast('noVNC WebSocket stream re-established (14ms)');
-    }, 700);
+    // WryxOS runs locally in this browser tab; there is no remote stream to
+    // reconnect. Refresh the observable telemetry instead.
+    refreshTelemetry();
+    setStreamStatus('Local Desktop');
+    showToast('Desktop session is local; telemetry refreshed');
   };
 
   const activeFileHasUnsaved = codeFiles.some((f) => f.dirty);
@@ -682,7 +800,7 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
               onSaveAll={handleSaveAll}
               onRefreshStats={() => {
                 refreshTelemetry();
-                showToast('VM telemetry refreshed');
+                showToast('WryxOS telemetry refreshed');
               }}
               hasUnsavedFiles={activeFileHasUnsaved}
             />
@@ -731,10 +849,10 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
               }}
               onCreateFolder={handleCreateNewFolderShortcut}
               onExitFullscreen={exitFullscreen}
-              onResetWindows={() => setWindows(createInitialWindows())}
+              onResetWindows={() => setWindows(createInitialWindows(bootMode))}
             />
 
-            {/* VM STOPPED / RESTARTING OVERLAY */}
+            {/* WRYXOS STOPPED / RESTARTING OVERLAY */}
             {vmStatus !== 'running' ? (
               <div className="relative z-20 flex-1 flex items-center justify-center p-gutter-lg">
                 <div className="max-w-md w-full rounded-lg bg-dark-surface-container-low/95 backdrop-blur-xl border border-dark-outline-variant/60 shadow-2xl p-gutter-lg flex flex-col items-center text-center gap-gutter-md">
@@ -752,13 +870,13 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
                   <div>
                     <h2 className="font-headline text-headline-md text-dark-on-surface">
                       {vmStatus === 'restarting'
-                        ? 'Restarting WryxOS Cloud VM...'
-                        : 'WryxOS Cloud VM is Powered Off'}
+                        ? 'Restarting WryxOS…'
+                        : 'WryxOS is Powered Off'}
                     </h2>
                     <p className="font-body text-body-sm text-dark-on-surface-variant mt-1">
                       {vmStatus === 'restarting'
-                        ? 'Reinitializing KVM namespace, x11vnc display :0, and WebSocket tunnel.'
-                        : 'Persistent volume /dev/vda1 (18.4 GB) is safely preserved. Start the VM to resume your session.'}
+                        ? 'Running the boot sequence: KERNEXT core, WryxFS, system services and applications.'
+                        : 'Your WryxFS files remain persisted in the selected storage backend. Start WryxOS to resume your session.'}
                     </p>
                   </div>
                   {vmStatus === 'stopped' && (
@@ -767,7 +885,7 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
                       onClick={handleTogglePower}
                       className="px-4 py-2 rounded bg-dark-primary-container text-dark-on-primary-container hover:bg-dark-primary hover:text-dark-on-primary font-label text-label-lg transition-colors"
                     >
-                      Start WryxOS VM
+                      Start WryxOS
                     </button>
                   )}
                 </div>
@@ -811,8 +929,6 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
             ) : layoutMode === 'focused-monitor' ? (
               <SystemMonitorApp
                 variant="focused"
-                telemetry={telemetry}
-                processes={processes}
                 onKillProcess={handleKillProcess}
                 onMinimize={() => {
                   setLayoutMode('desktop');
@@ -871,7 +987,7 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
                   ))}
                 </div>
 
-                {/* Fullscreen noVNC HUD */}
+                {/* Fullscreen WryxOS HUD */}
                 {isFullscreen && (
                   <FullscreenNoVncHud
                     telemetry={telemetry}
@@ -938,7 +1054,7 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
                 <OsWindowFrame
                   win={{
                     ...windows.files,
-                    title: `File Manager â€” ${currentFilePath}`,
+                    title: `File Manager — ${currentFilePath}`,
                   }}
                   icon="folder"
                   iconColorClass="text-dark-primary"
@@ -950,11 +1066,10 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
                   onResize={resizeWindow}
                 >
                   <FileManagerApp
-                    fsEntries={fsEntries}
                     currentPath={currentFilePath}
                     onNavigate={setCurrentFilePath}
-                    onCreateFolder={handleCreateDirectory}
                     onOpenCodeFile={handleOpenCodeFileFromFiles}
+                    onOpenPath={(path) => void handleOpenPath(path)}
                   />
                 </OsWindowFrame>
 
@@ -972,8 +1087,6 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
                 >
                   <SystemMonitorApp
                     variant="windowed"
-                    telemetry={telemetry}
-                    processes={processes}
                     onKillProcess={handleKillProcess}
                     onFocusMode={() => {
                       if (isFullscreen) exitFullscreen();
@@ -1022,7 +1135,14 @@ export default function App({ onQuit }: { onQuit?: () => void }) {
                       if (isFullscreen) exitFullscreen();
                       setLayoutMode(mode);
                     }}
-                        />
+                    initialTab={
+                      bootMode === 'recovery' || bootMode === 'safe'
+                        ? 'recovery'
+                        : bootMode === 'developer'
+                          ? 'system'
+                          : 'appearance'
+                    }
+                  />
                 </OsWindowFrame>
 
                 {/* DESKTOP RIGHT-CLICK CONTEXT MENU */}

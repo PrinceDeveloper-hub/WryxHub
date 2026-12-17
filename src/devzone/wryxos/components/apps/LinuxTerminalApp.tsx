@@ -1,6 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { coreBanner, coreExec, coreReady, coreSetCwd, initWryxCore } from '../../lib/wryxosCore';
 import { CodeFile, FsEntry, ProcessItem, TelemetrySnapshot } from '../../types/wryxos';
+import {
+  getStatus as getCompanionStatus,
+  onStatusChange,
+  listWslDistros,
+  openLinuxSession,
+  type LinuxSession,
+  type WslDistro,
+} from '../../system';
+import { formatElapsed, formatShortCwd, stripAnsi } from '../../system/terminalText';
 
 interface TerminalLine {
   id: string;
@@ -21,6 +30,14 @@ interface TerminalTab {
   cwd: string;
   lines: TerminalLine[];
   history: string[];
+  /** Present when the tab is a real WSL shell session opened via WryxBridge. */
+  linux?: {
+    distro: string;
+    sessionId: string;
+    pty: boolean;
+    status: 'open' | 'closed' | 'error';
+    error?: string;
+  };
 }
 
 interface LinuxTerminalAppProps {
@@ -51,26 +68,10 @@ const KERNEXT_INITIAL_LINES: TerminalLine[] = [
 ];
 
 const KERNEXT_BUILD_LINES: TerminalLine[] = [
-  { id: 'z1', kind: 'output', text: 'KERNEXT 0.1.0 — WryxOS build session (shell-core + shell-builtins)' },
-  { id: 'z2', kind: 'prompt', cwd: '~/projects/wryxhub/terminal', cmd: 'kernext doctor', text: '' },
-  { id: 'z3', kind: 'success', text: 'All systems nominal. Build. Execute. Innovate.' },
+  { id: 'z1', kind: 'output', text: 'KERNEXT 0.1.0 — new Wryxterm session (WryxFS workspace shell)' },
+  { id: 'z2', kind: 'output', text: "Type 'help' for commands. For a real Linux shell use the Linux button when WryxBridge + WSL are available." },
 ];
 
-const FULLSCREEN_LINES: TerminalLine[] = [
-  { id: 'f1', kind: 'prompt', cwd: '~', cmd: 'systemctl status x11vnc novnc-proxy', text: '' },
-  { id: 'f2', kind: 'success', text: '* x11vnc.service - WryxOS Remote Framebuffer Daemon (active, running)' },
-  { id: 'f3', kind: 'success', text: '* novnc-proxy.service - Authenticated WebSocket Tunnel (active, running)' },
-  { id: 'f4', kind: 'prompt', cwd: '~', cmd: 'free -h', text: '' },
-  { id: 'f5', kind: 'output', text: 'Mem: 8.0Gi total - 3.8Gi used - 4.2Gi available' },
-  { id: 'f6', kind: 'prompt', cwd: '~', cmd: 'df -h /home/wryx', text: '' },
-  { id: 'f7', kind: 'output', text: '/dev/vda1  64G  18.4G  45.6G  29% /home/wryx' },
-];
-
-function formatShortCwd(fullPath: string): string {
-  if (fullPath === '/home/wryx') return '~';
-  if (fullPath.startsWith('/home/wryx/')) return '~/' + fullPath.slice('/home/wryx/'.length);
-  return fullPath;
-}
 
 function resolvePath(cwd: string, target: string): string {
   if (!target || target === '~') return '/home/wryx';
@@ -89,7 +90,6 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
   fsEntries,
   codeFiles,
   processes,
-  telemetry,
   onCreateDirectory,
   onFocusMode,
   onMinimize,
@@ -102,7 +102,7 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
       label: `1: ${WRYXTERM_NAME} - ~`,
       shell: 'wryxterm',
       cwd: '/home/wryx',
-      lines: variant === 'fullscreen' ? FULLSCREEN_LINES : KERNEXT_INITIAL_LINES,
+      lines: KERNEXT_INITIAL_LINES,
       history: [],
     },
     {
@@ -111,15 +111,28 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
       shell: 'wryxterm',
       cwd: '/home/wryx/projects/wryxhub/terminal',
       lines: KERNEXT_BUILD_LINES,
-      history: ['kernext doctor'],
+      history: [],
     },
   ]);
   const [activeTabId, setActiveTabId] = useState('tab-kernext');
   const [inputValue, setInputValue] = useState('');
   const [historyIndex, setHistoryIndex] = useState<number>(-1);
   const [rustReady, setRustReady] = useState(false);
+  const [wslDistros, setWslDistros] = useState<WslDistro[]>([]);
+  const [companionConnected, setCompanionConnected] = useState(
+    () => getCompanionStatus().connected,
+  );
+  const [companionPaired, setCompanionPaired] = useState(() => getCompanionStatus().paired);
   const outputRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const linuxSessionsRef = useRef<Map<string, LinuxSession>>(new Map());
+  const lineCounterRef = useRef(0);
+  const shellStartedAtRef = useRef(Date.now());
+
+  const nextLineId = (prefix: string) => {
+    lineCounterRef.current += 1;
+    return `${prefix}-${Date.now()}-${lineCounterRef.current}`;
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -143,6 +156,44 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
       }
     });
     return () => { mounted = false; };
+  }, []);
+
+  useEffect(() => {
+    let disposed = false;
+
+    const refreshWsl = async (connected: boolean, isPaired: boolean) => {
+      if (!connected || !isPaired) {
+        setWslDistros([]);
+        return;
+      }
+      const result = await listWslDistros();
+      if (!disposed) setWslDistros(result.available ? result.distros : []);
+    };
+
+    const unsubscribe = onStatusChange((status) => {
+      setCompanionConnected(status.connected);
+      setCompanionPaired(status.paired);
+      void refreshWsl(status.connected, status.paired);
+    });
+
+    return () => {
+      disposed = true;
+      unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    const sessions = linuxSessionsRef.current;
+    return () => {
+      for (const session of sessions.values()) {
+        try {
+          session.close();
+        } catch {
+          // Session may already be closed.
+        }
+      }
+      sessions.clear();
+    };
   }, []);
 
   const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0];
@@ -174,12 +225,150 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
       cwd: '/home/wryx',
       lines: [
         { id: `init-${newId}`, kind: 'success', text: `${WRYXTERM_LABEL} — powered by KERNEXT.` },
-        { id: `init2-${newId}`, kind: 'output', text: `${WRYXTERM_NAME} session pts/${nextNum} — Type "help" for commands.` },
+        { id: `init2-${newId}`, kind: 'output', text: `${WRYXTERM_NAME} session — Type "help" for commands.` },
       ],
       history: [],
     }]);
     setActiveTabId(newId);
     setInputValue('');
+  };
+
+  const handleCreateLinuxTab = async () => {
+    if (!companionConnected || !companionPaired) return;
+    let selected = wslDistros.find((distro) => distro.isDefault) ?? wslDistros[0];
+    if (!selected) return;
+    if (wslDistros.length > 1) {
+      const choice = window.prompt(
+        `WSL distribution (${wslDistros.map((distro) => distro.name).join(', ')})`,
+        selected.name,
+      );
+      if (!choice) return;
+      const matched = wslDistros.find((distro) => distro.name === choice.trim());
+      if (!matched) {
+        window.alert(`Unknown WSL distribution: ${choice}`);
+        return;
+      }
+      selected = matched;
+    }
+    const distro = selected;
+    const nextNum = tabs.length + 1;
+    const tabId = `linux-${Date.now()}`;
+    setTabs((prev) => [
+      ...prev,
+      {
+        id: tabId,
+        label: `${nextNum}: linux - ${distro.name}`,
+        shell: 'bash',
+        cwd: '~',
+        lines: [
+          {
+            id: nextLineId('lin'),
+            kind: 'output',
+            text: `Connecting to WSL distribution '${distro.name}' via WryxBridge…`,
+          },
+        ],
+        history: [],
+      },
+    ]);
+    setActiveTabId(tabId);
+    setInputValue('');
+
+    const result = await openLinuxSession({
+      distro: distro.name,
+      shell: 'bash',
+      cols: 100,
+      rows: 30,
+      onData: (data) => {
+        const text = stripAnsi(data);
+        if (!text) return;
+        setTabs((prev) =>
+          prev.map((tab) =>
+            tab.id === tabId
+              ? { ...tab, lines: [...tab.lines, { id: nextLineId('out'), kind: 'output', text }] }
+              : tab,
+          ),
+        );
+      },
+      onExit: (exitCode, signal) => {
+        linuxSessionsRef.current.delete(tabId);
+        setTabs((prev) =>
+          prev.map((tab) => {
+            if (tab.id !== tabId) return tab;
+            const exitText = `[linux session ended${exitCode !== null ? ` · exit code ${exitCode}` : ''}${signal ? ` · signal ${signal}` : ''}]`;
+            return {
+              ...tab,
+              linux: tab.linux ? { ...tab.linux, status: 'closed' } : tab.linux,
+              lines: [
+                ...tab.lines,
+                {
+                  id: nextLineId('exit'),
+                  kind: exitCode === 0 ? 'success' : 'error',
+                  text: exitText,
+                },
+              ],
+            };
+          }),
+        );
+      },
+    });
+
+    if (!result.ok) {
+      setTabs((prev) =>
+        prev.map((tab) =>
+          tab.id === tabId
+            ? {
+                ...tab,
+                linux: {
+                  distro: distro.name,
+                  sessionId: '',
+                  pty: false,
+                  status: 'error',
+                  error: result.error,
+                },
+                lines: [
+                  ...tab.lines,
+                  {
+                    id: nextLineId('err'),
+                    kind: 'error',
+                    text: `Failed to open Linux session: ${result.error}`,
+                  },
+                ],
+              }
+            : tab,
+        ),
+      );
+      return;
+    }
+
+    linuxSessionsRef.current.set(tabId, result.session);
+    setTabs((prev) =>
+      prev.map((tab) =>
+        tab.id === tabId
+          ? {
+              ...tab,
+              label: `${nextNum}: linux - ${result.session.distro}`,
+              linux: {
+                distro: result.session.distro,
+                sessionId: result.session.sessionId,
+                pty: result.session.pty,
+                status: 'open',
+              },
+              lines: [
+                ...tab.lines,
+                {
+                  id: nextLineId('conn'),
+                  kind: 'success',
+                  text: `Connected to ${result.session.distro} (${result.session.shell}) — ${
+                    result.session.pty
+                      ? 'real PTY via WSL'
+                      : 'stdio pipes (node-pty not installed; no job control/TUI)'
+                  }.`,
+                },
+              ],
+            }
+          : tab,
+      ),
+    );
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -188,6 +377,32 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
     if (!raw) return;
     setInputValue('');
     setHistoryIndex(-1);
+
+    // Real Linux session tab (WSL via WryxBridge): forward the line verbatim.
+    if (activeTab.linux) {
+      const session = linuxSessionsRef.current.get(activeTab.id);
+      if (!session || activeTab.linux.status !== 'open') {
+        appendLines(
+          activeTab.id,
+          [
+            {
+              id: nextLineId('err'),
+              kind: 'error',
+              text: activeTab.linux.error ?? 'Linux session is not open',
+            },
+          ],
+          undefined,
+          raw,
+        );
+        return;
+      }
+      session.write(`${raw}\n`);
+      setTabs((prev) =>
+        prev.map((tab) => (tab.id === activeTab.id ? { ...tab, history: [raw, ...tab.history] } : tab)),
+      );
+      return;
+    }
+
     if (raw === 'clear') {
       setTabs((prev) => prev.map((t) => (t.id === activeTab.id ? { ...t, lines: [] } : t)));
       return;
@@ -242,19 +457,21 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
     );
     else if (cmd === 'history') activeTab.history.forEach((h, idx) => results.push({ id: `h-${Date.now()}-${idx}`, kind: 'output', text: `  ${String(idx + 1).padStart(3)}  ${h}` }));
     else if (cmd === 'pwd') results.push({ id: `r-${Date.now()}`, kind: 'output', text: activeTab.cwd });
-    else if (cmd === 'whoami') results.push({ id: `r-${Date.now()}`, kind: 'output', text: 'kernext' });
+    else if (cmd === 'whoami') results.push({ id: `r-${Date.now()}`, kind: 'output', text: 'wryx' });
     else if (cmd === 'date') results.push({ id: `r-${Date.now()}`, kind: 'output', text: new Date().toUTCString() });
-    else if (cmd === 'uptime') results.push({ id: `r-${Date.now()}`, kind: 'output', text: '07:18:22 up 4:18, 1 user, load average: 0.42, 0.38, 0.31' });
-    else if (cmd === 'uname') results.push({ id: `r-${Date.now()}`, kind: 'output', text: 'Linux wryxos-vm 6.8.0-45-generic #45-Ubuntu SMP x86_64 GNU/Linux' });
-    else if (cmd === 'neofetch') results.push(
-      { id: `nf1-${Date.now()}`, kind: 'success', text: 'KERNEXT — The Next Core of Computing.' },
-      { id: `nf2-${Date.now()}`, kind: 'output', text: 'OS: WryxOS Cloud VM (Ubuntu 24.04 LTS) x86_64' },
-      { id: `nf3-${Date.now()}`, kind: 'output', text: 'Kernel: 6.8.0-45-generic - KVM Namespace' },
-      { id: `nf4-${Date.now()}`, kind: 'output', text: `CPU: 4 vCPU (${telemetry.cpuTotal.toFixed(1)}% load) - Mem: ${telemetry.ramUsedGb.toFixed(1)} / ${telemetry.ramTotalGb.toFixed(1)} GB` },
-      { id: `nf5-${Date.now()}`, kind: 'output', text: 'Display: noVNC RFB 3.8 - TightPNG - 14ms' }
-    );
-    else if (cmd === 'df') results.push({ id: `r-${Date.now()}`, kind: 'output', text: `Filesystem      Size  Used Avail Use% Mounted on\n/dev/vda1        64G ${telemetry.diskUsedGb.toFixed(1)}G ${(telemetry.diskTotalGb - telemetry.diskUsedGb).toFixed(1)}G  29% /home/wryx` });
-    else if (cmd === 'free') { const avail = (telemetry.ramTotalGb - telemetry.ramUsedGb).toFixed(1); results.push({ id: `r-${Date.now()}`, kind: 'output', text: `Mem: ${telemetry.ramTotalGb.toFixed(1)}Gi total - ${telemetry.ramUsedGb.toFixed(1)}Gi used - ${avail}Gi available` }); }
+    else if (cmd === 'uptime') results.push({ id: `r-${Date.now()}`, kind: 'output', text: `Wryxterm session up ${formatElapsed(Date.now() - shellStartedAtRef.current)} (browser shell — not a Linux host)` });
+    else if (cmd === 'uname') results.push({ id: `r-${Date.now()}`, kind: 'output', text: 'WryxOS Wryxterm (browser shell) — not a Linux kernel. Use a Linux Integration tab for a real WSL shell.' });
+    else if (cmd === 'neofetch') {
+      const cores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : null;
+      results.push(
+        { id: `nf1-${Date.now()}`, kind: 'success', text: 'KERNEXT — The Next Core of Computing.' },
+        { id: `nf2-${Date.now()}`, kind: 'output', text: 'OS: WryxOS Dev Zone (browser environment)' },
+        { id: `nf3-${Date.now()}`, kind: 'output', text: `Shell: ${WRYXTERM_LABEL} (${rustReady ? 'KERNEXT WASM' : 'JS fallback'}) — not a Linux kernel` },
+        { id: `nf4-${Date.now()}`, kind: 'output', text: `Host: ${typeof navigator !== 'undefined' ? navigator.platform : 'unknown'} · logical cores: ${cores ?? 'unknown'}` },
+        { id: `nf5-${Date.now()}`, kind: 'output', text: 'Linux: use the Linux tab (WSL via WryxBridge) for a real distribution' },
+      );
+    }
+    else if (cmd === 'df' || cmd === 'free') results.push({ id: `r-${Date.now()}`, kind: 'error', text: `${cmd}: not a Linux host. WryxOS storage status is in Settings → Storage; use a Linux Integration tab for WSL ${cmd}.` });
     else if (cmd === 'ls') {
       const targetPath = arg && !arg.startsWith('-') ? resolvePath(activeTab.cwd, arg) : activeTab.cwd;
       const entries = fsEntries[targetPath];
@@ -276,8 +493,7 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
       results.push({ id: `ps-hdr-${Date.now()}`, kind: 'output', text: 'PID    USER   %CPU   MEM     COMMAND' });
       processes.forEach((p, idx) => { results.push({ id: `ps-${Date.now()}-${idx}`, kind: 'output', text: `${String(p.pid).padEnd(6)} ${p.user.padEnd(6)} ${p.cpu.toFixed(1).padStart(4)}%  ${String(p.memoryMb).padStart(4)}MB  ${p.command}` }); });
     } else if (cmd === 'systemctl') {
-      results.push({ id: `sc1-${Date.now()}`, kind: 'success', text: '* x11vnc.service - WryxOS Remote Framebuffer Daemon (active, running)' });
-      results.push({ id: `sc2-${Date.now()}`, kind: 'success', text: '* novnc-proxy.service - Authenticated WebSocket Tunnel (active, running)' });
+      results.push({ id: `sc-${Date.now()}`, kind: 'error', text: 'systemctl is unavailable in the Wryxterm JS fallback. Open a Linux Integration tab (WSL via WryxBridge) for a real Linux shell.' });
     } else if (cmd === 'echo') results.push({ id: `r-${Date.now()}`, kind: 'output', text: arg });
     else results.push({ id: `r-${Date.now()}`, kind: 'error', text: `${WRYXTERM_NAME}: '${cmd}': command not found (try: help)` });
 
@@ -309,9 +525,19 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
         })}
       </div>
       <form onSubmit={handleSubmit} className="px-gutter-md py-gutter-sm border-t border-dark-outline-variant/40 bg-dark-surface-container-low/80 flex items-center gap-2 shrink-0">
-        <span className="font-mono text-mono-sm text-success shrink-0">{WRYXTERM_NAME} {formatShortCwd(activeTab.cwd)} $</span>
-        <input ref={inputRef} type="text" value={inputValue} onChange={(e) => setInputValue(e.target.value)} onKeyDown={handleKeyDown} placeholder={variant === 'focused' ? 'Try: help, version, doctor, neofetch, ls, clear...' : 'Type help, version, doctor, ls, or clear...'} className="flex-1 bg-transparent border-none outline-none p-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant" />
-        <span className="font-label text-label-sm text-dark-on-surface-variant shrink-0">{rustReady ? 'kernext/wasm' : 'js fallback'}</span>
+        <span className="font-mono text-mono-sm text-success shrink-0">
+          {activeTab.linux ? `linux@${activeTab.linux.distro}` : WRYXTERM_NAME} {activeTab.linux ? '$' : `${formatShortCwd(activeTab.cwd)} $`}
+        </span>
+        <input ref={inputRef} type="text" value={inputValue} onChange={(e) => setInputValue(e.target.value)} onKeyDown={handleKeyDown} placeholder={activeTab.linux ? (activeTab.linux.status === 'open' ? 'Type a command for the WSL shell and press Enter...' : 'Linux session is closed') : variant === 'focused' ? 'Try: help, version, doctor, neofetch, ls, clear...' : 'Type help, version, doctor, ls, or clear...'} className="flex-1 bg-transparent border-none outline-none p-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant" />
+        <span className="font-label text-label-sm text-dark-on-surface-variant shrink-0">
+          {activeTab.linux
+            ? activeTab.linux.status === 'open'
+              ? `wsl/${activeTab.linux.pty ? 'pty' : 'pipe'}`
+              : activeTab.linux.status
+            : rustReady
+              ? 'kernext/wasm'
+              : 'js fallback'}
+        </span>
       </form>
     </div>
   );
@@ -324,7 +550,7 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
             <div className="flex items-center justify-between px-gutter-md py-gutter-sm">
               <div className="flex items-center gap-gutter-sm">
                 <span className="material-symbols-outlined text-body-md text-success" aria-hidden="true">terminal</span>
-                <span className="font-title text-title-sm text-dark-on-surface">{WRYXTERM_LABEL} — powered by KERNEXT (WryxOS VM)</span>
+                <span className="font-title text-title-sm text-dark-on-surface">{WRYXTERM_LABEL} — powered by KERNEXT (WryxOS)</span>
               </div>
               <div className="flex items-center gap-gutter-sm pr-1">
                 <button type="button" onClick={onFocusMode} className="text-dark-on-surface-variant hover:text-dark-on-surface mr-1" aria-label="Exit focused mode" title="Exit focused mode"><span className="material-symbols-outlined text-body-sm" aria-hidden="true">close_fullscreen</span></button>
@@ -342,9 +568,27 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
                   {tab.label}
                 </button>
               ))}
-              <button type="button" onClick={handleCreateTab} className="px-gutter-sm py-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface" aria-label="New terminal tab"><span className="material-symbols-outlined text-body-sm" aria-hidden="true">add</span></button>
+              <button type="button" onClick={handleCreateTab} className="px-gutter-sm py-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface" aria-label="New terminal tab" title="New Wryxterm tab"><span className="material-symbols-outlined text-body-sm" aria-hidden="true">add</span></button>
+              <button
+                type="button"
+                onClick={() => void handleCreateLinuxTab()}
+                disabled={!companionConnected || !companionPaired || wslDistros.length === 0}
+                className="px-gutter-sm py-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface disabled:opacity-35 disabled:cursor-not-allowed"
+                aria-label="New Linux (WSL) tab"
+                title={
+                  !companionConnected
+                    ? 'WryxBridge companion not connected'
+                    : !companionPaired
+                      ? 'Pair with the companion in Settings → System'
+                      : wslDistros.length === 0
+                        ? 'No WSL distributions detected'
+                        : `Open a Linux shell in ${wslDistros.find((d) => d.isDefault)?.name ?? wslDistros[0].name}`
+                }
+              >
+                <span className="material-symbols-outlined text-body-sm" aria-hidden="true">computer</span>
+              </button>
               <div className="ml-auto flex items-center gap-gutter-md px-gutter-sm pb-1">
-                <span className="font-label text-label-sm text-dark-on-surface-variant flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-success"></span>pts/0</span>
+                <span className="font-label text-label-sm text-dark-on-surface-variant flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-success"></span>{activeTab.linux ? activeTab.linux.distro : 'pts/0'}</span>
                 <span className="font-label text-label-sm text-dark-on-surface-variant">UTF-8</span>
               </div>
             </div>
@@ -376,6 +620,24 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
           <span className="font-mono text-mono-sm text-dark-on-surface-variant">{WRYXTERM_NAME} - {formatShortCwd(activeTab.cwd)}</span>
           <div className="flex items-center gap-1">
             <button type="button" onClick={handleCreateTab} className="text-dark-on-surface-variant hover:text-dark-on-surface" aria-label="New tab"><span className="material-symbols-outlined text-body-xs" aria-hidden="true">add</span></button>
+            <button
+              type="button"
+              onClick={() => void handleCreateLinuxTab()}
+              disabled={!companionConnected || !companionPaired || wslDistros.length === 0}
+              className="text-dark-on-surface-variant hover:text-dark-on-surface disabled:opacity-35 disabled:cursor-not-allowed"
+              aria-label="New Linux (WSL) tab"
+              title={
+                !companionConnected
+                  ? 'WryxBridge companion not connected'
+                  : !companionPaired
+                    ? 'Pair with the companion in Settings → System'
+                    : wslDistros.length === 0
+                      ? 'No WSL distributions detected'
+                      : 'Open a Linux shell via WSL'
+              }
+            >
+              <span className="material-symbols-outlined text-body-xs" aria-hidden="true">computer</span>
+            </button>
           </div>
         </div>
       </header>

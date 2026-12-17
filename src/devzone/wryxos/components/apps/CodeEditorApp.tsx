@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { CodeFile } from '../../types/wryxos';
+import { fs } from '../../system';
 
 interface CodeEditorAppProps {
   variant: 'windowed' | 'focused';
@@ -77,6 +78,7 @@ export const CodeEditorApp: React.FC<CodeEditorAppProps> = ({
     '✓ TypeScript compiled cleanly (0 errors) · Convex dev synced',
   ]);
   const [drawerCmd, setDrawerCmd] = useState('');
+  const [saving, setSaving] = useState<Set<string>>(new Set());
 
   const activeFile = files.find((f) => f.id === activeFileId) || files[0];
   const lines = activeFile.content.split('\n');
@@ -88,11 +90,30 @@ export const CodeEditorApp: React.FC<CodeEditorAppProps> = ({
     setCursorPos({ ln: before.length, col: before[before.length - 1].length + 1 });
   };
 
+  const handleSave = async (fileId: string) => {
+    const file = files.find((f) => f.id === fileId);
+    if (!file) return;
+
+    setSaving((prev) => new Set(prev).add(fileId));
+    try {
+      await fs.writeFile(file.path, file.content, file.id);
+      onSaveFile(fileId);
+      setTermLogs((prev) => [...prev, `✓ Saved ${file.path}`]);
+    } catch (error) {
+      setTermLogs((prev) => [...prev, `✗ Save failed: ${error}`]);
+    } finally {
+      setSaving((prev) => {
+        const next = new Set(prev);
+        next.delete(fileId);
+        return next;
+      });
+    }
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
       e.preventDefault();
-      onSaveFile(activeFile.id);
-      setTermLogs((prev) => [...prev, `✓ Saved ${activeFile.path}`]);
+      handleSave(activeFile.id);
     }
   };
 
@@ -105,12 +126,12 @@ export const CodeEditorApp: React.FC<CodeEditorAppProps> = ({
       setDrawerCmd('');
       return;
     }
+    // The editor drawer is not a shell: report that honestly instead of
+    // pretending a build or git command ran.
     const output =
-      cmd.includes('tsc') || cmd.includes('build')
-        ? '✓ tsc --noEmit passed (0 errors in 142ms)'
-        : cmd === 'git status'
-        ? `On branch main · ${files.filter((f) => f.dirty).length} modified file(s)`
-        : `bash: executed '${cmd}' in ~/projects/wryxhub`;
+      cmd === 'help'
+        ? 'WryxCode drawer: only "clear" and "help" are handled here. Use Wryxterm for WryxFS shell commands or a Linux Integration tab for WSL.'
+        : `Not executed: "${cmd}". This drawer does not run shell commands; open Wryxterm (KERNEXT) or a WSL Linux tab instead.`;
     setTermLogs((prev) => [...prev, `$ ${cmd}`, output]);
     setDrawerCmd('');
   };
@@ -181,10 +202,11 @@ export const CodeEditorApp: React.FC<CodeEditorAppProps> = ({
                 {activeFile.dirty && (
                   <button
                     type="button"
-                    onClick={() => onSaveFile(activeFile.id)}
-                    className="text-success hover:underline"
+                    onClick={() => handleSave(activeFile.id)}
+                    disabled={saving.has(activeFile.id)}
+                    className="text-success hover:underline disabled:opacity-50"
                   >
-                    Save
+                    {saving.has(activeFile.id) ? 'Saving...' : 'Save'}
                   </button>
                 )}
               </div>
@@ -517,7 +539,7 @@ export const CodeEditorApp: React.FC<CodeEditorAppProps> = ({
                   type="text"
                   value={drawerCmd}
                   onChange={(e) => setDrawerCmd(e.target.value)}
-                  placeholder="tsc --noEmit, git status, clear..."
+                  placeholder="clear (or help)..."
                   className="flex-1 bg-transparent border-none outline-none p-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant"
                 />
               </form>
@@ -527,7 +549,7 @@ export const CodeEditorApp: React.FC<CodeEditorAppProps> = ({
 
         {/* Status Bar */}
         <footer className="px-gutter-md py-1 bg-dark-primary-container text-dark-on-primary-container flex items-center justify-between font-mono text-mono-sm shrink-0">
-          <span>main{activeFile.dirty ? '*' : ''} · Convex + Ubuntu VM</span>
+          <span>main{activeFile.dirty ? '*' : ''} · WryxFS workspace</span>
           <span className="tabular-nums">
             Ln {cursorPos.ln}, Col {cursorPos.col} · Spaces: 2 · UTF-8 · TypeScript
           </span>

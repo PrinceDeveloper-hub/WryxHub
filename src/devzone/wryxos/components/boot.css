@@ -1,0 +1,28 @@
+/* WryxOS boot manager screen — scoped visuals that do not rely on app-level utilities. */
+
+.wryx-boot-grid {
+  background-image:
+    linear-gradient(to right, rgba(124, 58, 237, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(76, 215, 246, 0.1) 1px, transparent 1px);
+  background-size: 52px 52px;
+  opacity: 0.7;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 42%, rgba(0, 0, 0, 0.95) 12%, transparent 78%);
+  mask-image: radial-gradient(ellipse at 50% 42%, rgba(0, 0, 0, 0.95) 12%, transparent 78%);
+  pointer-events: none;
+}
+
+@keyframes wryx-boot-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.wryx-boot-spin {
+  animation: wryx-boot-spin 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wryx-boot-spin {
+    animation: none;
+  }
+}

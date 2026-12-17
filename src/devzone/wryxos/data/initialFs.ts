@@ -166,12 +166,12 @@ export const INITIAL_FS_ENTRIES: Record<string, FsEntry[]> = {
   ],
 };
 
+// WryxOS runtime services tracked by the in-app process manager. These are
+// browser-side services that actually exist in this build; host Linux
+// processes are not visible to the browser and are not listed here.
 export const INITIAL_PROCESSES: ProcessItem[] = [
-  { pid: 1188, name: 'x11vnc', command: '/usr/bin/x11vnc -display :0 -rfbport 5900', user: 'wryx', cpu: 11.8, memoryMb: 264, state: 'Running', protected: true },
-  { pid: 1842, name: 'chromium-browser', command: '/usr/bin/chromium --app=http://localhost:3000', user: 'wryx', cpu: 8.4, memoryMb: 612, state: 'Running' },
-  { pid: 1042, name: 'node wryx-agent.js', command: 'node /opt/wryx/wryx-agent.js', user: 'wryx', cpu: 4.2, memoryMb: 172, state: 'Running', protected: true },
-  { pid: 1620, name: 'vite-dev-server', command: 'node node_modules/.bin/vite --port 3000', user: 'wryx', cpu: 3.1, memoryMb: 148, state: 'Running' },
-  { pid: 1409, name: 'wryxterm', command: 'wryxterm', user: 'wryx', cpu: 0.3, memoryMb: 5.4, state: 'Sleeping' },
-  { pid: 904, name: 'novnc-proxy', command: '/usr/bin/websockify 6080 localhost:5900', user: 'wryx', cpu: 0.6, memoryMb: 38, state: 'Running', protected: true },
+  { pid: 1000, name: 'kernext-core', command: 'kernext-core.wasm · KERNEXT kernel', user: 'wryx', cpu: 0, memoryMb: 0, state: 'Running', protected: true },
+  { pid: 1001, name: 'wryxfs', command: 'wryxfs · KERNEXT KernelFs + storage backend', user: 'wryx', cpu: 0, memoryMb: 0, state: 'Running', protected: true },
+  { pid: 1002, name: 'wryxwm', command: 'wryxwm · desktop shell (React)', user: 'wryx', cpu: 0, memoryMb: 0, state: 'Running', protected: true },
 ];
 

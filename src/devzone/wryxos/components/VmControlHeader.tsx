@@ -50,10 +50,10 @@ export const VmControlHeader: React.FC<VmControlHeaderProps> = ({
       <div className="flex items-center gap-gutter-md flex-wrap">
         <div className="flex items-center gap-gutter-sm">
           <span className="font-title text-title-sm text-dark-on-surface whitespace-nowrap">
-            WryxOS Cloud VM
+            WryxOS
           </span>
           <span className="font-mono text-mono-sm text-dark-on-surface-variant whitespace-nowrap">
-            ubuntu-24.04-lts
+            KERNEXT WASM
           </span>
         </div>
 
@@ -68,34 +68,34 @@ export const VmControlHeader: React.FC<VmControlHeaderProps> = ({
         {layoutMode === 'focused-editor' ? (
           <div className="hidden md:flex items-center gap-gutter-md font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">
             <span>/home/wryx/projects/wryxhub</span>
-            <span aria-hidden="true">Â·</span>
-            <span>Monaco FS Sync</span>
+            <span aria-hidden="true">·</span>
+            <span>WryxFS Sync</span>
           </div>
         ) : layoutMode === 'focused-terminal' ? (
           <div className="hidden md:flex items-center gap-gutter-md font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">
-            <span>4 vCPU</span>
-            <span aria-hidden="true">Â·</span>
+            <span>{typeof navigator !== 'undefined' ? navigator.hardwareConcurrency ?? '?' : '?'} logical CPUs</span>
+            <span aria-hidden="true">·</span>
             <span>
               {telemetry.ramUsedGb.toFixed(1)} / {telemetry.ramTotalGb.toFixed(1)} GB RAM
             </span>
-            <span aria-hidden="true">Â·</span>
-            <span>SSH / PTY Active</span>
+            <span aria-hidden="true">·</span>
+            <span>WryxFS + KERNEXT</span>
           </div>
         ) : layoutMode === 'focused-monitor' ? (
           <div className="hidden md:flex items-center gap-gutter-md font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">
-            <span>Uptime 04:18:22</span>
-            <span aria-hidden="true">Â·</span>
+            <span>Observable telemetry</span>
+            <span aria-hidden="true">·</span>
             <span>Telemetry Poll 2s</span>
           </div>
         ) : (
           <div className="hidden md:flex items-center gap-gutter-md font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">
-            <span>4 vCPU</span>
-            <span aria-hidden="true">Â·</span>
+            <span>{typeof navigator !== 'undefined' ? navigator.hardwareConcurrency ?? '?' : '?'} logical CPUs</span>
+            <span aria-hidden="true">·</span>
             <span>
               {telemetry.ramUsedGb.toFixed(1)} / {telemetry.ramTotalGb.toFixed(1)} GB RAM
             </span>
-            <span aria-hidden="true">Â·</span>
-            <span>noVNC {telemetry.latencyMs}ms</span>
+            <span aria-hidden="true">·</span>
+            <span>Net RTT {telemetry.latencyMs}ms</span>
           </div>
         )}
       </div>
@@ -168,7 +168,7 @@ export const VmControlHeader: React.FC<VmControlHeaderProps> = ({
             power_settings_new
           </span>
           <span className="font-label text-label-lg">
-            {vmStatus === 'stopped' ? 'Start VM' : 'Power Off'}
+            {vmStatus === 'stopped' ? 'Start WryxOS' : 'Power Off'}
           </span>
         </button>
 

@@ -137,7 +137,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
                 <span className="material-symbols-outlined text-body-md" aria-hidden="true">
                   public
                 </span>
-                <span className="font-body text-body-sm">Chromium (VM Browser)</span>
+                <span className="font-body text-body-sm">Chromium (WryxOS Browser)</span>
               </li>
             )}
             <li
@@ -204,7 +204,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
                 <span className="material-symbols-outlined text-body-md" aria-hidden="true">
                   public
                 </span>
-                <span className="font-body text-body-sm">Chromium (VM Browser)</span>
+                <span className="font-body text-body-sm">Chromium (WryxOS Browser)</span>
               </li>
             )}
             <li role="separator" className="my-1 border-t border-dark-outline-variant/40" />
@@ -335,7 +335,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
               className="flex items-center justify-between px-3 py-1.5 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
             >
               <span className="font-body text-body-sm">
-                {isFullscreen ? 'Exit Fullscreen noVNC' : 'Fullscreen noVNC Stream'}
+                {isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Desktop'}
               </span>
               <span className="font-mono text-mono-sm text-dark-on-surface-variant">F11</span>
             </li>
@@ -390,16 +390,16 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
               }}
               className="px-3 py-1.5 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
             >
-              <span className="font-body text-body-sm block">WryxOS Cloud VM Info</span>
+              <span className="font-body text-body-sm block">WryxOS System Info</span>
               <span className="font-mono text-mono-sm text-dark-on-surface-variant">
-                Ubuntu 24.04.1 LTS Â· Kernel 6.8
+                WryxOS 0.1.0 · KERNEXT WASM
               </span>
             </li>
           </ul>
         )}
       </div>
 
-      {/* Center Active noVNC Stream Pill (Fullscreen mode) */}
+      {/* Center Active Desktop Session Pill (Fullscreen mode) */}
       {isFullscreen && (
         <div className="hidden xl:flex items-center gap-gutter-sm px-3 py-1 rounded-full bg-dark-surface-container/90 border border-dark-outline-variant/50 shrink-0">
           <span
@@ -410,7 +410,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
             <span className="font-label text-label-sm whitespace-nowrap">{streamStatus}</span>
           </span>
           <span className="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums whitespace-nowrap">
-            WSS Â· TLS 1.3 Â· 60 FPS Â· {telemetry.latencyMs}ms
+            Local browser runtime · {telemetry.latencyMs}ms net RTT
           </span>
         </div>
       )}
@@ -420,19 +420,19 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
         <div className="hidden sm:flex items-center gap-gutter-sm text-dark-on-surface-variant">
           <span
             className="material-symbols-outlined text-body-md"
-            title="Virtual NIC 10 Gbps"
+            title={typeof navigator !== 'undefined' && navigator.onLine ? 'Browser network online' : 'Browser network offline'}
           >
             wifi
           </span>
           <span
             className="material-symbols-outlined text-body-md"
-            title="PulseAudio Stream Active"
+            title="Browser audio output"
           >
             volume_up
           </span>
           <span
             className="material-symbols-outlined text-body-md"
-            title={isFullscreen ? 'VM CPU & Memory Normal' : 'System Notifications'}
+            title={isFullscreen ? 'WryxOS runtime (browser sandbox)' : 'System Notifications'}
           >
             {isFullscreen ? 'memory' : 'notifications'}
           </span>

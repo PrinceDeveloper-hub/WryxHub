@@ -14,32 +14,32 @@ const SECTION_META: Record<
 > = {
   overview: {
     title: 'WryxHub Overview',
-    subtitle: 'Workspace activity, active cloud containers, and recent commits.',
+    subtitle: 'Workspace activity, local WryxOS runtime, and recent updates.',
     icon: 'dashboard',
     items: [
-      { label: 'WryxOS Cloud VM (ubuntu-24.04-lts)', detail: '4 vCPU · 8.0 GB RAM · Running in us-west-2', meta: 'Active' },
-      { label: 'wryxhub-cloud-workspace', detail: 'Last deploy synced to convex dev · 0 TypeScript errors', meta: '12m ago' },
-      { label: 'noVNC WebSocket Tunnel', detail: 'TLS 1.3 · TightPNG · 14ms RTT', meta: 'Healthy' },
+      { label: 'WryxOS (in-browser runtime)', detail: 'React 19 + KERNEXT WASM · local browser tab, no remote VM', meta: 'Running' },
+      { label: 'wryxhub-cloud-workspace', detail: 'Workspace demo data synced locally · 0 TypeScript errors', meta: '12m ago' },
+      { label: 'WryxBridge Companion (optional)', detail: 'Windows companion for WSL Linux shells over loopback WebSocket', meta: 'Optional' },
     ],
   },
   inbox: {
     title: 'Workspace Inbox',
-    subtitle: 'Notifications, pull request reviews, and VM snapshots.',
+    subtitle: 'Notifications, pull request reviews, and workspace events.',
     icon: 'inbox',
     items: [
-      { label: 'VM Snapshot Completed', detail: 'Daily incremental snapshot /dev/vda1 verified (18.4 GB).', meta: '06:58 AM' },
+      { label: 'Recovery Points', detail: 'Create and restore WryxFS snapshots from Settings → Recovery.', meta: 'Local' },
       { label: 'PR #142 · Add KERNEXT multi-tab PTY', detail: 'Merged into main by @arivera.', meta: '06:15 AM' },
-      { label: 'Convex Schema Synced', detail: 'vms table index by_owner deployed cleanly.', meta: 'Yesterday' },
+      { label: 'Workspace Layout', detail: 'Settings, packages and offline cache are available in WryxOS Settings.', meta: 'Yesterday' },
     ],
   },
   discover: {
     title: 'Discover Templates',
-    subtitle: 'Pre-configured Linux container images and starter workspaces.',
+    subtitle: 'Starter workspaces and reference material.',
     icon: 'explore',
     items: [
-      { label: 'Ubuntu 24.04 + Docker + Node 22', detail: 'Full-stack TypeScript & container sandbox.', meta: 'Active Image' },
-      { label: 'Rust + Cargo + Neovim', detail: 'Systems programming environment with rust-analyzer.', meta: '12 GB Image' },
-      { label: 'Python 3.12 + PyTorch CUDA', detail: 'GPU-accelerated ML notebook & terminal.', meta: '24 GB Image' },
+      { label: 'WryxOS Desktop Starter', detail: 'React 19 + Vite + TypeScript workspace for building in-app apps.', meta: 'Template' },
+      { label: 'KERNEXT Shell Notes', detail: 'Reference material for the WryxSH browser shell and WSL bridge.', meta: 'Template' },
+      { label: 'WryxFS File Workflows', detail: 'Examples for working with the shared WryxFS filesystem.', meta: 'Template' },
     ],
   },
   crew: {
@@ -54,10 +54,10 @@ const SECTION_META: Record<
   },
   streams: {
     title: 'Streams & Replays',
-    subtitle: 'Recorded terminal casts and live noVNC pair-programming rooms.',
+    subtitle: 'Recorded sessions and pair-programming rooms.',
     icon: 'live_tv',
     items: [
-      { label: 'WryxOS Compositor Refactor', detail: '42m session · 1080p60 noVNC capture', meta: 'Replay Ready' },
+      { label: 'WryxOS Compositor Refactor', detail: '42m session · WryxOS desktop walkthrough', meta: 'Replay Ready' },
       { label: 'Convex Token Provisioner Walkthrough', detail: '18m session · PTY + Code Editor', meta: 'Replay Ready' },
     ],
   },
@@ -66,15 +66,15 @@ const SECTION_META: Record<
     subtitle: 'Team announcements and cross-zone discussion threads.',
     icon: 'forum',
     items: [
-      { label: 'Ubuntu 24.04.1 LTS Kernel Upgrade', detail: 'All Dev Zone VMs updated to Linux 6.8.0-45-generic.', meta: 'Pinned' },
+      { label: 'WryxOS Release Notes', detail: 'Boot manager, WryxFS mounts and Linux Integration updates.', meta: 'Pinned' },
     ],
   },
   gaming: {
     title: 'Gaming Zone',
-    subtitle: 'Low-latency WebRTC & GPU stream lounge.',
+    subtitle: 'Low-latency WebRTC & stream lounge.',
     icon: 'stadia_controller',
     items: [
-      { label: 'After-Hours Retro Arcade VM', detail: '60 FPS controller passthrough ready.', meta: 'Idle' },
+      { label: 'After-Hours Retro Arcade', detail: 'Community game night · browser WebRTC lounge.', meta: 'Idle' },
     ],
   },
   study: {
@@ -94,12 +94,12 @@ const SECTION_META: Record<
     ],
   },
   'hub-settings': {
-    title: 'WryxHub Account & VM Settings',
-    subtitle: 'Manage @arivera workspace preferences and SSH keys.',
+    title: 'WryxHub Account & Workspace Settings',
+    subtitle: 'Manage @arivera workspace preferences.',
     icon: 'settings',
     items: [
       { label: 'SSH Public Key', detail: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA... arivera@wryxhub', meta: 'Verified' },
-      { label: 'Default Region', detail: 'us-west-2 (Oregon) · 14ms latency', meta: 'Active' },
+      { label: 'WryxBridge Companion', detail: 'Local loopback WebSocket (127.0.0.1:9443) for optional WSL integration.', meta: 'Local' },
     ],
   },
 };

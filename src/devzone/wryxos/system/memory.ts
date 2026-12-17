@@ -184,6 +184,13 @@ export class MemoryManager {
     return this.processMemory.get(processId);
   }
 
+  updateProcessMemory(processId: number, bytes: number): void {
+    const current = this.processMemory.get(processId) ?? { bytes: 0, limit: 0 };
+    current.bytes = Math.max(0, bytes);
+    this.processMemory.set(processId, current);
+    this.virtualUsed = Math.max(0, this.virtualUsed - (this.processMemory.get(processId)?.bytes ?? 0) + bytes);
+  }
+
   setVirtualLimit(limit: number): void {
     this.virtualLimit = limit;
   }

@@ -32,7 +32,7 @@ export interface AppInstallation {
 export interface AppInstance {
   installation: AppInstallation;
   pid: number;
-  state: 'starting' | 'running' | 'suspended' | 'stopped' | 'crashed';
+  state: 'starting' | 'running' | 'suspended' | 'stopped' | 'crashed' | 'completed';
   startedAt: number;
   worker?: Worker;
   abortController?: AbortController;
@@ -62,7 +62,7 @@ const BUILTIN_APPS: AppManifest[] = [
     icon: 'terminal',
     entryPoint: 'wryxterm',
     type: 'react',
-    permissions: ['fs.read', 'fs.write', 'process.exec', 'system.info'],
+    permissions: ['fs.read', 'fs.write', 'process.exec', 'system.info', 'ipc.send', 'ipc.receive'],
   },
   {
     id: 'editor',
@@ -112,7 +112,7 @@ const BUILTIN_APPS: AppManifest[] = [
     icon: 'tune',
     entryPoint: 'settings',
     type: 'react',
-    permissions: ['system.config', 'storage.manage'],
+    permissions: ['system.config', 'storage.manage', 'ipc.send', 'ipc.receive'],
   },
 ];
 
@@ -278,21 +278,12 @@ export class ApplicationManager {
     const instance: AppInstance = {
       installation,
       pid: process.pid,
-      state: 'starting',
+      state: 'running',
       startedAt: Date.now(),
     };
 
     this.instances.set(appId, instance);
-    this.emit({ type: 'launched', appId, timestamp: Date.now() });
-
-    // Simulate app startup
-    setTimeout(() => {
-      const inst = this.instances.get(appId);
-      if (inst) {
-        inst.state = 'running';
-        this.emit({ type: 'launched', appId, timestamp: Date.now(), details: { state: 'running' } });
-      }
-    }, 100);
+    this.emit({ type: 'launched', appId, timestamp: Date.now(), details: { state: 'running', pid: process.pid } });
 
     return instance;
   }
@@ -338,7 +329,9 @@ export class ApplicationManager {
     return installation.manifest.permissions.map((perm) => ({
       name: perm,
       description: this.getPermissionDescription(perm),
-      granted: true, // In a real system, this would be user-configurable
+      // Manifest-declared permissions are granted at install time and enforced
+      // by the runtime context (see runtime.ts).
+      granted: installation.enabled,
     }));
   }
 

@@ -44,6 +44,7 @@ export class ResourceMonitor {
   private alertListeners: Set<AlertListener> = new Set();
   private monitoringInterval: ReturnType<typeof setInterval> | null = null;
   private networkCounters = { rxBytes: 0, txBytes: 0, rxPackets: 0, txPackets: 0 };
+  private memoryUnsubscribe: (() => void) | null = null;
 
   subscribeMetrics(listener: MetricsListener): () => void {
     this.metricsListeners.add(listener);
@@ -78,8 +79,9 @@ export class ResourceMonitor {
   startMonitoring(intervalMs = 2000): void {
     if (this.monitoringInterval) return;
 
-    // Subscribe to memory pressure
-    memoryManager.subscribe((event) => {
+    // Subscribe to memory pressure (once per monitoring session)
+    this.memoryUnsubscribe?.();
+    this.memoryUnsubscribe = memoryManager.subscribe((event) => {
       this.emitAlert({
         type: 'memory',
         severity: event.level === 'critical' ? 'critical' : 'warning',
@@ -103,6 +105,10 @@ export class ResourceMonitor {
     if (this.monitoringInterval) {
       clearInterval(this.monitoringInterval);
       this.monitoringInterval = null;
+    }
+    if (this.memoryUnsubscribe) {
+      this.memoryUnsubscribe();
+      this.memoryUnsubscribe = null;
     }
     memoryManager.stopMonitoring();
   }
@@ -136,20 +142,13 @@ export class ResourceMonitor {
   }
 
   private collectCpuMetrics(): SystemMetrics['cpu'] {
-    // In a browser, we can't get real CPU metrics
-    // Simulate based on process load
-    const processes = processManager.getAllProcesses();
-    const runningCount = processes.filter((p) => p.state === 'running').length;
-    const baseLoad = Math.min(90, 10 + runningCount * 5 + Math.random() * 15);
-
+    // Browsers do not expose host CPU utilisation. Report zero instead of
+    // inventing a synthetic load; per-process CPU time is tracked separately
+    // from real measured work (processManager.getStats().totalCpuTimeMs).
     return {
-      total: baseLoad,
-      cores: Array(4).fill(0).map(() => Math.max(5, Math.min(95, baseLoad + (Math.random() - 0.5) * 20))),
-      loadAverage: [
-        baseLoad / 100,
-        baseLoad / 100 * 0.9,
-        baseLoad / 100 * 0.8,
-      ],
+      total: 0,
+      cores: [],
+      loadAverage: [0, 0, 0],
     };
   }
 

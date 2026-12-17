@@ -26,6 +26,45 @@ import "./index.css";
 // the document always agree and no light frame flashes at dark-mode visitors.
 initTheme();
 
+// In development, a service worker installed from an earlier session can keep
+// serving stale assets and break Vite's lazy-loaded modules. Remove any
+// registrations and WryxOS caches while running the dev server.
+if (import.meta.env.DEV && typeof navigator !== "undefined") {
+  if ("serviceWorker" in navigator) {
+    void navigator.serviceWorker
+      .getRegistrations()
+      .then((registrations) => Promise.all(registrations.map((registration) => registration.unregister())))
+      .catch(() => {});
+  }
+  if (typeof caches !== "undefined") {
+    void caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys.filter((key) => key.startsWith("wryxos-cache-")).map((key) => caches.delete(key)),
+        ),
+      )
+      .catch(() => {});
+  }
+}
+
+// When a dynamically imported module fails to load (dev server restarted or a
+// new deploy replaced hashed chunks), reload once instead of leaving the route
+// stuck on the error boundary.
+window.addEventListener("vite:preloadError", (event) => {
+  event.preventDefault();
+  const key = "wryxhub:preload-reload-at";
+  try {
+    const last = Number(sessionStorage.getItem(key) ?? "0");
+    if (Date.now() - last > 10_000) {
+      sessionStorage.setItem(key, String(Date.now()));
+      window.location.reload();
+    }
+  } catch {
+    // sessionStorage unavailable: let the error boundary handle it.
+  }
+});
+
 const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
 // Adapter so Convex can read the localStorage auth. It must be used *inside*

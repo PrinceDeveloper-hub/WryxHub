@@ -62,22 +62,9 @@ export interface ProcessEvent {
 export class ProcessManager {
   private processes: Map<number, ProcessInfo> = new Map();
   private listeners: Set<ProcessListener> = new Set();
-  private cpuAccountingInterval: ReturnType<typeof setInterval> | null = null;
 
-  constructor() {
-    this.startCpuAccounting();
-  }
-
-  private startCpuAccounting(): void {
-    this.cpuAccountingInterval = setInterval(() => {
-      for (const process of this.processes.values()) {
-        if (process.state === 'running' && process.startedAt) {
-          // Simulate CPU time increment (in a real system, this would be measured)
-          process.cpuTimeMs += Math.random() * 10;
-        }
-      }
-    }, 1000);
-  }
+  // CPU time is recorded by callers through updateProcessCpu when real work is
+  // measured; there is no synthetic background accounting timer.
 
   getProcess(pid: number): ProcessInfo | undefined {
     return this.processes.get(pid);
@@ -277,11 +264,13 @@ export class ProcessManager {
     this.emit({ type: 'killed', pid: 0, timestamp: Date.now(), info: { state: 'terminated' } });
   }
 
+  /** Terminate every process and drop the table (used before re-seeding on boot). */
+  clear(): void {
+    this.killAll();
+    this.processes.clear();
+  }
+
   destroy(): void {
-    if (this.cpuAccountingInterval) {
-      clearInterval(this.cpuAccountingInterval);
-      this.cpuAccountingInterval = null;
-    }
     this.killAll();
     this.processes.clear();
     this.listeners.clear();

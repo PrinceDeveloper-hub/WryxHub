@@ -1,42 +1,51 @@
 import React, { useState } from 'react';
-import { FsEntry } from '../../types/wryxos';
+import { fs, useFsWatcher } from '../../system';
 
 interface FileManagerAppProps {
-  fsEntries: Record<string, FsEntry[]>;
   currentPath: string;
   onNavigate: (path: string) => void;
-  onCreateFolder: (parentPath: string, name: string) => void;
   onOpenCodeFile: (fileId: string) => void;
+  /** WryxOpen: open a WryxFS path whose extension is associated with an app. */
+  onOpenPath?: (path: string) => void;
 }
 
 export const FileManagerApp: React.FC<FileManagerAppProps> = ({
-  fsEntries,
   currentPath,
   onNavigate,
-  onCreateFolder,
   onOpenCodeFile,
+  onOpenPath,
 }) => {
   const [newFolderName, setNewFolderName] = useState('');
   const [showNewFolderInput, setShowNewFolderInput] = useState(false);
+  const [creating, setCreating] = useState(false);
 
-  const entries = fsEntries[currentPath] || [];
+  // Watch the current directory for changes
+  const entries = useFsWatcher(currentPath, true);
+
   const parts = currentPath.split('/').filter(Boolean);
 
   const handleGoUp = () => {
     if (parts.length <= 1) return;
     const parent = '/' + parts.slice(0, -1).join('/');
-    if (fsEntries[parent]) {
-      onNavigate(parent);
-    }
+    onNavigate(parent);
   };
 
-  const handleCreateSubmit = (e: React.FormEvent) => {
+  const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = newFolderName.trim();
-    if (!trimmed) return;
-    onCreateFolder(currentPath, trimmed);
-    setNewFolderName('');
-    setShowNewFolderInput(false);
+    if (!trimmed || creating) return;
+
+    setCreating(true);
+    try {
+      const newPath = `${currentPath}/${trimmed}`;
+      await fs.createDirectory(newPath);
+      setNewFolderName('');
+      setShowNewFolderInput(false);
+    } catch (error) {
+      console.error('Failed to create folder:', error);
+    } finally {
+      setCreating(false);
+    }
   };
 
   return (
@@ -83,13 +92,15 @@ export const FileManagerApp: React.FC<FileManagerAppProps> = ({
             value={newFolderName}
             onChange={(e) => setNewFolderName(e.target.value)}
             placeholder="Folder name..."
+            disabled={creating}
             className="flex-1 px-2 py-1 rounded bg-dark-surface-container-lowest border border-dark-outline-variant/50 font-mono text-mono-sm text-dark-on-surface outline-none"
           />
           <button
             type="submit"
+            disabled={creating}
             className="px-2.5 py-1 rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm"
           >
-            Create
+            {creating ? 'Creating...' : 'Create'}
           </button>
         </form>
       )}
@@ -101,7 +112,7 @@ export const FileManagerApp: React.FC<FileManagerAppProps> = ({
             Empty directory
           </div>
         ) : (
-          entries.map((entry) => (
+          entries.map((entry: { name: string; type: 'dir' | 'file'; path: string; linkedFileId?: string }) => (
             <button
               key={entry.path}
               type="button"
@@ -110,6 +121,8 @@ export const FileManagerApp: React.FC<FileManagerAppProps> = ({
                   onNavigate(entry.path);
                 } else if (entry.linkedFileId) {
                   onOpenCodeFile(entry.linkedFileId);
+                } else if (onOpenPath) {
+                  onOpenPath(entry.path);
                 }
               }}
               className="p-gutter-sm rounded bg-dark-surface-container hover:bg-dark-surface-container-high border border-dark-outline-variant/40 flex items-center gap-2 text-left transition-colors"

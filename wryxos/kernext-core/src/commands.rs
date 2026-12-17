@@ -1009,12 +1009,12 @@ fn expr_builtin(args: &[String]) -> Outcome {
 fn sysinfo() -> Outcome {
     let mut o = Outcome::new();
     o.ok(format!("{PRODUCT_NAME} — {TAGLINE}"));
-    o.out("  OS:      WryxOS Cloud VM (Ubuntu 24.04 LTS) x86_64");
-    o.out("  Kernel:  6.8.0-45-generic - KVM Namespace");
+    o.out("  OS:      WryxOS Dev Zone (browser environment)");
+    o.out("  Kernel:  KERNEXT WASM core — not a Linux kernel");
     o.out(format!("  Terminal: {TERMINAL_LABEL} ({TERMINAL_NAME})"));
     o.out(format!("  Shell:   {PRODUCT_NAME} (WASM core)"));
-    o.out("  CPU:     4 vCPU - Mem: 3.8 / 8.0 GB");
-    o.out("  Display: noVNC RFB 3.8 - TightPNG - 14ms");
+    o.out("  Linux:   use the Linux tab (WSL via WryxBridge) for a real distribution");
+    o.out("  Host:    browser runtime (no native kernel or VM)");
     o.out(format!("  Values:  {VALUES}"));
     o.out(format!("  {BRAND_STATEMENT}  ·  {MOTTO}"));
     o

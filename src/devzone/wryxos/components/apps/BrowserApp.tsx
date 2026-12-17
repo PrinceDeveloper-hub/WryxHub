@@ -7,24 +7,24 @@ interface BrowserAppProps {
 
 const PAGES = [
   {
-    url: 'http://localhost:3000/dev-preview',
-    title: 'WryxHub Local Dev Server',
-    subtitle: 'Running inside isolated Ubuntu 24.04 KVM container (PID 1842)',
-    status: '200 OK',
-    card1Label: 'Convex Dev Sync',
-    card1Value: 'wss://wryx-dev.convex.cloud',
-    card2Label: 'VM Volume Mount',
-    card2Value: '/home/wryx/projects',
+    url: 'wryxfs:///home/wryx/projects/wryxhub/README.md',
+    title: 'WryxOS Browser Preview',
+    subtitle: 'Static preview cards — this browser app does not load remote web pages',
+    status: 'Preview',
+    card1Label: 'Workspace',
+    card1Value: '/home/wryx/projects/wryxhub',
+    card2Label: 'Filesystem',
+    card2Value: 'WryxFS (KERNEXT WASM)',
   },
   {
-    url: 'http://localhost:3000/healthz',
-    title: 'WryxOS Container Health',
-    subtitle: 'x11vnc + websockify + pulseaudio telemetry endpoint',
-    status: '200 OK',
-    card1Label: 'RFB Protocol',
-    card1Value: 'RFB 3.8 · TightPNG (60 FPS)',
-    card2Label: 'Virtual NIC',
-    card2Value: 'eth0 · 10 Gbps · 14ms RTT',
+    url: 'wryxos://about/runtime',
+    title: 'WryxOS Runtime',
+    subtitle: 'React 19 + Vite in a browser tab — not a VM or container',
+    status: 'Local',
+    card1Label: 'Shell',
+    card1Value: 'KERNEXT (browser shell)',
+    card2Label: 'Linux',
+    card2Value: 'WSL via WryxBridge (optional)',
   },
 ];
 
@@ -72,13 +72,16 @@ export const BrowserApp: React.FC<BrowserAppProps> = ({ onOpenEditor, onOpenMoni
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setPageIdx((i) => (i === 0 ? 1 : 0))}
-          className="px-2 py-1 rounded bg-dark-surface-container-high text-dark-on-surface font-mono text-mono-sm hover:bg-dark-surface-bright shrink-0"
-        >
-          {pageIdx === 0 ? '/healthz' : '/dev-preview'}
-        </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPageIdx((i) => (i === 0 ? 1 : 0));
+                setRefreshCount(0);
+              }}
+              className="px-2 py-1 rounded bg-dark-surface-container-high text-dark-on-surface font-mono text-mono-sm hover:bg-dark-surface-bright shrink-0"
+            >
+              {pageIdx === 0 ? 'About' : 'Workspace'}
+            </button>
       </div>
 
       {/* Browser Page Content */}
@@ -119,7 +122,7 @@ export const BrowserApp: React.FC<BrowserAppProps> = ({ onOpenEditor, onOpenMoni
               onClick={onOpenEditor}
               className="px-3 py-1.5 rounded bg-dark-primary-container/25 border border-dark-primary/40 text-dark-primary font-label text-label-sm hover:bg-dark-primary-container/40 transition-colors"
             >
-              Inspect Source in WryxCode
+              Open WryxCode
             </button>
           )}
           {onOpenMonitor && (
@@ -128,7 +131,7 @@ export const BrowserApp: React.FC<BrowserAppProps> = ({ onOpenEditor, onOpenMoni
               onClick={onOpenMonitor}
               className="px-3 py-1.5 rounded bg-dark-surface-container-high border border-dark-outline-variant/40 text-dark-on-surface font-label text-label-sm hover:bg-dark-surface-bright transition-colors"
             >
-              View PID 1842 Telemetry
+              Open System Monitor
             </button>
           )}
         </div>
