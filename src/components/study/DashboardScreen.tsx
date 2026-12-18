@@ -329,10 +329,10 @@ export function DashboardScreen({
       missions={missions}
       headerContent={headerContent}
     >
-      <main className="flex-1 p-4 md:px-8 md:py-6 max-w-[1440px] w-full mx-auto flex flex-col gap-6">
+      <main className="flex-1 p-4 md:px-8 md:py-4 max-w-[1440px] w-full mx-auto flex flex-col gap-4">
         {/* 1. Evening Sanctuary Hero Banner */}
         <section className="rounded-[12px] overflow-hidden bg-light-surface-container-lowest [.study-theme-dark_&]:bg-gradient-to-br [.study-theme-dark_&]:from-[#0d121c] [.study-theme-dark_&]:to-[#131b29] border border-light-primary/25 [.study-theme-dark_&]:border-[#00f5d4]/30 shadow-md [.study-theme-dark_&]:shadow-[inset_0_0_24px_rgba(0,245,212,0.05)] grid grid-cols-1 lg:grid-cols-12 items-center">
-          <div className="lg:col-span-7 p-6 md:p-8 flex flex-col gap-4">
+          <div className="lg:col-span-7 p-5 md:p-6 flex flex-col gap-4">
             <div className="inline-flex items-center gap-2 self-start px-2.5 py-1 rounded-[4px] bg-light-primary/10 [.study-theme-dark_&]:bg-[#00f5d4]/10 border border-light-primary/25 [.study-theme-dark_&]:border-[#00f5d4]/30">
               <span
                 className="material-symbols-outlined text-[15px] text-light-primary [.study-theme-dark_&]:text-[#00f5d4]"
@@ -381,14 +381,16 @@ export function DashboardScreen({
             </div>
           </div>
 
-          <div className="lg:col-span-5 h-full min-h-[210px] lg:min-h-[250px] relative overflow-hidden border-t lg:border-t-0 lg:border-l border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08]">
-            <SmartImage
-              src={DESIGN_IMAGES.eveningHero}
-              alt="Serene futuristic study desk overlooking a twilight skyline"
-              className="w-full h-full object-cover"
-              fallbackIcon={dayPhase.icon}
-              fallbackLabel={`${dayPhase.period} Study Space`}
-            />
+          <div className="lg:col-span-5 h-full min-h-[200px] lg:min-h-[220px] relative overflow-hidden border-t lg:border-t-0 lg:border-l border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08]">
+            <div className="absolute inset-0">
+              <SmartImage
+                src={DESIGN_IMAGES.eveningHero}
+                alt="Serene futuristic study desk overlooking a twilight skyline"
+                className="w-full h-full object-cover"
+                fallbackIcon={dayPhase.icon}
+                fallbackLabel={`${dayPhase.period} Study Space`}
+              />
+            </div>
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07090e]/70 via-transparent to-transparent"
@@ -622,7 +624,7 @@ export function DashboardScreen({
             onClick={() => onNavigate('analytics')}
             className="text-left group rounded-[10px] overflow-hidden bg-light-surface-container-lowest [.study-theme-dark_&]:bg-[#0d121c] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] hover:border-light-primary [.study-theme-dark_&]:hover:border-[#00f5d4]/50 transition-colors flex flex-col cursor-pointer"
           >
-            <div className="h-28 w-full overflow-hidden border-b border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08]">
+            <div className="h-24 w-full overflow-hidden border-b border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08]">
               <SmartImage
                 src={DESIGN_IMAGES.analyticsNeuralGraph}
                 alt="Holographic learning analytics graph"
@@ -654,7 +656,7 @@ export function DashboardScreen({
             onClick={() => onNavigate('leaderboard')}
             className="text-left group rounded-[10px] overflow-hidden bg-light-surface-container-lowest [.study-theme-dark_&]:bg-[#0d121c] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] hover:border-light-primary [.study-theme-dark_&]:hover:border-[#00f5d4]/50 transition-colors flex flex-col justify-between cursor-pointer"
           >
-            <div className="h-28 w-full px-4 py-3 bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29]/70 border-b border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] flex items-center justify-between gap-3 overflow-hidden">
+            <div className="h-24 w-full px-4 py-3 bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29]/70 border-b border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] flex items-center justify-between gap-3 overflow-hidden">
               {leaderboard.length > 0 ? (
                 <div className="flex items-center -space-x-2">
                   {leaderboard.slice(0, 3).map((peer) => (
@@ -701,7 +703,7 @@ export function DashboardScreen({
             onClick={() => onNavigate('focus')}
             className="text-left group rounded-[10px] overflow-hidden bg-light-surface-container-lowest [.study-theme-dark_&]:bg-[#0d121c] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] hover:border-light-primary [.study-theme-dark_&]:hover:border-[#00f5d4]/50 transition-colors flex flex-col cursor-pointer"
           >
-            <div className="h-28 w-full overflow-hidden border-b border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08]">
+            <div className="h-24 w-full overflow-hidden border-b border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08]">
               <SmartImage
                 src={DESIGN_IMAGES.focusAmbientDesk}
                 alt="Evening deep focus desk with cyan ring light"

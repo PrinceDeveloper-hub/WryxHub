@@ -572,7 +572,7 @@ export function App() {
       : zone
       ? zonePath(zone)
       : screenPath('dashboard');
-    if (pathname !== nextPath) navigateUrl(nextPath);
+    if (pathname !== nextPath || location.search !== '') navigateUrl(nextPath);
     setState((prev) => ({
       ...prev,
       activeZoneId: zoneId,

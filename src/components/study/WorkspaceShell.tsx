@@ -311,6 +311,16 @@ export function WorkspaceShell({
             </kbd>
           </button>
         ) : null}
+        <button
+          type="button"
+          onClick={() => handleNavigate('entry')}
+          className="flex w-full items-center gap-2 rounded-[8px] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] px-3 py-2 text-left text-[0.74rem] font-semibold text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] hover:border-light-primary [.study-theme-dark_&]:hover:border-[#00f5d4]/50 transition-colors cursor-pointer"
+        >
+          <span className="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">
+            arrow_back
+          </span>
+          <span>Back to Study Home</span>
+        </button>
         {missionCard}
       </div>
     </div>

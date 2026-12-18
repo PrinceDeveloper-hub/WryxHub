@@ -167,33 +167,12 @@
   --study-fullscreen-content-max: 56rem;
 }
 
-@keyframes studyBootBar {
-  0% {
-    transform: scaleX(0.18);
-  }
-  45% {
-    transform: scaleX(0.58);
-  }
-  80% {
-    transform: scaleX(0.86);
-  }
-  100% {
-    transform: scaleX(1);
-  }
-}
-
 .study-zone .animate-float-slow {
   animation: studyFloatSlow 6s ease-in-out infinite;
 }
 
-.study-zone .animate-boot-bar {
-  transform-origin: left center;
-  animation: studyBootBar 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .study-zone .animate-float-slow,
-  .study-zone .animate-boot-bar {
+  .study-zone .animate-float-slow {
     animation: none;
   }
 }

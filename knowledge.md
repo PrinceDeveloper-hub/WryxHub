@@ -1,13 +1,5 @@
 # Project Knowledge
 
-This root holds two independent projects:
-
-1. **WryxHub** (root `package.json`, `src/`, `convex/`) — the web workspace SPA described below.
-2. **PhotoCraft** (`photocraft/`) — a separate Rust git repo, a native image editor. See the PhotoCraft section at the end.
-
----
-
-# WryxHub Project Knowledge
 
 ## What this is
 WryxHub is a single-package Discord-style community/creator workspace SPA built with Vite 7, React 19, TypeScript 5.9, Tailwind CSS 4, and pnpm.
@@ -53,7 +45,7 @@ nginx.conf              static SPA deployment config
 `@/*` maps to `src/*`. Images use `/src/assets/images/...`; keep the `copy-unbundled-src-assets` plugin in `vite.config.ts`.
 
 ## Routing and navigation
-- URLs are the source of truth. `src/routes/paths.ts` maps screens to paths: `/overview`, `/inbox`, `/discover`, `/crew`, `/streams`, `/music`, `/dev-zone`, `/call`, `/call/direct`, `/settings`, `/admin/*`, `/zones/<slug>`, `/zones/study/<tab>`, `/streams/<id>`, `/login`, `/signup`.
+- URLs are the source of truth. `src/routes/paths.ts` maps screens to paths: `/overview`, `/inbox`, `/friends`, `/discover`, `/crew`, `/streams`, `/music`, `/dev-zone`, `/design-zone`, `/call`, `/call/direct`, `/settings`, `/admin/*`, `/zones/<slug>`, `/zones/study/<tab>`, `/streams/<id>`, `/login`, `/signup`. Public guest pages `/`, `/manifesto`, `/arsenal`, `/signal` render outside the workspace shell.
 - `src/main.tsx` keeps one workspace route mounted so the shell does not remount. `src/App.tsx` reads the URL in an effect and sets `activeScreen`, `activeZoneId`, `activeReplayId`, and Study tab state.
 - Never navigate by only setting `activeScreen`. Use URL navigation and let the effect update state.
 - Adding a screen: extend `WorkspaceScreen` in `src/types.ts`; update `PAGE_PATHS` and `PATH_TO_SCREEN` in `src/routes/paths.ts`; create `src/views/XView.tsx`; add a lazy import and render branch in `src/App.tsx`; add nav in `src/components/LeftSidebar.tsx`. Admin screens also need `ADMIN_PATHS`; Study tabs need `STUDY_SECTION_PATHS`.
@@ -101,56 +93,3 @@ nginx.conf              static SPA deployment config
 - Use `pnpm-lock.yaml`. The shell is Git Bash on Windows: use POSIX commands and forward-slash paths.
 - Static deploy: run `pnpm build`, copy `dist/` to `/var/www/wryxhub`, and serve with root `nginx.conf` (SPA fallback, `/healthz`).
 
----
-
-# PhotoCraft Project Knowledge (`photocraft/`)
-
-PhotoCraft is a native image editor in Rust (egui/eframe on wgpu; the web build is the same code compiled to WebAssembly). Product name: PhotoCraft; crates, binaries and ids stay lowercase (`photocraft-*`). Its `AGENTS.md` has the full ruleset — read it before changing Rust code.
-
-## Layout
-- `photocraft/Cargo.toml` — workspace (edition 2024, rust-version 1.95; toolchain pinned in `rust-toolchain.toml` to 1.100.0 with clippy, rustfmt, wasm32-unknown-unknown).
-- Layers (checked by `cargo xtask layers`; register new crates in `xtask/src/layers.rs`):
-  - L0: `geom color raster`, standalone `ipp raw`
-  - L1: `doc`
-  - L2: `ops paint algo text vector`
-  - L3: `compose gpu format`
-  - L4: `io plugins`
-  - L5: `engine` (plus `engine-core`, `engine-paint`, `engine-vector`) — session and command registry
-  - L6: `ui-egui automation` — egui shell and MCP server
-  - Helpers: `testkit`, `oil-round-proof`
-- Apps: `apps/photocraft` (desktop), `apps/photocraft-cli` (headless CLI, MCP), `apps/photocraft-web`, `apps/photocraft-web-boot`.
-- `xtask/` — repo automation (`cargo xtask <subcommand>`): `layers`, `panel-commands`, `wasm`, `parity`, `test-corpus`, `corpus`, `ci`, `perf`, `stats`, `scorecard`, i18n report, etc.
-- Docs: `photocraft/docs/contributing.md`, `docs/development.md`, `docs/architecture.md`, `docs/mcp.md`, `docs/parity-checklist.md`, `docs/feature-names.md`.
-- Dev log: `photocraft/log/devlog.md` (local, gitignored). `plan/` is an optional local notebook.
-- An append-only progress log uses a new fragment file per change at the path `photocraft/AGENTS.md` names, not edits to the log.
-
-## Commands (run inside `photocraft/`)
-```sh
-cargo test -p <crate>
-cargo clippy -p <crate> --all-targets -- -D warnings
-cargo xtask layers            # layer dependency check
-cargo xtask panel-commands    # ui-egui menu/command ids
-cargo xtask wasm              # L0-L6 wasm build check
-cargo xtask parity            # new commands; commit docs/parity-checklist.md
-cargo xtask test-corpus       # psd, io, codecs, compose, gpu, text, format
-cargo test -p photocraft-engine --test panic_hunt -- --ignored   # command sweep
-cargo xtask corpus --all      # fetch test corpora into corpus/
-```
-Corpus comes from `storytold/photocraft-corpus` at pins in `xtask/src/corpus_pins.rs`. `PHOTOCRAFT_FULL_SWEEP=1` runs every file. Install the CLI (`cargo install --path apps/photocraft-cli --locked`) before registering MCP; `photocraft-cli mcp --headless --automation-read-root <dir> --automation-write-root <dir>` must refuse to start without both root flags and must not access files outside them. Driving a running app uses `photocraft --control <port>` with `mcp --bridge`.
-
-## Conventions and gotchas
-- Every action is an engine command; ids match `crates/ui-egui/src/menu_catalog.rs`. Panels dispatch command ids and change engine state only through registered commands. Every feature should also work without the GUI through the automation interface.
-- No crate in the workspace allows `unsafe` (workspace sets `unsafe_code = "forbid"`). Every new crate sets `[lints] workspace = true`. The example plug-in in `examples/plugins/` is outside the workspace and uses `unsafe` for WASM host calls.
-- Shared components come from `storytold/craft-libs`, pinned to one git `rev` across all `craft-*` deps. A `rev` move is its own PR. An app should not depend on another app's crate; reusable parsers/codecs/protocols/widgets belong in `craft-libs`.
-- Apps are Rust only: no handwritten JS/TS, Tauri, Electron or webview.
-- Calendar/UTC math uses `chrono`, not hand-rolled.
-- Fix lint findings in code; do not silence with `allow` or lint-config edits. Non-test code should not panic.
-- User-facing text goes through the translation system with English as the key; feature PRs add English only (translations come from `storytold/craft-i18n`).
-- UI changes must be keyboard-usable with focus moved via egui `request_focus`, expose role/translated name/state/editable, announce focus changes through a live region, meet contrast (4.5:1 text, 3:1 controls), and not rely on colour alone. Read `standards/accessibility.md` before UI work.
-- Feature names must not use another company's trademarked names; check `docs/feature-names.md` and `standards/naming.md`.
-- Clean room and licences: no copying other products' code/assets/wording; new dependencies must be on `standards/licences.md`; assets need recorded provenance; fonts come from `storytold/craft-fonts` via `CRAFT_FONTS_DIR`.
-- Tests: one integration binary per crate at `tests/it/main.rs`; assert relations, not exact chosen values; bug fixes add a failing-without-fix test; never delete/weaken/ignore a test to pass a check.
-- Parity: `cargo xtask parity` marks a catalog item `headless: yes` only when the engine command exists and the CLI/MCP registry loads it. Never write `yes` in `HEADLESS` (`crates/ui-egui/src/menus/parity.rs`); stale marks fail `headless_marks_are_current`.
-- Workflows call `storytold/craft-common-actions`; a feature/fix PR should not change `.github/workflows/`.
-- Do not commit scratch files, `.claude/`, `.cursor/`, or use `--no-verify`. Do not present partial/placeholder behaviour as success.
-- Attribution: `photocraft/ATTRIBUTION.md`. Contributor credits: `docs/contributors.md`. PR screenshots go in the PR description; `docs/images/` holds only images docs show.

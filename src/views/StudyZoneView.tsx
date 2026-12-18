@@ -43,7 +43,6 @@ import {
 import '@/components/study/study.css';
 
 const STUDY_THEME_KEY = 'wryxhub-study-theme';
-const STUDY_ENTERED_KEY = 'wryxhub-study-entered';
 const FOCUS_SETTINGS_KEY = 'wryxhub-study-focus-settings';
 const DEFAULT_FOCUS_SECS = 25 * 60;
 const DEFAULT_BREAK_SECS = 15 * 60;
@@ -76,25 +75,9 @@ const SCREEN_TO_TAB: Record<ScreenId, string | null> = {
   focus: 'focus',
 };
 
-function hasEnteredStudy(): boolean {
-  try {
-    return window.localStorage.getItem(STUDY_ENTERED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function markStudyEntered() {
-  try {
-    window.localStorage.setItem(STUDY_ENTERED_KEY, '1');
-  } catch {
-    // Storage can be unavailable; the session still works.
-  }
-}
-
-function screenFromTab(tab: string | null, entered = false): ScreenId {
-  if (!tab) return entered ? 'dashboard' : 'entry';
-  return TAB_TO_SCREEN[tab] ?? (entered ? 'dashboard' : 'entry');
+function screenFromTab(tab: string | null): ScreenId {
+  if (!tab) return 'entry';
+  return TAB_TO_SCREEN[tab] ?? 'entry';
 }
 
 interface StudyZoneViewProps {
@@ -331,29 +314,12 @@ export function StudyZoneView({ userName, userAvatar }: StudyZoneViewProps) {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const [screen, setScreen] = useState<ScreenId>(() =>
-    screenFromTab(searchParams.get('tab'), hasEnteredStudy())
+    screenFromTab(searchParams.get('tab'))
   );
 
   useEffect(() => {
-    const tab = searchParams.get('tab');
-    if (!tab && hasEnteredStudy()) {
-      setScreen('dashboard');
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          next.set('tab', 'overview');
-          return next;
-        },
-        { replace: true }
-      );
-      return;
-    }
-    setScreen(screenFromTab(tab, hasEnteredStudy()));
-  }, [searchParams, setSearchParams]);
-
-  useEffect(() => {
-    if (screen !== 'entry') markStudyEntered();
-  }, [screen]);
+    setScreen(screenFromTab(searchParams.get('tab')));
+  }, [searchParams]);
 
   const navigateStudy = (nextScreen: ScreenId, options?: { replace?: boolean }) => {
     setScreen(nextScreen);
@@ -369,7 +335,6 @@ export function StudyZoneView({ userName, userAvatar }: StudyZoneViewProps) {
   const [postBootDestination, setPostBootDestination] = useState<ScreenId>('dashboard');
 
   const handleLaunch = (destinationAfterBoot: ScreenId = 'dashboard') => {
-    markStudyEntered();
     setPostBootDestination(destinationAfterBoot);
     navigateStudy('boot');
   };
