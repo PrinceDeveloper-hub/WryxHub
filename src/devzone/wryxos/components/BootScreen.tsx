@@ -24,6 +24,7 @@ import {
   type BootStage,
 } from '../system/boot';
 import { BootCinematic, BootFailureScreen } from './BootCinematic';
+import { startBootAudio, stopBootAudio } from '../system/bootAudio';
 import './boot.css';
 
 type Phase = 'menu' | 'booting' | 'failed';
@@ -147,6 +148,8 @@ export function BootScreen({ onReady, onCancel }: BootScreenProps) {
   const handleCinematicComplete = useCallback(() => {
     if (exitingRef.current) return;
     exitingRef.current = true;
+    // The boot animation is ending: fade the soundtrack out under hand-off.
+    stopBootAudio();
     setCinematicExiting(true);
     const reduced =
       typeof window !== 'undefined' &&
@@ -167,6 +170,18 @@ export function BootScreen({ onReady, onCancel }: BootScreenProps) {
     autoBootedRef.current = true;
     void startBoot(resolveStartupMode(loadBootPreferences()));
   }, [startBoot]);
+
+  // Play the boot soundtrack once when the cinematic opens and stop it when
+  // the cinematic goes away. Owning it in an effect keyed on `phase` survives
+  // React StrictMode's setup → cleanup → setup cycle: the first cleanup
+  // stops/pauses the audio and the second setup starts it again (starting
+  // inside startBoot instead left it paused because the auto-boot ref blocked a
+  // second startBoot call).
+  useEffect(() => {
+    if (phase !== 'booting') return;
+    startBootAudio();
+    return () => stopBootAudio();
+  }, [phase]);
 
   // Stream real boot events into the screen.
   useEffect(() => {
