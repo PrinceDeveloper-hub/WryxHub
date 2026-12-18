@@ -192,6 +192,19 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
               </span>
               <span className="font-body text-body-sm">System Monitor</span>
             </li>
+            <li
+              role="menuitem"
+              onClick={() => {
+                onOpenApp('wryxpkg');
+                setOpenMenu(null);
+              }}
+              className="flex items-center gap-2.5 px-3 py-1.5 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                deployed_code
+              </span>
+              <span className="font-body text-body-sm">WryxPKG Application Manager</span>
+            </li>
             {!isFullscreen && (
               <li
                 role="menuitem"

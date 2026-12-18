@@ -24,7 +24,9 @@ import {
   probeWslDistro,
   type PtySessionHandle,
 } from './wsl';
+import { handleLinuxPackageRequest, LINUX_PACKAGE_ACTIONS } from './linuxPackages';
 import {
+  LinuxPkgRequest,
   CompanionMessage,
   PairingRequest,
   ValidateTokenRequest,
@@ -387,6 +389,56 @@ async function handleMessage(
         session.handle.kill();
         ptySessions.delete(request.sessionId);
         client.ptySessions.delete(request.sessionId);
+        break;
+      }
+
+      case 'linux_pkg_request': {
+        if (!requirePaired()) return;
+        const request = message as LinuxPkgRequest;
+        const config = getConfig();
+        if (config.wslEnabled === false) {
+          sendMessage(ws, {
+            type: 'linux_pkg_response',
+            requestId,
+            ok: false,
+            action: request.action,
+            distro: request.distro,
+            error: 'WSL integration is disabled in the WryxBridge configuration',
+          });
+          return;
+        }
+        if (!isValidDistroName(request.distro)) {
+          sendMessage(ws, {
+            type: 'linux_pkg_response',
+            requestId,
+            ok: false,
+            action: request.action,
+            distro: request.distro,
+            error: 'Invalid distribution name',
+          });
+          return;
+        }
+        if (!LINUX_PACKAGE_ACTIONS.includes(request.action)) {
+          sendMessage(ws, {
+            type: 'linux_pkg_response',
+            requestId,
+            ok: false,
+            action: request.action,
+            distro: request.distro,
+            error: 'Unsupported Linux package action',
+          });
+          return;
+        }
+        // Pass only allowlisted fields; passwords are forwarded to sudo stdin
+        // and are never logged or included in responses.
+        const response = await handleLinuxPackageRequest({
+          distro: request.distro,
+          action: request.action,
+          packageName: typeof request.packageName === 'string' ? request.packageName : undefined,
+          query: typeof request.query === 'string' ? request.query : undefined,
+          password: typeof request.password === 'string' ? request.password : undefined,
+        });
+        sendMessage(ws, { type: 'linux_pkg_response', requestId, ...response });
         break;
       }
 

@@ -3,6 +3,8 @@
 //! Executes browser-native applications (React, HTML, WASM, Workers)
 //! with sandboxing, permission enforcement, and lifecycle management.
 
+import type { ReactNode } from 'react';
+import type { Root } from 'react-dom/client';
 import { appManager, AppManifest, AppInstallation, AppInstance } from './applications';
 import { processManager, ProcessInfo } from './process';
 import { memoryManager } from './memory';
@@ -49,7 +51,12 @@ export function registerRunner(type: string, runner: AppRunner): void {
   runners.set(type, runner);
 }
 
-export async function runApplication(appId: string): Promise<AppInstance> {
+export interface RunApplicationOptions {
+  /** Desktop window container supplied by the caller for UI applications. */
+  mountElement?: HTMLElement;
+}
+
+export async function runApplication(appId: string, options: RunApplicationOptions = {}): Promise<AppInstance> {
   const installation = appManager.getInstallation(appId);
   if (!installation) throw new Error(`Application ${appId} not installed`);
   if (!installation.enabled) throw new Error(`Application ${appId} is disabled`);
@@ -76,8 +83,9 @@ export async function runApplication(appId: string): Promise<AppInstance> {
     memoryManager.setProcessMemoryLimit(process.pid, manifest.memoryLimit);
   }
 
-  // Build permission set
-  const permissions = new Set(manifest.permissions);
+  // Build permission set from the user's current grants (manifest permissions
+  // minus anything explicitly revoked in WryxPKG / Settings).
+  const permissions = new Set(appManager.getGrantedPermissions(appId));
 
   // Build runtime context
   const context: RuntimeContext = {
@@ -87,8 +95,10 @@ export async function runApplication(appId: string): Promise<AppInstance> {
     process,
     environment: 'main',
     permissions,
+    mountElement: options.mountElement,
     storage: {
       read: async (path: string) => {
+        if (!permissions.has('fs.read')) return null;
         try {
           const result = await fs.readFile(path);
           return result.content;
@@ -97,6 +107,7 @@ export async function runApplication(appId: string): Promise<AppInstance> {
         }
       },
       write: async (path: string, content: string) => {
+        if (!permissions.has('fs.write')) return false;
         try {
           await fs.writeFile(path, content);
           return true;
@@ -105,6 +116,7 @@ export async function runApplication(appId: string): Promise<AppInstance> {
         }
       },
       list: async (path: string) => {
+        if (!permissions.has('fs.read')) return [];
         try {
           const entries = await fs.listDirectory(path);
           return entries.map((e: any) => ({ name: e.name, kind: e.type === 'dir' ? 'directory' : 'file' }));
@@ -113,6 +125,7 @@ export async function runApplication(appId: string): Promise<AppInstance> {
         }
       },
       createDir: async (path: string) => {
+        if (!permissions.has('fs.create')) return false;
         try {
           await fs.createDirectory(path);
           return true;
@@ -121,6 +134,7 @@ export async function runApplication(appId: string): Promise<AppInstance> {
         }
       },
       delete: async (path: string) => {
+        if (!permissions.has('fs.delete')) return false;
         try {
           await fs.deleteFile(path);
           return true;
@@ -215,13 +229,126 @@ function createIPC(appId: string, permissions: Set<string>): RuntimeContext['ipc
 
 // Built-in runners
 
-// React app runner - built-in WryxOS apps are mounted by the desktop shell.
-// There is no dynamic component loader for third-party React bundles in this
-// build, so the runner reports that honestly instead of simulating a launch.
+/**
+ * Host API passed to a third-party React app bundle. The bundle is a
+ * self-contained ES module stored in WryxFS: its default export is a mount
+ * function that receives React, ReactDOM and createRoot from the running
+ * WryxOS shell, so it never needs its own copy of React or a bundler import map.
+ *
+ * The mount function may render by returning a React node (the runner renders
+ * it into `container`) or by mounting itself with `createRoot(container)`. It
+ * may return a cleanup function and may be async.
+ */
+export interface ReactAppHost {
+  container: HTMLElement;
+  manifest: AppManifest;
+  React: typeof import('react');
+  ReactDOM: typeof import('react-dom');
+  createRoot: typeof import('react-dom/client').createRoot;
+  /** Permission-enforced WryxFS storage for this application instance. */
+  fs: RuntimeContext['storage'];
+  log: RuntimeContext['log'];
+}
+
+export type ReactBundleMount = (
+  host: ReactAppHost,
+) => ReactNode | (() => void) | void | Promise<ReactNode | (() => void) | void>;
+
+interface MountedReactApp {
+  root?: Root;
+  cleanup?: () => void;
+}
+
+const mountedReactApps = new WeakMap<HTMLElement, MountedReactApp>();
+
+/** Unmount a third-party React app mounted by runReactApp into `container`. */
+export function unmountReactApp(container: HTMLElement): void {
+  const mounted = mountedReactApps.get(container);
+  if (!mounted) return;
+  mountedReactApps.delete(container);
+  try {
+    mounted.cleanup?.();
+  } finally {
+    mounted.root?.unmount();
+  }
+}
+
+/** Validate the shape of a dynamically imported React app bundle module. */
+export function resolveReactBundleMount(module: unknown): ReactBundleMount {
+  const mount = (module as { default?: unknown } | null | undefined)?.default;
+  if (typeof mount !== 'function') {
+    throw new Error('React app bundle must default-export a mount function');
+  }
+  return mount as ReactBundleMount;
+}
+
+// React app runner - loads a self-contained ES module bundle from WryxFS
+// (e.g. /apps/<name>/index.js) and mounts it into the desktop window container.
+// It supplies the host React runtime instead of resolving bare imports, and
+// never fakes a launch when the container or bundle is missing.
 export async function runReactApp(context: RuntimeContext): Promise<void> {
-  throw new Error(
-    `React app runner cannot load "${context.manifest.entryPoint}": built-in WryxOS apps are mounted by the desktop shell and third-party React bundles are not supported in this build`,
-  );
+  const host = context.mountElement;
+  if (
+    !host ||
+    typeof document === 'undefined' ||
+    typeof URL === 'undefined' ||
+    typeof URL.createObjectURL !== 'function'
+  ) {
+    throw new Error(`React app "${context.manifest.name}" needs a desktop window mount container`);
+  }
+
+  const entryPath = context.manifest.entryPoint;
+  let source: string;
+  try {
+    const file = await fs.readFile(entryPath);
+    source = file.content;
+  } catch (error) {
+    throw new Error(
+      `React app bundle "${entryPath}" was not found in WryxFS: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+
+  const [React, ReactDOM, { createRoot }] = await Promise.all([
+    import('react'),
+    import('react-dom'),
+    import('react-dom/client'),
+  ]);
+
+  const blobUrl = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+  let loaded: unknown;
+  try {
+    loaded = await import(/* @vite-ignore */ blobUrl);
+  } catch (error) {
+    throw new Error(
+      `Failed to load React app bundle "${entryPath}": ${error instanceof Error ? error.message : String(error)}`,
+    );
+  } finally {
+    URL.revokeObjectURL(blobUrl);
+  }
+
+  const mount = resolveReactBundleMount(loaded);
+  unmountReactApp(host);
+
+  const rendered = await mount({
+    container: host,
+    manifest: context.manifest,
+    React,
+    ReactDOM,
+    createRoot,
+    fs: context.storage,
+    log: context.log,
+  });
+
+  const mounted: MountedReactApp = {};
+  if (typeof rendered === 'function') {
+    mounted.cleanup = rendered;
+  } else if (rendered !== undefined && rendered !== null) {
+    const root = createRoot(host);
+    root.render(rendered as ReactNode);
+    mounted.root = root;
+  }
+  mountedReactApps.set(host, mounted);
+  context.log('info', `React app ${context.manifest.name} mounted from ${entryPath}`);
 }
 
 // HTML app runner - loads an HTML document in a sandboxed iframe inside a

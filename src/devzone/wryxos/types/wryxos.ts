@@ -1,4 +1,4 @@
-export type AppId = 'terminal' | 'editor' | 'monitor' | 'files' | 'browser' | 'settings';
+export type AppId = 'terminal' | 'editor' | 'monitor' | 'files' | 'browser' | 'settings' | 'wryxpkg';
 
 export type VmStatus = 'running' | 'restarting' | 'stopped';
 

@@ -22,7 +22,7 @@ import {
   getAuditLog,
   getAllPolicies,
   getMounts,
-  getRegistrySource,
+  getRegistryStatus,
   type MountInfo,
   getSecurityHeaders,
   generateCspNonce,
@@ -42,6 +42,8 @@ interface SettingsAppProps {
   onSelectLayout: (mode: WindowLayoutMode) => void;
   /** Tab opened on mount (Recovery/Safe boot open diagnostics directly). */
   initialTab?: SettingsTab;
+  /** Open the unified WryxPKG application manager window. */
+  onOpenWryxPkg?: () => void;
 }
 
 type SettingsTab = 'appearance' | 'storage' | 'packages' | 'network' | 'offline' | 'recovery' | 'security' | 'system';
@@ -52,6 +54,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
   layoutMode,
   onSelectLayout,
   initialTab,
+  onOpenWryxPkg,
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab ?? 'appearance');
   const [storageStatus, setStorageStatus] = useState<{
@@ -603,15 +606,42 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
     </div>
   );
 
-  const renderPackagesTab = () => (
+  const renderPackagesTab = () => {
+    const registry = getRegistryStatus();
+    const registryDetail = registry.url
+      ? `${registry.source === 'remote' ? 'remote' : 'bundled fallback'}: ${registry.url}${
+          registry.lastError ? ` (${registry.lastError})` : ''
+        }`
+      : 'bundled catalog · set VITE_WRYXPKG_REGISTRY_URL for a remote registry';
+
+    return (
     <div className="flex-1 flex flex-col gap-gutter-md overflow-auto">
+      {onOpenWryxPkg && (
+        <div className="p-gutter-sm rounded bg-dark-surface-container border border-dark-primary/40 flex items-center justify-between gap-gutter-sm flex-wrap">
+          <div className="min-w-0">
+            <span className="font-title text-title-sm text-dark-on-surface block">
+              WryxPKG — unified application manager
+            </span>
+            <span className="font-body text-body-xs text-dark-on-surface-variant block">
+              Manage WryxOS applications in WryxFS and real Ubuntu APT packages in WSL2 from one window.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenWryxPkg}
+            className="px-gutter-sm py-1.5 rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm hover:opacity-90 shrink-0"
+          >
+            Open WryxPKG
+          </button>
+        </div>
+      )}
       <div className="p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant/40 flex flex-col gap-gutter-sm">
-        <div className="flex items-center justify-between">
-          <span className="font-title text-title-sm text-dark-on-surface block">
+        <div className="flex items-center justify-between gap-gutter-sm">
+          <span className="font-title text-title-sm text-dark-on-surface block shrink-0">
             Install Package
           </span>
-          <span className="font-body text-body-sm text-dark-on-surface-variant">
-            Search the bundled WryxPKG catalog ({getRegistrySource()}; no remote registry)
+          <span className="font-body text-body-sm text-dark-on-surface-variant text-right break-all">
+            WryxPKG ({registryDetail})
           </span>
         </div>
         <div className="flex gap-gutter-xs">
@@ -619,7 +649,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
             type="text"
             value={packageSearch}
             onChange={(e) => handlePackageSearch(e.target.value)}
-            placeholder="Search bundled packages (e.g. convex-tools, kernext-shell)..."
+            placeholder="Search packages (e.g. convex-tools, kernext-shell)..."
             className="flex-1 px-2 py-1 rounded bg-dark-surface-container-lowest border border-dark-outline-variant/50 font-mono text-mono-sm text-dark-on-surface outline-none"
             disabled={searching}
           />
@@ -746,7 +776,8 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
         )}
       </div>
     </div>
-  );
+    );
+  };
 
   const renderNetworkTab = () => (
     <div className="flex-1 flex flex-col gap-gutter-md overflow-auto">

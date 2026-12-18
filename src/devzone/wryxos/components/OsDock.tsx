@@ -45,6 +45,12 @@ const DOCK_ITEMS: {
     icon: 'monitoring',
     boxClass: 'bg-dark-tertiary-container/25 border border-dark-tertiary/40 text-dark-tertiary',
   },
+  {
+    id: 'wryxpkg',
+    title: 'WryxPKG Application Manager',
+    icon: 'deployed_code',
+    boxClass: 'bg-dark-primary-container/25 border border-dark-primary/40 text-dark-primary',
+  },
 ];
 
 export const OsDock: React.FC<OsDockProps> = ({

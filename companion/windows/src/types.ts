@@ -253,6 +253,8 @@ export type CompanionMessage =
   | PtyCloseMessage
   | PtyOutputNotification
   | PtyExitNotification
+  | LinuxPkgRequest
+  | LinuxPkgResponse
   | ErrorResponse
   | WelcomeMessage;
 
@@ -263,6 +265,98 @@ export interface NativeProcessInfo {
   token: string;
   childProcess: any; // ChildProcess without importing
 }
+
+export type LinuxPackageAction =
+  | 'system_info'
+  | 'search'
+  | 'info'
+  | 'list_installed'
+  | 'list_updates'
+  | 'install'
+  | 'remove'
+  | 'upgrade'
+  | 'update_index'
+  | 'clean_cache'
+  | 'storage_info'
+  | 'list_sources'
+  | 'resolve'
+  | 'launch_gui'
+  | 'check_sudo';
+
+export interface LinuxPkgRequest {
+  type: 'linux_pkg_request';
+  token: string;
+  requestId: string;
+  distro: string;
+  action: LinuxPackageAction;
+  packageName?: string;
+  query?: string;
+  /** One-time sudo password; never logged or persisted by the companion. */
+  password?: string;
+}
+
+export interface LinuxPkgResponse {
+  type: 'linux_pkg_response';
+  requestId: string;
+  ok: boolean;
+  action: LinuxPackageAction;
+  distro: string;
+  exitCode?: number | null;
+  stdout?: string;
+  stderr?: string;
+  error?: string;
+  authRequired?: boolean;
+  environment?: {
+    distro: string;
+    id: string;
+    name: string;
+    versionId: string;
+    kernel: string;
+    aptAvailable: boolean;
+    dpkgAvailable: boolean;
+    aptVersion?: string;
+    flatpakInstalled: boolean;
+    wslgAvailable: boolean;
+    display?: string;
+    waylandDisplay?: string;
+  };
+  packages?: Array<{ name: string; description: string }>;
+  info?: {
+    name: string;
+    version: string;
+    description: string;
+    section?: string;
+    maintainer?: string;
+    homepage?: string;
+    depends?: string;
+    installedSizeKb?: number;
+    architecture?: string;
+    installed: boolean;
+    installedVersion?: string;
+  };
+  installedPackages?: Array<{ name: string; version: string; architecture: string; summary: string }>;
+  updates?: Array<{ name: string; currentVersion: string; candidateVersion: string }>;
+  installed?: boolean;
+  installedVersion?: string;
+  resolved?: {
+    packageName: string;
+    installed: boolean;
+    executablePath?: string;
+    cliCommand?: string;
+    desktopFile?: string;
+    desktopId?: string;
+    guiSupported: boolean;
+    wslgAvailable: boolean;
+  };
+  storage?: {
+    diskTotalBytes: number;
+    diskUsedBytes: number;
+    diskAvailableBytes: number;
+    aptCacheBytes: number;
+  };
+  desktopId?: string;
+}
+
 
 export const COMPANION_PROTOCOL_VERSION = '1.1';
 export const WRYXBRIDGE_SERVICE_NAME = 'wryxbridge';

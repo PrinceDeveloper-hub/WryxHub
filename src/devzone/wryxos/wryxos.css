@@ -20,3 +20,24 @@ html { font-size: var(--app-font-size); }
   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
   line-height: 1;
 }
+
+/* WryxPKG: indeterminate progress for operations without real percentages. */
+@keyframes wryxos-indeterminate-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.indeterminate-bar {
+  animation: wryxos-indeterminate-bar 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .indeterminate-bar {
+    animation: none;
+    opacity: 0.55;
+  }
+}

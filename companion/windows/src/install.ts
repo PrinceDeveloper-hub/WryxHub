@@ -6,6 +6,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { execSync } from 'child_process';
+import { getConfig } from './config';
 
 const COMPANION_NAME = 'WryxOS Companion';
 const COMPANION_EXECUTABLE = 'wryxos-companion.exe';
@@ -79,8 +80,7 @@ $Shortcut.Save()
 
   // Add firewall rule for the companion port
   try {
-    const config = await import('./config');
-    const port = config.getConfig().port;
+    const port = getConfig().port;
     execSync(`netsh advfirewall firewall add rule name="WryxOS Companion" dir=in action=allow protocol=TCP localport=${port} enable=yes`, { stdio: 'inherit' });
     console.log(`Added firewall rule for port ${port}`);
   } catch (error) {

@@ -120,6 +120,98 @@ type ProcessListener = (process: NativeProcessInfo) => void;
 /** Must match `COMPANION_PROTOCOL_VERSION` in companion/windows/src/types.ts. */
 export const COMPANION_PROTOCOL_VERSION = '1.1';
 
+export type LinuxPackageAction =
+  | 'system_info'
+  | 'search'
+  | 'info'
+  | 'list_installed'
+  | 'list_updates'
+  | 'install'
+  | 'remove'
+  | 'upgrade'
+  | 'update_index'
+  | 'clean_cache'
+  | 'storage_info'
+  | 'list_sources'
+  | 'resolve'
+  | 'launch_gui'
+  | 'check_sudo';
+
+export interface LinuxPackageBridgeRequest {
+  distro: string;
+  action: LinuxPackageAction;
+  packageName?: string;
+  query?: string;
+  password?: string;
+}
+
+export interface LinuxPackageEnvironment {
+  distro: string;
+  id: string;
+  name: string;
+  versionId: string;
+  kernel: string;
+  aptAvailable: boolean;
+  dpkgAvailable: boolean;
+  aptVersion?: string;
+  flatpakInstalled: boolean;
+  wslgAvailable: boolean;
+  display?: string;
+  waylandDisplay?: string;
+}
+
+export interface LinuxPackageInfo {
+  name: string;
+  version: string;
+  description: string;
+  section?: string;
+  maintainer?: string;
+  homepage?: string;
+  depends?: string;
+  installedSizeKb?: number;
+  architecture?: string;
+  installed: boolean;
+  installedVersion?: string;
+}
+
+export interface LinuxStorageInfo {
+  diskTotalBytes: number;
+  diskUsedBytes: number;
+  diskAvailableBytes: number;
+  aptCacheBytes: number;
+}
+
+export interface LinuxPackageBridgeResponse {
+  ok: boolean;
+  action: LinuxPackageAction;
+  distro: string;
+  exitCode?: number | null;
+  stdout?: string;
+  stderr?: string;
+  error?: string;
+  authRequired?: boolean;
+  environment?: LinuxPackageEnvironment;
+  packages?: Array<{ name: string; description: string }>;
+  info?: LinuxPackageInfo;
+  installedPackages?: Array<{ name: string; version: string; architecture: string; summary: string }>;
+  updates?: Array<{ name: string; currentVersion: string; candidateVersion: string }>;
+  installed?: boolean;
+  installedVersion?: string;
+  resolved?: {
+    packageName: string;
+    installed: boolean;
+    executablePath?: string;
+    cliCommand?: string;
+    desktopFile?: string;
+    desktopId?: string;
+    guiSupported: boolean;
+    wslgAvailable: boolean;
+  };
+  storage?: LinuxStorageInfo;
+  aptSources?: Array<{ file: string; line: string }>;
+  desktopId?: string;
+}
+
 export const DEFAULT_COMPANION_CONFIG: CompanionConfig = {
   host: '127.0.0.1',
   port: 9443,
@@ -709,6 +801,76 @@ export async function openLinuxSession(
     return { ok: true, session };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/**
+ * Send one allowlisted Linux package operation through WryxBridge. Only called
+ * by the dedicated linuxPackages service, which validates names and queries
+ * before reaching this transport. Passwords are forwarded once and never stored.
+ */
+export async function sendLinuxPackageRequest(
+  request: LinuxPackageBridgeRequest,
+  timeoutMs = 30000,
+): Promise<LinuxPackageBridgeResponse> {
+  const base = { action: request.action, distro: request.distro };
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    return { ...base, ok: false, error: 'Companion is not connected' };
+  }
+  if (!paired || !pairingToken) {
+    return { ...base, ok: false, error: 'Not paired with companion' };
+  }
+  try {
+    const response = await sendRequest(
+      {
+        type: 'linux_pkg_request',
+        token: pairingToken,
+        requestId: generateRequestId(),
+        distro: request.distro,
+        action: request.action,
+        packageName: request.packageName,
+        query: request.query,
+        password: request.password,
+      },
+      timeoutMs,
+    );
+    return {
+      ...base,
+      ok: Boolean(response.ok),
+      exitCode: response.exitCode,
+      stdout: typeof response.stdout === 'string' ? response.stdout : undefined,
+      stderr: typeof response.stderr === 'string' ? response.stderr : undefined,
+      error: typeof response.error === 'string' ? response.error : undefined,
+      authRequired: response.authRequired === true ? true : undefined,
+      environment: response.environment,
+      packages: Array.isArray(response.packages) ? response.packages : undefined,
+      info: response.info,
+      installedPackages: Array.isArray(response.installedPackages) ? response.installedPackages : undefined,
+      updates: Array.isArray(response.updates) ? response.updates : undefined,
+      installed: typeof response.installed === 'boolean' ? response.installed : undefined,
+      installedVersion: typeof response.installedVersion === 'string' ? response.installedVersion : undefined,
+      resolved: response.resolved,
+      storage: response.storage,
+      aptSources: Array.isArray(response.aptSources)
+        ? response.aptSources
+            .filter(
+              (item: any) =>
+                item && typeof item.file === 'string' && typeof item.line === 'string',
+            )
+            .slice(0, 200)
+            .map((item: any) => ({
+              file: item.file.slice(0, 300),
+              line: item.line.slice(0, 500),
+            }))
+        : undefined,
+      desktopId: typeof response.desktopId === 'string' ? response.desktopId : undefined,
+    };
+  } catch (error) {
+    return {
+      ...base,
+      ok: false,
+      error: error instanceof Error ? error.message : String(error),
+    };
   }
 }
 

@@ -116,7 +116,7 @@ export function getApprovedApps(): ApprovedApplication[] {
     approvedAppsCache = getDefaultApprovedApps();
   }
 
-  return approvedAppsCache;
+  return (approvedAppsCache ??= getDefaultApprovedApps());
 }
 
 export function saveApprovedApps(apps: ApprovedApplication[]): void {

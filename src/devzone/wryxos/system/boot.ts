@@ -468,6 +468,8 @@ export class BootManager {
       );
       const { appManager } = await import('./applications');
       await appManager.loadApplications();
+      const { packageManager } = await import('./packages');
+      await packageManager.initialize();
       await this.seedProcessTable();
       this.emit(
         'application_initializing',

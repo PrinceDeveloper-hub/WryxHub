@@ -123,14 +123,27 @@ export function parseWslListVerbose(output: string): WslDistro[] {
   return distros;
 }
 
-function runWsl(args: string[], timeoutMs = WSL_COMMAND_TIMEOUT_MS): Promise<WslCommandResult> {
+export interface WslCommandOptions {
+  timeoutMs?: number;
+  maxOutputBytes?: number;
+  /** Optional stdin payload (used for sudo -S prompts; never logged by callers). */
+  input?: string;
+}
+
+/**
+ * Run wsl.exe with an argument array (no shell interpolation) and capture
+ * bounded stdout/stderr plus the exit code.
+ */
+export function runWslCommand(args: string[], options: WslCommandOptions = {}): Promise<WslCommandResult & { exitCode: number | null }> {
+  const timeoutMs = options.timeoutMs ?? WSL_COMMAND_TIMEOUT_MS;
+  const maxOutputBytes = options.maxOutputBytes ?? MAX_OUTPUT_BYTES;
   return new Promise((resolve) => {
     let stdout = Buffer.alloc(0);
     let stderr = Buffer.alloc(0);
     let settled = false;
     let child: ChildProcess;
 
-    const finish = (result: WslCommandResult): void => {
+    const finish = (result: WslCommandResult & { exitCode: number | null }): void => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -138,15 +151,27 @@ function runWsl(args: string[], timeoutMs = WSL_COMMAND_TIMEOUT_MS): Promise<Wsl
     };
 
     try {
-      child = spawn(WSL_EXECUTABLE, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+      child = spawn(WSL_EXECUTABLE, args, {
+        windowsHide: true,
+        stdio: [options.input !== undefined ? 'pipe' : 'ignore', 'pipe', 'pipe'],
+      });
     } catch (error) {
       resolve({
         ok: false,
         stdout: '',
         stderr: '',
+        exitCode: null,
         error: error instanceof Error ? error.message : String(error),
       });
       return;
+    }
+
+    if (options.input !== undefined) {
+      try {
+        child.stdin?.end(options.input);
+      } catch {
+        // Process may already have exited.
+      }
     }
 
     const timer = setTimeout(() => {
@@ -159,15 +184,16 @@ function runWsl(args: string[], timeoutMs = WSL_COMMAND_TIMEOUT_MS): Promise<Wsl
         ok: false,
         stdout: decodeWslOutput(stdout),
         stderr: decodeWslOutput(stderr),
+        exitCode: null,
         error: `WSL command timed out after ${timeoutMs}ms`,
       });
     }, timeoutMs);
 
     child.stdout?.on('data', (chunk: Buffer) => {
-      if (stdout.length < MAX_OUTPUT_BYTES) stdout = Buffer.concat([stdout, chunk]);
+      if (stdout.length < maxOutputBytes) stdout = Buffer.concat([stdout, chunk]);
     });
     child.stderr?.on('data', (chunk: Buffer) => {
-      if (stderr.length < MAX_OUTPUT_BYTES) stderr = Buffer.concat([stderr, chunk]);
+      if (stderr.length < maxOutputBytes) stderr = Buffer.concat([stderr, chunk]);
     });
 
     child.on('error', (error: NodeJS.ErrnoException) => {
@@ -175,6 +201,7 @@ function runWsl(args: string[], timeoutMs = WSL_COMMAND_TIMEOUT_MS): Promise<Wsl
         ok: false,
         stdout: decodeWslOutput(stdout),
         stderr: decodeWslOutput(stderr),
+        exitCode: null,
         error:
           error.code === 'ENOENT'
             ? 'WSL is not installed or wsl.exe is not on PATH'
@@ -186,17 +213,22 @@ function runWsl(args: string[], timeoutMs = WSL_COMMAND_TIMEOUT_MS): Promise<Wsl
       const out = decodeWslOutput(stdout);
       const err = decodeWslOutput(stderr);
       if (code === 0) {
-        finish({ ok: true, stdout: out, stderr: err });
+        finish({ ok: true, stdout: out, stderr: err, exitCode: 0 });
       } else {
         finish({
           ok: false,
           stdout: out,
           stderr: err,
+          exitCode: code,
           error: err.trim() || out.trim() || `wsl.exe exited with code ${code}`,
         });
       }
     });
   });
+}
+
+function runWsl(args: string[], timeoutMs = WSL_COMMAND_TIMEOUT_MS): Promise<WslCommandResult> {
+  return runWslCommand(args, { timeoutMs });
 }
 
 export async function listWslDistros(): Promise<WslListResult> {
@@ -221,7 +253,8 @@ export async function probeWslDistro(distro: string): Promise<WslProbeResult> {
     'printf "WRYX_HOME=%s\\n" "$HOME"; ' +
     'printf "WRYX_SHELL=%s\\n" "${SHELL:-}"';
 
-  const result = await runWsl(['-d', distro, '--', 'sh', '-lc', script]);
+  // `--exec` avoids the default Linux shell expanding `$()`/`$VAR` before sh runs the script.
+  const result = await runWsl(['-d', distro, '--exec', 'sh', '-lc', script]);
   if (!result.ok) {
     return { reachable: false, distro, error: result.error ?? 'Distribution is not reachable' };
   }
@@ -275,7 +308,8 @@ export function createPtySession(options: CreatePtyOptions): CreatePtyResult {
   const cols = clampDimension(options.cols, 80, 20, 400);
   const rows = clampDimension(options.rows, 24, 5, 200);
   const id = `pty-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  const args = ['-d', distro, '--', shell, '-il'];
+  // `--exec` starts the allowlisted shell directly instead of wrapping it in the default shell.
+  const args = ['-d', distro, '--exec', shell, '-il'];
 
   const nodePty = loadNodePty();
   if (nodePty) {

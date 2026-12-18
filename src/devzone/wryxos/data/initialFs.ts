@@ -3,37 +3,126 @@ import { CodeFile, FsEntry, ProcessItem } from '../types/wryxos';
 export const AVATAR_ALEX_SRC = '/avatar_alex_1797261702337.jpg';
 export const WALLPAPER_SRC = '/wryxos_wallpaper_1797261702838.jpg';
 
+const byteSize = (text: string): string => String(new TextEncoder().encode(text).length);
+
+const BOOT_FILE = `import { loadBootPreferences, resolveStartupMode } from './bootPreferences';
+
+export interface BootResult {
+  ok: boolean;
+  stage: BootStage;
+  mode: BootMode;
+  recovered: boolean;
+  error?: string;
+}
+
+export class BootManager {
+  async boot(mode?: BootMode): Promise<BootResult> {
+    const target = mode ?? resolveStartupMode(loadBootPreferences());
+    this.mode = target;
+    return this.runBoot(target);
+  }
+}`;
+
+const FS_FILE = `import { fsOp, fsApiVersion } from './kernextWasm';
+
+export async function getApiVersion(): Promise<number> {
+  return fsApiVersion();
+}
+
+export async function readFile(path: string) {
+  const result = await fsOp({ op: 'readFile', path });
+  if (!result.ok) throw new Error(result.error);
+  return result.content;
+}`;
+
+const PACKAGES_FILE = `export async function fetchRegistry() {
+  const remoteUrl = getRemoteRegistryUrl();
+  if (!remoteUrl) return getBuiltinRegistry();
+
+  try {
+    const response = await fetch(remoteUrl, { cache: 'no-store' });
+    if (!response.ok) throw new Error(\`HTTP \${response.status}\`);
+    return parseRemoteRegistryPayload(await response.json());
+  } catch {
+    return getBuiltinRegistry();
+  }
+}`;
+
+const SCHEMA_FILE = `import { defineSchema, defineTable } from 'convex/server';
+import { v } from 'convex/values';
+
+export default defineSchema({
+  zones: defineTable({
+    ownerKey: v.optional(v.string()),
+    externalId: v.string(),
+    name: v.string(),
+  }).index('by_owner', ['ownerKey']),
+
+  chatMessages: defineTable({
+    ownerKey: v.optional(v.string()),
+    zoneId: v.string(),
+    channelId: v.string(),
+    content: v.string(),
+  }).index('by_owner_zone', ['ownerKey', 'zoneId']),
+});`;
+
+const WRYXOS_APP_FILE = `import { useEffect } from 'react';
+import { bootManager } from './system/boot';
+
+export function WryxOSDesktop() {
+  useEffect(() => {
+    void bootManager.boot('normal');
+  }, []);
+
+  return (
+    <main className="relative h-full w-full">
+      {/* Desktop shell mounts after the boot manager reports ready. */}
+    </main>
+  );
+}`;
+
+const PACKAGE_JSON_FILE = `{
+  "name": "wryxhub",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "test": "tsx --test src/utils/*.test.ts"
+  },
+  "dependencies": {
+    "convex": "^1.51.2",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1"
+  }
+}`;
+
 export const INITIAL_CODE_FILES: CodeFile[] = [
   {
-    id: 'desktop-session',
-    name: 'desktop-session.ts',
-    path: 'src/dev-zone/desktop-session.ts',
-    folder: 'src/dev-zone',
+    id: 'boot',
+    name: 'boot.ts',
+    path: 'src/devzone/wryxos/system/boot.ts',
+    folder: 'src/devzone/wryxos/system',
     language: 'typescript',
-    content: `export async function connectVncSession(vmId: string) {
-  const token = await convex.action(api.vm.issueToken, { vmId });
-  const socket = new WebSocket(token.wssEndpoint);
-  socket.binaryType = "arraybuffer";
-  return { socket, expiresAt: token.expiresAt };
-}`,
+    content: BOOT_FILE,
   },
   {
-    id: 'vm',
-    name: 'vm.ts',
-    path: 'convex/vm.ts',
-    folder: 'convex',
+    id: 'fs-api',
+    name: 'fs.ts',
+    path: 'src/devzone/wryxos/system/fs.ts',
+    folder: 'src/devzone/wryxos/system',
     language: 'typescript',
-    content: `import { action } from "./_generated/server";
-import { v } from "convex/values";
-
-export const issueVncSession = action({
-  args: { vmId: v.id("vms") },
-  handler: async (ctx, { vmId }) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    return await provisioner.createShortLivedToken(vmId, identity.subject);
+    content: FS_FILE,
   },
-});`,
+  {
+    id: 'packages',
+    name: 'packages.ts',
+    path: 'src/devzone/wryxos/system/packages.ts',
+    folder: 'src/devzone/wryxos/system',
+    language: 'typescript',
+    content: PACKAGES_FILE,
   },
   {
     id: 'schema',
@@ -41,42 +130,15 @@ export const issueVncSession = action({
     path: 'convex/schema.ts',
     folder: 'convex',
     language: 'typescript',
-    content: `import { defineSchema, defineTable } from "convex/server";
-import { v } from "convex/values";
-
-export default defineSchema({
-  vms: defineTable({
-    ownerId: v.string(),
-    hostname: v.string(),
-    region: v.string(),
-    status: v.union(v.literal("running"), v.literal("stopped")),
-    vcpus: v.number(),
-    memoryGb: v.number(),
-  }).index("by_owner", ["ownerId"]),
-});`,
+    content: SCHEMA_FILE,
   },
   {
     id: 'wryxos',
-    name: 'WryxOS.tsx',
-    path: 'src/dev-zone/WryxOS.tsx',
-    folder: 'src/dev-zone',
+    name: 'App.tsx',
+    path: 'src/devzone/wryxos/App.tsx',
+    folder: 'src/devzone/wryxos',
     language: 'tsx',
-    content: `import { useEffect, useState } from "react";
-import { connectVncSession } from "./desktop-session";
-
-export function WryxOSDesktop({ vmId }: { vmId: string }) {
-  const [connected, setConnected] = useState(false);
-
-  useEffect(() => {
-    connectVncSession(vmId).then(() => setConnected(true));
-  }, [vmId]);
-
-  return (
-    <div className="relative h-full w-full bg-dark-surface">
-      <span>{connected ? "noVNC Live" : "Connecting..."}</span>
-    </div>
-  );
-}`,
+    content: WRYXOS_APP_FILE,
   },
   {
     id: 'package-json',
@@ -84,20 +146,7 @@ export function WryxOSDesktop({ vmId }: { vmId: string }) {
     path: 'package.json',
     folder: '',
     language: 'json',
-    content: `{
-  "name": "wryxhub-cloud-workspace",
-  "version": "2.4.0",
-  "private": true,
-  "scripts": {
-    "dev": "vite --port=3000",
-    "convex": "convex dev",
-    "build": "vite build"
-  },
-  "dependencies": {
-    "convex": "^1.17.4",
-    "react": "^19.0.1"
-  }
-}`,
+    content: PACKAGE_JSON_FILE,
   },
 ];
 
@@ -113,21 +162,20 @@ export const INITIAL_FS_ENTRIES: Record<string, FsEntry[]> = {
     { name: 'Terminal.desktop', type: 'file', path: '/home/wryx/Desktop/Terminal.desktop', size: '384', modified: 'Dec 14 06:15', permissions: '-rw-r--r--' },
   ],
   '/home/wryx/Documents': [
-    { name: 'architecture-notes.md', type: 'file', path: '/home/wryx/Documents/architecture-notes.md', size: '2410', modified: 'Dec 14 06:42', permissions: '-rw-r--r--' },
+    { name: 'wryxos-architecture.md', type: 'file', path: '/home/wryx/Documents/wryxos-architecture.md', size: '2410', modified: 'Dec 14 06:42', permissions: '-rw-r--r--' },
   ],
   '/home/wryx/Downloads': [
-    { name: 'ubuntu-24.04-cloud.tar.zst', type: 'file', path: '/home/wryx/Downloads/ubuntu-24.04-cloud.tar.zst', size: '4194304', modified: 'Dec 13 22:18', permissions: '-rw-r--r--' },
+    { name: 'kernext_core.wasm', type: 'file', path: '/home/wryx/Downloads/kernext_core.wasm', size: '193508', modified: 'Dec 17 22:36', permissions: '-rw-r--r--' },
   ],
   '/home/wryx/projects': [
     { name: 'wryxhub', type: 'dir', path: '/home/wryx/projects/wryxhub', size: '4096', modified: 'Dec 14 07:08', permissions: 'drwxr-xr-x' },
-    { name: 'vm-provisioner', type: 'dir', path: '/home/wryx/projects/vm-provisioner', size: '4096', modified: 'Dec 14 06:30', permissions: 'drwxr-xr-x' },
-    { name: 'docker-compose.yml', type: 'file', path: '/home/wryx/projects/docker-compose.yml', size: '1240', modified: 'Dec 14 06:12', permissions: '-rw-r--r--' },
+    { name: 'companion', type: 'dir', path: '/home/wryx/projects/companion', size: '4096', modified: 'Dec 14 06:30', permissions: 'drwxr-xr-x' },
   ],
   '/home/wryx/projects/wryxhub': [
     { name: 'convex', type: 'dir', path: '/home/wryx/projects/wryxhub/convex', size: '4096', modified: 'Dec 14 07:04', permissions: 'drwxr-xr-x' },
     { name: 'src', type: 'dir', path: '/home/wryx/projects/wryxhub/src', size: '4096', modified: 'Dec 14 07:08', permissions: 'drwxr-xr-x' },
     { name: 'terminal', type: 'dir', path: '/home/wryx/projects/wryxhub/terminal', size: '4096', modified: 'Dec 16 09:12', permissions: 'drwxr-xr-x' },
-    { name: 'package.json', type: 'file', path: '/home/wryx/projects/wryxhub/package.json', size: '1842', modified: 'Dec 14 06:58', permissions: '-rw-r--r--', linkedFileId: 'package-json' },
+    { name: 'package.json', type: 'file', path: '/home/wryx/projects/wryxhub/package.json', size: byteSize(PACKAGE_JSON_FILE), modified: 'Dec 14 06:58', permissions: '-rw-r--r--', linkedFileId: 'package-json' },
   ],
   // The pasted KERNEXT project that powers the WryxOS terminal.
   '/home/wryx/projects/wryxhub/terminal': [
@@ -154,15 +202,25 @@ export const INITIAL_FS_ENTRIES: Record<string, FsEntry[]> = {
     { name: 'desktop', type: 'dir', path: '/home/wryx/projects/wryxhub/terminal/apps/desktop', size: '4096', modified: 'Dec 16 09:12', permissions: 'drwxr-xr-x' },
   ],
   '/home/wryx/projects/wryxhub/convex': [
-    { name: 'vm.ts', type: 'file', path: '/home/wryx/projects/wryxhub/convex/vm.ts', size: '940', modified: 'Dec 14 07:04', permissions: '-rw-r--r--', linkedFileId: 'vm' },
-    { name: 'schema.ts', type: 'file', path: '/home/wryx/projects/wryxhub/convex/schema.ts', size: '780', modified: 'Dec 14 06:59', permissions: '-rw-r--r--', linkedFileId: 'schema' },
+    { name: 'schema.ts', type: 'file', path: '/home/wryx/projects/wryxhub/convex/schema.ts', size: byteSize(SCHEMA_FILE), modified: 'Dec 14 06:59', permissions: '-rw-r--r--', linkedFileId: 'schema' },
   ],
   '/home/wryx/projects/wryxhub/src': [
-    { name: 'desktop-session.ts', type: 'file', path: '/home/wryx/projects/wryxhub/src/desktop-session.ts', size: '620', modified: 'Dec 14 07:08', permissions: '-rw-r--r--', linkedFileId: 'desktop-session' },
-    { name: 'WryxOS.tsx', type: 'file', path: '/home/wryx/projects/wryxhub/src/WryxOS.tsx', size: '1120', modified: 'Dec 14 07:08', permissions: '-rw-r--r--', linkedFileId: 'wryxos' },
+    { name: 'devzone', type: 'dir', path: '/home/wryx/projects/wryxhub/src/devzone', size: '4096', modified: 'Dec 14 07:08', permissions: 'drwxr-xr-x' },
   ],
-  '/home/wryx/projects/vm-provisioner': [
-    { name: 'kvm-namespace.sh', type: 'file', path: '/home/wryx/projects/vm-provisioner/kvm-namespace.sh', size: '1490', modified: 'Dec 14 06:30', permissions: '-rwxr-xr-x' },
+  '/home/wryx/projects/wryxhub/src/devzone': [
+    { name: 'wryxos', type: 'dir', path: '/home/wryx/projects/wryxhub/src/devzone/wryxos', size: '4096', modified: 'Dec 14 07:08', permissions: 'drwxr-xr-x' },
+  ],
+  '/home/wryx/projects/wryxhub/src/devzone/wryxos': [
+    { name: 'App.tsx', type: 'file', path: '/home/wryx/projects/wryxhub/src/devzone/wryxos/App.tsx', size: byteSize(WRYXOS_APP_FILE), modified: 'Dec 14 07:08', permissions: '-rw-r--r--', linkedFileId: 'wryxos' },
+    { name: 'system', type: 'dir', path: '/home/wryx/projects/wryxhub/src/devzone/wryxos/system', size: '4096', modified: 'Dec 14 07:08', permissions: 'drwxr-xr-x' },
+  ],
+  '/home/wryx/projects/wryxhub/src/devzone/wryxos/system': [
+    { name: 'boot.ts', type: 'file', path: '/home/wryx/projects/wryxhub/src/devzone/wryxos/system/boot.ts', size: byteSize(BOOT_FILE), modified: 'Dec 14 07:08', permissions: '-rw-r--r--', linkedFileId: 'boot' },
+    { name: 'fs.ts', type: 'file', path: '/home/wryx/projects/wryxhub/src/devzone/wryxos/system/fs.ts', size: byteSize(FS_FILE), modified: 'Dec 14 07:08', permissions: '-rw-r--r--', linkedFileId: 'fs-api' },
+    { name: 'packages.ts', type: 'file', path: '/home/wryx/projects/wryxhub/src/devzone/wryxos/system/packages.ts', size: byteSize(PACKAGES_FILE), modified: 'Dec 14 07:08', permissions: '-rw-r--r--', linkedFileId: 'packages' },
+  ],
+  '/home/wryx/projects/companion': [
+    { name: 'wryxbridge-protocol.md', type: 'file', path: '/home/wryx/projects/companion/wryxbridge-protocol.md', size: '1490', modified: 'Dec 14 06:30', permissions: '-rw-r--r--' },
   ],
 };
 
@@ -170,8 +228,7 @@ export const INITIAL_FS_ENTRIES: Record<string, FsEntry[]> = {
 // browser-side services that actually exist in this build; host Linux
 // processes are not visible to the browser and are not listed here.
 export const INITIAL_PROCESSES: ProcessItem[] = [
-  { pid: 1000, name: 'kernext-core', command: 'kernext-core.wasm · KERNEXT kernel', user: 'wryx', cpu: 0, memoryMb: 0, state: 'Running', protected: true },
-  { pid: 1001, name: 'wryxfs', command: 'wryxfs · KERNEXT KernelFs + storage backend', user: 'wryx', cpu: 0, memoryMb: 0, state: 'Running', protected: true },
-  { pid: 1002, name: 'wryxwm', command: 'wryxwm · desktop shell (React)', user: 'wryx', cpu: 0, memoryMb: 0, state: 'Running', protected: true },
+  { pid: 1000, name: 'kernext-core', command: 'kernext-core.wasm — KERNEXT kernel', user: 'wryx', cpu: 0, memoryMb: 0, state: 'Running', protected: true },
+  { pid: 1001, name: 'wryxfs', command: 'wryxfs — KERNEXT KernelFs + storage backend', user: 'wryx', cpu: 0, memoryMb: 0, state: 'Running', protected: true },
+  { pid: 1002, name: 'wryxwm', command: 'wryxwm — desktop shell (React)', user: 'wryx', cpu: 0, memoryMb: 0, state: 'Running', protected: true },
 ];
-

@@ -78,7 +78,7 @@ export const WryxHubSidebar: React.FC<WryxHubSidebarProps> = ({
                 WryxHub
               </span>
               <span className="font-label text-label-sm text-dark-on-surface-variant mt-0.5">
-                Cloud Workspace
+                Local Runtime
               </span>
             </div>
           </button>

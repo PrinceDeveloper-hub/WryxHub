@@ -16,10 +16,10 @@ interface CodeEditorAppProps {
 }
 
 function highlightLine(line: string): React.ReactNode {
-  const tokens = line.split(/(\b(?:export|async|function|const|await|return|import|from|if|throw|new|default|type|interface)\b|"[^"]*"|'[^']*'|\/\/.*)/g);
+  const tokens = line.split(/(\b(?:export|async|function|const|await|return|import|from|if|throw|new|default|type|interface|class|extends|let|for|of)\b|"[^"]*"|'[^']*'|\/\/.*)/g);
   return tokens.map((tok, i) => {
     if (!tok) return null;
-    if (/^(export|async|function|const|await|return|import|from|if|throw|new|default|type|interface)$/.test(tok)) {
+    if (/^(export|async|function|const|await|return|import|from|if|throw|new|default|type|interface|class|extends|let|for|of)$/.test(tok)) {
       return (
         <span key={i} className="text-dark-primary">
           {tok}
@@ -40,7 +40,7 @@ function highlightLine(line: string): React.ReactNode {
         </span>
       );
     }
-    if (/^(connectVncSession|issueVncSession|WryxOSDesktop|action|defineSchema|defineTable)$/.test(tok)) {
+    if (/^(bootManager|loadBootPreferences|resolveStartupMode|BootManager|fsOp|fsApiVersion|getApiVersion|readFile|fetchRegistry|getBuiltinRegistry|parseRemoteRegistryPayload|WryxOSDesktop|defineSchema|defineTable)$/.test(tok)) {
       return (
         <span key={i} className="text-dark-secondary">
           {tok}
@@ -75,13 +75,14 @@ export const CodeEditorApp: React.FC<CodeEditorAppProps> = ({
   const [isEditing, setIsEditing] = useState(false);
   const [cursorPos, setCursorPos] = useState({ ln: 4, col: 28 });
   const [termLogs, setTermLogs] = useState<string[]>([
-    '✓ TypeScript compiled cleanly (0 errors) · Convex dev synced',
+    'WryxCode ready - files are stored in WryxFS',
   ]);
   const [drawerCmd, setDrawerCmd] = useState('');
   const [saving, setSaving] = useState<Set<string>>(new Set());
 
   const activeFile = files.find((f) => f.id === activeFileId) || files[0];
   const lines = activeFile.content.split('\n');
+  const folders = Array.from(new Set(files.map((f) => f.folder).filter(Boolean))).sort();
 
   const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     onChangeContent(activeFile.id, e.target.value);
@@ -322,63 +323,41 @@ export const CodeEditorApp: React.FC<CodeEditorAppProps> = ({
                 <span className="px-1.5 py-1 font-label text-label-sm text-dark-on-surface-variant uppercase tracking-wider">
                   Explorer · wryxhub
                 </span>
-                <div className="px-1.5 py-1 font-mono text-mono-sm text-dark-on-surface flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-body-sm text-dark-primary" aria-hidden="true">
-                    folder_open
-                  </span>
-                  <span>convex/</span>
-                </div>
-                {files
-                  .filter((f) => f.folder === 'convex')
-                  .map((file) => (
-                    <button
-                      key={file.id}
-                      type="button"
-                      onClick={() => onSelectFile(file.id)}
-                      className={`w-full text-left pl-6 pr-2 py-1 rounded font-mono text-mono-sm flex items-center justify-between gap-1.5 transition-colors ${
-                        activeFile.id === file.id
-                          ? 'bg-dark-primary-container/30 text-dark-primary'
-                          : 'hover:bg-dark-surface-container-high text-dark-on-surface-variant'
-                      }`}
-                    >
-                      <span className="flex items-center gap-1.5 truncate">
-                        <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
-                          description
-                        </span>
-                        <span className="truncate">{file.name}</span>
+                {folders.map((folder, folderIndex) => (
+                  <div key={folder} className={folderIndex === 0 ? '' : 'mt-1'}>
+                    <div className="px-1.5 py-1 font-mono text-mono-sm text-dark-on-surface flex items-center gap-1.5">
+                      <span
+                        className={`material-symbols-outlined text-body-sm ${folderIndex === 0 ? 'text-dark-primary' : 'text-dark-secondary'}`}
+                        aria-hidden="true"
+                      >
+                        folder_open
                       </span>
-                      {file.dirty && <span className="w-1.5 h-1.5 rounded-full bg-warning shrink-0" />}
-                    </button>
-                  ))}
-
-                <div className="px-1.5 py-1 font-mono text-mono-sm text-dark-on-surface flex items-center gap-1.5 mt-1">
-                  <span className="material-symbols-outlined text-body-sm text-dark-secondary" aria-hidden="true">
-                    folder_open
-                  </span>
-                  <span>src/dev-zone/</span>
-                </div>
-                {files
-                  .filter((f) => f.folder === 'src/dev-zone')
-                  .map((file) => (
-                    <button
-                      key={file.id}
-                      type="button"
-                      onClick={() => onSelectFile(file.id)}
-                      className={`w-full text-left pl-6 pr-2 py-1 rounded font-mono text-mono-sm flex items-center justify-between gap-1.5 transition-colors ${
-                        activeFile.id === file.id
-                          ? 'bg-dark-primary-container/30 text-dark-primary'
-                          : 'hover:bg-dark-surface-container-high text-dark-on-surface-variant'
-                      }`}
-                    >
-                      <span className="flex items-center gap-1.5 truncate">
-                        <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
-                          code
-                        </span>
-                        <span className="truncate">{file.name}</span>
-                      </span>
-                      {file.dirty && <span className="w-1.5 h-1.5 rounded-full bg-warning shrink-0" />}
-                    </button>
-                  ))}
+                      <span className="truncate" title={folder}>{folder}/</span>
+                    </div>
+                    {files
+                      .filter((f) => f.folder === folder)
+                      .map((file) => (
+                        <button
+                          key={file.id}
+                          type="button"
+                          onClick={() => onSelectFile(file.id)}
+                          className={`w-full text-left pl-6 pr-2 py-1 rounded font-mono text-mono-sm flex items-center justify-between gap-1.5 transition-colors ${
+                            activeFile.id === file.id
+                              ? 'bg-dark-primary-container/30 text-dark-primary'
+                              : 'hover:bg-dark-surface-container-high text-dark-on-surface-variant'
+                          }`}
+                        >
+                          <span className="flex items-center gap-1.5 truncate">
+                            <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
+                              description
+                            </span>
+                            <span className="truncate">{file.name}</span>
+                          </span>
+                          {file.dirty && <span className="w-1.5 h-1.5 rounded-full bg-warning shrink-0" />}
+                        </button>
+                      ))}
+                  </div>
+                ))}
 
                 {files
                   .filter((f) => f.folder === '')
@@ -445,12 +424,12 @@ export const CodeEditorApp: React.FC<CodeEditorAppProps> = ({
                   Extensions
                 </span>
                 <div className="p-2 rounded bg-dark-surface-container border border-dark-outline-variant/40">
-                  <span className="font-mono text-mono-sm text-dark-on-surface block">TypeScript LSP</span>
-                  <span className="font-mono text-mono-sm text-success">Active</span>
+                  <span className="font-mono text-mono-sm text-dark-on-surface block">WryxFS</span>
+                  <span className="font-mono text-mono-sm text-success">Connected</span>
                 </div>
                 <div className="p-2 rounded bg-dark-surface-container border border-dark-outline-variant/40">
-                  <span className="font-mono text-mono-sm text-dark-on-surface block">Convex Tools</span>
-                  <span className="font-mono text-mono-sm text-success">Active</span>
+                  <span className="font-mono text-mono-sm text-dark-on-surface block">WryxOpen</span>
+                  <span className="font-mono text-mono-sm text-success">Ready</span>
                 </div>
               </div>
             )}
@@ -461,7 +440,7 @@ export const CodeEditorApp: React.FC<CodeEditorAppProps> = ({
             {/* Editor Tabs */}
             <div className="bg-dark-surface-container-low border-b border-dark-outline-variant/40 flex items-center justify-between pr-gutter-sm overflow-x-auto">
               <div className="flex items-center">
-                {files.slice(0, 4).map((file) => {
+                {files.map((file) => {
                   const isActive = file.id === activeFile.id;
                   return (
                     <button
@@ -474,7 +453,9 @@ export const CodeEditorApp: React.FC<CodeEditorAppProps> = ({
                           : 'text-dark-on-surface-variant hover:text-dark-on-surface'
                       }`}
                     >
-                      <span className="text-dark-secondary">TS</span>
+                      <span className="text-dark-secondary">
+                        {file.language === 'json' ? 'JSON' : file.language === 'tsx' ? 'TSX' : 'TS'}
+                      </span>
                       <span>{file.path}</span>
                       {file.dirty && <span className="w-1.5 h-1.5 rounded-full bg-warning" />}
                     </button>
@@ -534,7 +515,7 @@ export const CodeEditorApp: React.FC<CodeEditorAppProps> = ({
                 ))}
               </div>
               <form onSubmit={handleDrawerSubmit} className="flex items-center gap-2">
-                <span className="text-success shrink-0">wryx@wryxos-vm:~/projects/wryxhub$</span>
+                <span className="text-success shrink-0">wryx@wryxos:~/projects/wryxhub$</span>
                 <input
                   type="text"
                   value={drawerCmd}

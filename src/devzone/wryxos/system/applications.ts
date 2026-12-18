@@ -3,6 +3,10 @@
 //! Handles application manifests, installation, launch, lifecycle,
 //! and permissions for browser-native applications.
 
+import { readStoredJson, writeStoredJson } from './store';
+
+const PERMISSION_OVERRIDES_KEY = 'wryxos-app-permission-overrides-v1';
+
 export type AppType = 'react' | 'html' | 'wasm' | 'worker';
 
 export interface AppManifest {
@@ -121,6 +125,27 @@ export class ApplicationManager {
   private instances: Map<string, AppInstance> = new Map();
   private listeners: Set<AppListener> = new Set();
   private initialized = false;
+  private permissionOverrides: Map<string, Set<string>> | null = null;
+
+  private loadPermissionOverrides(): Map<string, Set<string>> {
+    if (this.permissionOverrides) return this.permissionOverrides;
+    const stored = readStoredJson<Record<string, string[]>>(PERMISSION_OVERRIDES_KEY, {});
+    const map = new Map<string, Set<string>>();
+    for (const [appId, permissions] of Object.entries(stored)) {
+      if (!Array.isArray(permissions)) continue;
+      map.set(appId, new Set(permissions.filter((permission): permission is string => typeof permission === 'string')));
+    }
+    this.permissionOverrides = map;
+    return map;
+  }
+
+  private savePermissionOverrides(): void {
+    const overrides = this.loadPermissionOverrides();
+    writeStoredJson(
+      PERMISSION_OVERRIDES_KEY,
+      Object.fromEntries(Array.from(overrides.entries()).map(([id, set]) => [id, Array.from(set)])),
+    );
+  }
 
   async initialize(): Promise<void> {
     if (this.initialized) return;
@@ -192,6 +217,25 @@ export class ApplicationManager {
     }
   }
 
+  /**
+   * Restore a previously persisted installation (e.g. a WryxOS package loaded
+   * from WryxFS metadata at startup) without treating it as a fresh install,
+   * so the user's saved permission decisions are preserved.
+   */
+  async hydrate(
+    manifest: AppManifest,
+    options: { enabled?: boolean; installedAt?: number; updatedAt?: number } = {},
+  ): Promise<void> {
+    this.validateManifest(manifest);
+    const now = Date.now();
+    this.installations.set(manifest.id, {
+      manifest,
+      installedAt: options.installedAt ?? now,
+      updatedAt: options.updatedAt ?? now,
+      enabled: options.enabled !== false,
+    });
+  }
+
   async install(manifest: AppManifest): Promise<void> {
     if (this.installations.has(manifest.id)) {
       throw new Error(`Application ${manifest.id} already installed`);
@@ -208,6 +252,11 @@ export class ApplicationManager {
     };
 
     this.installations.set(manifest.id, installation);
+    const overrides = this.loadPermissionOverrides();
+    // A fresh install starts with every declared permission granted; an update
+    // keeps explicit user decisions for permissions that still exist.
+    overrides.delete(manifest.id);
+    this.savePermissionOverrides();
     this.emit({ type: 'installed', appId: manifest.id, timestamp: Date.now() });
   }
 
@@ -221,6 +270,8 @@ export class ApplicationManager {
     }
 
     this.installations.delete(appId);
+    const overrides = this.loadPermissionOverrides();
+    if (overrides.delete(appId)) this.savePermissionOverrides();
     this.emit({ type: 'uninstalled', appId, timestamp: Date.now() });
   }
 
@@ -322,16 +373,49 @@ export class ApplicationManager {
     this.emit({ type: 'launched', appId, timestamp: Date.now(), details: { state: 'running' } });
   }
 
+  /** Permissions actually granted to the app after user overrides. */
+  getGrantedPermissions(appId: string): string[] {
+    const installation = this.installations.get(appId);
+    if (!installation || !installation.enabled) return [];
+    const overrides = this.loadPermissionOverrides().get(appId);
+    if (!overrides) return [...installation.manifest.permissions];
+    return installation.manifest.permissions.filter((permission) => overrides.has(permission));
+  }
+
+  /** Grant or revoke one declared permission for an installed application. */
+  setPermissionGrant(appId: string, permission: string, granted: boolean): void {
+    const installation = this.installations.get(appId);
+    if (!installation) throw new Error(`Application ${appId} not installed`);
+    if (!installation.manifest.permissions.includes(permission)) {
+      throw new Error(`Application ${appId} does not declare permission ${permission}`);
+    }
+    const overrides = this.loadPermissionOverrides();
+    const current = overrides.get(appId) ?? new Set(installation.manifest.permissions);
+    if (granted) current.add(permission);
+    else current.delete(permission);
+    overrides.set(appId, current);
+    this.savePermissionOverrides();
+    this.emit({ type: 'updated', appId, timestamp: Date.now(), details: { permission, granted } });
+  }
+
+  /** Restore all declared permissions to granted for an installed app. */
+  resetPermissions(appId: string): void {
+    const installation = this.installations.get(appId);
+    if (!installation) throw new Error(`Application ${appId} not installed`);
+    const overrides = this.loadPermissionOverrides();
+    if (overrides.delete(appId)) this.savePermissionOverrides();
+    this.emit({ type: 'updated', appId, timestamp: Date.now(), details: { permissionsReset: true } });
+  }
+
   getPermissions(appId: string): AppPermission[] {
     const installation = this.installations.get(appId);
     if (!installation) return [];
+    const granted = new Set(this.getGrantedPermissions(appId));
 
     return installation.manifest.permissions.map((perm) => ({
       name: perm,
       description: this.getPermissionDescription(perm),
-      // Manifest-declared permissions are granted at install time and enforced
-      // by the runtime context (see runtime.ts).
-      granted: installation.enabled,
+      granted: granted.has(perm),
     }));
   }
 
@@ -370,6 +454,7 @@ export class ApplicationManager {
     this.listeners.clear();
     this.installations.clear();
     this.instances.clear();
+    this.permissionOverrides = null;
     this.initialized = false;
   }
 }

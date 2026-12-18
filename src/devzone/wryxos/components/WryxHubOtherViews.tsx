@@ -18,7 +18,7 @@ const SECTION_META: Record<
     icon: 'dashboard',
     items: [
       { label: 'WryxOS (in-browser runtime)', detail: 'React 19 + KERNEXT WASM · local browser tab, no remote VM', meta: 'Running' },
-      { label: 'wryxhub-cloud-workspace', detail: 'Workspace demo data synced locally · 0 TypeScript errors', meta: '12m ago' },
+      { label: 'WryxOS Workspace', detail: 'Files and settings persist locally in the browser (WryxFS + OPFS/IndexedDB)', meta: 'Local' },
       { label: 'WryxBridge Companion (optional)', detail: 'Windows companion for WSL Linux shells over loopback WebSocket', meta: 'Optional' },
     ],
   },

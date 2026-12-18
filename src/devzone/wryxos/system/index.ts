@@ -16,6 +16,8 @@ export * from './services';
 export * from './applications';
 export * from './runtime';
 export * from './packages';
+export * from './linuxPackages';
+export * from './wryxPkgService';
 export * from './companion';
 export * from './network';
 export * as offline from './offline';

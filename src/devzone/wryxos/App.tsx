@@ -18,6 +18,7 @@ import { FileManagerApp } from './components/apps/FileManagerApp';
 import { LinuxTerminalApp } from './components/apps/LinuxTerminalApp';
 import { SettingsApp } from './components/apps/SettingsApp';
 import { SystemMonitorApp } from './components/apps/SystemMonitorApp';
+import { WryxPkgApp } from './components/apps/WryxPkgApp';
 import {
   INITIAL_CODE_FILES,
   INITIAL_FS_ENTRIES,
@@ -52,7 +53,7 @@ function createInitialWindows(mode: BootMode = 'normal'): Record<AppId, WindowSt
   const windows: Record<AppId, WindowState> = {
     editor: {
       id: 'editor',
-      title: 'WryxCode — desktop-session.ts',
+      title: 'WryxCode - boot.ts',
       isOpen: true,
       isMinimized: false,
       isMaximized: false,
@@ -122,6 +123,18 @@ function createInitialWindows(mode: BootMode = 'normal'): Record<AppId, WindowSt
       width: 470,
       height: 330,
     },
+    wryxpkg: {
+      id: 'wryxpkg',
+      title: 'WryxPKG — Application Manager',
+      isOpen: false,
+      isMinimized: false,
+      isMaximized: false,
+      zIndex: 24,
+      x: 170,
+      y: 52,
+      width: 780,
+      height: 520,
+    },
   };
 
   // Start from a clean desktop. The selected boot mode decides whether any
@@ -168,7 +181,7 @@ export default function App({
   const topZRef = useRef(26);
 
   const [codeFiles, setCodeFiles] = useState<CodeFile[]>(INITIAL_CODE_FILES);
-  const [activeFileId, setActiveFileId] = useState<string>('desktop-session');
+  const [activeFileId, setActiveFileId] = useState<string>('boot');
   const [fsEntries, setFsEntries] = useState<Record<string, SystemFsEntry[]>>({});
   const [currentFilePath, setCurrentFilePath] = useState<string>('/home/wryx/projects');
   const [processes, setProcesses] = useState<ProcessItem[]>([]);
@@ -754,12 +767,14 @@ export default function App({
         { id: 'files' as AppId, label: 'This PC', icon: 'computer', color: 'text-dark-secondary', path: '/home/wryx' },
         { id: 'browser' as AppId, label: 'Chromium', icon: 'public', color: 'text-dark-primary' },
         { id: 'terminal' as AppId, label: 'Terminal', icon: 'terminal', color: 'text-success' },
+        { id: 'wryxpkg' as AppId, label: 'WryxPKG', icon: 'deployed_code', color: 'text-dark-primary' },
         { id: 'files' as AppId, label: 'Projects', icon: 'folder_open', color: 'text-dark-tertiary', path: '/home/wryx/projects' },
       ]
     : [
         { id: 'files' as AppId, label: 'This PC', icon: 'computer', color: 'text-dark-secondary', path: '/home/wryx' },
         { id: 'files' as AppId, label: 'Projects', icon: 'folder_open', color: 'text-dark-primary', path: '/home/wryx/projects' },
         { id: 'terminal' as AppId, label: 'Terminal', icon: 'terminal', color: 'text-success' },
+        { id: 'wryxpkg' as AppId, label: 'WryxPKG', icon: 'deployed_code', color: 'text-dark-primary' },
         { id: 'editor' as AppId, label: 'WryxCode', icon: 'code_blocks', color: 'text-dark-secondary' },
         { id: 'monitor' as AppId, label: 'Monitor', icon: 'monitoring', color: 'text-dark-tertiary' },
       ];
@@ -844,7 +859,7 @@ export default function App({
               onSetLayoutMode={(mode) => {
                 setLayoutMode(mode);
                 if (mode === 'focused-editor') {
-                  handleSelectCodeFile('vm');
+                  handleSelectCodeFile('fs-api');
                 }
               }}
               onCreateFolder={handleCreateNewFolderShortcut}
@@ -1113,6 +1128,21 @@ export default function App({
                   />
                 </OsWindowFrame>
 
+                {/* WINDOW: WRYXPKG APPLICATION MANAGER */}
+                <OsWindowFrame
+                  win={windows.wryxpkg}
+                  icon="deployed_code"
+                  iconColorClass="text-dark-primary"
+                  onFocus={focusWindow}
+                  onMinimize={minimizeWindow}
+                  onMaximize={maximizeWindow}
+                  onClose={closeWindow}
+                  onMove={moveWindow}
+                  onResize={resizeWindow}
+                >
+                  <WryxPkgApp />
+                </OsWindowFrame>
+
                 {/* WINDOW: WRYXOS SETTINGS */}
                 <OsWindowFrame
                   win={windows.settings}
@@ -1135,6 +1165,7 @@ export default function App({
                       if (isFullscreen) exitFullscreen();
                       setLayoutMode(mode);
                     }}
+                    onOpenWryxPkg={() => openApp('wryxpkg')}
                     initialTab={
                       bootMode === 'recovery' || bootMode === 'safe'
                         ? 'recovery'

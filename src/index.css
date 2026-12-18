@@ -40,6 +40,9 @@
   --color-dark-on-surface-variant: #CCC3D8;
   --color-dark-outline: #958DA1;
   --color-dark-outline-variant: #4A4455;
+  --color-success: #4EDEA3;
+  --color-warning: #FBBF24;
+  --color-danger: #FFB3AD;
 
   /* Light values. The app runs in dark mode, but the Dev Zone windows carry
      paired light/dark classes, so both sets must exist. */
@@ -115,6 +118,21 @@
   --text-headline-md--letter-spacing: -0.1px;
   --text-headline-md--font-weight: 700;
 
+  --text-headline-sm: 20px;
+  --text-headline-sm--line-height: 28px;
+  --text-headline-sm--letter-spacing: -0.1px;
+  --text-headline-sm--font-weight: 700;
+
+  --text-title-sm: 14px;
+  --text-title-sm--line-height: 20px;
+  --text-title-sm--letter-spacing: 0px;
+  --text-title-sm--font-weight: 600;
+
+  --text-title-xs: 12px;
+  --text-title-xs--line-height: 16px;
+  --text-title-xs--letter-spacing: 0px;
+  --text-title-xs--font-weight: 600;
+
   --text-title-md: 15px;
   --text-title-md--line-height: 22px;
   --text-title-md--letter-spacing: 0px;
@@ -135,6 +153,11 @@
   --text-body-sm--letter-spacing: 0.1px;
   --text-body-sm--font-weight: 400;
 
+  --text-body-xs: 11px;
+  --text-body-xs--line-height: 15px;
+  --text-body-xs--letter-spacing: 0.1px;
+  --text-body-xs--font-weight: 400;
+
   --text-label-lg: 14px;
   --text-label-lg--line-height: 20px;
   --text-label-lg--letter-spacing: 0.1px;
@@ -154,6 +177,11 @@
   --text-mono-sm--line-height: 14px;
   --text-mono-sm--letter-spacing: 0px;
   --text-mono-sm--font-weight: 500;
+
+  --text-mono-xs: 10px;
+  --text-mono-xs--line-height: 14px;
+  --text-mono-xs--letter-spacing: 0px;
+  --text-mono-xs--font-weight: 500;
 
   --ease-state-change: ease-out;
   --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
