@@ -27,7 +27,7 @@ export function GuestLayout() {
   return (
     <div className="wryx-canvas min-h-screen w-full flex flex-col">
       <div className="wryx-guest w-full max-w-7xl mx-auto px-page-margin py-gutter-lg flex-1 flex flex-col gap-section">
-        <header className="rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low clay-panel px-gutter-xl py-gutter-md flex flex-wrap items-center justify-between gap-gutter-lg transition-colors duration-200">
+        <header className="rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low clay-panel px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-x-gutter-md gap-y-gutter-sm transition-colors duration-200">
           <button
             type="button"
             onClick={() => navigate('/')}
@@ -55,7 +55,7 @@ export function GuestLayout() {
                   type="button"
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => navigate(item.path)}
-                  className={`px-gutter-md py-gutter-sm rounded-xl transition-colors duration-state-change ease-state-change whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary ${
+                  className={`px-gutter-sm py-gutter-sm rounded-xl transition-colors duration-state-change ease-state-change whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary ${
                     isActive
                       ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container clay-btn-primary'
                       : 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface clay-pill'
@@ -67,7 +67,7 @@ export function GuestLayout() {
             })}
           </nav>
 
-          <div className="flex flex-wrap items-center gap-gutter-sm shrink-0">
+          <div className="flex flex-wrap items-center gap-gutter-xs min-w-0 max-w-full">
             <div
               role="group"
               aria-label="Color theme"
