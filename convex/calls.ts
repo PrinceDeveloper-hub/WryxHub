@@ -553,7 +553,23 @@ export const join = mutation({
       });
     }
 
-    if (call.status !== "live") {
+    // A ringing call stays "ringing" while only the host is in the room; the
+    // caller's own join must not hide the invitation from the recipient.
+    // It becomes "live" once at least two participants have joined (or for
+    // open rooms that start live).
+    const allParticipants = await ctx.db
+      .query("callParticipants")
+      .withIndex("by_call", (q) => q.eq("callRoomId", call._id))
+      .collect();
+    const joinedCount = allParticipants.filter(
+      (person) => person.status === "joined",
+    ).length;
+    const shouldGoLive =
+      call.status === "live" ||
+      joinedCount >= 2 ||
+      call.scope === "party" ||
+      call.scope === "voice-channel";
+    if (call.status !== "live" && shouldGoLive) {
       await ctx.db.patch(call._id, { status: "live", lastActivityAt: now });
     } else {
       await ctx.db.patch(call._id, { lastActivityAt: now });
@@ -803,7 +819,31 @@ export const end = mutation({
       lastSeenAt: now,
     });
     await deleteSignalsForParticipant(ctx, call._id, String(participant._id));
-    await ctx.db.patch(call._id, { lastActivityAt: now });
+    const remaining = await ctx.db
+      .query("callParticipants")
+      .withIndex("by_call", (q) => q.eq("callRoomId", call._id))
+      .collect();
+    const stillJoined = remaining.filter(
+      (person) => person.status === "joined" && String(person._id) !== String(participant._id),
+    );
+    if (stillJoined.length === 0 && call.scope !== "voice-channel") {
+      // Nobody is left in the room: end the call so invited guests do not keep
+      // ringing and the room does not stay live forever.
+      await ctx.db.patch(call._id, {
+        status: "ended",
+        endedAt: now,
+        endedBy: caller.name,
+        lastActivityAt: now,
+      });
+      for (const member of remaining) {
+        if (member.status === "invited" && !member.missedAt) {
+          await ctx.db.patch(member._id, { missedAt: now });
+        }
+      }
+      await deleteSignalsForCall(ctx, call._id);
+    } else {
+      await ctx.db.patch(call._id, { lastActivityAt: now });
+    }
     return call._id;
   },
 });
