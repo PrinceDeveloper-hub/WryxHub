@@ -17,6 +17,7 @@ import type { WebRTCStageActions } from '../components/calling/WebRTCStage';
 import { MotionMain } from '../components/MotionShell';
 import { SafeImage } from '../components/SafeImage';
 import { TopHeader } from '../components/TopHeader';
+import { useGesture } from '@use-gesture/react';
 
 interface CallMessage {
   id: string;
@@ -247,6 +248,16 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
         ? 'bg-amber-400'
         : 'bg-dark-outline-variant';
 
+  // Chat drawer gesture handling for swipe to dismiss
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const bind = useGesture({
+    onDragEnd: ({ velocity: [velX] }) => {
+      if (velX > 0.5 && rightDrawer === 'chat') {
+        setRightDrawer('none');
+      }
+    },
+  }, { enabled: rightDrawer === 'chat' });
+
   return (
     <>
       <MotionMain className="flex flex-col gap-gutter-md min-w-0 h-full">
@@ -263,8 +274,8 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
           onEndCall={onEndCall}
         />
 
-        <div className="rounded-2xl bg-dark-surface-container-low clay-card px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
-          <div className="flex items-center gap-gutter-md min-w-0">
+        <div className="rounded-2xl bg-dark-surface-container-low clay-card px-gutter-lg py-gutter-sm flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+          <div className="flex items-center gap-gutter-md min-w-0 flex-wrap">
             <span className="px-gutter-sm py-0.5 rounded-full bg-dark-tertiary-container text-dark-on-tertiary-container inline-flex items-center gap-1 shrink-0">
               <Icon name="sensors" size={14} filled />
               <span className="font-label text-label-sm">
@@ -281,7 +292,7 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
             {otherParticipant && (
               <span className="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-full bg-dark-surface-container clay-pill subtle-scroll shrink-0">
                 <span className={`w-2 h-2 rounded-full ${remoteDot}`} aria-hidden="true" />
-                <span className="font-label text-label-sm text-dark-on-surface-variant">
+                <span className="font-label text-label-sm text-dark-on-surface-variant hidden sm:inline">
                   {remotePresence}
                 </span>
               </span>
@@ -293,7 +304,7 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-gutter-sm shrink-0">
+          <div className="flex items-center gap-gutter-sm shrink-0 w-full sm:w-auto justify-end">
             <button
               type="button"
               onClick={toggleScreenShare}
@@ -307,7 +318,7 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
               }`}
             >
               <Icon name="present_to_all" size={15} />
-              <span className="font-label text-label-md">{sharing ? 'Stop Sharing' : 'Screen Share'}</span>
+              <span className="font-label text-label-md hidden sm:inline">{sharing ? 'Stop Sharing' : 'Screen Share'}</span>
             </button>
           </div>
         </div>
@@ -353,10 +364,10 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
                 />
               </div>
             ) : (
-              <div className="flex flex-col items-center gap-gutter-lg text-center">
+              <div className="flex flex-col items-center gap-gutter-lg text-center px-gutter-md">
                 <div className="relative">
                   <div
-                    className={`w-40 h-40 sm:w-48 sm:h-48 rounded-full bg-dark-secondary-container flex items-center justify-center ring-4 transition-shadow ${
+                    className={`w-36 h-36 sm:w-40 sm:h-40 md:w-48 md:h-48 lg:w-56 lg:h-56 rounded-full bg-dark-secondary-container flex items-center justify-center ring-4 transition-shadow ${
                       answered && micOn
                         ? 'ring-online shadow-[0_0_0_10px_rgba(52,211,153,0.18)] animate-pulse'
                         : 'ring-dark-primary-container/50'
@@ -370,7 +381,7 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
                         className="w-full h-full rounded-full object-cover"
                       />
                     ) : (
-                      <span className="font-headline text-headline-lg text-dark-on-secondary-container">{otherInitials}</span>
+                      <span className="font-headline text-headline-lg sm:text-headline-xl md:text-headline-2xl lg:text-headline-3xl text-dark-on-secondary-container">{otherInitials}</span>
                     )}
                   </div>
                   {answered && !useWebRTC && (
@@ -381,8 +392,8 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
                     />
                   )}
                 </div>
-                <div className="max-w-xs">
-                  <h2 className="font-title text-title-lg text-dark-on-surface truncate">
+                <div className="max-w-xs text-center">
+                  <h2 className="font-title text-title-lg sm:text-title-xl text-dark-on-surface truncate">
                     {otherParticipant?.name ?? 'Unknown'}
                   </h2>
                   <span className="px-gutter-sm py-0.5 rounded-full bg-dark-tertiary-container text-dark-on-tertiary-container font-label text-label-sm">
@@ -400,10 +411,13 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
               </div>
             )}
 
-            <div className="absolute top-3 left-3 inline-flex items-center gap-gutter-sm px-gutter-md py-1.5 rounded-full bg-dark-surface-container-lowest/90 border border-dark-secondary/40 clay-pill pointer-events-none">
+            <div className="absolute top-3 left-3 right-3 inline-flex items-center gap-gutter-sm px-gutter-md py-1.5 rounded-full bg-dark-surface-container-lowest/90 border border-dark-secondary/40 clay-pill pointer-events-none">
               <Icon name={isVideoCall ? 'videocam' : 'headphones'} size={15} className="text-dark-secondary" />
-              <span className="font-label text-label-md text-dark-on-surface">
+              <span className="font-label text-label-md text-dark-on-surface hidden sm:inline">
                 Direct {isVideoCall ? 'Video' : 'Voice'} Call
+              </span>
+              <span className="font-label text-label-sm text-dark-on-surface sm:hidden">
+                {isVideoCall ? 'Video' : 'Voice'}
               </span>
             </div>
           </div>
@@ -413,20 +427,20 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ type: 'spring', stiffness: 320, damping: 26 }}
-              className="inline-flex flex-wrap items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-2xl bg-dark-surface-container-lowest clay-inset"
+              className="inline-flex flex-wrap items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-2xl bg-dark-surface-container-lowest clay-inset"
             >
               <button
                 type="button"
                 onClick={toggleMic}
                 aria-label={micOn ? 'Mute microphone' : 'Unmute microphone'}
-                className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-xl transition-colors whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-xl transition-colors shrink-0 min-w-[44px] min-h-[44px] ${
                   micOn
                     ? 'bg-dark-surface-container clay-pill text-dark-on-surface hover:bg-dark-surface-container-high'
                     : 'bg-dark-error-container text-dark-on-error-container clay-btn-danger'
                 }`}
               >
-                <Icon name={micOn ? 'mic' : 'mic_off'} size={18} className={micOn ? 'text-online' : ''} />
-                <span className="font-label text-label-md">{micOn ? 'Mic On' : 'Muted'}</span>
+                <Icon name={micOn ? 'mic' : 'mic_off'} size={20} className={micOn ? 'text-online' : ''} />
+                <span className="font-label text-label-md hidden lg:inline">{micOn ? 'Mic On' : 'Muted'}</span>
               </button>
 
               {isVideoCall && (
@@ -434,10 +448,10 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
                   type="button"
                   onClick={toggleCamera}
                   aria-label={camOn ? 'Turn off camera' : 'Turn on camera'}
-                  className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container clay-pill text-dark-on-surface hover:bg-dark-surface-container-high transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container clay-pill text-dark-on-surface hover:bg-dark-surface-container-high transition-colors shrink-0 min-w-[44px] min-h-[44px]"
                 >
-                  <Icon name={camOn ? 'videocam' : 'videocam_off'} size={18} className={camOn ? 'text-dark-primary' : 'text-dark-error'} />
-                  <span className="font-label text-label-md">{camOn ? 'Camera' : 'Cam Off'}</span>
+                  <Icon name={camOn ? 'videocam' : 'videocam_off'} size={20} className={camOn ? 'text-dark-primary' : 'text-dark-error'} />
+                  <span className="font-label text-label-md hidden lg:inline">{camOn ? 'Camera' : 'Cam Off'}</span>
                 </button>
               )}
 
@@ -446,7 +460,7 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
                 onClick={toggleScreenShare}
                 disabled={!useWebRTC}
                 aria-label={sharing ? 'Stop screen sharing' : 'Start screen sharing'}
-                className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-xl transition-opacity whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-xl transition-opacity shrink-0 min-w-[44px] min-h-[44px] ${
                   sharing
                     ? 'bg-dark-secondary-container text-dark-on-secondary-container clay-pill hover:opacity-90'
                     : !useWebRTC
@@ -454,27 +468,27 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
                       : 'bg-dark-surface-container clay-pill text-dark-on-surface hover:bg-dark-surface-container-high'
                 }`}
               >
-                <Icon name={sharing ? 'stop_screen_share' : 'screen_share'} size={18} />
-                <span className="font-label text-label-md">{sharing ? 'Sharing' : 'Share Screen'}</span>
+                <Icon name={sharing ? 'stop_screen_share' : 'screen_share'} size={20} />
+                <span className="font-label text-label-md hidden lg:inline">{sharing ? 'Sharing' : 'Share Screen'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onNavigate('settings')}
                 aria-label="Call settings"
-                className="w-10 h-10 rounded-xl bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:text-dark-secondary flex items-center justify-center transition-colors"
+                className="w-10 h-10 min-w-[44px] min-h-[44px] rounded-xl bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:text-dark-secondary flex items-center justify-center transition-colors"
               >
-                <Icon name="tune" size={18} />
+                <Icon name="tune" size={20} />
               </button>
 
               <button
                 type="button"
                 onClick={onEndCall}
                 aria-label="End call"
-                className="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-xl bg-dark-error-container text-dark-on-error-container clay-btn-danger hover:opacity-95 transition-opacity whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-xl bg-dark-error-container text-dark-on-error-container clay-btn-danger hover:opacity-95 transition-opacity shrink-0 min-w-[44px] min-h-[44px]"
               >
-                <Icon name="call_end" size={18} />
-                <span className="font-label text-label-md">End Call</span>
+                <Icon name="call_end" size={20} />
+                <span className="font-label text-label-md hidden lg:inline">End Call</span>
               </button>
             </motion.div>
           </div>
@@ -484,21 +498,22 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
       <AnimatePresence>
         {rightDrawer === 'chat' && (
           <motion.aside
-            initial={{ x: 320 }}
+            ref={drawerRef}
+            initial={{ x: '100%' }}
             animate={{ x: 0 }}
-            exit={{ x: 320 }}
+            exit={{ x: '100%' }}
             transition={{ type: 'spring', stiffness: 360, damping: 28 }}
             className="fixed inset-y-0 right-0 z-40 lg:relative lg:static lg:z-auto w-full lg:w-[320px] max-w-sm flex flex-col bg-dark-surface-container-low clay-panel border-l border-dark-outline-variant/50"
           >
-            <div className="flex flex-col h-full">
+            <div {...bind()} className="flex flex-col h-full touch-none">
               <div className="flex items-center justify-between p-gutter-md border-b border-dark-outline-variant/40">
                 <h3 className="font-label text-label-md uppercase tracking-wider text-dark-on-surface-variant">Chat</h3>
                 <button
                   type="button"
                   onClick={() => setRightDrawer('none')}
-                  className="lg:hidden w-8 h-8 rounded-lg hover:bg-dark-surface-container text-dark-on-surface-variant flex items-center justify-center"
+                  className="lg:hidden w-10 h-10 min-w-[44px] min-h-[44px] rounded-lg hover:bg-dark-surface-container text-dark-on-surface-variant flex items-center justify-center"
                 >
-                  <Icon name="close" size={18} />
+                  <Icon name="close" size={20} />
                 </button>
               </div>
 
@@ -533,14 +548,14 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
                     aria-label="Message"
                     className="flex-1 min-w-0 bg-transparent border-0 px-gutter-sm py-1.5 font-body text-body-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-0"
                   />
-                  <button type="submit" aria-label="Send message" className="w-8 h-8 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 flex items-center justify-center shrink-0">
-                    <Icon name="send" size={16} />
+                  <button type="submit" aria-label="Send message" className="w-10 h-10 min-w-[44px] min-h-[44px] rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 flex items-center justify-center shrink-0">
+                    <Icon name="send" size={18} />
                   </button>
                 </form>
                 <button
                   type="button"
                   onClick={onCopyInviteLink}
-                  className="mt-gutter-xs w-full py-gutter-xs rounded-xl bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm"
+                  className="mt-gutter-xs w-full py-gutter-sm rounded-xl bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm min-h-[44px]"
                 >
                   Copy Invite Link
                 </button>
@@ -557,9 +572,9 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.8 }}
             onClick={() => setRightDrawer('chat')}
-            className="fixed bottom-gutter-lg right-gutter-lg lg:hidden z-50 w-12 h-12 rounded-full bg-dark-primary-container text-dark-on-primary-container clay-btn-primary shadow-xl flex items-center justify-center"
+            className="fixed bottom-gutter-lg right-gutter-lg lg:hidden z-50 w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-dark-primary-container text-dark-on-primary-container clay-btn-primary shadow-xl flex items-center justify-center"
           >
-            <Icon name="chat" size={22} />
+            <Icon name="chat" size={24} />
             {visibleMessages.filter((m) => m.authorName !== userSettings.displayName).length > 0 && (
               <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-dark-error text-[10px] font-label flex items-center justify-center">
                 {visibleMessages.filter((m) => m.authorName !== userSettings.displayName).length}
