@@ -1050,7 +1050,7 @@ export function App() {
     const config = await backend.actions.getWebRTCConfig(
       state.activeCallKey,
       callCaller,
-      state.activeCallKind === 'voice',
+      false,
       state.activeCallKind !== 'video'
     );
     setWebRTCConfig(config);

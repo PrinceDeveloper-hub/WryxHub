@@ -76,10 +76,21 @@ function MediaTile({
       if (stream) void video.play().catch(() => {});
     }
     const audio = audioRef.current;
-    if (audio) {
-      audio.srcObject = stream ?? null;
-      if (stream) void audio.play().catch(() => {});
-    }
+    if (!audio) return;
+    audio.srcObject = stream ?? null;
+    if (!stream) return;
+    let cancelled = false;
+    const retry = () => {
+      if (!cancelled) void audio.play().catch(() => {});
+    };
+    // Browsers can block unmuted autoplay until the next click or tap.
+    void audio.play().catch(() => {
+      window.addEventListener('pointerdown', retry, { once: true });
+    });
+    return () => {
+      cancelled = true;
+      window.removeEventListener('pointerdown', retry);
+    };
   }, [stream]);
 
   return (
