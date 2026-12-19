@@ -1,7 +1,7 @@
 import { mutation, query } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { v } from "convex/values";
-import { isOwnedBy, resolveOwnerKey } from "./lib/ownerKey";
+import { canAccessInboxThread, resolveOwnerKey } from "./lib/ownerKey";
 import { resolveCaller, ensureUserExists } from "./lib/callSecurity";
 import { areUsersFriends } from "./lib/userHelpers";
 
@@ -59,7 +59,7 @@ export const listThreads = query({
         .withIndex("by_last_message")
         .order("desc")
         .collect()
-    ).filter((thread) => isOwnedBy(thread, ownerKey));
+    ).filter((thread) => canAccessInboxThread(thread, ownerKey));
 
     return await Promise.all(
       threads.map(async (thread) => {
@@ -103,7 +103,7 @@ export const getThread = query({
       .query("inboxThreads")
       .withIndex("by_external_id", (q) => q.eq("externalId", args.externalId))
       .unique();
-    if (!thread || !isOwnedBy(thread, ownerKey)) return null;
+    if (!thread || !canAccessInboxThread(thread, ownerKey)) return null;
 
     const messages = await ctx.db
       .query("inboxMessages")
@@ -122,7 +122,7 @@ export const unreadCount = query({
     if (!ownerKey) return 0;
     const threads = (
       await ctx.db.query("inboxThreads").withIndex("by_last_message").collect()
-    ).filter((thread) => isOwnedBy(thread, ownerKey));
+    ).filter((thread) => canAccessInboxThread(thread, ownerKey));
     return threads.reduce(
       (total, thread) => total + (thread.muted ? 0 : thread.unreadCount),
       0,
@@ -156,7 +156,7 @@ export const sendMessage = mutation({
         q.eq("externalId", args.threadExternalId),
       )
       .unique();
-    if (!thread || !isOwnedBy(thread, ownerKey)) {
+    if (!thread || !canAccessInboxThread(thread, ownerKey)) {
       throw new Error("Conversation not found");
     }
 
@@ -182,9 +182,10 @@ export const sendMessage = mutation({
       let recipientUser: Doc<"users"> | null = null;
 
       // Try to find recipient by dmUserIds (works when both users have records)
-      if (caller.userId) {
+      const senderId = senderUser?._id ? String(senderUser._id) : caller.userId ? String(caller.userId) : "";
+      if (senderId) {
         for (const id of dmIds) {
-          if (String(id) !== String(caller.userId)) {
+          if (String(id) !== senderId) {
             const user = await ctx.db.get(id);
             if (user) {
               recipientUser = user;
@@ -220,10 +221,10 @@ export const sendMessage = mutation({
       }
 
       // Get user IDs for friend check
-      const senderId = senderUser?._id;
+      const senderUserId = senderUser?._id;
       const recipientId = recipientUser?._id;
 
-      if (!senderId || !recipientId || !(await areUsersFriends(ctx, senderId, recipientId))) {
+      if (!senderUserId || !recipientId || !(await areUsersFriends(ctx, senderUserId, recipientId))) {
         throw new Error("Accept friend request first to message or call");
       }
     }
@@ -250,7 +251,7 @@ export const sendMessage = mutation({
     await ctx.db.patch(thread._id, {
       summary: text || args.attachment?.name || "Attachment",
       lastMessageAt: now,
-      unreadCount: 0,
+      unreadCount: (thread.unreadCount ?? 0) + 1,
       updatedAt: now,
     });
 
@@ -323,7 +324,7 @@ export const markRead = mutation({
         q.eq("externalId", args.threadExternalId),
       )
       .unique();
-    if (!thread || !isOwnedBy(thread, ownerKey)) return;
+    if (!thread || !canAccessInboxThread(thread, ownerKey)) return;
     if (thread.unreadCount === 0) return;
     await ctx.db.patch(thread._id, { unreadCount: 0 });
   },
@@ -343,8 +344,92 @@ export const setMuted = mutation({
         q.eq("externalId", args.threadExternalId),
       )
       .unique();
-    if (!thread || !isOwnedBy(thread, ownerKey)) return;
+    if (!thread || !canAccessInboxThread(thread, ownerKey)) return;
     await ctx.db.patch(thread._id, { muted: args.muted });
+  },
+});
+
+/**
+ * One-time repair for older deployments that stored a separate DM thread per
+ * friend (`dm-<pair>-<ownerKey>`). Each pair is merged into one shared thread
+ * (`dm-<pair>`), all messages move to it, and both accounts get access. Safe to
+ * call more than once.
+ */
+export const repairLegacyDmThreads = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const threads = await ctx.db.query("inboxThreads").collect();
+    const groups = new Map<string, Doc<"inboxThreads">[]>();
+    for (const thread of threads) {
+      if (thread.kind !== "dm" || !thread.dmUserIds || thread.dmUserIds.length < 2) {
+        continue;
+      }
+      const pairKey = thread.dmUserIds.map(String).sort().join("-");
+      const list = groups.get(pairKey) ?? [];
+      list.push(thread);
+      groups.set(pairKey, list);
+    }
+
+    let repaired = 0;
+    for (const [pairKey, rows] of groups) {
+      const canonicalId = `dm-${pairKey}`;
+      const sorted = [...rows].sort(
+        (left, right) => (right.lastMessageAt ?? 0) - (left.lastMessageAt ?? 0),
+      );
+      const canonical = rows.find((row) => row.externalId === canonicalId) ?? sorted[0];
+      if (!canonical) continue;
+
+      const keys = new Set<string>();
+      for (const row of rows) {
+        if (row.ownerKey) keys.add(row.ownerKey);
+        for (const key of row.participantOwnerKeys ?? []) keys.add(key);
+        const legacyPrefix = `dm-${pairKey}-`;
+        if (row.externalId.startsWith(legacyPrefix)) {
+          const suffix = row.externalId.slice(legacyPrefix.length);
+          if (suffix) keys.add(suffix);
+        }
+      }
+      for (const userId of canonical.dmUserIds ?? []) {
+        const user = await ctx.db.get(userId);
+        if (!user) continue;
+        if (user.ownerKey) keys.add(user.ownerKey);
+        const emailKey = user.emailNormalized ?? user.email.trim().toLowerCase();
+        if (emailKey) keys.add(emailKey);
+      }
+      keys.delete("");
+      const participantOwnerKeys = Array.from(keys);
+
+      for (const row of rows) {
+        if (row._id === canonical._id) continue;
+        const messages = await ctx.db
+          .query("inboxMessages")
+          .withIndex("by_thread_created", (q) => q.eq("threadId", row._id))
+          .collect();
+        for (const message of messages) {
+          await ctx.db.patch(message._id, { threadId: canonical._id });
+        }
+        await ctx.db.delete(row._id);
+      }
+
+      const latest = await ctx.db
+        .query("inboxMessages")
+        .withIndex("by_thread_created", (q) => q.eq("threadId", canonical._id))
+        .order("desc")
+        .first();
+      await ctx.db.patch(canonical._id, {
+        externalId: canonicalId,
+        ownerKey:
+          canonical.ownerKey && participantOwnerKeys.includes(canonical.ownerKey)
+            ? canonical.ownerKey
+            : participantOwnerKeys[0],
+        participantOwnerKeys,
+        ...(latest
+          ? { lastMessageAt: latest.createdAt, summary: latest.text || canonical.summary }
+          : {}),
+      });
+      repaired += 1;
+    }
+    return { repaired };
   },
 });
 

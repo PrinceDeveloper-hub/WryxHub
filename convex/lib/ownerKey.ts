@@ -28,3 +28,16 @@ export function isOwnedBy(
 ) {
   return Boolean(ownerKey) && row.ownerKey === ownerKey;
 }
+
+/**
+ * Inbox threads can be shared: a 1:1 DM is visible to both friends. Access is
+ * granted to the owning account or any account listed in participantOwnerKeys.
+ */
+export function canAccessInboxThread(
+  thread: { ownerKey?: string; participantOwnerKeys?: string[] },
+  ownerKey: string | undefined,
+) {
+  if (!ownerKey) return false;
+  if (thread.ownerKey === ownerKey) return true;
+  return Boolean(thread.participantOwnerKeys?.includes(ownerKey));
+}

@@ -617,6 +617,8 @@ export default defineSchema({
     externalId: v.string(),
     /** Account that owns this thread; see `chatMessages.ownerKey`. */
     ownerKey: v.optional(v.string()),
+    /** Every account allowed to read a shared DM thread (both friends). */
+    participantOwnerKeys: v.optional(v.array(v.string())),
     kind: v.union(v.literal("dm"), v.literal("clan")),
     title: v.string(),
     avatar: v.optional(v.string()),

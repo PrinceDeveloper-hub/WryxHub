@@ -74,69 +74,89 @@ async function ensureDmThreads(
 ) {
   const now = Date.now();
   const pairKey = [a._id, b._id].sort().join("-");
-  const entries: Array<{ owner: Doc<"users">; peer: Doc<"users"> }> = [
-    { owner: a, peer: b },
-    { owner: b, peer: a },
-  ];
+  // One shared thread per friendship. Both friends read and write the same
+  // row (so each sees the other's messages); participantOwnerKeys lists the
+  // two accounts allowed to access it.
+  const externalId = `dm-${pairKey}`;
+  const ownerKeyA = a.ownerKey ?? a.emailNormalized ?? (normalizeEmail(a.email) || String(a._id));
+  const ownerKeyB = b.ownerKey ?? b.emailNormalized ?? (normalizeEmail(b.email) || String(b._id));
+  const participantOwnerKeys = Array.from(
+    new Set([ownerKeyA, ownerKeyB].filter((key): key is string => Boolean(key))),
+  );
 
-  for (const { owner, peer } of entries) {
-    const ownerKey =
-      owner.ownerKey ?? owner.emailNormalized ?? normalizeEmail(owner.email) ?? owner._id;
-    if (!ownerKey) continue;
-    const externalId = `dm-${pairKey}-${ownerKey}`;
-    const existing = await ctx.db
-      .query("inboxThreads")
-      .withIndex("by_external_id", (q) => q.eq("externalId", externalId))
-      .unique();
-    if (existing) continue;
-
-    const peerName = peer.name || normalizeEmail(peer.email).split("@")[0] || "Member";
-    const peerAvatar = peer.avatarUrl ?? peer.image;
-    const peerHandle = displayUsername(peer);
-    const welcome = `You are now friends with @${peerHandle} — say hi!`;
-    const threadId = await ctx.db.insert("inboxThreads", {
-      externalId,
-      ownerKey,
-      kind: "dm",
-      title: peerName,
-      avatar: peerAvatar,
-      initials: initialsFor(peerName),
-      tag: "Direct",
-      tagStyleClass: "bg-dark-tertiary-container text-dark-on-tertiary-container",
-      category: "direct",
-      dmUserIds: [a._id, b._id],
-      channelLabel: "Direct",
-      summary: welcome,
-      lastMessageAt: now,
-      unreadCount: 0,
-      muted: false,
-      members: [
-        {
-          name: owner.name || normalizeEmail(owner.email).split("@")[0] || "Member",
-          avatar: owner.avatarUrl ?? owner.image,
-          initials: initialsFor(owner.name),
-          role: "friend",
-        },
-        {
-          name: peerName,
-          avatar: peerAvatar,
-          initials: initialsFor(peerName),
-          role: "friend",
-        },
-      ],
-      createdAt: now,
-      updatedAt: now,
-    });
-
-    await ctx.db.insert("inboxMessages", {
-      threadId,
-      authorName: "System",
-      text: welcome,
-      kind: "system",
-      timestamp: formatClock(now),
-      createdAt: now,
-    });
+  const existing = await ctx.db
+    .query("inboxThreads")
+    .withIndex("by_external_id", (q) => q.eq("externalId", externalId))
+    .unique();
+  if (existing) {
+    const merged = Array.from(
+      new Set([
+        ...(existing.participantOwnerKeys ?? []),
+        ...participantOwnerKeys,
+        ...(existing.ownerKey ? [existing.ownerKey] : []),
+      ]),
+    );
+    const missingKeys =
+      !existing.participantOwnerKeys ||
+      merged.length !== existing.participantOwnerKeys.length;
+    const missingUsers = !existing.dmUserIds || existing.dmUserIds.length < 2;
+    if (missingKeys || missingUsers) {
+      await ctx.db.patch(existing._id, {
+        ...(missingKeys ? { participantOwnerKeys: merged } : {}),
+        ...(missingUsers ? { dmUserIds: [a._id, b._id] } : {}),
+      });
+    }
+    return;
   }
+
+  const nameA = a.name || normalizeEmail(a.email).split("@")[0] || "Member";
+  const nameB = b.name || normalizeEmail(b.email).split("@")[0] || "Member";
+  const avatarA = a.avatarUrl ?? a.image;
+  const avatarB = b.avatarUrl ?? b.image;
+  const welcome = "You are now friends — say hi!";
+  const threadId = await ctx.db.insert("inboxThreads", {
+    externalId,
+    ownerKey: participantOwnerKeys[0],
+    participantOwnerKeys,
+    kind: "dm",
+    title: nameB,
+    avatar: avatarB,
+    initials: initialsFor(nameB),
+    tag: "Direct",
+    tagStyleClass: "bg-dark-tertiary-container text-dark-on-tertiary-container",
+    category: "direct",
+    dmUserIds: [a._id, b._id],
+    channelLabel: "Direct",
+    summary: welcome,
+    lastMessageAt: now,
+    unreadCount: 0,
+    muted: false,
+    members: [
+      {
+        name: nameA,
+        avatar: avatarA,
+        initials: initialsFor(nameA),
+        role: "friend",
+      },
+      {
+        name: nameB,
+        avatar: avatarB,
+        initials: initialsFor(nameB),
+        role: "friend",
+      },
+    ],
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  await ctx.db.insert("inboxMessages", {
+    threadId,
+    authorName: "System",
+    text: welcome,
+    kind: "system",
+    timestamp: formatClock(now),
+    createdAt: now,
+  });
 }
 
 async function notifyUser(

@@ -60,8 +60,15 @@ export async function resolveCaller(
   if (email) {
     allCallParticipants = await ctx.db
       .query("callParticipants")
-      .withIndex("by_email", (q) => q.eq(email))
+      .withIndex("by_email", (q) => q.eq("email", email))
       .collect();
+    if (allCallParticipants.length === 0) {
+      // Older rows may store a mixed-case email; fall back to a scan.
+      const all = await ctx.db.query("callParticipants").collect();
+      allCallParticipants = all.filter(
+        (person) => person.email && normalize(person.email) === email,
+      );
+    }
   }
 
   const localPart = email?.split("@")[0];

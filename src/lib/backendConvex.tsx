@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from 'convex/react';
 import { api } from '../../convex/_generated/api';
 import type {
@@ -146,6 +146,7 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
   const removeFriendMutation = useMutation(api.friends.removeFriend);
 
   const sendInboxMutation = useMutation(api.inbox.sendMessage);
+  const repairDmThreadsMutation = useMutation(api.inbox.repairLegacyDmThreads);
   const uploadUrlMutation = useMutation(api.inbox.generateUploadUrl);
   const editInboxMutation = useMutation(api.inbox.editMessage);
   const deleteInboxMutation = useMutation(api.inbox.deleteMessage);
@@ -180,11 +181,42 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
   const controlPartyMutation = useMutation(api.watchParty.control);
   const endPartyMutation = useMutation(api.watchParty.end);
 
+  // Merge legacy per-owner DM copies into one shared thread per pair, once per
+  // browser session. The mutation is idempotent.
+  useEffect(() => {
+    if (!ownerKey || !convexClient) return;
+    const flag = `wryxhub-dm-repair-v1:${ownerKey}`;
+    try {
+      if (window.sessionStorage.getItem(flag)) return;
+      window.sessionStorage.setItem(flag, '1');
+    } catch {
+      // Storage blocked: still run the idempotent repair.
+    }
+    fire(withTimeout(repairDmThreadsMutation({}), 8000));
+  }, [ownerKey, repairDmThreadsMutation]);
+
+  const viewerProfileName = (viewerProfileRow as ViewerProfile | null | undefined)?.name ?? callerName;
+  const viewerLocalPart = callerEmail.split('@')[0] ?? '';
+
   const inboxThreads = useMemo<InboxMessage[] | undefined>(() => {
     if (!threadRows) return undefined;
     return threadRows.map((thread) => {
       const [opener, ...rest] = thread.messages;
-      const openerAuthor = opener?.authorName ?? thread.title;
+      // A shared DM thread is shown under the other friend's name and avatar,
+      // so each side sees the conversation with their friend.
+      const viewerNames = [viewerProfileName, callerName, viewerLocalPart]
+        .filter(Boolean)
+        .map((name) => name.trim().toLowerCase());
+      const peer =
+        thread.kind === 'dm'
+          ? thread.members.find(
+              (member) => !viewerNames.includes(member.name.trim().toLowerCase()),
+            )
+          : undefined;
+      const displayTitle = peer?.name ?? thread.title;
+      const displayAvatar = peer ? peer.avatar : thread.avatar;
+      const displayInitials = peer ? peer.initials : thread.initials;
+      const openerAuthor = opener?.authorName ?? displayTitle;
       // Resolve quoted replies inside this thread (ids are thread-local rows).
       const byId = new Map(
         thread.messages.map((message) => [message._id as string, message])
@@ -201,9 +233,9 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
       };
       return {
         id: thread.externalId,
-        senderName: thread.title,
-        senderAvatar: thread.avatar,
-        senderInitials: thread.initials,
+        senderName: displayTitle,
+        senderAvatar: displayAvatar,
+        senderInitials: displayInitials,
         senderRingClass: thread.ringClass,
         isBot: thread.isBot,
         isGroup: thread.kind === 'clan',
@@ -240,7 +272,7 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
         members: thread.members,
       } satisfies InboxMessage;
     });
-  }, [threadRows]);
+  }, [threadRows, viewerProfileName, callerName, viewerLocalPart]);
 
   const chatMessages = useMemo<ChatMessage[] | undefined>(() => {
     if (!messageRows) return undefined;

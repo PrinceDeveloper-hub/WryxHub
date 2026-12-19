@@ -21,7 +21,7 @@ Standalone root folders not part of the root build/typecheck:
 pnpm install      # install dependencies (pnpm-lock.yaml)
 pnpm dev          # Vite dev server
 pnpm typecheck    # tsc -b — main gate
-pnpm test         # tsx --test src/utils/*.test.ts (node:test, no DOM)
+pnpm test         # tsx --test src/utils/*.test.ts (node:test, no DOM; 18 files, 129 tests)
 pnpm build        # tsc -b && vite build
 pnpm preview      # serve dist/
 npx convex dev    # separate terminal; pushes schema/functions and generates _generated
@@ -89,6 +89,8 @@ nginx.conf              static SPA deployment config
 - `system/bootAudio.ts` plays `public/WryxOS_Signature_Professional_Boot_BGM.wav` once when the boot cinematic starts (a 10s self-fading phrase, not looped), retries playback on the first gesture if autoplay is blocked, and stops on failure/hand-off/unmount.
 - The Rust/WASM files in `public/wryxos_web.*` and `src/devzone/wasmBridge.ts` are legacy and not imported by the desktop. Do not rebuild WASM to change Dev Zone UI.
 - `DesignZoneView` mounts `src/devzone/wryxstudio/WryxStudio.tsx` as a full-screen layer (uses `public/wryxstudio.wasm`).
+- Real Ubuntu WSL access goes only through `companion/windows` (browser cannot call WSL). Protocol version `1.1` must match in `src/devzone/wryxos/system/companion.ts` and `companion/windows/src/types.ts`. `system/linuxSystem.ts` handles identity/home/FS/system/processes; Wryxterm Linux tabs use companion PTY sessions; WryxPKG APT uses `system/linuxPackages.ts`. WryxFS (`/home/wryx/...`, package catalog) is browser-only virtual data and must stay labeled as such.
+- `companion/windows/` is a separate pnpm project: run `pnpm install --frozen-lockfile`, `npx tsc`, `pnpm start` inside that folder. `start` runs `dist/main.js`, so rebuild after editing its `src/`.
 
 ## Styling and conventions
 - Tailwind CSS 4 tokens are in `src/index.css` (`--color-dark-*`, `--font-*`, gutter/radius tokens) with `@utility` classes: `clay-panel`, `clay-card`, `clay-pill`, `clay-inset`, `clay-btn-primary`, plus `clay-btn-teal` and `clay-btn-danger`. Reuse them; avoid raw hex and arbitrary spacing in app UI. Scoped cinematic CSS (`boot.css`, `study.css`) uses literal colors.

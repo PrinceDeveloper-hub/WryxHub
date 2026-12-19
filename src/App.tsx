@@ -1023,7 +1023,8 @@ export function App() {
             initials: participant.initials,
           })),
         },
-        state.settings.displayName
+        state.settings.displayName,
+        { name: state.settings.displayName, email: currentUserEmail ?? undefined }
       );
       backend.actions.setActiveCall(clientKey);
     }
