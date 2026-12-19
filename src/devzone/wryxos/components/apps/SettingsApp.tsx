@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { WindowLayoutMode } from '../../types/wryxos';
 import { getStatus, setBackend, isLocalFolderSupported } from '../../storage';
 import {
@@ -29,9 +29,32 @@ import {
   getStatus as getCompanionStatus,
   onStatusChange,
   listWslDistros,
+  discoverLinuxEnvironment,
+  retryCompanionConnection,
   ensurePaired,
   type CompanionStatus,
   type WslDistro,
+  type LinuxEnvironment,
+  getUserPreferences,
+  onPreferencesChanged,
+  saveUserPreferences,
+  resetUserPreferences,
+  getShortcut,
+  setShortcut,
+  resetShortcut,
+  resetAllShortcuts,
+  exportPreferences,
+  importPreferences,
+  type UserPreferences,
+  type ThemeConfig,
+  type DesktopConfig,
+  type WindowConfig,
+  type FileManagerConfig,
+  type TerminalConfig,
+  type NotificationConfig,
+  type PrivacyConfig,
+  type AccessibilityConfig,
+  type KeyboardShortcut,
 } from '../../system';
 import * as offline from '../../system/offline';
 
@@ -46,7 +69,42 @@ interface SettingsAppProps {
   onOpenWryxPkg?: () => void;
 }
 
-type SettingsTab = 'appearance' | 'storage' | 'packages' | 'network' | 'offline' | 'recovery' | 'security' | 'system';
+export type SettingsTab =
+  | 'appearance'
+  | 'desktop'
+  | 'terminal'
+  | 'keyboard'
+  | 'notifications'
+  | 'privacy'
+  | 'accessibility'
+  | 'storage'
+  | 'packages'
+  | 'network'
+  | 'offline'
+  | 'recovery'
+  | 'security'
+  | 'system';
+
+const SETTINGS_TABS: SettingsTab[] = [
+  'appearance',
+  'desktop',
+  'terminal',
+  'keyboard',
+  'notifications',
+  'privacy',
+  'accessibility',
+  'storage',
+  'packages',
+  'network',
+  'offline',
+  'recovery',
+  'security',
+  'system',
+];
+
+export function isSettingsTab(value: unknown): value is SettingsTab {
+  return typeof value === 'string' && SETTINGS_TABS.includes(value as SettingsTab);
+}
 
 export const SettingsApp: React.FC<SettingsAppProps> = ({
   scrimLevel,
@@ -92,6 +150,17 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
     distros: WslDistro[];
     error?: string;
   } | null>(null);
+  const [linuxEnv, setLinuxEnv] = useState<LinuxEnvironment | null>(null);
+  const [companionBusy, setCompanionBusy] = useState(false);
+
+  // User preferences state
+  const [userPrefs, setUserPrefs] = useState<UserPreferences | null>(null);
+  const [prefsBusy, setPrefsBusy] = useState(false);
+  const prefsFileRef = useRef<HTMLInputElement>(null);
+
+  const refreshUserPrefs = () => {
+    setUserPrefs(getUserPreferences());
+  };
 
   const refreshCacheSize = async () => {
     setCacheSize(await offline.getCacheSize());
@@ -104,6 +173,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
     refreshOfflineStatus();
     refreshRecoveryStatus();
     refreshSecurityStatus();
+    refreshUserPrefs();
 
     const unsubOnline = offline.onOnlineChange(setNetworkOnline);
     const networkInterval = setInterval(refreshNetworkStats, 5000);
@@ -184,13 +254,28 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
       distros: prev?.distros ?? [],
       error: prev?.error,
     }));
-    const result = await listWslDistros();
+    const [result, env] = await Promise.all([
+      listWslDistros(),
+      discoverLinuxEnvironment(true),
+    ]);
     setWslInfo({
       loading: false,
       available: result.available,
       distros: result.distros,
       error: result.error,
     });
+    setLinuxEnv(env);
+  };
+
+  const handleConnectCompanion = async () => {
+    setCompanionBusy(true);
+    try {
+      await retryCompanionConnection();
+    } catch {
+      // Status listeners already record the failure and lastError.
+    } finally {
+      setCompanionBusy(false);
+    }
   };
 
   const handlePairCompanion = async () => {
@@ -206,6 +291,12 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
   };
 
   useEffect(() => {
+    if (initialTab && isSettingsTab(initialTab)) setActiveTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => onPreferencesChanged((preferences) => setUserPrefs(preferences)), []);
+
+  useEffect(() => {
     const unsubscribe = onStatusChange((status) => setCompanionStatus(status));
     return unsubscribe;
   }, []);
@@ -214,6 +305,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
     if (activeTab !== 'system') return;
     if (!companionStatus.connected || !companionStatus.paired) {
       setWslInfo(null);
+      setLinuxEnv(null);
       return;
     }
     void refreshWslStatus();
@@ -461,9 +553,305 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
     </button>
   );
 
-  const renderAppearanceTab = () => (
-    <>
-      <div className="flex items-center justify-between p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant/40">
+  const updatePrefs = (patch: Partial<UserPreferences>) => {
+    setPrefsBusy(true);
+    try {
+      setUserPrefs(saveUserPreferences(patch));
+    } catch (error) {
+      alert(`Failed to save preferences: ${error}`);
+    } finally {
+      setPrefsBusy(false);
+    }
+  };
+
+  const patchTheme = (patch: Partial<ThemeConfig>) => {
+    if (!userPrefs) return;
+    updatePrefs({ theme: { ...userPrefs.theme, ...patch } });
+  };
+
+  const patchDesktop = (patch: Partial<DesktopConfig>) => {
+    if (!userPrefs) return;
+    updatePrefs({ desktop: { ...userPrefs.desktop, ...patch } });
+  };
+
+  const patchWindows = (patch: Partial<WindowConfig>) => {
+    if (!userPrefs) return;
+    updatePrefs({ windows: { ...userPrefs.windows, ...patch } });
+  };
+
+  const patchFileManager = (patch: Partial<FileManagerConfig>) => {
+    if (!userPrefs) return;
+    updatePrefs({ fileManager: { ...userPrefs.fileManager, ...patch } });
+  };
+
+  const patchTerminal = (patch: Partial<TerminalConfig>) => {
+    if (!userPrefs) return;
+    updatePrefs({ terminal: { ...userPrefs.terminal, ...patch } });
+  };
+
+  const patchNotifications = (patch: Partial<NotificationConfig>) => {
+    if (!userPrefs) return;
+    updatePrefs({ notifications: { ...userPrefs.notifications, ...patch } });
+  };
+
+  const patchPrivacy = (patch: Partial<PrivacyConfig>) => {
+    if (!userPrefs) return;
+    updatePrefs({ privacy: { ...userPrefs.privacy, ...patch } });
+  };
+
+  const patchAccessibility = (patch: Partial<AccessibilityConfig>) => {
+    if (!userPrefs) return;
+    updatePrefs({ accessibility: { ...userPrefs.accessibility, ...patch } });
+  };
+
+  const handleShortcutChange = (action: string, patch: Partial<KeyboardShortcut>) => {
+    setPrefsBusy(true);
+    try {
+      setShortcut(action, patch);
+      setUserPrefs(getUserPreferences());
+    } catch (error) {
+      alert(`Failed to update shortcut: ${error}`);
+    } finally {
+      setPrefsBusy(false);
+    }
+  };
+
+  const handleResetShortcut = (action: string) => {
+    setPrefsBusy(true);
+    try {
+      resetShortcut(action);
+      setUserPrefs(getUserPreferences());
+    } catch (error) {
+      alert(`Failed to reset shortcut: ${error}`);
+    } finally {
+      setPrefsBusy(false);
+    }
+  };
+
+  const handleResetAllShortcuts = () => {
+    if (!confirm('Reset all keyboard shortcuts to their defaults?')) return;
+    setPrefsBusy(true);
+    try {
+      resetAllShortcuts();
+      setUserPrefs(getUserPreferences());
+    } catch (error) {
+      alert(`Failed to reset shortcuts: ${error}`);
+    } finally {
+      setPrefsBusy(false);
+    }
+  };
+
+  const handleExportPreferences = () => {
+    try {
+      const blob = new Blob([exportPreferences()], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `wryxos-preferences-${Date.now()}.json`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      alert(`Export failed: ${error}`);
+    }
+  };
+
+  const handleImportPreferences = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setPrefsBusy(true);
+    try {
+      setUserPrefs(importPreferences(await file.text()));
+      alert('Preferences imported');
+    } catch (error) {
+      alert(`Import failed: ${error}`);
+    } finally {
+      event.target.value = '';
+      setPrefsBusy(false);
+    }
+  };
+
+  const handleResetPreferences = () => {
+    if (!confirm('Reset all WryxOS user preferences to defaults?')) return;
+    setUserPrefs(resetUserPreferences());
+    alert('Preferences reset to defaults');
+  };
+
+  const renderToggle = (
+    label: string,
+    description: string,
+    checked: boolean,
+    onChange: (checked: boolean) => void,
+  ) => (
+    <div
+      key={label}
+      className="flex items-center justify-between gap-gutter-sm p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant/40"
+    >
+      <div className="flex flex-col gap-0.5">
+        <span className="font-title text-title-xs text-dark-on-surface">{label}</span>
+        <span className="font-body text-body-xs text-dark-on-surface-variant">{description}</span>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onChange(!checked)}
+        disabled={prefsBusy}
+        className={`w-10 h-6 rounded-full flex items-center px-0.5 transition-colors disabled:opacity-40 ${
+          checked ? 'bg-dark-primary' : 'bg-dark-surface-container-highest'
+        }`}
+      >
+        <span
+          className={`w-5 h-5 rounded-full bg-dark-on-primary flex items-center justify-center transition-transform ${
+            checked ? 'translate-x-4' : 'translate-x-0'
+          }`}
+        >
+          <span className="material-symbols-outlined text-body-xs text-dark-primary">
+            {checked ? 'check' : 'close'}
+          </span>
+        </span>
+      </button>
+    </div>
+  );
+
+  const renderSelectRow = (
+    label: string,
+    value: string,
+    options: ReadonlyArray<{ value: string; label: string }>,
+    onChange: (value: string) => void,
+  ) => (
+    <label
+      key={label}
+      className="flex flex-col gap-1 p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant/40"
+    >
+      <span className="font-label text-label-sm text-dark-on-surface">{label}</span>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={prefsBusy}
+        className="px-2 py-1 rounded bg-dark-surface-container-lowest border border-dark-outline-variant/50 font-mono text-mono-sm text-dark-on-surface outline-none disabled:opacity-40"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
+  const renderNumberRow = (
+    label: string,
+    description: string,
+    value: number,
+    min: number,
+    max: number,
+    step: number,
+    onChange: (value: number) => void,
+  ) => (
+    <label
+      key={label}
+      className="flex flex-col gap-1 p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant/40"
+    >
+      <span className="font-label text-label-sm text-dark-on-surface">{label}</span>
+      <span className="font-body text-body-xs text-dark-on-surface-variant">{description}</span>
+      <input
+        type="number"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(event) => {
+          const next = Number(event.target.value);
+          if (Number.isFinite(next)) onChange(Math.min(max, Math.max(min, next)));
+        }}
+        disabled={prefsBusy}
+        className="px-2 py-1 rounded bg-dark-surface-container-lowest border border-dark-outline-variant/50 font-mono text-mono-sm text-dark-on-surface outline-none disabled:opacity-40"
+      />
+    </label>
+  );
+
+  const renderTextRow = (
+    label: string,
+    description: string,
+    value: string,
+    placeholder: string,
+    onChange: (value: string) => void,
+  ) => (
+    <label
+      key={label}
+      className="flex flex-col gap-1 p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant/40"
+    >
+      <span className="font-label text-label-sm text-dark-on-surface">{label}</span>
+      <span className="font-body text-body-xs text-dark-on-surface-variant">{description}</span>
+      <input
+        type="text"
+        value={value}
+        placeholder={placeholder}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={prefsBusy}
+        className="px-2 py-1 rounded bg-dark-surface-container-lowest border border-dark-outline-variant/50 font-mono text-mono-sm text-dark-on-surface outline-none disabled:opacity-40"
+      />
+    </label>
+  );
+
+  const renderPreferencesLoading = () => (
+    <div className="p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant/40 font-body text-body-sm text-dark-on-surface-variant">
+      Loading preferences…
+    </div>
+  );
+
+  const renderAppearanceTab = () => {
+    if (!userPrefs) return renderPreferencesLoading();
+    const theme = userPrefs.theme;
+
+    return (
+      <>
+        <div className="p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant/40 flex flex-col gap-gutter-sm">
+          <div className="flex flex-col gap-0.5">
+            <span className="font-title text-title-sm text-dark-on-surface block">
+              Theme Preferences
+            </span>
+            <span className="font-body text-body-xs text-dark-on-surface-variant">
+              Stored locally for WryxOS apps that read user preferences. The desktop shell uses the scrim toggle below.
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-gutter-xs">
+            {renderSelectRow(
+              'Color mode',
+              theme.mode,
+              [
+                { value: 'dark', label: 'Dark' },
+                { value: 'light', label: 'Light' },
+                { value: 'system', label: 'Follow system' },
+              ],
+              (value) => patchTheme({ mode: value as ThemeConfig['mode'] }),
+            )}
+            {renderSelectRow(
+              'Accent',
+              theme.accentColor,
+              [
+                { value: 'purple', label: 'Violet' },
+                { value: 'blue', label: 'Cobalt' },
+                { value: 'teal', label: 'Teal' },
+                { value: 'amber', label: 'Amber' },
+                { value: 'rose', label: 'Rose' },
+              ],
+              (value) => patchTheme({ accentColor: value as ThemeConfig['accentColor'] }),
+            )}
+            {renderNumberRow(
+              'Font scale',
+              'Relative text size requested by apps.',
+              theme.fontScale,
+              0.8,
+              1.4,
+              0.05,
+              (value) => patchTheme({ fontScale: value }),
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant/40">
         <div>
           <span className="font-title text-title-sm text-dark-on-surface block">
             Desktop Appearance
@@ -527,9 +915,425 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
         >
           Toggle Fullscreen
         </button>
+        </div>
+      </>
+    );
+  };
+
+  const renderDesktopTab = () => {
+    if (!userPrefs) return renderPreferencesLoading();
+    const { desktop, windows, fileManager } = userPrefs;
+
+    return (
+      <>
+        <div className="p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant/40 flex flex-col gap-gutter-sm">
+          <div className="flex flex-col gap-0.5">
+            <span className="font-title text-title-sm text-dark-on-surface">Desktop Shell</span>
+            <span className="font-body text-body-xs text-dark-on-surface-variant">
+              Defaults stored for the WryxOS desktop and File Manager.
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-gutter-xs">
+            {renderTextRow(
+              'Wallpaper path',
+              'Optional WryxFS path or image URL. Empty uses the bundled wallpaper.',
+              desktop.wallpaper ?? '',
+              '/wallpaper.jpg',
+              (value) => patchDesktop({ wallpaper: value.trim() || null }),
+            )}
+            {renderSelectRow(
+              'Wallpaper fit',
+              desktop.wallpaperMode,
+              [
+                { value: 'fill', label: 'Fill' },
+                { value: 'fit', label: 'Fit' },
+                { value: 'stretch', label: 'Stretch' },
+                { value: 'center', label: 'Center' },
+                { value: 'tile', label: 'Tile' },
+              ],
+              (value) => patchDesktop({ wallpaperMode: value as DesktopConfig['wallpaperMode'] }),
+            )}
+            {renderSelectRow(
+              'Desktop icon size',
+              desktop.iconSize,
+              [
+                { value: 'small', label: 'Small' },
+                { value: 'medium', label: 'Medium' },
+                { value: 'large', label: 'Large' },
+              ],
+              (value) => patchDesktop({ iconSize: value as DesktopConfig['iconSize'] }),
+            )}
+            {renderSelectRow(
+              'Dock position',
+              desktop.dockPosition,
+              [
+                { value: 'bottom', label: 'Bottom' },
+                { value: 'left', label: 'Left' },
+                { value: 'right', label: 'Right' },
+              ],
+              (value) => patchDesktop({ dockPosition: value as DesktopConfig['dockPosition'] }),
+            )}
+            {renderNumberRow(
+              'Dock icon size',
+              'Icon size in pixels.',
+              desktop.dockIconSize,
+              32,
+              80,
+              4,
+              (value) => patchDesktop({ dockIconSize: value }),
+            )}
+          </div>
+          <div className="flex flex-col gap-gutter-xs">
+            {renderToggle(
+              'Show desktop icons',
+              'Display shortcut icons on the desktop.',
+              desktop.showDesktopIcons,
+              (checked) => patchDesktop({ showDesktopIcons: checked }),
+            )}
+            {renderToggle(
+              'Auto-hide dock',
+              'Hide the dock until the pointer reaches its edge.',
+              desktop.dockAutoHide,
+              (checked) => patchDesktop({ dockAutoHide: checked }),
+            )}
+          </div>
+        </div>
+
+        <div className="p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant/40 flex flex-col gap-gutter-sm">
+          <span className="font-title text-title-sm text-dark-on-surface">Window Behavior</span>
+          <div className="grid grid-cols-2 gap-gutter-xs">
+            {renderNumberRow(
+              'Default window width',
+              'Pixels used when an app does not request a size.',
+              windows.defaultWidth,
+              480,
+              1920,
+              20,
+              (value) => patchWindows({ defaultWidth: value }),
+            )}
+            {renderNumberRow(
+              'Default window height',
+              'Pixels used when an app does not request a size.',
+              windows.defaultHeight,
+              320,
+              1200,
+              20,
+              (value) => patchWindows({ defaultHeight: value }),
+            )}
+            {renderNumberRow(
+              'Snap grid',
+              'Window movement snaps to this pixel grid.',
+              windows.gridSize,
+              0,
+              80,
+              4,
+              (value) => patchWindows({ gridSize: value }),
+            )}
+          </div>
+          <div className="flex flex-col gap-gutter-xs">
+            {renderToggle('Remember positions', 'Restore window positions on next boot.', windows.rememberPositions, (checked) => patchWindows({ rememberPositions: checked }))}
+            {renderToggle('Remember sizes', 'Restore window sizes on next boot.', windows.rememberSizes, (checked) => patchWindows({ rememberSizes: checked }))}
+            {renderToggle('Snap to grid', 'Align dragged windows to the grid.', windows.snapToGrid && windows.gridSize > 0, (checked) => patchWindows({ snapToGrid: checked, gridSize: checked && windows.gridSize === 0 ? 20 : windows.gridSize }))}
+            {renderToggle('Window animations', 'Animate window open, close and focus transitions.', windows.animationsEnabled, (checked) => patchWindows({ animationsEnabled: checked }))}
+            {renderToggle('Reduce motion', 'Request minimal window motion.', windows.reduceMotion, (checked) => patchWindows({ reduceMotion: checked }))}
+          </div>
+        </div>
+
+        <div className="p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant/40 flex flex-col gap-gutter-sm">
+          <span className="font-title text-title-sm text-dark-on-surface">File Manager Defaults</span>
+          <div className="grid grid-cols-2 gap-gutter-xs">
+            {renderSelectRow(
+              'Default view',
+              fileManager.defaultView,
+              [
+                { value: 'grid', label: 'Grid' },
+                { value: 'list', label: 'List' },
+              ],
+              (value) => patchFileManager({ defaultView: value as FileManagerConfig['defaultView'] }),
+            )}
+            {renderSelectRow(
+              'Default sort',
+              fileManager.defaultSort,
+              [
+                { value: 'name', label: 'Name' },
+                { value: 'size', label: 'Size' },
+                { value: 'modified', label: 'Modified' },
+                { value: 'type', label: 'Type' },
+              ],
+              (value) => patchFileManager({ defaultSort: value as FileManagerConfig['defaultSort'] }),
+            )}
+            {renderSelectRow(
+              'Sort direction',
+              fileManager.defaultSortDirection,
+              [
+                { value: 'asc', label: 'Ascending' },
+                { value: 'desc', label: 'Descending' },
+              ],
+              (value) => patchFileManager({ defaultSortDirection: value as FileManagerConfig['defaultSortDirection'] }),
+            )}
+          </div>
+          <div className="flex flex-col gap-gutter-xs">
+            {renderToggle('Show hidden files', 'Include dotfiles in the file list.', fileManager.showHiddenFiles, (checked) => patchFileManager({ showHiddenFiles: checked }))}
+            {renderToggle('Show file extensions', 'Display extensions for known file types.', fileManager.showFileExtensions, (checked) => patchFileManager({ showFileExtensions: checked }))}
+            {renderToggle('Preview panel', 'Allow text file previews.', fileManager.previewEnabled, (checked) => patchFileManager({ previewEnabled: checked }))}
+            {renderToggle('Single-click open', 'Open items with one click instead of double-click.', fileManager.singleClickOpen, (checked) => patchFileManager({ singleClickOpen: checked }))}
+          </div>
+        </div>
+      </>
+    );
+  };
+
+  const renderTerminalTab = () => {
+    if (!userPrefs) return renderPreferencesLoading();
+    const terminal = userPrefs.terminal;
+
+    return (
+      <div className="p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant/40 flex flex-col gap-gutter-sm">
+        <div className="flex flex-col gap-0.5">
+          <span className="font-title text-title-sm text-dark-on-surface">Wryxterm Preferences</span>
+          <span className="font-body text-body-xs text-dark-on-surface-variant">
+            Stored locally and read when a terminal session starts.
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-gutter-xs">
+          {renderNumberRow('Font size', 'Editor font size in pixels.', terminal.fontSize, 10, 24, 1, (value) => patchTerminal({ fontSize: value }))}
+          {renderNumberRow('Scrollback lines', 'Maximum retained output lines.', terminal.scrollbackLines, 100, 10000, 100, (value) => patchTerminal({ scrollbackLines: value }))}
+          {renderTextRow('Font family', 'CSS font stack used by terminal text.', terminal.fontFamily, 'monospace', (value) => patchTerminal({ fontFamily: value }))}
+          {renderSelectRow(
+            'Cursor style',
+            terminal.cursorStyle,
+            [
+              { value: 'block', label: 'Block' },
+              { value: 'underline', label: 'Underline' },
+              { value: 'bar', label: 'Bar' },
+            ],
+            (value) => patchTerminal({ cursorStyle: value as TerminalConfig['cursorStyle'] }),
+          )}
+          {renderSelectRow(
+            'Color theme',
+            terminal.theme,
+            [
+              { value: 'dark', label: 'Dark' },
+              { value: 'light', label: 'Light' },
+              { value: 'system', label: 'Follow system' },
+            ],
+            (value) => patchTerminal({ theme: value as TerminalConfig['theme'] }),
+          )}
+          {renderSelectRow(
+            'Default shell',
+            terminal.shell,
+            [
+              { value: 'wryxterm', label: 'Wryxterm' },
+              { value: 'bash', label: 'Bash' },
+              { value: 'zsh', label: 'Zsh' },
+              { value: 'fish', label: 'Fish' },
+            ],
+            (value) => patchTerminal({ shell: value as TerminalConfig['shell'] }),
+          )}
+        </div>
+        {renderToggle('Blink cursor', 'Animate the terminal cursor.', terminal.cursorBlink, (checked) => patchTerminal({ cursorBlink: checked }))}
       </div>
-    </>
-  );
+    );
+  };
+
+  const renderKeyboardTab = () => {
+    if (!userPrefs) return renderPreferencesLoading();
+
+    return (
+      <>
+        <div className="p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant/40 flex flex-col gap-gutter-sm">
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <div className="flex flex-col gap-0.5">
+              <span className="font-title text-title-sm text-dark-on-surface">Keyboard Shortcuts</span>
+              <span className="font-body text-body-xs text-dark-on-surface-variant">
+                Shortcut definitions stored for apps that use the shared preference service.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleResetAllShortcuts}
+              disabled={prefsBusy}
+              className="px-2.5 py-1 rounded bg-dark-surface-container-high text-dark-on-surface font-label text-label-sm hover:bg-dark-surface-bright disabled:opacity-40 shrink-0"
+            >
+              Reset all
+            </button>
+          </div>
+          <div className="flex flex-col gap-gutter-xs">
+            {userPrefs.shortcuts.map((entry) => {
+              const shortcut = getShortcut(entry.action) ?? entry;
+              return (
+                <div
+                  key={entry.action}
+                  className="flex flex-wrap items-center gap-gutter-xs p-gutter-sm rounded bg-dark-surface-container-low border border-dark-outline-variant/40"
+                >
+                  <span className="font-label text-label-sm text-dark-on-surface min-w-40">
+                    {entry.action.replaceAll('_', ' ')}
+                  </span>
+                  <input
+                    type="text"
+                    value={shortcut.key}
+                    aria-label={`Key for ${entry.action}`}
+                    onChange={(event) => handleShortcutChange(entry.action, { key: event.target.value })}
+                    disabled={prefsBusy}
+                    className="w-20 px-2 py-1 rounded bg-dark-surface-container-lowest border border-dark-outline-variant/50 font-mono text-mono-sm text-dark-on-surface outline-none disabled:opacity-40"
+                  />
+                  {(['ctrl', 'meta', 'shift', 'alt'] as const).map((modifier) => (
+                    <label
+                      key={modifier}
+                      className="inline-flex items-center gap-1 font-mono text-mono-xs text-dark-on-surface-variant cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={!!shortcut[modifier]}
+                        onChange={(event) =>
+                          handleShortcutChange(entry.action, {
+                            [modifier]: event.target.checked,
+                          } as Partial<KeyboardShortcut>)
+                        }
+                        disabled={prefsBusy}
+                        className="w-3.5 h-3.5 accent-dark-primary"
+                      />
+                      {modifier}
+                    </label>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => handleResetShortcut(entry.action)}
+                    disabled={prefsBusy}
+                    className="ml-auto px-2 py-1 rounded bg-dark-surface-container-high text-dark-on-surface-variant font-label text-label-xs hover:bg-dark-surface-bright disabled:opacity-40"
+                  >
+                    Reset
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant/40 flex flex-col gap-gutter-sm">
+          <span className="font-title text-title-sm text-dark-on-surface">Preferences Backup</span>
+          <span className="font-body text-body-xs text-dark-on-surface-variant">
+            Export or import the complete preference set as JSON, or restore all defaults.
+          </span>
+          <div className="flex flex-wrap gap-gutter-xs">
+            <button
+              type="button"
+              onClick={handleExportPreferences}
+              className="px-2.5 py-1 rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm hover:opacity-90"
+            >
+              Export JSON
+            </button>
+            <button
+              type="button"
+              onClick={() => prefsFileRef.current?.click()}
+              disabled={prefsBusy}
+              className="px-2.5 py-1 rounded bg-dark-surface-container-high text-dark-on-surface font-label text-label-sm hover:bg-dark-surface-bright disabled:opacity-40"
+            >
+              Import JSON
+            </button>
+            <input
+              ref={prefsFileRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={handleImportPreferences}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={handleResetPreferences}
+              className="px-2.5 py-1 rounded bg-danger/10 border border-danger/30 text-danger font-label text-label-sm hover:bg-danger/20"
+            >
+              Reset preferences
+            </button>
+          </div>
+        </div>
+      </>
+    );
+  };
+
+  const renderNotificationsTab = () => {
+    if (!userPrefs) return renderPreferencesLoading();
+    const notifications = userPrefs.notifications;
+
+    return (
+      <div className="p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant/40 flex flex-col gap-gutter-sm">
+        <div className="flex flex-col gap-0.5">
+          <span className="font-title text-title-sm text-dark-on-surface">Notifications</span>
+          <span className="font-body text-body-xs text-dark-on-surface-variant">
+            High and critical notifications appear as toasts in the menu bar when toasts are enabled.
+          </span>
+        </div>
+        <div className="flex flex-col gap-gutter-xs">
+          {renderToggle('Notifications enabled', 'Allow apps to publish notifications.', notifications.enabled, (checked) => patchNotifications({ enabled: checked }))}
+          {renderToggle('Show toasts', 'Show transient toast alerts for high and critical notifications.', notifications.showToasts, (checked) => patchNotifications({ showToasts: checked }))}
+          {renderToggle('Notification sound', 'Play the configured sound for new notifications.', notifications.soundEnabled, (checked) => patchNotifications({ soundEnabled: checked }))}
+        </div>
+        <div className="grid grid-cols-2 gap-gutter-xs">
+          {renderNumberRow('Toast duration', 'Milliseconds before a toast closes automatically.', notifications.toastDuration, 2000, 20000, 500, (value) => patchNotifications({ toastDuration: value }))}
+          {renderTextRow('Sound URL', 'Optional audio asset used for notification sounds.', notifications.soundUrl ?? '', 'https://…/sound.wav', (value) => patchNotifications({ soundUrl: value.trim() || null }))}
+        </div>
+        <div className="flex flex-col gap-gutter-xs">
+          <span className="font-label text-label-sm text-dark-on-surface">Categories</span>
+          {Object.entries(notifications.categories).map(([category, enabled]) =>
+            renderToggle(
+              category.charAt(0).toUpperCase() + category.slice(1),
+              `Allow ${category} notifications.`,
+              enabled,
+              (checked) =>
+                patchNotifications({
+                  categories: { ...notifications.categories, [category]: checked },
+                }),
+            ),
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const renderPrivacyTab = () => {
+    if (!userPrefs) return renderPreferencesLoading();
+    const privacy = userPrefs.privacy;
+
+    return (
+      <div className="p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant/40 flex flex-col gap-gutter-sm">
+        <div className="flex flex-col gap-0.5">
+          <span className="font-title text-title-sm text-dark-on-surface">Privacy</span>
+          <span className="font-body text-body-xs text-dark-on-surface-variant">
+            Preference flags stored on this device. WryxOS does not send telemetry from the browser sandbox.
+          </span>
+        </div>
+        <div className="flex flex-col gap-gutter-xs">
+          {renderToggle('Telemetry enabled', 'Opt-in flag for apps that request telemetry consent.', privacy.telemetryEnabled, (checked) => patchPrivacy({ telemetryEnabled: checked }))}
+          {renderToggle('Crash reporting', 'Opt-in flag for automatic crash reports.', privacy.crashReporting, (checked) => patchPrivacy({ crashReporting: checked }))}
+          {renderToggle('Automatic update checks', 'Allow apps to check for updates when launched.', privacy.autoUpdateCheck, (checked) => patchPrivacy({ autoUpdateCheck: checked }))}
+          {renderToggle('Share usage stats', 'Opt-in flag for anonymous usage statistics.', privacy.shareUsageStats, (checked) => patchPrivacy({ shareUsageStats: checked }))}
+        </div>
+      </div>
+    );
+  };
+
+  const renderAccessibilityTab = () => {
+    if (!userPrefs) return renderPreferencesLoading();
+    const accessibility = userPrefs.accessibility;
+
+    return (
+      <div className="p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant/40 flex flex-col gap-gutter-sm">
+        <div className="flex flex-col gap-0.5">
+          <span className="font-title text-title-sm text-dark-on-surface">Accessibility</span>
+          <span className="font-body text-body-xs text-dark-on-surface-variant">
+            Stored locally and honored by apps that read the shared preference service.
+          </span>
+        </div>
+        <div className="flex flex-col gap-gutter-xs">
+          {renderToggle('High contrast', 'Request higher contrast surfaces and borders.', accessibility.highContrast, (checked) => patchAccessibility({ highContrast: checked }))}
+          {renderToggle('Large text', 'Request larger text in apps that support scaling.', accessibility.largeText, (checked) => patchAccessibility({ largeText: checked }))}
+          {renderToggle('Screen reader optimized', 'Reduce visual-only cues where possible.', accessibility.screenReaderOptimized, (checked) => patchAccessibility({ screenReaderOptimized: checked }))}
+          {renderToggle('Focus indicator', 'Show a visible focus ring on interactive controls.', accessibility.focusIndicator, (checked) => patchAccessibility({ focusIndicator: checked }))}
+          {renderToggle('Reduced motion', 'Request minimal animation from apps and windows.', accessibility.reducedMotion, (checked) => patchAccessibility({ reducedMotion: checked }))}
+        </div>
+      </div>
+    );
+  };
 
   const renderStorageTab = () => (
     <div className="p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant/40 flex flex-col gap-gutter-sm">
@@ -1281,12 +2085,28 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
         </div>
 
         {!companionStatus.connected && (
-          <p className="font-body text-body-sm text-dark-on-surface-variant">
-            WryxBridge is not reachable on 127.0.0.1:9443. Start the Windows companion
-            (`pnpm start` in companion/windows) to enable native app launching and WSL
-            Linux sessions. Linux commands are not emulated in the browser. WSLg GUI
-            applications and host filesystem mounts are not supported.
-          </p>
+          <>
+            <p className="font-body text-body-sm text-dark-on-surface-variant">
+              WryxBridge is not reachable on 127.0.0.1:9443. Start the Windows companion
+              (`pnpm start` in companion/windows) to enable native app launching, real Ubuntu
+              WSL sessions, File Manager's Ubuntu (WSL) filesystem and System Monitor host
+              telemetry. Linux commands are not emulated in the browser; WryxFS remains a
+              browser-only virtual workspace.
+            </p>
+            <div className="flex items-center gap-gutter-sm">
+              <button
+                type="button"
+                onClick={() => void handleConnectCompanion()}
+                disabled={companionBusy}
+                className="px-2 py-1 rounded bg-dark-primary-container/25 border border-dark-primary/40 font-mono text-mono-xs text-dark-primary hover:bg-dark-primary-container/40 disabled:opacity-40"
+              >
+                {companionBusy ? 'Connecting…' : 'Retry connection'}
+              </button>
+              {wslInfo?.error && (
+                <span className="font-mono text-mono-xs text-danger">{wslInfo.error}</span>
+              )}
+            </div>
+          </>
         )}
 
         {companionStatus.connected && !companionStatus.paired && (
@@ -1335,6 +2155,20 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 </span>
               </div>
             ))}
+            {linuxEnv && (
+              <div className="px-2 py-1.5 rounded bg-dark-surface-container-low border border-dark-outline-variant/40 font-mono text-mono-xs">
+                {linuxEnv.status === 'connected' ? (
+                  <span className="text-success">
+                    {linuxEnv.osName} · user {linuxEnv.user ?? 'unknown'} · home {linuxEnv.home ?? 'unknown'} · kernel{' '}
+                    {linuxEnv.kernel ?? 'unknown'} — shared by File Manager (Ubuntu WSL), System Monitor and Wryxterm Linux tabs.
+                  </span>
+                ) : (
+                  <span className="text-danger">
+                    Ubuntu environment {linuxEnv.status}: {linuxEnv.error ?? 'unavailable'}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -1351,6 +2185,12 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
     <div className="flex-1 p-gutter-md flex flex-col gap-gutter-md overflow-auto">
       <div className="flex flex-wrap gap-gutter-xs border-b border-dark-outline-variant/40 pb-gutter-xs">
         {renderTab('appearance', 'Appearance', 'palette')}
+        {renderTab('desktop', 'Desktop', 'desktop_mac')}
+        {renderTab('terminal', 'Terminal', 'terminal')}
+        {renderTab('keyboard', 'Keyboard', 'keyboard')}
+        {renderTab('notifications', 'Notifications', 'notifications')}
+        {renderTab('privacy', 'Privacy', 'privacy_tip')}
+        {renderTab('accessibility', 'Accessibility', 'accessibility')}
         {renderTab('storage', 'Storage', 'hard_drive')}
         {renderTab('packages', 'Packages', 'extension')}
         {renderTab('network', 'Network', 'wifi')}
@@ -1361,6 +2201,12 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
       </div>
 
       {activeTab === 'appearance' && renderAppearanceTab()}
+      {activeTab === 'desktop' && renderDesktopTab()}
+      {activeTab === 'terminal' && renderTerminalTab()}
+      {activeTab === 'keyboard' && renderKeyboardTab()}
+      {activeTab === 'notifications' && renderNotificationsTab()}
+      {activeTab === 'privacy' && renderPrivacyTab()}
+      {activeTab === 'accessibility' && renderAccessibilityTab()}
       {activeTab === 'storage' && renderStorageTab()}
       {activeTab === 'packages' && renderPackagesTab()}
       {activeTab === 'network' && renderNetworkTab()}

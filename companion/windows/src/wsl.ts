@@ -254,7 +254,8 @@ export async function probeWslDistro(distro: string): Promise<WslProbeResult> {
     'printf "WRYX_SHELL=%s\\n" "${SHELL:-}"';
 
   // `--exec` avoids the default Linux shell expanding `$()`/`$VAR` before sh runs the script.
-  const result = await runWsl(['-d', distro, '--exec', 'sh', '-lc', script]);
+  // A stopped WSL distribution can take several seconds to cold-boot.
+  const result = await runWsl(['-d', distro, '--exec', 'sh', '-lc', script], 20000);
   if (!result.ok) {
     return { reachable: false, distro, error: result.error ?? 'Distribution is not reachable' };
   }

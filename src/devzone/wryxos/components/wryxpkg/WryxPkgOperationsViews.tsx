@@ -143,7 +143,7 @@ export const UpdatesView: React.FC<{ pkg: WryxPkgController }> = ({ pkg }) => {
             title={distro ? 'APT is not available in this distribution' : 'Ubuntu integration has not been checked'}
             body={
               distro
-                ? 'WryxPKG only reports updates for APT packages and will not simulate them.'
+                ? 'WryxPKG only reports updates for APT packages and never fakes results.'
                 : 'Open the Linux Applications tab and check Ubuntu integration first. WSL is only started when you ask.'
             }
           />
@@ -163,14 +163,14 @@ export const UpdatesView: React.FC<{ pkg: WryxPkgController }> = ({ pkg }) => {
             {pkg.linuxUpdatesError && <ErrorNotice message={pkg.linuxUpdatesError} />}
             {pkg.linuxUpdatesLoading ? (
               <>
-                <IndeterminateBar label="Running apt-get simulation in Ubuntu to list upgradeable packages…" />
+                <IndeterminateBar label="Running read-only apt-get dry run in Ubuntu to list upgradeable packages…" />
                 <EmptyState icon="hourglass_top" title="Checking APT for upgrades…" />
               </>
             ) : !pkg.linuxUpdatesLoaded ? (
               <EmptyState
                 icon="update"
                 title="APT updates have not been checked yet"
-                body="Choose “Check for APT updates” to run a read-only apt-get simulation inside Ubuntu."
+                body="Choose “Check for APT updates” to run a read-only apt-get dry run inside Ubuntu."
               />
             ) : pkg.linuxUpdates.length === 0 ? (
               <EmptyState

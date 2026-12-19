@@ -1,9 +1,11 @@
-//! WryxFS mount table (read-only view).
+//! WryxFS / WSL mount table (read-only view).
 //!
-//! WryxOS exposes one authoritative filesystem (KERNEXT WASM KernelFs) at `/`.
-//! Persistence is delegated to a storage backend (local folder, OPFS or
-//! IndexedDB). The browser cannot mount arbitrary host or WSL paths, so those
-//! entries are reported as unavailable instead of being faked.
+//! WryxFS is the browser-side virtual filesystem (KERNEXT WASM KernelFs) at `/`.
+//! Its persistence is delegated to a storage backend (local folder, OPFS or
+//! IndexedDB). The real Ubuntu filesystem is not mounted into the browser: it
+//! is reached through the WryxBridge companion and reported here only while the
+//! companion confirms a connected WSL distribution. Unavailable entries state
+//! why instead of being faked.
 
 export type MountKind = 'wryxfs' | 'host-folder' | 'wsl';
 export type MountStatus = 'mounted' | 'unavailable';
@@ -53,15 +55,42 @@ export async function getMounts(): Promise<MountInfo[]> {
     readOnly: false,
   });
 
-  mounts.push({
-    path: '/mnt/wsl',
-    kind: 'wsl',
-    label: 'WSL Filesystem',
-    status: 'unavailable',
-    detail:
-      'Browsers cannot mount WSL filesystems. Use Linux Integration (WSL shell via WryxBridge) for Linux commands and files.',
-    readOnly: true,
-  });
+  try {
+    const { discoverLinuxEnvironment, getCachedLinuxEnvironment } = await import('./linuxSystem');
+    const env = await discoverLinuxEnvironment();
+    if (env.status === 'connected' && env.distro) {
+      mounts.push({
+        path: `/mnt/wsl/${env.distro}`,
+        kind: 'wsl',
+        label: `WSL: ${env.distro} (${env.osName ?? 'Linux'})`,
+        status: 'mounted',
+        detail: `Real WSL filesystem via WryxBridge (browse it in File Manager → Ubuntu (WSL)) · user ${env.user ?? 'unknown'} · home ${env.home ?? 'unknown'} · kernel ${env.kernel ?? 'unknown'}`,
+        readOnly: false,
+      });
+    } else {
+      const cached = getCachedLinuxEnvironment();
+      mounts.push({
+        path: '/mnt/wsl',
+        kind: 'wsl',
+        label: 'WSL Filesystem',
+        status: 'unavailable',
+        detail:
+          cached?.error ??
+          env.error ??
+          'WSL is not connected. Start the WryxBridge companion and pair it to access the real Ubuntu filesystem.',
+        readOnly: false,
+      });
+    }
+  } catch {
+    mounts.push({
+      path: '/mnt/wsl',
+      kind: 'wsl',
+      label: 'WSL Filesystem',
+      status: 'unavailable',
+      detail: 'WryxBridge companion is unavailable; real WSL filesystem access requires it.',
+      readOnly: false,
+    });
+  }
 
   return mounts;
 }

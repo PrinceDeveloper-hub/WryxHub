@@ -12,7 +12,7 @@ interface StorageLike {
   removeItem(key: string): void;
 }
 
-const memoryStore = new Map<string, string>();
+export const memoryStore = new Map<string, string>();
 
 function browserStorage(): StorageLike | null {
   try {
@@ -64,7 +64,47 @@ export function removeStoredJson(key: string): void {
   }
 }
 
-/** Reset the in-memory fallback store (used by tests). */
+/** Reset the in-memory fallback store AND localStorage (used by tests). */
 export function clearMemoryStoreForTests(): void {
   memoryStore.clear();
+  try {
+    if (typeof localStorage !== 'undefined') {
+      if (typeof localStorage.clear === 'function') {
+        localStorage.clear();
+      } else {
+        // Some polyfills don't have clear(); remove all keys manually.
+        const keys: string[] = [];
+        try {
+          const len = localStorage.length;
+          for (let i = 0; i < len; i++) {
+            const key = localStorage.key(i);
+            if (key) keys.push(key);
+          }
+        } catch {
+          // If length/key don't work, we can't iterate.
+        }
+        for (const key of keys) {
+          try {
+            localStorage.removeItem(key);
+          } catch {
+            // Ignore
+          }
+        }
+      }
+      // Also explicitly remove our known keys in case the above didn't work
+      try {
+        localStorage.removeItem('wryxos-user-preferences-v1');
+        localStorage.removeItem('wryxos-packages-installed-v1');
+        localStorage.removeItem('wryxos-app-permission-overrides-v1');
+        localStorage.removeItem('wryxos-notifications-v1');
+        localStorage.removeItem('wryxos-linux-settings-v1');
+        localStorage.removeItem('wryxos-recovery-state-v1');
+        localStorage.removeItem('companion-pairing');
+      } catch {
+        // Ignore
+      }
+    }
+  } catch {
+    // Ignore errors clearing localStorage (e.g., in sandboxed frames).
+  }
 }

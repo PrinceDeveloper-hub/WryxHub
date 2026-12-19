@@ -895,7 +895,8 @@ export class PackageManager {
 
     // Install to a versioned WryxFS directory. The manifest entry point is
     // rewritten to the installed absolute path used by the React runtime.
-    const installPath = `/apps/${name}@${entry.version}`;
+    // The apps directory lives under /home/wryx/projects/wryxhub/terminal/apps
+    const installPath = `/home/wryx/projects/wryxhub/terminal/apps/${name}@${entry.version}`;
     const bundleEntryPoint = manifest.entryPoint;
     const installedManifest: PackageManifest = {
       ...manifest,

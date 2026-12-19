@@ -306,6 +306,28 @@ export const SettingsView: React.FC<{ pkg: WryxPkgController }> = ({ pkg }) => {
       </Panel>
 
       <Panel
+        title="Administrator Authorization"
+        subtitle="One-time sudo password is forwarded to Ubuntu's sudo via stdin for this operation only. Never stored."
+      >
+        <div className="flex flex-col gap-gutter-xs">
+          <PkgButton
+            small
+            onClick={() => void runSudoCheck()}
+            disabled={sudoCheck.loading || !aptReady}
+          >
+            {sudoCheck.loading ? 'Checking sudo…' : 'Check administrator authorization'}
+          </PkgButton>
+          {sudoCheck.message && (
+            <Notice tone={sudoCheck.tone === 'bad' ? 'warning' : sudoCheck.tone === 'ok' ? 'info' : 'warning'}>
+              <span className={sudoCheck.tone === 'ok' ? 'text-success' : sudoCheck.tone === 'warn' ? 'text-warning' : 'text-danger'}>
+                {sudoCheck.message}
+              </span>
+            </Notice>
+          )}
+        </div>
+      </Panel>
+
+      <Panel
         title="Default Linux Distribution"
         subtitle="Used when WryxPKG selects Ubuntu for APT operations. WSL is still only started when you explicitly check or run Linux operations."
       >

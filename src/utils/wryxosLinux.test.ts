@@ -25,6 +25,10 @@ import {
 } from '../devzone/wryxos/system/linuxPackages';
 import type { WslDistro } from '../devzone/wryxos/system/companion';
 import {
+  computeLinuxCpuUsage,
+  describeLinuxProcessState,
+} from '../devzone/wryxos/system/linuxSystem';
+import {
   clearMemoryStoreForTests,
   writeStoredJson,
 } from '../devzone/wryxos/system/store';
@@ -367,6 +371,25 @@ test('metadata and controller helpers shape fallback values safely', () => {
   assert.equal(metadata.longDescription, 'Long notes');
   assert.deepEqual(metadata.permissions, ['fs.read']);
   assert.equal(metadata.screenshots.length, 1);
+});
+
+test('Linux CPU delta and process state helpers report honest values', () => {
+  assert.equal(computeLinuxCpuUsage(null, [100, 0, 50, 850, 0, 0, 0, 0]), null);
+  assert.equal(computeLinuxCpuUsage([100, 0, 50, 850, 0, 0, 0, 0], [100, 0, 50, 850, 0, 0, 0, 0]), null);
+  assert.equal(
+    computeLinuxCpuUsage([100, 0, 50, 850, 0, 0, 0, 0], [250, 0, 100, 1150, 0, 0, 0, 0]),
+    40,
+  );
+  assert.equal(computeLinuxCpuUsage([0, 0, 0, 0], [0, 0, 0, 1000]), 0);
+  assert.equal(computeLinuxCpuUsage([0, 0, 0, 0], [1000, 0, 0, 0]), 100);
+
+  assert.equal(describeLinuxProcessState('R'), 'Running');
+  assert.equal(describeLinuxProcessState('Sl+'), 'Sleeping');
+  assert.equal(describeLinuxProcessState('D'), 'Disk wait');
+  assert.equal(describeLinuxProcessState('T'), 'Stopped');
+  assert.equal(describeLinuxProcessState('Z'), 'Zombie');
+  assert.equal(describeLinuxProcessState('I'), 'Idle');
+  assert.equal(describeLinuxProcessState(''), 'Unknown');
 });
 
 test('settleWithin resolves, rejects and times out without leaking unhandled rejections', async () => {

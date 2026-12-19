@@ -16,6 +16,10 @@ interface OsWindowFrameProps {
   onMove: (id: AppId, x: number, y: number) => void;
   onResize: (id: AppId, width: number, height: number) => void;
   bgClassName?: string;
+  /** Grid size in pixels; 0 disables snapping. */
+  snapGrid?: number;
+  animationsEnabled?: boolean;
+  dockPosition?: 'bottom' | 'top' | 'left' | 'right';
 }
 
 export const OsWindowFrame: React.FC<OsWindowFrameProps> = ({
@@ -33,12 +37,21 @@ export const OsWindowFrame: React.FC<OsWindowFrameProps> = ({
   onMove,
   onResize,
   bgClassName = 'bg-dark-surface-container-low/95',
+  snapGrid = 0,
+  animationsEnabled = true,
+  dockPosition,
 }) => {
   const windowRef = useRef<HTMLElement>(null);
 
   if (!win.isOpen || win.isMinimized) {
     return null;
   }
+
+  const snap = (value: number, minimum = 0) => {
+    const bounded = Math.max(minimum, value);
+    if (snapGrid > 0) return Math.round(bounded / snapGrid) * snapGrid;
+    return Math.round(bounded);
+  };
 
   const handleDragMouseDown = (e: React.MouseEvent<HTMLElement>) => {
     if ((e.target as HTMLElement).closest('button')) return;
@@ -52,9 +65,11 @@ export const OsWindowFrame: React.FC<OsWindowFrameProps> = ({
     const origY = win.y;
 
     const handleMouseMove = (ev: MouseEvent) => {
-      const nextX = Math.max(0, origX + (ev.clientX - startX));
-      const nextY = Math.max(0, origY + (ev.clientY - startY));
-      onMove(win.id, nextX, nextY);
+      onMove(
+        win.id,
+        snap(origX + (ev.clientX - startX)),
+        snap(origY + (ev.clientY - startY)),
+      );
     };
 
     const handleMouseUp = () => {
@@ -78,9 +93,11 @@ export const OsWindowFrame: React.FC<OsWindowFrameProps> = ({
     const origH = win.height;
 
     const handleMouseMove = (ev: MouseEvent) => {
-      const nextW = Math.max(340, origW + (ev.clientX - startX));
-      const nextH = Math.max(220, origH + (ev.clientY - startY));
-      onResize(win.id, nextW, nextH);
+      onResize(
+        win.id,
+        snap(origW + (ev.clientX - startX), 340),
+        snap(origH + (ev.clientY - startY), 220),
+      );
     };
 
     const handleMouseUp = () => {
@@ -90,6 +107,16 @@ export const OsWindowFrame: React.FC<OsWindowFrameProps> = ({
 
     document.addEventListener('mousemove', handleMouseMove);
     document.addEventListener('mouseup', handleMouseUp);
+  };
+
+  const getDockOffset = (dockPos: 'bottom' | 'top' | 'left' | 'right'): { dockWidth: number; dockSide: 'top' | 'bottom' | 'left' | 'right' } => {
+    switch (dockPos) {
+      case 'bottom': return { dockWidth: 0, dockSide: 'bottom' };
+      case 'top': return { dockWidth: 0, dockSide: 'top' };
+      case 'left': return { dockWidth: 0, dockSide: 'left' };
+      case 'right': return { dockWidth: 0, dockSide: 'right' };
+      default: return { dockWidth: 0, dockSide: 'bottom' };
+    }
   };
 
   const style: React.CSSProperties = win.isMaximized
@@ -114,8 +141,10 @@ export const OsWindowFrame: React.FC<OsWindowFrameProps> = ({
       id={`win-${win.id}`}
       data-app={win.id}
       onMouseDown={() => onFocus(win.id)}
-      style={style}
-      className={`os-window absolute min-w-[320px] min-h-[220px] rounded-lg ${bgClassName} backdrop-blur-xl border border-dark-outline-variant/60 shadow-2xl flex flex-col overflow-hidden select-none`}
+      style={{ ...style, ...(win.isMaximized && dockPosition && getDockOffset(dockPosition).dockSide === 'bottom' ? { bottom: 'auto' } : {}) }}
+      className={`os-window absolute min-w-[320px] min-h-[220px] rounded-lg ${bgClassName} backdrop-blur-xl border border-dark-outline-variant/60 shadow-2xl flex flex-col overflow-hidden select-none ${
+        animationsEnabled ? 'os-window-animated' : ''
+      }`}
     >
       <header
         onMouseDown={handleDragMouseDown}

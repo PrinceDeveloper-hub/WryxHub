@@ -231,6 +231,74 @@ export interface PairingInfo {
   confirmed: boolean;
 }
 
+export type WslFsAction =
+  | 'list'
+  | 'stat'
+  | 'read'
+  | 'write'
+  | 'mkdir'
+  | 'delete'
+  | 'rename'
+  | 'copy'
+  | 'exists';
+
+export interface WslFsRequest {
+  type: 'wsl_fs_request';
+  token: string;
+  requestId: string;
+  distro: string;
+  action: WslFsAction;
+  path: string;
+  destination?: string;
+  content?: string;
+}
+
+export interface WslFsEntryMessage {
+  name: string;
+  path: string;
+  kind: 'file' | 'directory' | 'symlink' | 'other';
+  size: number;
+  mtime: number;
+}
+
+export interface WslFsResponse {
+  type: 'wsl_fs_response';
+  requestId: string;
+  ok: boolean;
+  action: WslFsAction;
+  distro: string;
+  error?: string;
+  code?: string;
+  entries?: WslFsEntryMessage[];
+  stat?: WslFsEntryMessage & { mode?: string; owner?: string; group?: string };
+  content?: string;
+  exists?: boolean;
+}
+
+export type WslSystemAction = 'system_info' | 'processes' | 'kill';
+
+export interface WslSystemRequest {
+  type: 'wsl_system_request';
+  token: string;
+  requestId: string;
+  distro: string;
+  action: WslSystemAction;
+  pid?: number;
+}
+
+export interface WslSystemResponse {
+  type: 'wsl_system_response';
+  requestId: string;
+  ok: boolean;
+  action: WslSystemAction;
+  distro: string;
+  error?: string;
+  code?: string;
+  system?: Record<string, unknown>;
+  processes?: Array<Record<string, unknown>>;
+  killedPid?: number;
+}
+
 export type CompanionMessage =
   | PairingRequest
   | PairingResponse
@@ -255,6 +323,10 @@ export type CompanionMessage =
   | PtyExitNotification
   | LinuxPkgRequest
   | LinuxPkgResponse
+  | WslFsRequest
+  | WslFsResponse
+  | WslSystemRequest
+  | WslSystemResponse
   | ErrorResponse
   | WelcomeMessage;
 

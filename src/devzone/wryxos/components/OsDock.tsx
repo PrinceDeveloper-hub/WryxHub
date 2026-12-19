@@ -6,6 +6,9 @@ interface OsDockProps {
   layoutMode: WindowLayoutMode;
   isFullscreen: boolean;
   onDockClick: (appId: AppId) => void;
+  position?: 'bottom' | 'top' | 'left' | 'right';
+  iconSize?: number;
+  autoHide?: boolean;
 }
 
 const DOCK_ITEMS: {
@@ -53,11 +56,16 @@ const DOCK_ITEMS: {
   },
 ];
 
+const ICON_SIZE = 48;
+
 export const OsDock: React.FC<OsDockProps> = ({
   windows,
   layoutMode,
   isFullscreen,
   onDockClick,
+  position = 'bottom',
+  iconSize,
+  autoHide = false,
 }) => {
   const isAppActive = (id: AppId) => {
     if (layoutMode === 'focused-terminal') return id === 'terminal';
@@ -66,12 +74,28 @@ export const OsDock: React.FC<OsDockProps> = ({
     return windows[id]?.isOpen;
   };
 
+  const isVertical = position === 'left' || position === 'right';
+  const size = iconSize ?? ICON_SIZE;
+  const iconBoxSize = size - 8;
+  const iconFontSize = size * 0.6;
+
+  // Determine dock layout based on position
+  const isHPosition = position === 'bottom' || position === 'top';
+  const dockContainerClass = `relative z-30 pointer-events-none shrink-0 ${
+    isHPosition ? 'pb-gutter-md flex justify-center' : 'flex flex-col items-center h-full'
+  } ${autoHide ? 'opacity-0 transition-opacity duration-300 hover:opacity-100' : ''}`;
+
+  const navClass = `pointer-events-auto rounded-xl bg-dark-surface-container-low/85 backdrop-blur-xl border border-dark-outline-variant/60 shadow-2xl flex ${
+    isHPosition ? 'items-center px-gutter-md py-gutter-sm gap-gutter-sm' : 'flex-col items-center py-gutter-md px-gutter-sm gap-gutter-sm'
+  } ${autoHide ? 'group' : ''}`;
+
+  const itemClass = `group relative flex ${isVertical ? 'flex-row' : 'flex-col'} items-center gap-1.5 p-1.5 rounded-md hover:bg-dark-surface-container-high transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary`;
+
+  const iconBoxClass = `rounded-md flex items-center justify-center shadow`;
+
   return (
-    <div className="relative z-30 pb-gutter-md flex justify-center pointer-events-none shrink-0">
-      <nav
-        aria-label={isFullscreen ? 'WryxOS Fullscreen Dock' : 'WryxOS Application Dock'}
-        className="pointer-events-auto px-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-low/85 backdrop-blur-xl border border-dark-outline-variant/60 shadow-2xl flex items-center gap-gutter-sm"
-      >
+    <div className={dockContainerClass} role="navigation" aria-label={isFullscreen ? 'WryxOS Fullscreen Dock' : 'WryxOS Application Dock'}>
+      <nav className={navClass}>
         {DOCK_ITEMS.map((item) => {
           const active = isAppActive(item.id);
           const isFocusedLayout =
@@ -86,14 +110,19 @@ export const OsDock: React.FC<OsDockProps> = ({
               onClick={() => onDockClick(item.id)}
               title={item.title}
               aria-label={item.title}
-              className={`group relative flex flex-col items-center gap-1 p-1.5 rounded-md hover:bg-dark-surface-container-high hover:-translate-y-1 transition-transform duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary ${
-                isFocusedLayout ? 'bg-dark-surface-container-high' : ''
-              }`}
+              className={`${itemClass} ${isFocusedLayout ? 'bg-dark-surface-container-high' : ''}`}
+              style={isVertical ? { width: 'calc(100% - 8px)' } : undefined}
             >
               <div
-                className={`w-11 h-11 rounded-md flex items-center justify-center shadow ${item.boxClass}`}
+                className={`${iconBoxClass} ${item.boxClass}`}
+                style={{
+                  width: iconBoxSize,
+                  height: iconBoxSize,
+                  minWidth: iconBoxSize,
+                  minHeight: iconBoxSize,
+                }}
               >
-                <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
+                <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: iconFontSize }}>
                   {item.icon}
                 </span>
               </div>
@@ -102,21 +131,35 @@ export const OsDock: React.FC<OsDockProps> = ({
                   active ? 'opacity-100' : 'opacity-0'
                 }`}
               />
+              {isVertical && (
+                <span className="font-label text-label-sm text-dark-on-surface truncate max-w-[120px] ml-1">
+                  {item.title}
+                </span>
+              )}
             </button>
           );
         })}
 
-        <div className="w-px h-8 bg-dark-outline-variant/40 mx-1" aria-hidden="true" />
+        <div className={`bg-dark-outline-variant/40 mx-1 ${isVertical ? 'w-8 h-px' : 'w-px h-8'}`} aria-hidden="true" />
 
         <button
           type="button"
           onClick={() => onDockClick('settings')}
           title="Settings"
           aria-label="Settings"
-          className="group relative flex flex-col items-center gap-1 p-1.5 rounded-md hover:bg-dark-surface-container-high hover:-translate-y-1 transition-transform duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary"
+          className={`${itemClass} ${isAppActive('settings') ? 'bg-dark-surface-container-high' : ''}`}
+          style={isVertical ? { width: 'calc(100% - 8px)' } : undefined}
         >
-          <div className="w-11 h-11 rounded-md bg-dark-surface-container-high border border-dark-outline-variant/60 flex items-center justify-center text-dark-on-surface shadow">
-            <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
+          <div
+            className={`${iconBoxClass} bg-dark-surface-container-high border border-dark-outline-variant/60 text-dark-on-surface`}
+            style={{
+              width: iconBoxSize,
+              height: iconBoxSize,
+              minWidth: iconBoxSize,
+              minHeight: iconBoxSize,
+            }}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: iconFontSize }}>
               tune
             </span>
           </div>
@@ -125,6 +168,11 @@ export const OsDock: React.FC<OsDockProps> = ({
               isAppActive('settings') ? 'opacity-100' : 'opacity-0'
             }`}
           />
+          {isVertical && (
+            <span className="font-label text-label-sm text-dark-on-surface truncate max-w-[120px] ml-1">
+              Settings
+            </span>
+          )}
         </button>
       </nav>
     </div>

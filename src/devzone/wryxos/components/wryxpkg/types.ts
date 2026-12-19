@@ -238,8 +238,6 @@ export interface WryxPkgController {
   closeCliSession: () => void;
 
   // Feedback / dialogs
-  toast: string | null;
-  notify: (message: string) => void;
   confirmModal: ConfirmModalState | null;
   closeConfirm: () => void;
   passwordModal: PasswordModalState | null;

@@ -25,8 +25,12 @@ import {
   fsEventsDrain,
   fsApiVersion,
 } from './kernextWasm';
+import { INITIAL_FS_ENTRIES } from '../data/initialFs';
 
-const cwdCache = { value: '/home/wryx/projects/wryxhub' };
+// Virtual WryxFS workspace cwd (browser-only; independent of the real Ubuntu home).
+const WRYXFS_DEFAULT_CWD =
+  Object.keys(INITIAL_FS_ENTRIES).find((path) => /^\/home\/[^/]+\/projects\/[^/]+$/.test(path)) ?? '/';
+const cwdCache = { value: WRYXFS_DEFAULT_CWD };
 
 export async function getApiVersion(): Promise<number> {
   return fsApiVersion();
@@ -39,7 +43,7 @@ export async function snapshot(): Promise<SnapshotResult> {
 export async function restore(input: string): Promise<void> {
   const result = await fsRestore(input);
   if (!result.ok) throw new Error(result.error);
-  cwdCache.value = JSON.parse(input).cwd || '/home/wryx/projects/wryxhub';
+  cwdCache.value = JSON.parse(input).cwd || WRYXFS_DEFAULT_CWD;
 }
 
 export async function exists(path: string): Promise<boolean> {

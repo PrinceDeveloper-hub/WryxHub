@@ -355,12 +355,17 @@ function connect(): Promise<void> {
 
     socket.onclose = (event) => {
       clearTimeout(connectionTimeout);
+      if (ws !== socket) {
+        // Stale socket from a superseded attempt or disconnect(); the newer
+        // attempt or disconnect() owns the connection state.
+        return;
+      }
       if (!settled) {
         settled = true;
         reject(new Error(`Connection failed (code: ${event.code})`));
       }
       console.log(`[Companion] Disconnected (code: ${event.code}, reason: ${event.reason})`);
-      if (ws === socket) ws = null;
+      ws = null;
       updateStatus({ connected: false, paired: false });
       paired = false;
       pairingToken = null;
@@ -388,6 +393,7 @@ function connect(): Promise<void> {
     };
 
     socket.onerror = () => {
+      if (ws !== socket) return;
       updateStatus({ lastError: 'WebSocket error' });
     };
 
@@ -509,6 +515,10 @@ function sendRequest(request: any, timeout = config.requestTimeout): Promise<any
 
 export async function initializeCompanion(customConfig?: Partial<CompanionConfig>): Promise<void> {
   config = { ...config, ...customConfig };
+  // Restart the reconnect budget only when no connection attempt or retry is
+  // already active. Repeated initialize() calls while disconnected must not
+  // reset the 10-attempt budget forever.
+  if (!reconnectTimer && !ws) reconnectAttempts = 0;
 
   // Try to load saved pairing token
   try {
@@ -541,6 +551,32 @@ export async function initializeCompanion(customConfig?: Partial<CompanionConfig
       pairingToken = null;
     }
   }
+}
+
+/**
+ * Explicit user-initiated reconnect (Settings → System → Retry connection).
+ * Supersedes any in-flight socket or scheduled retry and resets the budget.
+ */
+export async function retryCompanionConnection(
+  customConfig?: Partial<CompanionConfig>,
+): Promise<void> {
+  config = { ...config, ...customConfig };
+  clearReconnectTimer();
+  reconnectAttempts = 0;
+  const stale = ws;
+  ws = null;
+  if (stale) {
+    try {
+      stale.close();
+    } catch {
+      // Socket may already be closed.
+    }
+  }
+  paired = false;
+  failAllPending('Reconnecting');
+  notifyPtyDisconnected();
+  updateStatus({ connected: false, paired: false, lastError: undefined });
+  await initializeCompanion();
 }
 
 export async function requestPairing(
@@ -869,6 +905,157 @@ export async function sendLinuxPackageRequest(
     return {
       ...base,
       ok: false,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+export type LinuxFsAction =
+  | 'list'
+  | 'stat'
+  | 'read'
+  | 'write'
+  | 'mkdir'
+  | 'delete'
+  | 'rename'
+  | 'copy'
+  | 'exists';
+
+export interface LinuxFsBridgeRequest {
+  distro: string;
+  action: LinuxFsAction;
+  path: string;
+  destination?: string;
+  content?: string;
+}
+
+export interface LinuxFsBridgeEntry {
+  name: string;
+  path: string;
+  kind: 'file' | 'directory' | 'symlink' | 'other';
+  size: number;
+  mtime: number;
+}
+
+export interface LinuxFsBridgeResponse {
+  ok: boolean;
+  action: LinuxFsAction;
+  distro: string;
+  error?: string;
+  code?: string;
+  entries?: LinuxFsBridgeEntry[];
+  stat?: LinuxFsBridgeEntry & { mode?: string; owner?: string; group?: string };
+  content?: string;
+  exists?: boolean;
+}
+
+export type LinuxSystemAction = 'system_info' | 'processes' | 'kill';
+
+export interface LinuxSystemBridgeRequest {
+  distro: string;
+  action: LinuxSystemAction;
+  pid?: number;
+}
+
+export interface LinuxSystemBridgeResponse {
+  ok: boolean;
+  action: LinuxSystemAction;
+  distro: string;
+  error?: string;
+  code?: string;
+  system?: Record<string, unknown>;
+  processes?: Array<Record<string, unknown>>;
+  killedPid?: number;
+}
+
+/**
+ * Send an allowlisted WSL filesystem operation through WryxBridge. The bridge
+ * validates paths on the companion side and passes them as positional
+ * arguments to a fixed script (never interpolated into a shell string).
+ */
+export async function sendLinuxFsRequest(
+  request: LinuxFsBridgeRequest,
+  timeoutMs = 30000,
+): Promise<LinuxFsBridgeResponse> {
+  const base = { action: request.action, distro: request.distro };
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    return { ...base, ok: false, code: 'not_connected', error: 'Companion is not connected' };
+  }
+  if (!paired || !pairingToken) {
+    return { ...base, ok: false, code: 'not_connected', error: 'Not paired with companion' };
+  }
+  try {
+    const response = await sendRequest(
+      {
+        type: 'wsl_fs_request',
+        token: pairingToken,
+        requestId: generateRequestId(),
+        distro: request.distro,
+        action: request.action,
+        path: request.path,
+        destination: request.destination,
+        content: request.content,
+      },
+      timeoutMs,
+    );
+    return {
+      ...base,
+      ok: Boolean(response.ok),
+      error: typeof response.error === 'string' ? response.error : undefined,
+      code: typeof response.code === 'string' ? response.code : undefined,
+      entries: Array.isArray(response.entries) ? response.entries : undefined,
+      stat: response.stat && typeof response.stat === 'object' ? response.stat : undefined,
+      content: typeof response.content === 'string' ? response.content : undefined,
+      exists: typeof response.exists === 'boolean' ? response.exists : undefined,
+    };
+  } catch (error) {
+    return {
+      ...base,
+      ok: false,
+      code: 'failed',
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+/** Send an allowlisted WSL process/system-info request through WryxBridge. */
+export async function sendLinuxSystemRequest(
+  request: LinuxSystemBridgeRequest,
+  timeoutMs = 30000,
+): Promise<LinuxSystemBridgeResponse> {
+  const base = { action: request.action, distro: request.distro };
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    return { ...base, ok: false, code: 'not_connected', error: 'Companion is not connected' };
+  }
+  if (!paired || !pairingToken) {
+    return { ...base, ok: false, code: 'not_connected', error: 'Not paired with companion' };
+  }
+  try {
+    const response = await sendRequest(
+      {
+        type: 'wsl_system_request',
+        token: pairingToken,
+        requestId: generateRequestId(),
+        distro: request.distro,
+        action: request.action,
+        pid: request.pid,
+      },
+      timeoutMs,
+    );
+    return {
+      ...base,
+      ok: Boolean(response.ok),
+      error: typeof response.error === 'string' ? response.error : undefined,
+      code: typeof response.code === 'string' ? response.code : undefined,
+      system: response.system && typeof response.system === 'object' ? response.system : undefined,
+      processes: Array.isArray(response.processes) ? response.processes : undefined,
+      killedPid: typeof response.killedPid === 'number' ? response.killedPid : undefined,
+    };
+  } catch (error) {
+    return {
+      ...base,
+      ok: false,
+      code: 'failed',
       error: error instanceof Error ? error.message : String(error),
     };
   }

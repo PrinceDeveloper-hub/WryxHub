@@ -16,7 +16,11 @@ import { BrowserApp } from './components/apps/BrowserApp';
 import { CodeEditorApp } from './components/apps/CodeEditorApp';
 import { FileManagerApp } from './components/apps/FileManagerApp';
 import { LinuxTerminalApp } from './components/apps/LinuxTerminalApp';
-import { SettingsApp } from './components/apps/SettingsApp';
+import {
+  isSettingsTab,
+  SettingsApp,
+  type SettingsTab,
+} from './components/apps/SettingsApp';
 import { SystemMonitorApp } from './components/apps/SystemMonitorApp';
 import { WryxPkgApp } from './components/apps/WryxPkgApp';
 import {
@@ -38,16 +42,27 @@ import {
   bootManager,
   fs,
   getDefaultAppForPath,
+  getUserPreferences,
+  initializeNotifications,
   memoryManager,
+  onPreferencesChanged,
   processManager,
   registerOpenPathHandler,
+  shutdownNotifications,
   useFsEvents,
   type FsEntry as SystemFsEntry,
+  type UserPreferences,
 } from './system';
 import type { BootMode } from './system/bootPreferences';
 import { lifecycleManager } from './system/lifecycle';
 import * as offline from './system/offline';
 import { persistSnapshot } from './storage';
+import { isValidImageSource } from '../../utils/imageLogic';
+import {
+  initializeCompanion,
+  getStatus,
+  onStatusChange,
+} from './system/companion';
 
 function createInitialWindows(mode: BootMode = 'normal'): Record<AppId, WindowState> {
   const windows: Record<AppId, WindowState> = {
@@ -158,6 +173,45 @@ function createInitialWindows(mode: BootMode = 'normal'): Record<AppId, WindowSt
   return windows;
 }
 
+const VALID_APP_IDS: AppId[] = [
+  'terminal',
+  'editor',
+  'monitor',
+  'files',
+  'browser',
+  'settings',
+  'wryxpkg',
+];
+
+function resolveWallpaperSrc(wallpaper: string | null | undefined): string {
+  return wallpaper && isValidImageSource(wallpaper) ? wallpaper : WALLPAPER_SRC;
+}
+
+function applyPreferencePresentation(preferences: UserPreferences): void {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.dataset.wryxTheme = preferences.theme.mode;
+  root.dataset.wryxAccent = preferences.theme.accentColor;
+  root.dataset.wryxHighContrast = String(preferences.accessibility.highContrast);
+  root.dataset.wryxLargeText = String(preferences.accessibility.largeText);
+  root.dataset.wryxReducedMotion = String(
+    preferences.accessibility.reducedMotion || preferences.windows.reduceMotion,
+  );
+  root.dataset.wryxFocusIndicator = String(preferences.accessibility.focusIndicator);
+  root.dataset.wryxScreenReader = String(preferences.accessibility.screenReaderOptimized);
+  root.style.setProperty('--wryx-font-scale', String(preferences.theme.fontScale));
+}
+
+function shortcutMatches(event: KeyboardEvent, shortcut: { key: string; ctrl?: boolean; meta?: boolean; shift?: boolean; alt?: boolean }): boolean {
+  return (
+    event.key.toLowerCase() === shortcut.key.toLowerCase() &&
+    !!event.ctrlKey === !!shortcut.ctrl &&
+    !!event.metaKey === !!shortcut.meta &&
+    !!event.shiftKey === !!shortcut.shift &&
+    !!event.altKey === !!shortcut.alt
+  );
+}
+
 export default function App({
   onQuit,
   bootMode = 'normal',
@@ -172,8 +226,14 @@ export default function App({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [streamStatus, setStreamStatus] = useState('Local Desktop');
   const [scrimLevel, setScrimLevel] = useState<'subtle' | 'deep'>('subtle');
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('appearance');
+  const [wallpaperSrc, setWallpaperSrc] = useState(() =>
+    resolveWallpaperSrc(getUserPreferences().desktop.wallpaper),
+  );
   const [wallpaperError, setWallpaperError] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [companionConnected, setCompanionConnected] = useState(false);
+  const [companionPaired, setCompanionPaired] = useState(false);
 
   const [windows, setWindows] = useState<Record<AppId, WindowState>>(() =>
     createInitialWindows(bootMode),
@@ -243,10 +303,37 @@ export default function App({
   const teardownTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    initializeNotifications();
+    return () => shutdownNotifications();
+  }, []);
+
+  useEffect(() => {
+    const preferences = getUserPreferences();
+    applyPreferencePresentation(preferences);
+    setWallpaperSrc(resolveWallpaperSrc(preferences.desktop.wallpaper));
+
+    return onPreferencesChanged((next) => {
+      applyPreferencePresentation(next);
+      setWallpaperSrc(resolveWallpaperSrc(next.desktop.wallpaper));
+      setWallpaperError(false);
+    });
+  }, []);
+
+  useEffect(() => {
     if (!toastMessage) return;
     const t = window.setTimeout(() => setToastMessage(null), 2600);
     return () => window.clearTimeout(t);
   }, [toastMessage]);
+
+  // Initialize WryxBridge companion connection. The companion may not be
+  // running; its status is reported through getStatus()/onStatusChange and the
+  // client keeps retrying automatically, so the failed attempt is not an
+  // unhandled rejection.
+  useEffect(() => {
+    initializeCompanion().catch(() => {
+      // Status already reflects the failed connection and last error.
+    });
+  }, []);
 
   // Live telemetry from observable browser/runtime sources (no simulation).
   const refreshTelemetry = useCallback(() => {
@@ -362,6 +449,19 @@ export default function App({
     const notice = notices[bootMode];
     if (notice) showToast(notice);
   }, [bootMode, showToast]);
+
+  // Subscribe to companion status changes
+  useEffect(() => {
+    const unsubscribe = onStatusChange((status) => {
+      setCompanionConnected(status.connected);
+      setCompanionPaired(status.paired);
+    });
+    // Initial status
+    const initialStatus = getStatus();
+    setCompanionConnected(initialStatus.connected);
+    setCompanionPaired(initialStatus.paired);
+    return () => unsubscribe();
+  }, []);
 
   // Subscribe to filesystem mutation events
   const fsEvents = useFsEvents();
@@ -692,6 +792,78 @@ export default function App({
   codeFilesRef.current = codeFiles;
   const openAppRef = useRef(openApp);
   openAppRef.current = openApp;
+  const toggleFullscreenRef = useRef(toggleFullscreen);
+  toggleFullscreenRef.current = toggleFullscreen;
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.isContentEditable ||
+          target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT')
+      ) {
+        return;
+      }
+
+      for (const shortcut of getUserPreferences().shortcuts) {
+        if (!shortcutMatches(event, shortcut)) continue;
+        switch (shortcut.action) {
+          case 'open_terminal':
+            event.preventDefault();
+            openAppRef.current('terminal');
+            return;
+          case 'open_file_manager':
+            event.preventDefault();
+            openAppRef.current('files');
+            return;
+          case 'open_code_editor':
+            event.preventDefault();
+            openAppRef.current('editor');
+            return;
+          case 'open_settings':
+            event.preventDefault();
+            setSettingsTab('appearance');
+            openAppRef.current('settings');
+            return;
+          case 'toggle_fullscreen':
+            event.preventDefault();
+            toggleFullscreenRef.current();
+            return;
+          default:
+            break;
+        }
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    const handleOpenApp = (event: Event) => {
+      const appId = (event as CustomEvent<{ appId?: unknown }>).detail?.appId;
+      if (typeof appId === 'string' && VALID_APP_IDS.includes(appId as AppId)) {
+        openAppRef.current(appId as AppId);
+      }
+    };
+
+    const handleOpenSettings = (event: Event) => {
+      const tab = (event as CustomEvent<{ tab?: unknown }>).detail?.tab;
+      if (isSettingsTab(tab)) setSettingsTab(tab);
+      openAppRef.current('settings');
+    };
+
+    window.addEventListener('wryxos:open-app', handleOpenApp);
+    window.addEventListener('wryxos:open-settings', handleOpenSettings);
+    return () => {
+      window.removeEventListener('wryxos:open-app', handleOpenApp);
+      window.removeEventListener('wryxos:open-settings', handleOpenSettings);
+    };
+  }, []);
+
   const handleOpenPath = useCallback(
     async (path: string, appId?: string): Promise<boolean> => {
       const targetApp = appId ?? getDefaultAppForPath(path) ?? 'editor';
@@ -762,6 +934,16 @@ export default function App({
 
   const activeFileHasUnsaved = codeFiles.some((f) => f.dirty);
 
+  // Window management preferences
+  const windowPrefs = getUserPreferences().windows;
+  const snapGrid = windowPrefs.snapToGrid ? windowPrefs.gridSize : 0;
+  const animationsEnabled = windowPrefs.animationsEnabled;
+
+  // Desktop icon preferences
+  const desktopPrefs = getUserPreferences().desktop;
+  const showDesktopIcons = desktopPrefs.showDesktopIcons;
+  const desktopIconSize = desktopPrefs.iconSize; // 'small' | 'medium' | 'large'
+
   const desktopShortcuts = isFullscreen
     ? [
         { id: 'files' as AppId, label: 'This PC', icon: 'computer', color: 'text-dark-secondary', path: '/home/wryx' },
@@ -786,6 +968,8 @@ export default function App({
           activeSection={activeSection}
           onSelectSection={setActiveSection}
           unreadInbox={unreadInbox}
+          companionConnected={companionConnected}
+          companionPaired={companionPaired}
         />
       )}
 
@@ -829,7 +1013,7 @@ export default function App({
             {/* Wallpaper + Scrim */}
             {!wallpaperError ? (
               <img
-                src={WALLPAPER_SRC}
+                src={wallpaperSrc}
                 alt=""
                 referrerPolicy="no-referrer"
                 onError={() => setWallpaperError(true)}
@@ -867,7 +1051,15 @@ export default function App({
               onResetWindows={() => setWindows(createInitialWindows(bootMode))}
             />
 
-            {/* WRYXOS STOPPED / RESTARTING OVERLAY */}
+            {/* COMPANION STATUS */}
+          {companionConnected || companionPaired ? (
+            <div className="fixed top-4 left-4 z-30 flex items-center gap-2">
+              <span className="px-3 py-1 rounded bg-dark-primary-container/30 text-dark-on-primary text-caption-xs">
+                {companionPaired ? 'WryxBridge Paired' : 'WryxBridge Connected'}
+              </span>
+            </div>
+          ) : undefined}
+          {/* WRYXOS STOPPED / RESTARTING OVERLAY */}
             {vmStatus !== 'running' ? (
               <div className="relative z-20 flex-1 flex items-center justify-center p-gutter-lg">
                 <div className="max-w-md w-full rounded-lg bg-dark-surface-container-low/95 backdrop-blur-xl border border-dark-outline-variant/60 shadow-2xl p-gutter-lg flex flex-col items-center text-center gap-gutter-md">
@@ -973,34 +1165,52 @@ export default function App({
                 className="relative flex-1 w-full overflow-hidden p-gutter-md"
               >
                 {/* Desktop Shortcuts Grid (Left Column) */}
-                <div className="relative z-10 flex flex-col gap-gutter-sm w-24">
-                  {desktopShortcuts.map((shortcut) => (
-                    <button
-                      key={shortcut.label}
-                      type="button"
-                      onClick={() => {
-                        if (shortcut.path) setCurrentFilePath(shortcut.path);
-                        openApp(shortcut.id);
-                      }}
-                      className="group flex flex-col items-center gap-1 p-2 rounded-md hover:bg-dark-surface-container-high/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary transition-colors duration-state-change"
-                    >
-                      <div
-                        className={`w-11 h-11 rounded-md bg-dark-surface-container/85 backdrop-blur-md border border-dark-outline-variant/50 flex items-center justify-center shadow-md ${shortcut.color}`}
+                {showDesktopIcons && (
+                  <div
+                    className={`relative z-10 flex flex-col gap-gutter-sm ${
+                      desktopIconSize === 'small' ? 'w-20' :
+                      desktopIconSize === 'large' ? 'w-28' : 'w-24'
+                    }`}
+                  >
+                    {desktopShortcuts.map((shortcut) => (
+                      <button
+                        key={shortcut.label}
+                        type="button"
+                        onClick={() => {
+                          if (shortcut.path) setCurrentFilePath(shortcut.path);
+                          openApp(shortcut.id);
+                        }}
+                        className="group flex flex-col items-center gap-1 p-2 rounded-md hover:bg-dark-surface-container-high/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary transition-colors duration-state-change"
                       >
-                        <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
-                          {shortcut.icon}
+                        <div
+                          className={`${
+                            desktopIconSize === 'small' ? 'w-9 h-9' :
+                            desktopIconSize === 'large' ? 'w-13 h-13' : 'w-11 h-11'
+                          } rounded-md bg-dark-surface-container/85 backdrop-blur-md border border-dark-outline-variant/50 flex items-center justify-center shadow-md ${shortcut.color}`}
+                        >
+                          <span
+                            className={`material-symbols-outlined ${
+                              desktopIconSize === 'small' ? 'text-title-lg' :
+                              desktopIconSize === 'large' ? 'text-headline-md' : 'text-headline-lg'
+                            }`} aria-hidden="true"
+                          >
+                            {shortcut.icon}
+                          </span>
+                        </div>
+                        <span
+                          className={`${
+                            isFullscreen ? 'px-1.5 py-0.5 rounded bg-dark-surface-container-lowest/80' : 'drop-shadow'
+                          } font-label ${
+                            desktopIconSize === 'small' ? 'text-label-xs' :
+                            desktopIconSize === 'large' ? 'text-label-base' : 'text-label-sm'
+                          } text-dark-on-surface text-center`}
+                        >
+                          {shortcut.label}
                         </span>
-                      </div>
-                      <span
-                        className={`${
-                          isFullscreen ? 'px-1.5 py-0.5 rounded bg-dark-surface-container-lowest/80' : 'drop-shadow'
-                        } font-label text-label-sm text-dark-on-surface text-center`}
-                      >
-                        {shortcut.label}
-                      </span>
-                    </button>
-                  ))}
-                </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 {/* Fullscreen WryxOS HUD */}
                 {isFullscreen && (
@@ -1023,6 +1233,9 @@ export default function App({
                   onClose={closeWindow}
                   onMove={moveWindow}
                   onResize={resizeWindow}
+                  snapGrid={snapGrid}
+                  animationsEnabled={animationsEnabled}
+                  dockPosition={getUserPreferences().desktop.dockPosition}
                 >
                   <CodeEditorApp
                     variant="windowed"
@@ -1050,6 +1263,9 @@ export default function App({
                   onClose={closeWindow}
                   onMove={moveWindow}
                   onResize={resizeWindow}
+                  snapGrid={snapGrid}
+                  animationsEnabled={animationsEnabled}
+                  dockPosition={getUserPreferences().desktop.dockPosition}
                 >
                   <LinuxTerminalApp
                     variant={isFullscreen ? 'fullscreen' : 'compact'}
@@ -1079,6 +1295,9 @@ export default function App({
                   onClose={closeWindow}
                   onMove={moveWindow}
                   onResize={resizeWindow}
+                  snapGrid={snapGrid}
+                  animationsEnabled={animationsEnabled}
+                  dockPosition={getUserPreferences().desktop.dockPosition}
                 >
                   <FileManagerApp
                     currentPath={currentFilePath}
@@ -1099,6 +1318,9 @@ export default function App({
                   onClose={closeWindow}
                   onMove={moveWindow}
                   onResize={resizeWindow}
+                  snapGrid={snapGrid}
+                  animationsEnabled={animationsEnabled}
+                  dockPosition={getUserPreferences().desktop.dockPosition}
                 >
                   <SystemMonitorApp
                     variant="windowed"
@@ -1121,6 +1343,9 @@ export default function App({
                   onClose={closeWindow}
                   onMove={moveWindow}
                   onResize={resizeWindow}
+                  snapGrid={snapGrid}
+                  animationsEnabled={animationsEnabled}
+                  dockPosition={getUserPreferences().desktop.dockPosition}
                 >
                   <BrowserApp
                     onOpenEditor={() => openApp('editor')}
@@ -1139,6 +1364,9 @@ export default function App({
                   onClose={closeWindow}
                   onMove={moveWindow}
                   onResize={resizeWindow}
+                  snapGrid={snapGrid}
+                  animationsEnabled={animationsEnabled}
+                  dockPosition={getUserPreferences().desktop.dockPosition}
                 >
                   <WryxPkgApp />
                 </OsWindowFrame>
@@ -1154,6 +1382,9 @@ export default function App({
                   onClose={closeWindow}
                   onMove={moveWindow}
                   onResize={resizeWindow}
+                  snapGrid={snapGrid}
+                  animationsEnabled={animationsEnabled}
+                  dockPosition={getUserPreferences().desktop.dockPosition}
                 >
                   <SettingsApp
                     scrimLevel={scrimLevel}
@@ -1171,7 +1402,7 @@ export default function App({
                         ? 'recovery'
                         : bootMode === 'developer'
                           ? 'system'
-                          : 'appearance'
+                          : settingsTab
                     }
                   />
                 </OsWindowFrame>
@@ -1245,6 +1476,9 @@ export default function App({
                 layoutMode={layoutMode}
                 isFullscreen={isFullscreen}
                 onDockClick={handleDockClick}
+                position={getUserPreferences().desktop.dockPosition}
+                iconSize={getUserPreferences().desktop.dockIconSize}
+                autoHide={getUserPreferences().desktop.dockAutoHide}
               />
             )}
           </section>

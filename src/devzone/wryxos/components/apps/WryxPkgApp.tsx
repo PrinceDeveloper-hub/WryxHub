@@ -52,6 +52,11 @@ import {
   unmountReactApp,
   updateAptIndex,
   upgradeAptPackage,
+  notifyPackage,
+  notifyUpdate,
+  notifySystem,
+  notifyApp,
+  notifySecurity,
   type CompanionStatus,
   type InstallResult,
   type LinuxEnvironmentReport,
@@ -387,7 +392,6 @@ export const WryxPkgApp: React.FC = () => {
   const [runningLaunchNonce, setRunningLaunchNonce] = useState(0);
   const [cliSession, setCliSession] = useState<CliSessionState | null>(null);
   const [cliInput, setCliInput] = useState('');
-  const [toast, setToast] = useState<string | null>(null);
   const [confirmModal, setConfirmModal] = useState<ConfirmModalState | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [passwordModal, setPasswordModal] = useState<PasswordModalState | null>(null);
@@ -425,6 +429,12 @@ export const WryxPkgApp: React.FC = () => {
   linuxSettingsRef.current = linuxSettings;
   settingsRef.current = settings;
 
+  // Local notify wrapper that uses the shared notification system
+  const notify = useCallback((message: string) => {
+    const text = typeof message === 'string' ? message.trim() : '';
+    if (text) notifySystem('WryxPKG', text, 'normal');
+  }, []);
+
   const unifiedInstalled = useMemo(
     () => buildUnifiedInstalledItems(installedPackages, linuxInstalled),
     [installedPackages, linuxInstalled],
@@ -433,11 +443,6 @@ export const WryxPkgApp: React.FC = () => {
   // -------------------------------------------------------------------------
   // Small helpers
   // -------------------------------------------------------------------------
-  const notify = useCallback((message: string) => {
-    const text = typeof message === 'string' ? message.trim() : '';
-    setToast(text ? text.slice(0, 600) : 'Done');
-  }, []);
-
   const setRunning = useCallback((next: RunningWryxosApp | null) => {
     runningAppRef.current = next;
     setRunningAppState(next);
@@ -460,9 +465,9 @@ export const WryxPkgApp: React.FC = () => {
       setInstalledPackages(packageManager.getAllInstalled());
       setWryxosStorage(packageManager.getStorageUsage());
     } catch (error) {
-      notify(`Unable to read installed WryxOS packages: ${errorMessage(error)}`);
+      notifyPackage('Package list unavailable', `Unable to read installed WryxOS packages: ${errorMessage(error)}`, 'high');
     }
-  }, [notify]);
+  }, []);
 
   const refreshHistory = useCallback(() => {
     setHistory(getPkgHistory());
@@ -524,22 +529,22 @@ export const WryxPkgApp: React.FC = () => {
   const clearRegistryCacheAndRefresh = useCallback(() => {
     clearRegistryCache();
     refreshCatalog(true);
-    notify('WryxOS catalog cache cleared; refreshing from the configured source');
-  }, [notify, refreshCatalog]);
+    notifySystem('Catalog refreshed', 'WryxOS catalog cache cleared; refreshing from the configured source', 'normal');
+  }, [refreshCatalog]);
 
   const clearHistory = useCallback(() => {
     clearPkgHistory();
     setHistory(getPkgHistory());
-    notify('Installation history cleared');
-  }, [notify]);
+    notifySystem('History cleared', 'Installation history cleared', 'low');
+  }, []);
 
   const cancelTask = useCallback(
     (id: string) => {
       const cancelled = cancelPkgTask(id);
       setQueueTasks(getPkgQueueTasks());
-      if (!cancelled) notify('This task can no longer be cancelled');
+      if (!cancelled) notifySystem('Task cancellation', 'This task can no longer be cancelled', 'normal');
     },
-    [notify, setQueueTasks],
+    [setQueueTasks],
   );
 
   const clearFinishedTasks = useCallback(() => {
@@ -563,22 +568,22 @@ export const WryxPkgApp: React.FC = () => {
   const launchWryxos = useCallback(
     (appId: string) => {
       if (!isValidPackageId(appId)) {
-        notify('Invalid WryxOS application id');
+        notifySystem('Launch error', 'Invalid WryxOS application id', 'high');
         return;
       }
       const installed = packageManager.getInstalled(appId);
       if (!installed) {
-        notify(`${appId} is not installed in WryxFS`);
+        notifySystem('Launch error', `${appId} is not installed in WryxFS`, 'high');
         return;
       }
       if (installed.enabled === false) {
-        notify(`${installed.manifest.name} is disabled. Enable it before launching.`);
+        notifySystem('Launch error', `${installed.manifest.name} is disabled. Enable it before launching.`, 'high');
         return;
       }
       const current = runningAppRef.current;
       if (current) {
         if (current.appId === appId && current.status !== 'error') {
-          notify(`${installed.manifest.name} is already open in the WryxOS runtime`);
+          notifySystem('Already running', `${installed.manifest.name} is already open in the WryxOS runtime`, 'normal');
           return;
         }
         closeRunningApp();
@@ -590,7 +595,7 @@ export const WryxPkgApp: React.FC = () => {
       });
       setRunningLaunchNonce((nonce) => nonce + 1);
     },
-    [closeRunningApp, notify, setRunning],
+    [closeRunningApp, setRunning],
   );
 
   // -------------------------------------------------------------------------
@@ -599,7 +604,7 @@ export const WryxPkgApp: React.FC = () => {
   const openWryxosDetail = useCallback(
     (appId: string, entry?: PackageRegistryEntry) => {
       if (!isValidPackageId(appId)) {
-        notify('Invalid WryxOS application id');
+        notifySystem('Detail error', 'Invalid WryxOS application id', 'high');
         return;
       }
       detailSeqRef.current += 1;
@@ -616,7 +621,7 @@ export const WryxPkgApp: React.FC = () => {
       setDetailError(undefined);
       setDetailLoading(false);
     },
-    [metadataFor, notify],
+    [metadataFor],
   );
 
   const loadLinuxDetail = useCallback((name: string, distro: string, seq: number) => {
@@ -660,7 +665,7 @@ export const WryxPkgApp: React.FC = () => {
     ) => {
       const distro = options?.distro ?? linuxReportRef.current?.distro ?? null;
       if (!isValidDebianPackageName(name) || !linuxDistroIsValid(distro)) {
-        notify('Invalid Ubuntu package details request');
+        notifySystem('Detail error', 'Invalid Ubuntu package details request', 'high');
         return;
       }
       const seq = ++detailSeqRef.current;
@@ -682,7 +687,7 @@ export const WryxPkgApp: React.FC = () => {
       setDetailError(undefined);
       loadLinuxDetail(name, distro, seq);
     },
-    [loadLinuxDetail, notify],
+    [loadLinuxDetail],
   );
 
   const closeDetail = useCallback(() => {
@@ -802,7 +807,7 @@ export const WryxPkgApp: React.FC = () => {
         const response = await listAptUpdates(distro);
         if (!mountedRef.current || seq !== linuxUpdatesSeqRef.current) return;
         if (!response.ok) {
-          setLinuxUpdatesError(response.error ?? 'apt-get simulation failed inside Ubuntu');
+          setLinuxUpdatesError(response.error ?? 'apt-get update failed inside Ubuntu');
           return;
         }
         setLinuxUpdates(sanitizeLinuxUpdates(response.updates));
@@ -882,7 +887,7 @@ export const WryxPkgApp: React.FC = () => {
   const refreshLinuxEnvironment = useCallback(
     (preferred?: string) => {
       if (preferred !== undefined && preferred !== null && !isValidLinuxDistroName(preferred)) {
-        notify('Invalid WSL distribution name');
+        notifySystem('Invalid distro', 'Invalid WSL distribution name', 'high');
         return;
       }
       const seq = ++linuxEnvSeqRef.current;
@@ -1001,28 +1006,28 @@ export const WryxPkgApp: React.FC = () => {
           refreshWryxosUpdates();
           refreshHistory();
           if (task.stage === 'Completed') {
-            if (action === 'remove') notify(`Removed ${name} from WryxFS`);
-            else if (action === 'update') notify(`Updated ${name} to ${task.version ?? version ?? 'latest'}`);
-            else notify(`Installed ${name}${task.version ? ` v${task.version}` : ''}`);
+            if (action === 'remove') notifyPackage('Removed', `Removed ${name} from WryxFS`, 'normal', name);
+            else if (action === 'update') notifyUpdate('Updated', `Updated ${name} to ${task.version ?? version ?? 'latest'}`);
+            else notifyPackage('Installed', `Installed ${name}${task.version ? ` v${task.version}` : ''}`, 'normal', name);
           } else if (task.stage === 'Cancelled') {
-            notify(`${actionLabel(action)} cancelled for ${name}`);
+            notifySystem('Cancelled', `${actionLabel(action)} cancelled for ${name}`, 'normal');
           } else {
-            notify(`${actionLabel(action)} failed for ${name}: ${task.error ?? 'unknown error'}`);
+            notifySystem('Failed', `${actionLabel(action)} failed for ${name}: ${task.error ?? 'unknown error'}`, 'high');
           }
         },
       });
     },
-    [notify, refreshHistory, refreshInstalled, refreshWryxosUpdates],
+    [refreshHistory, refreshInstalled, refreshWryxosUpdates],
   );
 
   const installWryxos = useCallback(
     (entry: PackageRegistryEntry) => {
       if (!entry || !isValidPackageId(entry.name) || typeof entry.version !== 'string') {
-        notify('Invalid WryxOS package entry');
+        notifySystem('Install error', 'Invalid WryxOS package entry', 'high');
         return;
       }
       if (packageManager.isInstalled(entry.name)) {
-        notify(`${metadataFor(entry).name} is already installed. Use Update when a newer version is available.`);
+        notifySystem('Already installed', `${metadataFor(entry).name} is already installed. Use Update when a newer version is available.`, 'normal');
         return;
       }
       const metadata = metadataFor(entry);
@@ -1039,18 +1044,18 @@ export const WryxPkgApp: React.FC = () => {
         }
       });
     },
-    [enqueueWryxosTask, metadataFor, notify],
+    [enqueueWryxosTask, metadataFor],
   );
 
   const updateWryxos = useCallback(
     (appId: string) => {
       if (!isValidPackageId(appId)) {
-        notify('Invalid WryxOS application id');
+        notifySystem('Update error', 'Invalid WryxOS application id', 'high');
         return;
       }
       const installed = packageManager.getInstalled(appId);
       if (!installed) {
-        notify(`${appId} is not installed`);
+        notifySystem('Update error', `${appId} is not installed`, 'high');
         return;
       }
       const name = installed.manifest.name || appId;
@@ -1066,18 +1071,18 @@ export const WryxPkgApp: React.FC = () => {
         }
       });
     },
-    [enqueueWryxosTask, notify],
+    [enqueueWryxosTask],
   );
 
   const uninstallWryxos = useCallback(
     (appId: string) => {
       if (!isValidPackageId(appId)) {
-        notify('Invalid WryxOS application id');
+        notifySystem('Uninstall error', 'Invalid WryxOS application id', 'high');
         return;
       }
       const installed = packageManager.getInstalled(appId);
       if (!installed) {
-        notify(`${appId} is not installed`);
+        notifySystem('Uninstall error', `${appId} is not installed`, 'high');
         return;
       }
       const name = installed.manifest.name || appId;
@@ -1105,23 +1110,23 @@ export const WryxPkgApp: React.FC = () => {
         },
       });
     },
-    [closeRunningApp, enqueueWryxosTask, notify],
+    [closeRunningApp, enqueueWryxosTask],
   );
 
   const enableWryxos = useCallback(
     (appId: string) => {
       if (!isValidPackageId(appId)) {
-        notify('Invalid WryxOS application id');
+        notifySystem('Enable error', 'Invalid WryxOS application id', 'high');
         return;
       }
       const installed = packageManager.getInstalled(appId);
       if (!installed) {
-        notify(`${appId} is not installed`);
+        notifySystem('Enable error', `${appId} is not installed`, 'high');
         return;
       }
       const name = installed.manifest.name || appId;
       if (installed.enabled) {
-        notify(`${name} is already enabled`);
+        notifySystem('Already enabled', `${name} is already enabled`, 'normal');
         return;
       }
       void (async () => {
@@ -1129,13 +1134,13 @@ export const WryxPkgApp: React.FC = () => {
           await packageManager.enable(appId);
           if (!mountedRef.current) return;
           refreshInstalled();
-          notify(`Enabled ${name}`);
+          notifyPackage('Enabled', `Enabled ${name}`, 'normal', name);
         } catch (error) {
-          if (mountedRef.current) notify(`Unable to enable ${name}: ${errorMessage(error)}`);
+          if (mountedRef.current) notifySystem('Enable failed', `Unable to enable ${name}: ${errorMessage(error)}`, 'high');
         }
       })();
     },
-    [notify, refreshInstalled],
+    [refreshInstalled],
   );
 
   const disableWryxos = useCallback(
@@ -1146,12 +1151,12 @@ export const WryxPkgApp: React.FC = () => {
       }
       const installed = packageManager.getInstalled(appId);
       if (!installed) {
-        notify(`${appId} is not installed`);
+        notifySystem('Disable error', `${appId} is not installed`, 'high');
         return;
       }
       const name = installed.manifest.name || appId;
       if (!installed.enabled) {
-        notify(`${name} is already disabled`);
+        notifySystem('Already disabled', `${name} is already disabled`, 'normal');
         return;
       }
       if (runningAppRef.current?.appId === appId) closeRunningApp();
@@ -1160,13 +1165,13 @@ export const WryxPkgApp: React.FC = () => {
           await packageManager.disable(appId);
           if (!mountedRef.current) return;
           refreshInstalled();
-          notify(`Disabled ${name}`);
+          notifyPackage('Disabled', `Disabled ${name}`, 'normal', name);
         } catch (error) {
-          if (mountedRef.current) notify(`Unable to disable ${name}: ${errorMessage(error)}`);
+          if (mountedRef.current) notifySystem('Disable failed', `Unable to disable ${name}: ${errorMessage(error)}`, 'high');
         }
       })();
     },
-    [closeRunningApp, notify, refreshInstalled],
+    [closeRunningApp, refreshInstalled],
   );
 
   const verifyWryxos = useCallback(
@@ -1199,37 +1204,35 @@ export const WryxPkgApp: React.FC = () => {
   const togglePermission = useCallback(
     (appId: string, permission: string, granted: boolean) => {
       if (!isValidPackageId(appId) || typeof permission !== 'string' || !permission) {
-        notify('Invalid runtime permission change');
+        notifySystem('Permission error', 'Invalid runtime permission change', 'high');
         return;
       }
       try {
         appManager.setPermissionGrant(appId, permission, granted === true);
         setPermissionRevision((revision) => revision + 1);
-        notify(
-          `${granted ? 'Granted' : 'Revoked'} ${permission} for ${appId}. It applies the next time the application launches.`,
-        );
+        notifySecurity('Permission changed', `${granted ? 'Granted' : 'Revoked'} ${permission} for ${appId}. It applies the next time the application launches.`, 'normal');
       } catch (error) {
-        notify(`Unable to update ${permission}: ${errorMessage(error)}`);
+        notifySystem('Permission error', `Unable to update ${permission}: ${errorMessage(error)}`, 'high');
       }
     },
-    [notify],
+    [],
   );
 
   const resetAppPermissions = useCallback(
     (appId: string) => {
       if (!isValidPackageId(appId)) {
-        notify('Invalid WryxOS application id');
+        notifySystem('Permission error', 'Invalid WryxOS application id', 'high');
         return;
       }
       try {
         appManager.resetPermissions(appId);
         setPermissionRevision((revision) => revision + 1);
-        notify(`All declared permissions granted for ${appId}`);
+        notifySecurity('Permissions reset', `All declared permissions granted for ${appId}`, 'normal');
       } catch (error) {
-        notify(`Unable to reset permissions: ${errorMessage(error)}`);
+        notifySystem('Permission error', `Unable to reset permissions: ${errorMessage(error)}`, 'high');
       }
     },
-    [notify],
+    [],
   );
 
   // -------------------------------------------------------------------------
@@ -1384,54 +1387,54 @@ export const WryxPkgApp: React.FC = () => {
           refreshHistory();
           if (task.stage === 'Completed') {
             if (spec.action === 'update_index') {
-              notify('APT package index updated');
+              notifySystem('APT index updated', 'APT package index updated', 'normal');
             } else if (spec.action === 'clean_cache') {
-              notify('APT download cache cleaned');
+              notifySystem('APT cache cleaned', 'APT download cache cleaned', 'normal');
             } else if (spec.action === 'remove') {
-              notify(`Removed ${spec.name} with APT`);
+              notifyPackage('Removed', `Removed ${spec.name} with APT`, 'normal', spec.name);
             } else if (spec.action === 'upgrade') {
-              notify(`Upgraded ${spec.name} with APT`);
+              notifyPackage('Upgraded', `Upgraded ${spec.name} with APT`, 'normal', spec.name);
             } else {
-              notify(`Installed ${spec.name} with APT${task.version ? ` v${task.version}` : ''}`);
+              notifyPackage('Installed', `Installed ${spec.name} with APT${task.version ? ` v${task.version}` : ''}`, 'normal', spec.name);
             }
           } else if (task.stage === 'Cancelled') {
-            notify(`${actionLabel(spec.action)} cancelled for ${spec.name}`);
+            notifySystem('Cancelled', `${actionLabel(spec.action)} cancelled for ${spec.name}`, 'normal');
           } else {
-            notify(`${actionLabel(spec.action)} failed for ${spec.name}: ${task.error ?? 'unknown error'}`);
+            notifySystem('Failed', `${actionLabel(spec.action)} failed for ${spec.name}: ${task.error ?? 'unknown error'}`, 'high');
           }
         },
       });
     },
-    [notify, refreshHistory, refreshLinuxInstalled, refreshLinuxStorage, refreshLinuxUpdates, requestAdminPassword],
+    [refreshHistory, refreshLinuxInstalled, refreshLinuxStorage, refreshLinuxUpdates, requestAdminPassword],
   );
 
   const beginLinuxAction = useCallback(
     (input: LinuxPrivilegedActionSpec) => {
       if (!input || typeof input !== 'object') {
-        notify('Invalid Ubuntu package action');
+        notifySystem('Linux action error', 'Invalid Ubuntu package action', 'high');
         return;
       }
       if (!ALLOWED_LINUX_ACTIONS.includes(input.action)) {
-        notify('Unsupported Ubuntu package action');
+        notifySystem('Linux action error', 'Unsupported Ubuntu package action', 'high');
         return;
       }
       if (!isValidLinuxDistroName(input.distro)) {
-        notify('Invalid WSL distribution name');
+        notifySystem('Linux action error', 'Invalid WSL distribution name', 'high');
         return;
       }
       const report = linuxReportRef.current;
       if (!report?.environment?.aptAvailable || report.distro !== input.distro) {
-        notify('Check Ubuntu integration and APT availability before changing Ubuntu packages');
+        notifySystem('Linux action error', 'Check Ubuntu integration and APT availability before changing Ubuntu packages', 'high');
         return;
       }
       const needsPackage = input.action === 'install' || input.action === 'remove' || input.action === 'upgrade';
       const packageName = needsPackage ? input.packageName : undefined;
       if (needsPackage && !isValidDebianPackageName(packageName)) {
-        notify('Invalid Ubuntu package name');
+        notifySystem('Linux action error', 'Invalid Ubuntu package name', 'high');
         return;
       }
       if (typeof input.name !== 'string' || !input.name.trim()) {
-        notify('Invalid package display name');
+        notifySystem('Linux action error', 'Invalid package display name', 'high');
         return;
       }
 
@@ -1480,12 +1483,12 @@ export const WryxPkgApp: React.FC = () => {
   const launchLinux = useCallback(
     (packageName: string, distroOverride?: string) => {
       if (!isValidDebianPackageName(packageName)) {
-        notify('Invalid Ubuntu package name');
+        notifySystem('Launch error', 'Invalid Ubuntu package name', 'high');
         return;
       }
       const distro = distroOverride ?? linuxReportRef.current?.distro ?? null;
       if (!isValidLinuxDistroName(distro)) {
-        notify('Check Ubuntu integration before launching Linux applications');
+        notifySystem('Launch error', 'Check Ubuntu integration before launching Linux applications', 'high');
         return;
       }
       void (async () => {
@@ -1493,24 +1496,26 @@ export const WryxPkgApp: React.FC = () => {
           const ready = await ensureCompanionBridgeReady();
           if (!mountedRef.current) return;
           if (!ready.ok) {
-            notify(ready.error ?? 'WryxBridge companion is not available');
+            notifySystem('Launch error', ready.error ?? 'WryxBridge companion is not available', 'high');
             return;
           }
           const resolvedResponse = await resolveLinuxApplication(distro, packageName);
           if (!mountedRef.current) return;
           if (!resolvedResponse.ok) {
-            notify(
+            notifySystem(
+              'Launch error',
               resolvedResponse.error ?? `Unable to resolve ${packageName} inside ${distro}`,
+              'high',
             );
             return;
           }
           const resolved = sanitizeResolvedLinuxApp(resolvedResponse.resolved);
           if (!resolved || resolved.packageName !== packageName) {
-            notify(`Ubuntu did not return valid launch metadata for ${packageName}`);
+            notifySystem('Launch error', `Ubuntu did not return valid launch metadata for ${packageName}`, 'high');
             return;
           }
           if (!resolved.installed) {
-            notify(`${packageName} is not installed in ${distro}`);
+            notifySystem('Launch error', `${packageName} is not installed in ${distro}`, 'high');
             return;
           }
 
@@ -1518,9 +1523,9 @@ export const WryxPkgApp: React.FC = () => {
             const launched = await launchLinuxGuiApplication(distro, packageName);
             if (!mountedRef.current) return;
             if (launched.ok) {
-              notify(`Launched ${packageName} through WSLg in ${distro}`);
+              notifyApp('wryxpkg', 'Launched', `Launched ${packageName} through WSLg in ${distro}`, 'normal');
             } else {
-              notify(`Unable to launch ${packageName} through WSLg: ${launched.error ?? 'unknown error'}`);
+              notifySystem('Launch failed', `Unable to launch ${packageName} through WSLg: ${launched.error ?? 'unknown error'}`, 'high');
             }
             return;
           }
@@ -1600,7 +1605,7 @@ export const WryxPkgApp: React.FC = () => {
                     }
                   : current,
               );
-              notify(`Unable to launch ${packageName}: ${message}`);
+              notifySystem('Launch failed', `Unable to launch ${packageName}: ${message}`, 'high');
               return;
             }
             const session = result.session;
@@ -1626,22 +1631,24 @@ export const WryxPkgApp: React.FC = () => {
               setCliSession((current) =>
                 current ? { ...current, status: 'error', error: message } : current,
               );
-              notify(`Unable to start ${command}: ${message}`);
+              notifySystem('Launch failed', `Unable to start ${command}: ${message}`, 'high');
             }
             return;
           }
 
-          notify(
+          notifySystem(
+            'Launch unavailable',
             resolved.guiSupported
               ? `${packageName} declares a graphical app (${resolved.desktopId ?? 'desktop entry'}), but WSLg is not available in ${distro}.`
               : `${packageName} is installed, but no launchable WSLg GUI or allowed CLI command was found.`,
+            'normal',
           );
         } catch (error) {
-          if (mountedRef.current) notify(`Unable to launch ${packageName}: ${errorMessage(error)}`);
+          if (mountedRef.current) notifySystem('Launch failed', `Unable to launch ${packageName}: ${errorMessage(error)}`, 'high');
         }
       })();
     },
-    [notify],
+    [],
   );
 
   const sendCliInput = useCallback((text: string) => {
@@ -1871,12 +1878,6 @@ export const WryxPkgApp: React.FC = () => {
     return () => window.clearInterval(timer);
   }, [hasActiveQueueTasks]);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 5000);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
-
   const cliLineCount = cliSession?.lines.length ?? 0;
   useEffect(() => {
     if (!cliLineCount) return;
@@ -1996,8 +1997,6 @@ export const WryxPkgApp: React.FC = () => {
     sendCliInput,
     closeCliSession,
 
-    toast,
-    notify,
     confirmModal,
     closeConfirm,
     passwordModal,
@@ -2323,30 +2322,6 @@ export const WryxPkgApp: React.FC = () => {
       )}
 
       {/* TOAST */}
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="absolute bottom-3 right-3 z-[70] max-w-sm rounded-md border border-dark-outline-variant/60 bg-dark-surface-container-high/95 backdrop-blur-md shadow-2xl px-gutter-sm py-gutter-xs flex items-start gap-gutter-xs"
-        >
-          <span className="material-symbols-outlined text-body-sm text-dark-primary shrink-0" aria-hidden="true">
-            info
-          </span>
-          <span className="font-body text-body-xs text-dark-on-surface whitespace-pre-wrap break-words flex-1 min-w-0">
-            {toast}
-          </span>
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            aria-label="Dismiss notification"
-            className="text-dark-on-surface-variant hover:text-dark-on-surface shrink-0"
-          >
-            <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
-              close
-            </span>
-          </button>
-        </div>
-      )}
     </div>
   );
 };

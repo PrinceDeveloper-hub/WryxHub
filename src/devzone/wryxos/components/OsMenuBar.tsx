@@ -1,6 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { AVATAR_ALEX_SRC } from '../data/initialFs';
 import { AppId, TelemetrySnapshot, WindowLayoutMode } from '../types/wryxos';
+import {
+  isSafeNotificationUrl,
+  NotificationCenter,
+  playNotificationSound,
+  ToastContainer,
+} from './NotificationCenter';
+import {
+  getUnreadCount,
+  getUserPreferences,
+  onNotification,
+  onNotificationChange,
+  type Notification,
+  type NotificationAction,
+} from '../system';
 
 interface OsMenuBarProps {
   isFullscreen: boolean;
@@ -30,6 +44,9 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
   const [openMenu, setOpenMenu] = useState<MenuKey>(null);
   const [avatarError, setAvatarError] = useState(false);
   const [now, setNow] = useState(() => new Date());
+  const [notificationCenterOpen, setNotificationCenterOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(getUnreadCount);
+  const [toasts, setToasts] = useState<Notification[]>([]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 15000);
@@ -42,12 +59,56 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
     return () => document.removeEventListener('click', close);
   }, []);
 
+  // Keep the unread badge in sync with reads, archives and dismissals.
+  useEffect(() => {
+    const updateUnread = () => setUnreadCount(getUnreadCount());
+    updateUnread();
+    return onNotificationChange(updateUnread);
+  }, []);
+
+  // Subscribe to new notifications for toasts
+  useEffect(() => {
+    const unsub = onNotification((notification) => {
+      const prefs = getUserPreferences().notifications;
+      if (!prefs.enabled) return;
+      if (prefs.soundEnabled) playNotificationSound(prefs.soundUrl);
+      if (!prefs.showToasts) return;
+      if (notification.priority === 'high' || notification.priority === 'critical') {
+        setToasts((prev) => [...prev, notification]);
+      }
+    });
+    return unsub;
+  }, []);
+
   const dateStr = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 
   const toggleMenu = (e: React.MouseEvent, menu: MenuKey) => {
     e.stopPropagation();
     setOpenMenu((prev) => (prev === menu ? null : menu));
+  };
+
+  const toggleNotificationCenter = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setNotificationCenterOpen((prev) => !prev);
+  };
+
+  const dismissToast = (id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  const handleToastAction = (notification: Notification, action: NotificationAction) => {
+    // Handle actions - could dispatch custom events for app integration
+    if (action.action === 'open_app' && action.payload?.appId) {
+      window.dispatchEvent(new CustomEvent('wryxos:open-app', { detail: action.payload }));
+    } else if (action.action === 'open_settings' && action.payload?.tab) {
+      window.dispatchEvent(new CustomEvent('wryxos:open-settings', { detail: action.payload }));
+    } else if (action.action === 'open_url' && isSafeNotificationUrl(action.payload?.url)) {
+      window.open(action.payload.url, '_blank', 'noopener,noreferrer');
+    } else if (action.action === 'dismiss') {
+      dismissToast(notification.id);
+    }
+    if (action.dismiss) dismissToast(notification.id);
   };
 
   return (
@@ -443,12 +504,22 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
           >
             volume_up
           </span>
-          <span
-            className="material-symbols-outlined text-body-md"
-            title={isFullscreen ? 'WryxOS runtime (browser sandbox)' : 'System Notifications'}
+          {/* Notification Bell */}
+          <button
+            type="button"
+            onClick={toggleNotificationCenter}
+            className="relative p-1.5 rounded hover:bg-dark-surface-container-high text-dark-on-surface transition-colors"
+            aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
           >
-            {isFullscreen ? 'memory' : 'notifications'}
-          </span>
+            <span className="material-symbols-outlined text-body-md">
+              {unreadCount > 0 ? 'notifications_active' : 'notifications_none'}
+            </span>
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-danger text-white text-[10px] font-mono flex items-center justify-center">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
+          </button>
         </div>
 
         <div className="flex items-center gap-gutter-xs font-mono text-mono-sm text-dark-on-surface tabular-nums whitespace-nowrap">
@@ -475,6 +546,21 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
           </span>
         </div>
       </div>
+
+      {/* Notification Center */}
+      <NotificationCenter
+        isOpen={notificationCenterOpen}
+        onClose={() => setNotificationCenterOpen(false)}
+        position="top-right"
+      />
+
+      {/* Toast Container */}
+      <ToastContainer
+        toasts={toasts}
+        onDismiss={dismissToast}
+        onAction={handleToastAction}
+        duration={getUserPreferences().notifications.toastDuration}
+      />
     </div>
   );
 };

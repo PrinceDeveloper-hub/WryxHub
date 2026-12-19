@@ -13,6 +13,12 @@ import {
   normalizeShell,
   parseWslListVerbose,
 } from '../../companion/windows/src/wsl';
+import {
+  WSL_FS_ACTIONS,
+  WSL_SYSTEM_ACTIONS,
+  handleWslFsRequest,
+  handleWslSystemRequest,
+} from '../../companion/windows/src/linuxSystem';
 import { COMPANION_PROTOCOL_VERSION } from '../../companion/windows/src/types';
 
 test('companion and browser protocol versions stay in sync', () => {
@@ -120,4 +126,79 @@ test('companion WSL helpers validate distros/shells and parse output', () => {
     { name: 'docker-desktop', state: 'running', version: 2, isDefault: false },
     { name: 'installing-one', state: 'installing', version: 1, isDefault: false },
   ]);
+});
+
+test('companion WSL fs/system handlers validate inputs before spawning wsl.exe', async () => {
+  assert.deepEqual(WSL_FS_ACTIONS, [
+    'list',
+    'stat',
+    'read',
+    'write',
+    'mkdir',
+    'delete',
+    'rename',
+    'copy',
+    'exists',
+  ]);
+  assert.deepEqual(WSL_SYSTEM_ACTIONS, ['system_info', 'processes', 'kill']);
+
+  const badDistro = await handleWslFsRequest({ distro: 'Ubuntu; id', action: 'list', path: '/' });
+  assert.equal(badDistro.ok, false);
+  assert.equal(badDistro.code, 'invalid');
+
+  const badAction = await handleWslFsRequest({
+    distro: 'Ubuntu',
+    action: 'chmod' as never,
+    path: '/tmp',
+  });
+  assert.equal(badAction.ok, false);
+  assert.equal(badAction.code, 'invalid');
+
+  for (const path of ['relative/path', '', '/tmp/bad\npath', `/tmp/${'a'.repeat(5000)}`]) {
+    const result = await handleWslFsRequest({ distro: 'Ubuntu', action: 'list', path });
+    assert.equal(result.ok, false, JSON.stringify(path.slice(0, 20)));
+    assert.equal(result.code, 'invalid');
+  }
+
+  const missingDestination = await handleWslFsRequest({
+    distro: 'Ubuntu',
+    action: 'rename',
+    path: '/tmp/a',
+  });
+  assert.equal(missingDestination.ok, false);
+  assert.equal(missingDestination.code, 'invalid');
+
+  const badWrite = await handleWslFsRequest({
+    distro: 'Ubuntu',
+    action: 'write',
+    path: '/tmp/a',
+  });
+  assert.equal(badWrite.ok, false);
+  assert.equal(badWrite.code, 'invalid');
+
+  const tooLargeWrite = await handleWslFsRequest({
+    distro: 'Ubuntu',
+    action: 'write',
+    path: '/tmp/a',
+    content: 'x'.repeat(1024 * 1024 + 1),
+  });
+  assert.equal(tooLargeWrite.ok, false);
+  assert.equal(tooLargeWrite.code, 'too_large');
+
+  const badSystemAction = await handleWslSystemRequest({
+    distro: 'Ubuntu',
+    action: 'shutdown' as never,
+  });
+  assert.equal(badSystemAction.ok, false);
+  assert.equal(badSystemAction.code, 'invalid');
+
+  for (const pid of [0, -1, 1.5, Number.NaN, 5000000]) {
+    const result = await handleWslSystemRequest({ distro: 'Ubuntu', action: 'kill', pid });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'invalid');
+  }
+
+  const pidOne = await handleWslSystemRequest({ distro: 'Ubuntu', action: 'kill', pid: 1 });
+  assert.equal(pidOne.ok, false);
+  assert.equal(pidOne.code, 'permission_denied');
 });

@@ -6,6 +6,8 @@ interface WryxHubSidebarProps {
   activeSection: HubSection;
   onSelectSection: (section: HubSection) => void;
   unreadInbox: number;
+  companionConnected: boolean;
+  companionPaired: boolean;
 }
 
 const PLATFORM_ITEMS: { id: HubSection; label: string; icon: string }[] = [
@@ -28,6 +30,8 @@ export const WryxHubSidebar: React.FC<WryxHubSidebarProps> = ({
   activeSection,
   onSelectSection,
   unreadInbox,
+  companionConnected,
+  companionPaired,
 }) => {
   const [isPlaying, setIsPlaying] = useState(true);
   const [avatarError, setAvatarError] = useState(false);
@@ -123,6 +127,22 @@ export const WryxHubSidebar: React.FC<WryxHubSidebarProps> = ({
                 </button>
               );
             })}
+            <div className="flex items-center gap-2 mt-2">
+              <span className="px-gutter-sm font-label text-mono-xs text-dark-on-surface-variant">
+                Bridge:
+              </span>
+              <span
+                className={`font-mono text-mono-xs ${
+                  companionConnected
+                    ? 'text-success'
+                    : companionPaired
+                      ? 'text-warning'
+                      : 'text-danger'
+                }`}
+              >
+                {companionConnected ? (companionPaired ? 'Paired' : 'Connecting') : 'Disconnected'}
+              </span>
+            </div>
           </div>
 
           <div className="flex flex-col gap-gutter-xs">

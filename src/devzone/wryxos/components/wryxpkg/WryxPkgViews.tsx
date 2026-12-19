@@ -229,7 +229,7 @@ export const DiscoverView: React.FC<{ pkg: WryxPkgController }> = ({ pkg }) => {
                 ? `${pkg.linuxInstalled.length} APT packages discovered${pkg.linuxInstalledLoading ? ' (refreshing…)' : ''}. Flatpak: ${
                     report.environment.flatpakInstalled ? 'detected (not managed by WryxPKG yet)' : 'not installed'
                   }.`
-                : 'APT is not available in this distribution. WryxPKG will not simulate package operations.'}
+                : 'APT is not available in this distribution. WryxPKG will not fake package operations.'}
             </div>
             {pkg.linuxInstalledError && <ErrorNotice message={pkg.linuxInstalledError} />}
             {linuxReady && (

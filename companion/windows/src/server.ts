@@ -25,6 +25,7 @@ import {
   type PtySessionHandle,
 } from './wsl';
 import { handleLinuxPackageRequest, LINUX_PACKAGE_ACTIONS } from './linuxPackages';
+import { handleWslFsRequest, handleWslSystemRequest } from './linuxSystem';
 import {
   LinuxPkgRequest,
   CompanionMessage,
@@ -35,6 +36,8 @@ import {
   ListAppsRequest,
   WslListRequest,
   WslProbeRequest,
+  WslFsRequest,
+  WslSystemRequest,
   PtyOpenRequest,
   PtyInputMessage,
   PtyResizeMessage,
@@ -439,6 +442,56 @@ async function handleMessage(
           password: typeof request.password === 'string' ? request.password : undefined,
         });
         sendMessage(ws, { type: 'linux_pkg_response', requestId, ...response });
+        break;
+      }
+
+      case 'wsl_fs_request': {
+        if (!requirePaired()) return;
+        const request = message as WslFsRequest;
+        if (getConfig().wslEnabled === false) {
+          sendMessage(ws, {
+            type: 'wsl_fs_response',
+            requestId,
+            ok: false,
+            action: request.action,
+            distro: request.distro,
+            code: 'not_connected',
+            error: 'WSL integration is disabled in the WryxBridge configuration',
+          });
+          return;
+        }
+        const response = await handleWslFsRequest({
+          distro: typeof request.distro === 'string' ? request.distro : '',
+          action: request.action,
+          path: typeof request.path === 'string' ? request.path : '',
+          destination: typeof request.destination === 'string' ? request.destination : undefined,
+          content: typeof request.content === 'string' ? request.content : undefined,
+        });
+        sendMessage(ws, { type: 'wsl_fs_response', requestId, ...response });
+        break;
+      }
+
+      case 'wsl_system_request': {
+        if (!requirePaired()) return;
+        const request = message as WslSystemRequest;
+        if (getConfig().wslEnabled === false) {
+          sendMessage(ws, {
+            type: 'wsl_system_response',
+            requestId,
+            ok: false,
+            action: request.action,
+            distro: request.distro,
+            code: 'not_connected',
+            error: 'WSL integration is disabled in the WryxBridge configuration',
+          });
+          return;
+        }
+        const response = await handleWslSystemRequest({
+          distro: typeof request.distro === 'string' ? request.distro : '',
+          action: request.action,
+          pid: typeof request.pid === 'number' ? request.pid : undefined,
+        });
+        sendMessage(ws, { type: 'wsl_system_response', requestId, ...response });
         break;
       }
 

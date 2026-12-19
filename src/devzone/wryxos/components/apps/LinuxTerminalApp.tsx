@@ -6,10 +6,12 @@ import {
   onStatusChange,
   listWslDistros,
   openLinuxSession,
+  getUserPreferences,
   type LinuxSession,
   type WslDistro,
 } from '../../system';
 import { formatElapsed, formatShortCwd, stripAnsi } from '../../system/terminalText';
+import { INITIAL_FS_ENTRIES } from '../../data/initialFs';
 
 interface TerminalLine {
   id: string;
@@ -73,9 +75,17 @@ const KERNEXT_BUILD_LINES: TerminalLine[] = [
 ];
 
 
+// Virtual home inside the browser-only WryxFS workspace (never the real Ubuntu home).
+const KERNEXT_VIRTUAL_HOME =
+  Object.keys(INITIAL_FS_ENTRIES).find((path) => /^\/home\/[^/]+$/.test(path)) ?? '/';
+const KERNEXT_VIRTUAL_PROJECT =
+  `${KERNEXT_VIRTUAL_HOME}/projects/wryxhub/terminal` in INITIAL_FS_ENTRIES
+    ? `${KERNEXT_VIRTUAL_HOME}/projects/wryxhub/terminal`
+    : KERNEXT_VIRTUAL_HOME;
+
 function resolvePath(cwd: string, target: string): string {
-  if (!target || target === '~') return '/home/wryx';
-  if (target.startsWith('~/')) return '/home/wryx/' + target.slice(2).replace(/\/+$/, '');
+  if (!target || target === '~') return KERNEXT_VIRTUAL_HOME;
+  if (target.startsWith('~/')) return `${KERNEXT_VIRTUAL_HOME}/${target.slice(2).replace(/\/+$/, '')}`;
   const base = target.startsWith('/') ? [] : cwd.split('/').filter(Boolean);
   for (const part of target.split('/')) {
     if (!part || part === '.') continue;
@@ -99,17 +109,17 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
   const [tabs, setTabs] = useState<TerminalTab[]>(() => [
     {
       id: 'tab-kernext',
-      label: `1: ${WRYXTERM_NAME} - ~`,
+      label: `1: ${WRYXTERM_NAME} (browser) - ~`,
       shell: 'wryxterm',
-      cwd: '/home/wryx',
+      cwd: KERNEXT_VIRTUAL_HOME,
       lines: KERNEXT_INITIAL_LINES,
       history: [],
     },
     {
       id: 'tab-build',
-      label: `2: ${WRYXTERM_NAME} - ~/projects/wryxhub/terminal`,
+      label: `2: ${WRYXTERM_NAME} (browser) - ~/projects/wryxhub/terminal`,
       shell: 'wryxterm',
-      cwd: '/home/wryx/projects/wryxhub/terminal',
+      cwd: KERNEXT_VIRTUAL_PROJECT,
       lines: KERNEXT_BUILD_LINES,
       history: [],
     },
@@ -128,6 +138,9 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
   const linuxSessionsRef = useRef<Map<string, LinuxSession>>(new Map());
   const lineCounterRef = useRef(0);
   const shellStartedAtRef = useRef(Date.now());
+
+  // Terminal preferences
+  const terminalPrefs = getUserPreferences().terminal;
 
   const nextLineId = (prefix: string) => {
     lineCounterRef.current += 1;
@@ -220,11 +233,11 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
     const newId = `tab-${Date.now()}`;
     setTabs((prev) => [...prev, {
       id: newId,
-      label: `${nextNum}: ${WRYXTERM_NAME} - ~`,
+      label: `${nextNum}: ${WRYXTERM_NAME} (browser) - ~`,
       shell: 'wryxterm',
-      cwd: '/home/wryx',
+      cwd: KERNEXT_VIRTUAL_HOME,
       lines: [
-        { id: `init-${newId}`, kind: 'success', text: `${WRYXTERM_LABEL} — powered by KERNEXT.` },
+        { id: `init-${newId}`, kind: 'success', text: `${WRYXTERM_LABEL} (KERNEXT browser shell) — not Ubuntu; open a Linux tab for a real WSL shell.` },
         { id: `init2-${newId}`, kind: 'output', text: `${WRYXTERM_NAME} session — Type "help" for commands.` },
       ],
       history: [],
@@ -371,6 +384,15 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
     );
   };
 
+  const autoOpenedLinuxRef = useRef(false);
+  useEffect(() => {
+    if (autoOpenedLinuxRef.current) return;
+    if (!companionConnected || !companionPaired || wslDistros.length === 0) return;
+    autoOpenedLinuxRef.current = true;
+    void handleCreateLinuxTab();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companionConnected, companionPaired, wslDistros]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const raw = inputValue.trim();
@@ -501,6 +523,33 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // Forward Ctrl+C / Ctrl+D to the real WSL PTY so running programs can be interrupted.
+    if (activeTab.linux && activeTab.linux.status === 'open' && e.ctrlKey && !e.altKey && !e.metaKey) {
+      const key = e.key.toLowerCase();
+      if (key === 'c' || key === 'd') {
+        e.preventDefault();
+        const session = linuxSessionsRef.current.get(activeTab.id);
+        if (session) {
+          session.write(key === 'c' ? '\x03' : '\x04');
+          if (key === 'c' && !inputValue) {
+            setTabs((prev) =>
+              prev.map((tab) =>
+                tab.id === activeTab.id
+                  ? {
+                      ...tab,
+                      lines: [
+                        ...tab.lines,
+                        { id: nextLineId('sigint'), kind: 'output', text: '^C' },
+                      ],
+                    }
+                  : tab,
+              ),
+            );
+          }
+        }
+        return;
+      }
+    }
     if (e.key === 'ArrowUp') {
       e.preventDefault();
       if (activeTab.history.length === 0) return;
@@ -514,22 +563,58 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
     }
   };
 
+  // Terminal styles from preferences
+  const terminalStyle: React.CSSProperties = {
+    fontSize: `${terminalPrefs.fontSize}px`,
+    fontFamily: terminalPrefs.fontFamily,
+  };
+  const inputStyle: React.CSSProperties = {
+    ...terminalStyle,
+    caretColor: terminalPrefs.cursorBlink ? undefined : 'transparent', // if blink disabled, hide caret (simplified)
+  };
+
   const terminalBody = (
     <div className="flex-1 flex flex-col min-h-0 bg-dark-surface-container-lowest/95">
-      <div ref={outputRef} onClick={() => inputRef.current?.focus()} className="flex-1 p-gutter-md font-mono text-mono-sm leading-relaxed overflow-auto flex flex-col gap-1 text-dark-on-surface cursor-text">
+      <div
+        ref={outputRef}
+        onClick={() => inputRef.current?.focus()}
+        style={terminalStyle}
+        className="flex-1 p-gutter-md leading-relaxed overflow-auto flex flex-col gap-1 text-dark-on-surface cursor-text"
+      >
         {activeTab.lines.map((line) => {
-          if (line.kind === 'prompt') return (<div key={line.id}><span className="text-success">{WRYXTERM_NAME}</span> <span className="text-dark-secondary">{line.cwd}</span> $ {line.cmd}</div>);
-          if (line.kind === 'success') return <div key={line.id} className="text-success whitespace-pre-wrap">{line.text}</div>;
-          if (line.kind === 'error') return <div key={line.id} className="text-danger whitespace-pre-wrap">{line.text}</div>;
-          return <div key={line.id} className="text-dark-on-surface-variant whitespace-pre-wrap">{line.text}</div>;
+          if (line.kind === 'prompt') return (
+            <div key={line.id} style={terminalStyle}>
+              <span className="text-success">{WRYXTERM_NAME}</span> <span className="text-dark-secondary">{line.cwd}</span> $ {line.cmd}
+            </div>
+          );
+          if (line.kind === 'success') return <div key={line.id} style={terminalStyle} className="text-success whitespace-pre-wrap">{line.text}</div>;
+          if (line.kind === 'error') return <div key={line.id} style={terminalStyle} className="text-danger whitespace-pre-wrap">{line.text}</div>;
+          return <div key={line.id} style={terminalStyle} className="text-dark-on-surface-variant whitespace-pre-wrap">{line.text}</div>;
         })}
       </div>
       <form onSubmit={handleSubmit} className="px-gutter-md py-gutter-sm border-t border-dark-outline-variant/40 bg-dark-surface-container-low/80 flex items-center gap-2 shrink-0">
-        <span className="font-mono text-mono-sm text-success shrink-0">
+        <span style={terminalStyle} className="text-success shrink-0">
           {activeTab.linux ? `linux@${activeTab.linux.distro}` : WRYXTERM_NAME} {activeTab.linux ? '$' : `${formatShortCwd(activeTab.cwd)} $`}
         </span>
-        <input ref={inputRef} type="text" value={inputValue} onChange={(e) => setInputValue(e.target.value)} onKeyDown={handleKeyDown} placeholder={activeTab.linux ? (activeTab.linux.status === 'open' ? 'Type a command for the WSL shell and press Enter...' : 'Linux session is closed') : variant === 'focused' ? 'Try: help, version, doctor, neofetch, ls, clear...' : 'Type help, version, doctor, ls, or clear...'} className="flex-1 bg-transparent border-none outline-none p-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant" />
-        <span className="font-label text-label-sm text-dark-on-surface-variant shrink-0">
+        <input
+          ref={inputRef}
+          type="text"
+          value={inputValue}
+          onChange={(e) => setInputValue(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder={
+            activeTab.linux
+              ? activeTab.linux.status === 'open'
+                ? 'Type a command for the WSL shell and press Enter...'
+                : 'Linux session is closed'
+              : variant === 'focused'
+                ? 'Try: help, version, doctor, neofetch, ls, clear...'
+                : 'Type help, version, doctor, ls, or clear...'
+          }
+          style={inputStyle}
+          className="flex-1 bg-transparent border-none outline-none p-0 text-dark-on-surface placeholder:text-dark-on-surface-variant"
+        />
+        <span style={terminalStyle} className="font-label text-dark-on-surface-variant shrink-0">
           {activeTab.linux
             ? activeTab.linux.status === 'open'
               ? `wsl/${activeTab.linux.pty ? 'pty' : 'pipe'}`
@@ -550,7 +635,7 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
             <div className="flex items-center justify-between px-gutter-md py-gutter-sm">
               <div className="flex items-center gap-gutter-sm">
                 <span className="material-symbols-outlined text-body-md text-success" aria-hidden="true">terminal</span>
-                <span className="font-title text-title-sm text-dark-on-surface">{WRYXTERM_LABEL} — powered by KERNEXT (WryxOS)</span>
+                <span className="font-title text-title-sm text-dark-on-surface">{activeTab.linux ? 'Wryxterm — Linux (WSL)' : `${WRYXTERM_LABEL} — powered by KERNEXT (WryxOS)`}</span>
               </div>
               <div className="flex items-center gap-gutter-sm pr-1">
                 <button type="button" onClick={onFocusMode} className="text-dark-on-surface-variant hover:text-dark-on-surface mr-1" aria-label="Exit focused mode" title="Exit focused mode"><span className="material-symbols-outlined text-body-sm" aria-hidden="true">close_fullscreen</span></button>
@@ -588,7 +673,7 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
                 <span className="material-symbols-outlined text-body-sm" aria-hidden="true">computer</span>
               </button>
               <div className="ml-auto flex items-center gap-gutter-md px-gutter-sm pb-1">
-                <span className="font-label text-label-sm text-dark-on-surface-variant flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-success"></span>{activeTab.linux ? activeTab.linux.distro : 'pts/0'}</span>
+                <span className="font-label text-label-sm text-dark-on-surface-variant flex items-center gap-1"><span className={`w-1.5 h-1.5 rounded-full ${activeTab.linux ? (activeTab.linux.status === 'open' ? 'bg-success' : 'bg-danger') : 'bg-dark-outline'}`}></span>{activeTab.linux ? activeTab.linux.distro : 'browser only'}</span>
                 <span className="font-label text-label-sm text-dark-on-surface-variant">UTF-8</span>
               </div>
             </div>
@@ -605,7 +690,9 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
         <header className="flex items-center justify-between px-gutter-md py-gutter-sm bg-dark-surface-container-high/90 border-b border-dark-outline-variant/40 shrink-0">
           <div className="flex items-center gap-gutter-sm">
             <span className="material-symbols-outlined text-body-sm text-success" aria-hidden="true">terminal</span>
-            <span className="font-title text-title-sm text-dark-on-surface">{WRYXTERM_NAME} ~</span>
+            <span className="font-title text-title-sm text-dark-on-surface">
+              {WRYXTERM_NAME} {activeTab.linux ? `· Linux (${activeTab.linux.distro})` : '· browser shell'}
+            </span>
           </div>
         </header>
         {terminalBody}
@@ -617,14 +704,16 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
     <article className="w-full h-full flex flex-col overflow-hidden">
       <header className="bg-dark-surface-container-high/90 border-b border-dark-outline-variant/40 shrink-0">
         <div className="flex items-center justify-between px-gutter-md py-gutter-xs">
-          <span className="font-mono text-mono-sm text-dark-on-surface-variant">{WRYXTERM_NAME} - {formatShortCwd(activeTab.cwd)}</span>
+          <span className="font-mono text-mono-sm text-dark-on-surface-variant">
+            {WRYXTERM_NAME} - {activeTab.linux ? `Linux (${activeTab.linux.distro})` : 'browser fallback (KERNEXT)'} - {formatShortCwd(activeTab.cwd)}
+          </span>
           <div className="flex items-center gap-1">
             <button type="button" onClick={handleCreateTab} className="text-dark-on-surface-variant hover:text-dark-on-surface" aria-label="New tab"><span className="material-symbols-outlined text-body-xs" aria-hidden="true">add</span></button>
             <button
               type="button"
               onClick={() => void handleCreateLinuxTab()}
               disabled={!companionConnected || !companionPaired || wslDistros.length === 0}
-              className="text-dark-on-surface-variant hover:text-dark-on-surface disabled:opacity-35 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high disabled:opacity-35 disabled:cursor-not-allowed font-label text-label-sm"
               aria-label="New Linux (WSL) tab"
               title={
                 !companionConnected
@@ -633,10 +722,11 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
                     ? 'Pair with the companion in Settings → System'
                     : wslDistros.length === 0
                       ? 'No WSL distributions detected'
-                      : 'Open a Linux shell via WSL'
+                      : 'Open a real Ubuntu (WSL) shell'
               }
             >
               <span className="material-symbols-outlined text-body-xs" aria-hidden="true">computer</span>
+              <span>Ubuntu (WSL)</span>
             </button>
           </div>
         </div>
