@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   FriendActionResult,
   FriendProfile,
@@ -6,10 +7,30 @@ import {
   WorkspaceScreen,
 } from '../types';
 import { Icon } from '../components/Icon';
-import { MotionAside, MotionMain } from '../components/MotionShell';
+import { MotionAside, MotionMain, VIEW_TRANSITION } from '../components/MotionShell';
 import { SafeImage } from '../components/SafeImage';
 import { TopHeader } from '../components/TopHeader';
 import { presenceLabel } from '../utils/username';
+
+const springConfig = { type: 'spring' as const, stiffness: 300, damping: 25 };
+
+const tabVariants = {
+  inactive: { opacity: 1, scale: 1 },
+  active: { opacity: 1, scale: 1 },
+};
+
+const listItem = {
+  hidden: { opacity: 0, y: 12 },
+  visible: { opacity: 1, y: 0 },
+};
+
+const suggestionsGrid = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: { staggerChildren: 0.05 },
+  },
+};
 
 interface FriendsViewProps {
   friends: FriendProfile[];
@@ -131,11 +152,6 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
   };
 
   useEffect(() => {
-    const pendingIds = new Set(outgoing.map((request) => request.user.id));
-    setSentIds((prev) => prev.filter((id) => !pendingIds.has(id) && !friends.some((f) => f.id === id)));
-  }, [outgoing, friends]);
-
-  useEffect(() => {
     const onDown = (event: MouseEvent) => {
       if (!searchWrapRef.current?.contains(event.target as Node)) {
         // Keep feedback visible; live suggestions close when focusing away.
@@ -170,6 +186,12 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
         .includes(query);
     });
   }, [friendFilter, friends, searchQuery]);
+
+  // Animate suggestions grid with staggered children
+  const suggestionItemVariants = {
+    hidden: { opacity: 0, y: 16, scale: 0.95 },
+    visible: { opacity: 1, y: 0, scale: 1 },
+  };
 
   const filteredSuggestions = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -336,17 +358,27 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                   className="w-full pl-9 pr-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
                 />
                 {identifier.trim() && liveMatches.length > 0 && (
-                  <ul className="absolute left-0 right-0 top-full mt-1 z-30 rounded-xl bg-dark-surface-container clay-panel border border-dark-outline-variant/60 p-1 flex flex-col gap-1 max-h-64 overflow-y-auto">
-                    {liveMatches.map((profile) => {
-                      const isFriend = friendIds.has(profile.id);
-                      const outgoingRequest = outgoingByUser.get(profile.id);
-                      const incomingRequest = incomingByUser.get(profile.id);
-                      const sentPending = sentIds.includes(profile.id) || Boolean(outgoingRequest);
-                      return (
-                        <li
-                          key={profile.id}
-                          className="p-2 rounded-lg hover:bg-dark-surface-container-high flex items-center gap-gutter-sm"
-                        >
+                  <AnimatePresence>
+                    <motion.ul
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      transition={VIEW_TRANSITION}
+                      className="absolute left-0 right-0 top-full mt-1 z-30 rounded-xl bg-dark-surface-container clay-panel border border-dark-outline-variant/60 p-1 flex flex-col gap-1 max-h-64 overflow-y-auto"
+                    >
+                      {liveMatches.map((profile, index) => {
+                        const isFriend = friendIds.has(profile.id);
+                        const outgoingRequest = outgoingByUser.get(profile.id);
+                        const incomingRequest = incomingByUser.get(profile.id);
+                        const sentPending = sentIds.includes(profile.id) || Boolean(outgoingRequest);
+                        return (
+                          <motion.li
+                            key={profile.id}
+                            initial={{ opacity: 0, y: -8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ ...springConfig, delay: index * 0.03 }}
+                            className="p-2 rounded-lg hover:bg-dark-surface-container-high flex items-center gap-gutter-sm"
+                          >
                           <div className="relative shrink-0">
                             <SafeImage
                               src={profile.avatarUrl ?? ''}
@@ -368,76 +400,88 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                             </span>
                           </span>
                           {isFriend ? (
-                            <button
+                            <motion.button
                               type="button"
                               onClick={() => onMessageFriend(profile)}
+                              whileTap={{ scale: 0.9 }}
                               className="px-gutter-sm py-1 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface shrink-0"
                             >
                               Message
-                            </button>
+                            </motion.button>
                           ) : incomingRequest ? (
                             <span className="flex items-center gap-1 shrink-0">
-                              <button
+                              <motion.button
                                 type="button"
                                 disabled={requestBusyId === incomingRequest.id}
                                 onClick={() => void handleRespond(incomingRequest.id, 'accept')}
+                                whileTap={{ scale: 0.95 }}
                                 className="px-gutter-sm py-1 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary font-label text-label-sm"
                               >
                                 Accept
-                              </button>
-                              <button
+                              </motion.button>
+                              <motion.button
                                 type="button"
                                 disabled={requestBusyId === incomingRequest.id}
                                 onClick={() => void handleRespond(incomingRequest.id, 'decline')}
+                                whileTap={{ scale: 0.95 }}
                                 className="px-gutter-sm py-1 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface"
                               >
                                 Decline
-                              </button>
+                              </motion.button>
                             </span>
                           ) : sentPending ? (
                             <span className="flex items-center gap-1 shrink-0">
-                              <span className="px-gutter-xs py-1 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface-variant">
+                              <motion.span
+                                initial={{ opacity: 0, scale: 0.9 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                transition={springConfig}
+                                className="px-gutter-xs py-1 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface-variant"
+                              >
                                 Request Sent
-                              </span>
+                              </motion.span>
                               {outgoingRequest && (
-                                <button
+                                <motion.button
                                   type="button"
                                   disabled={requestBusyId === outgoingRequest.id}
                                   onClick={() => void handleRespond(outgoingRequest.id, 'cancel')}
+                                  whileTap={{ scale: 0.95 }}
                                   className="px-gutter-sm py-1 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface"
                                 >
                                   Cancel
-                                </button>
+                                </motion.button>
                               )}
                             </span>
                           ) : (
-                            <button
+                            <motion.button
                               type="button"
                               disabled={busy}
                               onClick={() =>
                                 void sendRequest({ targetUserId: profile.id }, profile.name)
                               }
+                              whileTap={{ scale: 0.95 }}
                               className="px-gutter-sm py-1 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary font-label text-label-sm shrink-0"
                             >
                               + Add
-                            </button>
+                            </motion.button>
                           )}
-                        </li>
-                      );
-                    })}
-                  </ul>
+                        </motion.li>
+                        );
+                      })}
+                    </motion.ul>
+                  </AnimatePresence>
                 )}
               </div>
-              <button
+              <motion.button
                 type="submit"
                 disabled={busy || !identifier.trim()}
+                whileTap={{ scale: 0.95 }}
                 className="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 transition-opacity shrink-0 disabled:opacity-50"
               >
                 <Icon name="person_add" size={16} />
                 <span className="font-label text-label-md whitespace-nowrap">
                   {busy ? 'Adding...' : 'Add Friend'}
                 </span>
-              </button>
+              </motion.button>
             </div>
             {feedback && (
               <p
@@ -473,12 +517,15 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                 },
               ]
             ).map((item) => (
-              <button
+              <motion.button
                 key={item.id}
                 type="button"
                 role="tab"
                 aria-selected={tab === item.id}
                 onClick={() => setTab(item.id)}
+                variants={tabVariants}
+                initial="inactive"
+                animate={tab === item.id ? 'active' : 'inactive'}
                 className={`inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-lg font-label text-label-md transition-colors ${
                   tab === item.id
                     ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
@@ -489,14 +536,28 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                 <span>{item.label}</span>
                 <span className="font-mono text-mono-sm tabular-nums">{item.count}</span>
                 {item.id === 'requests' && incomingCount > 0 && (
-                  <span className="w-2 h-2 rounded-full bg-dark-error" aria-label="New requests" />
+                  <motion.span
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    transition={{ ...springConfig, delay: 0.1 }}
+                    className="w-2 h-2 rounded-full bg-dark-error"
+                    aria-label="New requests"
+                  />
                 )}
-              </button>
+              </motion.button>
             ))}
           </div>
 
           {tab === 'friends' && (
-            <div className="flex flex-col gap-gutter-sm">
+            <AnimatePresence>
+              <motion.div
+                key={tab}
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                transition={VIEW_TRANSITION}
+                className="flex flex-col gap-gutter-sm"
+              >
               <div className="flex items-center justify-between gap-gutter-sm">
                 <div className="inline-flex rounded-lg bg-dark-surface-container clay-inset p-0.5">
                   {(['all', 'online'] as const).map((filter) => (
@@ -520,16 +581,25 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
               </div>
 
               {filteredFriends.length === 0 ? (
-                <p className="p-3.5 rounded-xl bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant">
+                <motion.p
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={VIEW_TRANSITION}
+                  className="p-3.5 rounded-xl bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant"
+                >
                   {friends.length === 0
                     ? 'No friends yet — share your username or invite link to connect!'
                     : 'No friends match this filter.'}
-                </p>
+                </motion.p>
               ) : (
                 <ul className="flex flex-col gap-1.5">
-                  {filteredFriends.map((friend) => (
-                    <li
+                  {filteredFriends.map((friend, index) => (
+                    <motion.li
                       key={friend.id}
+                      initial="hidden"
+                      animate="visible"
+                      variants={listItem}
+                      transition={{ ...springConfig, delay: index * 0.03 }}
                       className="p-3 rounded-xl bg-dark-surface-container clay-card flex flex-wrap items-center justify-between gap-gutter-sm relative"
                     >
                       <div className="flex items-center gap-gutter-sm min-w-0">
@@ -567,196 +637,260 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                       </div>
 
                       <div className="flex items-center gap-gutter-xs shrink-0">
-                        <button
+                        <motion.button
                           type="button"
                           onClick={() => onMessageFriend(friend)}
                           title="Message"
                           aria-label={`Message ${friend.name}`}
+                          whileTap={{ scale: 0.9 }}
                           className="w-8 h-8 rounded-lg bg-dark-surface-container-high clay-pill text-dark-secondary hover:text-dark-on-surface flex items-center justify-center"
                         >
                           <Icon name="chat" size={16} />
-                        </button>
-                        <button
+                        </motion.button>
+                        <motion.button
                           type="button"
                           onClick={() => onVoiceCall(friend)}
                           title="Voice call"
                           aria-label={`Voice call ${friend.name}`}
+                          whileTap={{ scale: 0.9 }}
                           className="w-8 h-8 rounded-lg bg-dark-surface-container-high clay-pill text-dark-secondary hover:text-dark-on-surface flex items-center justify-center"
                         >
                           <Icon name="call" size={16} />
-                        </button>
-                        <button
+                        </motion.button>
+                        <motion.button
                           type="button"
                           onClick={() => onVideoCall(friend)}
                           title="Video call"
                           aria-label={`Video call ${friend.name}`}
+                          whileTap={{ scale: 0.9 }}
                           className="w-8 h-8 rounded-lg bg-dark-surface-container-high clay-pill text-dark-secondary hover:text-dark-on-surface flex items-center justify-center"
                         >
                           <Icon name="videocam" size={16} />
-                        </button>
+                        </motion.button>
                         <div className="relative">
-                          <button
+                          <motion.button
                             type="button"
                             onClick={() =>
                               setOpenMenuId((prev) => (prev === friend.id ? null : friend.id))
                             }
                             title="More actions"
                             aria-label={`More actions for ${friend.name}`}
+                            whileTap={{ scale: 0.9 }}
                             className="w-8 h-8 rounded-lg bg-dark-surface-container-high clay-pill text-dark-on-surface-variant hover:text-dark-on-surface flex items-center justify-center"
                           >
                             <Icon name="more_vert" size={16} />
-                          </button>
+                          </motion.button>
                           {openMenuId === friend.id && (
-                            <div className="absolute right-0 top-9 z-30 w-40 rounded-xl bg-dark-surface-container clay-panel p-1 border border-dark-outline-variant/60">
-                              <button
+                            <motion.div
+                              initial={{ opacity: 0, scale: 0.9, y: -10 }}
+                              animate={{ opacity: 1, scale: 1, y: 0 }}
+                              exit={{ opacity: 0, scale: 0.9, y: 10 }}
+                              transition={springConfig}
+                              className="absolute right-0 top-9 z-30 w-40 rounded-xl bg-dark-surface-container clay-panel p-1 border border-dark-outline-variant/60"
+                            >
+                              <motion.button
                                 type="button"
                                 onClick={() => void removeFriend(friend)}
+                                whileTap={{ scale: 0.95 }}
                                 className="w-full px-gutter-sm py-1.5 rounded-lg text-left font-label text-label-sm text-dark-error hover:bg-dark-surface-container-high flex items-center gap-gutter-xs"
                               >
                                 <Icon name="person_remove" size={14} />
                                 Remove Friend
-                              </button>
-                            </div>
+                              </motion.button>
+                            </motion.div>
                           )}
                         </div>
                       </div>
-                    </li>
+                    </motion.li>
                   ))}
                 </ul>
               )}
-            </div>
+            </motion.div>
+            </AnimatePresence>
           )}
 
           {tab === 'requests' && (
-            <div className="flex flex-col gap-gutter-md">
-              <div className="flex flex-col gap-gutter-sm">
-                <h2 className="font-headline text-headline-sm text-dark-on-surface">
-                  Incoming Requests
-                </h2>
-                {incoming.length === 0 ? (
-                  <p className="p-3 rounded-xl bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant">
-                    No incoming friend requests.
-                  </p>
-                ) : (
-                  <ul className="flex flex-col gap-1.5">
-                    {incoming.map((request) => (
-                      <li
-                        key={request.id}
-                        className="p-3 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm"
-                      >
-                        <div className="flex items-center gap-gutter-sm min-w-0">
-                          <SafeImage
-                            src={request.user.avatarUrl ?? ''}
-                            alt={request.user.name}
-                            fallbackText={initialsFor(request.user.name)}
-                            className="w-9 h-9 rounded-full object-cover"
-                          />
-                          <div className="flex flex-col min-w-0">
-                            <span className="font-title text-title-sm text-dark-on-surface truncate">
-                              {request.user.name}
-                            </span>
-                            <span className="font-mono text-mono-sm text-dark-secondary truncate">
-                              @{request.user.username} · {formatTime(request.createdAt)}
-                            </span>
+            <AnimatePresence>
+              <motion.div
+                key={tab}
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                transition={VIEW_TRANSITION}
+                className="flex flex-col gap-gutter-md"
+              >
+                <div className="flex flex-col gap-gutter-sm">
+                  <h2 className="font-headline text-headline-sm text-dark-on-surface">
+                    Incoming Requests
+                  </h2>
+                  {incoming.length === 0 ? (
+                    <motion.p
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={VIEW_TRANSITION}
+                      className="p-3 rounded-xl bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant"
+                    >
+                      No incoming friend requests.
+                    </motion.p>
+                  ) : (
+                    <ul className="flex flex-col gap-1.5">
+                      {incoming.map((request, index) => (
+                        <motion.li
+                          key={request.id}
+                          initial="hidden"
+                          animate="visible"
+                          variants={listItem}
+                          transition={{ ...springConfig, delay: index * 0.05 }}
+                          className="p-3 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm"
+                        >
+                          <div className="flex items-center gap-gutter-sm min-w-0">
+                            <SafeImage
+                              src={request.user.avatarUrl ?? ''}
+                              alt={request.user.name}
+                              fallbackText={initialsFor(request.user.name)}
+                              className="w-9 h-9 rounded-full object-cover"
+                            />
+                            <div className="flex flex-col min-w-0">
+                              <span className="font-title text-title-sm text-dark-on-surface truncate">
+                                {request.user.name}
+                              </span>
+                              <span className="font-mono text-mono-sm text-dark-secondary truncate">
+                                @{request.user.username} · {formatTime(request.createdAt)}
+                              </span>
+                            </div>
                           </div>
-                        </div>
-                        <div className="flex items-center gap-gutter-xs shrink-0">
-                          <button
+                          <div className="flex items-center gap-gutter-xs shrink-0">
+                            <motion.button
+                              type="button"
+                              disabled={requestBusyId === request.id}
+                              onClick={() => void handleRespond(request.id, 'accept')}
+                              whileTap={{ scale: 0.95 }}
+                              className="px-gutter-sm py-1.5 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary font-label text-label-sm disabled:opacity-50"
+                            >
+                              Accept
+                            </motion.button>
+                            <motion.button
+                              type="button"
+                              disabled={requestBusyId === request.id}
+                              onClick={() => void handleRespond(request.id, 'decline')}
+                              whileTap={{ scale: 0.95 }}
+                              className="px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill text-dark-on-surface font-label text-label-sm disabled:opacity-50"
+                            >
+                              Decline
+                            </motion.button>
+                          </div>
+                        </motion.li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-gutter-sm">
+                  <h2 className="font-headline text-headline-sm text-dark-on-surface">
+                    Sent Requests
+                  </h2>
+                  {outgoing.length === 0 ? (
+                    <motion.p
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={VIEW_TRANSITION}
+                      className="p-3 rounded-xl bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant"
+                    >
+                      You have not sent any pending friend requests.
+                    </motion.p>
+                  ) : (
+                    <ul className="flex flex-col gap-1.5">
+                      {outgoing.map((request, index) => (
+                        <motion.li
+                          key={request.id}
+                          initial="hidden"
+                          animate="visible"
+                          variants={listItem}
+                          transition={{ ...springConfig, delay: index * 0.05 }}
+                          className="p-3 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm"
+                        >
+                          <div className="flex items-center gap-gutter-sm min-w-0">
+                            <SafeImage
+                              src={request.user.avatarUrl ?? ''}
+                              alt={request.user.name}
+                              fallbackText={initialsFor(request.user.name)}
+                              className="w-9 h-9 rounded-full object-cover"
+                            />
+                            <div className="flex flex-col min-w-0">
+                              <span className="font-title text-title-sm text-dark-on-surface truncate">
+                                {request.user.name}
+                              </span>
+                              <span className="font-mono text-mono-sm text-dark-secondary truncate">
+                                @{request.user.username} · {formatTime(request.createdAt)}
+                              </span>
+                            </div>
+                          </div>
+                          <motion.button
                             type="button"
                             disabled={requestBusyId === request.id}
-                            onClick={() => void handleRespond(request.id, 'accept')}
-                            className="px-gutter-sm py-1.5 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary font-label text-label-sm disabled:opacity-50"
-                          >
-                            Accept
-                          </button>
-                          <button
-                            type="button"
-                            disabled={requestBusyId === request.id}
-                            onClick={() => void handleRespond(request.id, 'decline')}
+                            onClick={() => void handleRespond(request.id, 'cancel')}
+                            whileTap={{ scale: 0.95 }}
                             className="px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill text-dark-on-surface font-label text-label-sm disabled:opacity-50"
                           >
-                            Decline
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              <div className="flex flex-col gap-gutter-sm">
-                <h2 className="font-headline text-headline-sm text-dark-on-surface">
-                  Sent Requests
-                </h2>
-                {outgoing.length === 0 ? (
-                  <p className="p-3 rounded-xl bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant">
-                    You have not sent any pending friend requests.
-                  </p>
-                ) : (
-                  <ul className="flex flex-col gap-1.5">
-                    {outgoing.map((request) => (
-                      <li
-                        key={request.id}
-                        className="p-3 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm"
-                      >
-                        <div className="flex items-center gap-gutter-sm min-w-0">
-                          <SafeImage
-                            src={request.user.avatarUrl ?? ''}
-                            alt={request.user.name}
-                            fallbackText={initialsFor(request.user.name)}
-                            className="w-9 h-9 rounded-full object-cover"
-                          />
-                          <div className="flex flex-col min-w-0">
-                            <span className="font-title text-title-sm text-dark-on-surface truncate">
-                              {request.user.name}
-                            </span>
-                            <span className="font-mono text-mono-sm text-dark-secondary truncate">
-                              @{request.user.username} · {formatTime(request.createdAt)}
-                            </span>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={requestBusyId === request.id}
-                          onClick={() => void handleRespond(request.id, 'cancel')}
-                          className="px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill text-dark-on-surface font-label text-label-sm disabled:opacity-50"
-                        >
-                          Cancel
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </div>
+                            Cancel
+                          </motion.button>
+                        </motion.li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </motion.div>
+            </AnimatePresence>
           )}
 
           {tab === 'suggestions' && (
-            <div className="flex flex-col gap-gutter-sm">
-              <div className="flex items-center justify-between">
-                <h2 className="font-headline text-headline-sm text-dark-on-surface">
-                  People You May Know
-                </h2>
-                <span className="font-mono text-mono-sm text-dark-secondary tabular-nums">
-                  {filteredSuggestions.length} People
-                </span>
-              </div>
-              {filteredSuggestions.length === 0 ? (
-                <p className="p-3.5 rounded-xl bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant">
-                  No suggestions right now. Use Add Friend to find someone by username or email.
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
-                  {filteredSuggestions.map((profile) => {
-                    const isFriend = friendIds.has(profile.id);
-                    const outgoingRequest = outgoingByUser.get(profile.id);
-                    const incomingRequest = incomingByUser.get(profile.id);
-                    const sentPending = sentIds.includes(profile.id) || Boolean(outgoingRequest);
-                    return (
-                      <article
-                        key={profile.id}
-                        className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex flex-col gap-gutter-sm"
-                      >
+            <AnimatePresence>
+              <motion.div
+                key={tab}
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                transition={VIEW_TRANSITION}
+                className="flex flex-col gap-gutter-sm"
+              >
+                <div className="flex items-center justify-between">
+                  <h2 className="font-headline text-headline-sm text-dark-on-surface">
+                    People You May Know
+                  </h2>
+                  <span className="font-mono text-mono-sm text-dark-secondary tabular-nums">
+                    {filteredSuggestions.length} People
+                  </span>
+                </div>
+                {filteredSuggestions.length === 0 ? (
+                  <motion.p
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={VIEW_TRANSITION}
+                    className="p-3.5 rounded-xl bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant"
+                  >
+                    No suggestions right now. Use Add Friend to find someone by username or email.
+                  </motion.p>
+                ) : (
+                  <motion.div
+                    initial="hidden"
+                    animate="visible"
+                    variants={suggestionsGrid}
+                    className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm"
+                  >
+                    {filteredSuggestions.map((profile, index) => {
+                      const isFriend = friendIds.has(profile.id);
+                      const outgoingRequest = outgoingByUser.get(profile.id);
+                      const incomingRequest = incomingByUser.get(profile.id);
+                      const sentPending = sentIds.includes(profile.id) || Boolean(outgoingRequest);
+                      return (
+                        <motion.article
+                          key={profile.id}
+                          initial="hidden"
+                          animate="visible"
+                          variants={suggestionItemVariants}
+                          transition={{ ...springConfig, delay: index * 0.05 }}
+                          className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex flex-col gap-gutter-sm"
+                        >
                         <div className="flex items-start justify-between gap-gutter-sm">
                           <div className="flex items-center gap-gutter-sm min-w-0">
                             <div className="relative shrink-0">
@@ -795,202 +929,238 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
 
                         {isFriend ? (
                           <div className="flex items-center gap-gutter-xs">
-                            <button
+                            <motion.button
                               type="button"
                               onClick={() => onMessageFriend(profile)}
+                              whileTap={{ scale: 0.9 }}
                               className="inline-flex items-center gap-1 px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface"
                             >
                               <Icon name="chat" size={14} /> Message
-                            </button>
-                            <button
+                            </motion.button>
+                            <motion.button
                               type="button"
                               onClick={() => onVoiceCall(profile)}
+                              whileTap={{ scale: 0.9 }}
                               className="inline-flex items-center gap-1 px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface"
                             >
                               <Icon name="call" size={14} /> Voice
-                            </button>
-                            <button
+                            </motion.button>
+                            <motion.button
                               type="button"
                               onClick={() => onVideoCall(profile)}
+                              whileTap={{ scale: 0.9 }}
                               className="inline-flex items-center gap-1 px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface"
                             >
                               <Icon name="videocam" size={14} /> Video
-                            </button>
+                            </motion.button>
                           </div>
                         ) : incomingRequest ? (
                           <div className="flex items-center gap-gutter-xs">
-                            <button
+                            <motion.button
                               type="button"
                               disabled={requestBusyId === incomingRequest.id}
                               onClick={() => void handleRespond(incomingRequest.id, 'accept')}
+                              whileTap={{ scale: 0.95 }}
                               className="inline-flex items-center gap-1 px-gutter-sm py-1.5 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary font-label text-label-sm disabled:opacity-50"
                             >
                               <Icon name="check" size={14} /> Accept
-                            </button>
-                            <button
+                            </motion.button>
+                            <motion.button
                               type="button"
                               disabled={requestBusyId === incomingRequest.id}
                               onClick={() => void handleRespond(incomingRequest.id, 'decline')}
+                              whileTap={{ scale: 0.95 }}
                               className="inline-flex items-center gap-1 px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill text-dark-on-surface-variant font-label text-label-sm disabled:opacity-50"
                             >
                               Decline
-                            </button>
+                            </motion.button>
                           </div>
                         ) : sentPending ? (
                           <div className="flex items-center gap-gutter-xs">
-                            <span className="inline-flex items-center gap-1 px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface-variant">
+                            <motion.span
+                              initial={{ opacity: 0, scale: 0.9 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              transition={springConfig}
+                              className="inline-flex items-center gap-1 px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface-variant"
+                            >
                               <Icon name="check" size={14} /> Request Sent
-                            </span>
+                            </motion.span>
                             {outgoingRequest && (
-                              <button
+                              <motion.button
                                 type="button"
                                 disabled={requestBusyId === outgoingRequest.id}
                                 onClick={() => void handleRespond(outgoingRequest.id, 'cancel')}
+                                whileTap={{ scale: 0.95 }}
                                 className="px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface disabled:opacity-50"
                               >
                                 Cancel
-                              </button>
+                              </motion.button>
                             )}
                           </div>
                         ) : (
-                          <button
+                          <motion.button
                             type="button"
                             disabled={busy}
                             onClick={() => void sendRequest({ targetUserId: profile.id }, profile.name)}
+                            whileTap={{ scale: 0.95 }}
                             className="self-start inline-flex items-center gap-gutter-xs px-gutter-sm py-1.5 rounded-lg font-label text-label-sm whitespace-nowrap bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 disabled:opacity-50"
                           >
                             <Icon name="person_add" size={14} />
                             <span>Add Friend</span>
-                          </button>
+                          </motion.button>
                         )}
-                      </article>
+                      </motion.article>
                     );
-                  })}
-                </div>
-              )}
+                    })}
+                  </motion.div>
+                )}
+              </motion.div>
+              </AnimatePresence>
+            )}
+
+          <MotionAside
+            aria-label="Suggested friends"
+            className="h-full flex flex-col gap-gutter-sm overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-headline text-headline-sm text-dark-on-surface">
+                Suggested Friends
+              </h2>
+              <span className="px-gutter-xs py-1 rounded-full bg-dark-surface-container clay-pill font-mono text-mono-sm text-dark-secondary tabular-nums">
+                {suggestions.length}
+              </span>
             </div>
-          )}
+            {suggestions.length === 0 ? (
+              <motion.p
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={VIEW_TRANSITION}
+                className="p-3 rounded-xl bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant"
+              >
+                No other registered users yet. Share your @username or invite link so friends can join.
+              </motion.p>
+            ) : (
+              <ul className="flex flex-col gap-1.5">
+                {suggestions.slice(0, 6).map((profile) => {
+                  const isFriend = friendIds.has(profile.id);
+                  const outgoingRequest = outgoingByUser.get(profile.id);
+                  const incomingRequest = incomingByUser.get(profile.id);
+                  const sentPending = sentIds.includes(profile.id) || Boolean(outgoingRequest);
+                  return (
+                    <motion.li
+                      key={profile.id}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ ...springConfig, delay: (6 - suggestions.indexOf(profile)) * 0.05 }}
+                      className="p-2.5 rounded-lg bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm"
+                    >
+                      <div className="flex items-center gap-gutter-sm min-w-0">
+                        <div className="relative shrink-0">
+                          <SafeImage
+                            src={profile.avatarUrl ?? ''}
+                            alt={profile.name}
+                            fallbackText={initialsFor(profile.name)}
+                            className="w-8 h-8 rounded-full object-cover"
+                          />
+                          <span
+                            className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-dark-surface-container ${statusColor[profile.status]}`}
+                            aria-label={presenceFor(profile)}
+                          />
+                        </div>
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-label text-label-sm text-dark-on-surface truncate">
+                            {profile.name}
+                          </span>
+                          <span className="font-mono text-mono-sm text-dark-secondary truncate">
+                            @{profile.username} · {presenceFor(profile)}
+                          </span>
+                        </div>
+                      </div>
+                      {isFriend ? (
+                        <motion.button
+                          type="button"
+                          onClick={() => onMessageFriend(profile)}
+                          whileTap={{ scale: 0.9 }}
+                          className="px-gutter-xs py-1 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface shrink-0"
+                        >
+                          <Icon name="chat" size={12} />
+                        </motion.button>
+                      ) : incomingRequest ? (
+                        <span className="flex items-center gap-1 shrink-0">
+                          <motion.button
+                            type="button"
+                            disabled={requestBusyId === incomingRequest.id}
+                            onClick={() => void handleRespond(incomingRequest.id, 'accept')}
+                            whileTap={{ scale: 0.95 }}
+                            className="px-gutter-xs py-1 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary font-label text-label-sm"
+                          >
+                            Accept
+                          </motion.button>
+                          <motion.button
+                            type="button"
+                            disabled={requestBusyId === incomingRequest.id}
+                            onClick={() => void handleRespond(incomingRequest.id, 'decline')}
+                            whileTap={{ scale: 0.95 }}
+                            className="px-gutter-xs py-1 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface"
+                          >
+                            Decline
+                          </motion.button>
+                        </span>
+                      ) : sentPending ? (
+                        <span className="flex items-center gap-1 shrink-0">
+                          <motion.span
+                            initial={{ opacity: 0, scale: 0.9 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            transition={springConfig}
+                            className="px-gutter-xs py-1 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface-variant"
+                          >
+                            Sent
+                          </motion.span>
+                          {outgoingRequest && (
+                            <motion.button
+                              type="button"
+                              disabled={requestBusyId === outgoingRequest.id}
+                              onClick={() => void handleRespond(outgoingRequest.id, 'cancel')}
+                              whileTap={{ scale: 0.95 }}
+                              className="px-gutter-xs py-1 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface"
+                            >
+                              Cancel
+                            </motion.button>
+                          )}
+                        </span>
+                      ) : (
+                        <motion.button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void sendRequest({ targetUserId: profile.id }, profile.name)}
+                          whileTap={{ scale: 0.95 }}
+                          className="w-7 h-7 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary flex items-center justify-center shrink-0 disabled:opacity-50"
+                          aria-label={`Add ${profile.name}`}
+                        >
+                          <Icon name="add" size={14} />
+                        </motion.button>
+                      )}
+                    </motion.li>
+                  );
+                })}
+              </ul>
+            )}
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={VIEW_TRANSITION}
+              className="p-3 rounded-xl bg-dark-surface-container-lowest clay-inset flex flex-col gap-gutter-xs"
+            >
+              <span className="font-label text-label-sm text-dark-on-surface">
+                Real-time presence
+              </span>
+              <p className="font-body text-body-sm text-dark-on-surface-variant">
+                Status dots update live. Accepted friends appear in Inbox and can join voice or video calls.
+              </p>
+            </motion.div>
+          </MotionAside>
         </section>
       </MotionMain>
-
-      <MotionAside
-        aria-label="Suggested friends"
-        className="h-full flex flex-col gap-gutter-sm overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
-      >
-        <div className="flex items-center justify-between">
-          <h2 className="font-headline text-headline-sm text-dark-on-surface">
-            Suggested Friends
-          </h2>
-          <span className="px-gutter-xs py-1 rounded-full bg-dark-surface-container clay-pill font-mono text-mono-sm text-dark-secondary tabular-nums">
-            {suggestions.length}
-          </span>
-        </div>
-        {suggestions.length === 0 ? (
-          <p className="p-3 rounded-xl bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant">
-            No other registered users yet. Share your @username or invite link so friends can join.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-1.5">
-            {suggestions.slice(0, 6).map((profile) => {
-              const isFriend = friendIds.has(profile.id);
-              const outgoingRequest = outgoingByUser.get(profile.id);
-              const incomingRequest = incomingByUser.get(profile.id);
-              const sentPending = sentIds.includes(profile.id) || Boolean(outgoingRequest);
-              return (
-                <li
-                  key={profile.id}
-                  className="p-2.5 rounded-lg bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm"
-                >
-                  <div className="flex items-center gap-gutter-sm min-w-0">
-                    <div className="relative shrink-0">
-                      <SafeImage
-                        src={profile.avatarUrl ?? ''}
-                        alt={profile.name}
-                        fallbackText={initialsFor(profile.name)}
-                        className="w-8 h-8 rounded-full object-cover"
-                      />
-                      <span
-                        className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-dark-surface-container ${statusColor[profile.status]}`}
-                        aria-label={presenceFor(profile)}
-                      />
-                    </div>
-                    <div className="flex flex-col min-w-0">
-                      <span className="font-label text-label-sm text-dark-on-surface truncate">
-                        {profile.name}
-                      </span>
-                      <span className="font-mono text-mono-sm text-dark-secondary truncate">
-                        @{profile.username} · {presenceFor(profile)}
-                      </span>
-                    </div>
-                  </div>
-                  {isFriend ? (
-                    <button
-                      type="button"
-                      onClick={() => onMessageFriend(profile)}
-                      className="px-gutter-xs py-1 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface shrink-0"
-                    >
-                      Message
-                    </button>
-                  ) : incomingRequest ? (
-                    <span className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        disabled={requestBusyId === incomingRequest.id}
-                        onClick={() => void handleRespond(incomingRequest.id, 'accept')}
-                        className="px-gutter-xs py-1 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary font-label text-label-sm"
-                      >
-                        Accept
-                      </button>
-                      <button
-                        type="button"
-                        disabled={requestBusyId === incomingRequest.id}
-                        onClick={() => void handleRespond(incomingRequest.id, 'decline')}
-                        className="px-gutter-xs py-1 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface"
-                      >
-                        Decline
-                      </button>
-                    </span>
-                  ) : sentPending ? (
-                    <span className="flex items-center gap-1 shrink-0">
-                      <span className="px-gutter-xs py-1 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface-variant">
-                        Sent
-                      </span>
-                      {outgoingRequest && (
-                        <button
-                          type="button"
-                          disabled={requestBusyId === outgoingRequest.id}
-                          onClick={() => void handleRespond(outgoingRequest.id, 'cancel')}
-                          className="px-gutter-xs py-1 rounded-lg bg-dark-surface-container-high clay-pill font-label text-label-sm text-dark-on-surface"
-                        >
-                          Cancel
-                        </button>
-                      )}
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void sendRequest({ targetUserId: profile.id }, profile.name)}
-                      className="w-7 h-7 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary flex items-center justify-center shrink-0 disabled:opacity-50"
-                      aria-label={`Add ${profile.name}`}
-                    >
-                      <Icon name="add" size={14} />
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <div className="p-3 rounded-xl bg-dark-surface-container-lowest clay-inset flex flex-col gap-gutter-xs">
-          <span className="font-label text-label-sm text-dark-on-surface">
-            Real-time presence
-          </span>
-          <p className="font-body text-body-sm text-dark-on-surface-variant">
-            Status dots update live. Accepted friends appear in Inbox and can join voice or video calls.
-          </p>
-        </div>
-      </MotionAside>
     </>
   );
 };
