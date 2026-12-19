@@ -79,10 +79,23 @@ export async function resolveCaller(
         sameName(record.email?.split("@")[0] ?? "", fallbackName) ||
         (localPart && sameName(record.name, localPart)),
     );
+  // Two accounts can share a display name (or an old duplicate user row can
+  // exist). An exact email match always wins so resolution never picks the
+  // wrong account and breaks friend/membership checks.
+  const sameEmail = (record: { email?: string; emailNormalized?: string }) =>
+    Boolean(
+      email &&
+        ((record.email && normalize(record.email) === email) ||
+          (record.emailNormalized && normalize(record.emailNormalized) === email)),
+    );
+  const pick = <T extends { name: string; email?: string; emailNormalized?: string }>(records: T[]) =>
+    (email ? records.find((record) => sameEmail(record)) : undefined) ??
+    records.find(matchesIdentity) ??
+    null;
 
-  const user = allUsers.find(matchesIdentity) ?? null;
-  const member = allMembers.find(matchesIdentity) ?? null;
-  const callParticipant = allCallParticipants.find(matchesIdentity) ?? null;
+  const user = pick(allUsers);
+  const member = pick(allMembers);
+  const callParticipant = pick(allCallParticipants);
   const registryHasUsers = allUsers.length > 0 || allMembers.length > 0;
 
   // In a configured deployment a caller must be a known workspace user/member

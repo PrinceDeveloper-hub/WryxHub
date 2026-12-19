@@ -117,6 +117,9 @@ export default defineSchema({
     // Optional so calls created before the native-WebRTC migration (which used
     // provider room names) still validate. New rows always set it.
     webrtcRoomName: v.optional(v.string()),
+    // Legacy provider room names kept optional for pre-migration rows.
+    jitsiRoomName: v.optional(v.string()),
+    livekitRoomName: v.optional(v.string()),
     maxParticipants: v.optional(v.number()),
     endedAt: v.optional(v.number()),
     endedBy: v.optional(v.string()),

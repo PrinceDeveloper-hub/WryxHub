@@ -182,17 +182,25 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
   const endPartyMutation = useMutation(api.watchParty.end);
 
   // Merge legacy per-owner DM copies into one shared thread per pair, once per
-  // browser session. The mutation is idempotent.
+  // browser session. The mutation is idempotent; mark it done only after it
+  // succeeds so a failed attempt retries on the next page load.
   useEffect(() => {
     if (!ownerKey || !convexClient) return;
     const flag = `wryxhub-dm-repair-v1:${ownerKey}`;
     try {
       if (window.sessionStorage.getItem(flag)) return;
-      window.sessionStorage.setItem(flag, '1');
     } catch {
       // Storage blocked: still run the idempotent repair.
     }
-    fire(withTimeout(repairDmThreadsMutation({}), 8000));
+    void withTimeout(repairDmThreadsMutation({}), 8000)
+      .then(() => {
+        try {
+          window.sessionStorage.setItem(flag, '1');
+        } catch {
+          // Storage blocked: the idempotent repair runs again next load.
+        }
+      })
+      .catch((error) => console.warn('[wryxhub backend] DM repair failed', error));
   }, [ownerKey, repairDmThreadsMutation]);
 
   const viewerProfileName = (viewerProfileRow as ViewerProfile | null | undefined)?.name ?? callerName;

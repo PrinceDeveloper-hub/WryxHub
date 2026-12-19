@@ -690,6 +690,32 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
     flushDeferredSignals,
   ]);
 
+  // Retry unsent handshakes and deferred signals until peers connect. A lost
+  // "ready" or offer (for example from a brief network drop) must not leave
+  // the call stuck in "Connecting" forever.
+  useEffect(() => {
+    if (!isMediaReady || !options.active || !options.clientKey) return;
+    const timer = window.setInterval(() => {
+      if (!startedRef.current) return;
+      for (const peer of peersRef.current.values()) {
+        if (peer.pc.connectionState === 'connected') continue;
+        if (!peer.readySent) sendReadyToPeer(peer);
+        if (peer.remoteReady && !peer.polite && !peer.offerSent) {
+          void createAndSendOffer(peer);
+        }
+      }
+      void flushDeferredSignals();
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [
+    isMediaReady,
+    options.active,
+    options.clientKey,
+    sendReadyToPeer,
+    createAndSendOffer,
+    flushDeferredSignals,
+  ]);
+
   const start = useCallback(async () => {
     if (startedRef.current) return;
     if (startingRef.current) return startingRef.current;

@@ -3,14 +3,6 @@ import WryxOS from '@/devzone/wryxos/App';
 import { BootScreen } from '@/devzone/wryxos/components/BootScreen';
 import type { BootMode } from '@/devzone/wryxos/system/bootPreferences';
 
-/**
- * WryxOS Dev Zone.
- *
- * Opens as a full-screen layer over WryxHub. The WryxOS Boot Manager runs
- * first: it probes the browser environment, initializes the KERNEXT core,
- * mounts WryxFS, starts services and only then hands control to the desktop.
- * F11 (or the desktop controls) toggles fullscreen.
- */
 export function DevZoneView({ onClose }: { onClose?: () => void }) {
   const [session, setSession] = useState<{ mode: BootMode } | null>(null);
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -29,7 +21,6 @@ export function DevZoneView({ onClose }: { onClose?: () => void }) {
         await node.requestFullscreen();
       }
     } catch {
-      // The browser can refuse (permissions or an embedded frame); F11 still works.
     }
   }, []);
 
