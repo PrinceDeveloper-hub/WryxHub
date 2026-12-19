@@ -49,21 +49,33 @@ export async function resolveCaller(
 
   if (!fallbackName && !email) return null;
 
+  // Query users and members for known identities
   const [allUsers, allMembers] = await Promise.all([
     ctx.db.query("users").collect(),
     ctx.db.query("members").collect(),
   ]);
+
+  // Also check callParticipants for invitees (fresh local accounts invited to calls)
+  let allCallParticipants: { name: string; email?: string; callRoomId: Id<"callRooms"> }[] = [];
+  if (email) {
+    allCallParticipants = await ctx.db
+      .query("callParticipants")
+      .withIndex("by_email", (q) => q.eq(email))
+      .collect();
+  }
+
   const localPart = email?.split("@")[0];
-  const matchesIdentity = (record: { name: string; email: string }) =>
+  const matchesIdentity = (record: { name: string; email?: string }) =>
     Boolean(
-      (email && normalize(record.email) === email) ||
+      (email && record.email && normalize(record.email) === email) ||
         sameName(record.name, fallbackName) ||
-        sameName(record.email.split("@")[0], fallbackName) ||
+        sameName(record.email?.split("@")[0] ?? "", fallbackName) ||
         (localPart && sameName(record.name, localPart)),
     );
 
   const user = allUsers.find(matchesIdentity) ?? null;
   const member = allMembers.find(matchesIdentity) ?? null;
+  const callParticipant = allCallParticipants.find(matchesIdentity) ?? null;
   const registryHasUsers = allUsers.length > 0 || allMembers.length > 0;
 
   // In a configured deployment a caller must be a known workspace user/member
@@ -71,10 +83,12 @@ export async function resolveCaller(
   // unauthenticated local demo, where call membership still gates access.
   // For local demo mode with existing users, we also allow callers who provide
   // valid name/email - they may be fresh local accounts not yet in the users table.
+  // Also allow callers found in callParticipants (invited but not yet joined).
   const verified = Boolean(
     identity ||
     user ||
     member ||
+    callParticipant ||
     !registryHasUsers ||
     (email && fallbackName), // Allow fresh local accounts with valid name and email
   );
@@ -82,10 +96,11 @@ export async function resolveCaller(
 
   // Prefer the server-stored identity so invite/presence matching cannot be
   // bypassed by changing the display name in the client.
-  const name = (user?.name ?? member?.name ?? fallbackName).trim();
+  const resolvedEmail = user?.email ?? member?.email ?? callParticipant?.email ?? email;
+  const resolvedName = (user?.name ?? member?.name ?? callParticipant?.name ?? fallbackName).trim();
   return {
-    name,
-    email: user?.email ?? member?.email ?? email,
+    name: resolvedName,
+    email: resolvedEmail,
     userId: user?._id,
     authenticated: Boolean(identity),
   };

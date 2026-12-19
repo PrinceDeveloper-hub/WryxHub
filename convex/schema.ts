@@ -920,7 +920,8 @@ export default defineSchema({
     lastSeenAt: v.number(),
   })
     .index("by_call", ["callRoomId"])
-    .index("by_call_name", ["callRoomId", "name"]),
+    .index("by_call_name", ["callRoomId", "name"])
+    .index("by_email", ["email"]),
 
   // In-call chat lines, inserted by calls.sendMessage
   callMessages: defineTable({
