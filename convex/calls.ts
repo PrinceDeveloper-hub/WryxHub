@@ -8,7 +8,7 @@ import {
   assertInviteesAllowed,
   assertThreadMember,
   assertZoneAccess,
-  findUserByEmailOrName,
+  ensureUserExists,
   notifyByEmailOrName,
   resolveCaller,
   sameName,
@@ -355,16 +355,18 @@ export const start = mutation({
     }
 
     // Strict friend-request-first gate for direct 1:1 voice/video calls.
+    // Use ensureUserExists to create user records for fresh local accounts
+    // so they can receive calls and notifications even before explicit registration.
     if (args.scope === "direct" && args.participants.length > 0) {
-      const callerUser =
-        (caller.userId ? await ctx.db.get(caller.userId) : null) ??
-        (await findUserByEmailOrName(ctx, caller.email, caller.name));
+      const callerUser = caller.userId
+        ? await ctx.db.get(caller.userId)
+        : await ensureUserExists(ctx, caller.email, caller.name);
       if (!callerUser) {
         throw new Error("Accept friend request first to message or call");
       }
       for (const person of args.participants) {
         if (sameName(person.name, caller.name)) continue;
-        const invitedUser = await findUserByEmailOrName(ctx, person.email, person.name);
+        const invitedUser = await ensureUserExists(ctx, person.email, person.name);
         if (!invitedUser || !(await areUsersFriends(ctx, callerUser._id, invitedUser._id))) {
           throw new Error("Accept friend request first to message or call");
         }

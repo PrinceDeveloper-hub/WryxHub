@@ -1,9 +1,9 @@
 import { mutation, query } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
+import type { Doc } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { isOwnedBy, resolveOwnerKey } from "./lib/ownerKey";
-import { resolveCaller } from "./lib/callSecurity";
-import { areUsersFriends, normalizeEmail } from "./lib/userHelpers";
+import { resolveCaller, ensureUserExists } from "./lib/callSecurity";
+import { areUsersFriends } from "./lib/userHelpers";
 
 // Inbox = direct messages + created groups ("Clan" in the UI).
 // Every field here maps 1:1 to InboxMessage in src/types.ts.
@@ -161,38 +161,69 @@ export const sendMessage = mutation({
     }
 
     // Strict friend-request-first gate for 1:1 DMs.
+    // Use ensureUserExists for both sender and recipient so fresh local accounts
+    // can participate even before explicit registration.
     if (thread.kind === "dm") {
       const caller = await resolveCaller(ctx, {
         name: args.authorName,
         email: args.authorEmail,
       });
-      const users = await ctx.db.query("users").collect();
-      const sender =
-        (caller?.userId ? users.find((user) => user._id === caller.userId) : null) ??
-        users.find(
-          (user) =>
-            (ownerKey &&
-              (user.ownerKey === ownerKey ||
-                user.clerkId === ownerKey ||
-                user.emailNormalized === normalizeEmail(ownerKey))) ||
-            (args.authorEmail &&
-              user.emailNormalized === normalizeEmail(args.authorEmail)) ||
-            user.name.toLowerCase() === args.authorName.trim().toLowerCase(),
-        ) ??
-        null;
+
+      // Ensure sender user exists (for fresh local accounts)
+      if (!caller) {
+        throw new Error("You must be signed in to message");
+      }
+      const senderUser = caller.userId
+        ? await ctx.db.get(caller.userId)
+        : await ensureUserExists(ctx, caller.email, caller.name);
+
+      // Find the recipient user from dmUserIds or thread members
       const dmIds = thread.dmUserIds ?? [];
-      const recipientId: Id<"users"> | undefined = sender
-        ? (dmIds.find((id) => String(id) !== String(sender._id)) ??
-            users.find((user) => {
-              if (String(user._id) === String(sender._id)) return false;
-              return thread.members.some(
-                (member) =>
-                  member.name.toLowerCase() === user.name.toLowerCase() &&
-                  member.name.toLowerCase() !== sender.name.toLowerCase(),
-              );
-            })?._id)
-        : undefined;
-      if (!sender || !recipientId || !(await areUsersFriends(ctx, sender._id, recipientId))) {
+      let recipientUser: Doc<"users"> | null = null;
+
+      // Try to find recipient by dmUserIds (works when both users have records)
+      if (caller.userId) {
+        for (const id of dmIds) {
+          if (String(id) !== String(caller.userId)) {
+            const user = await ctx.db.get(id);
+            if (user) {
+              recipientUser = user;
+              break;
+            }
+          }
+        }
+      }
+
+      // Try to find recipient by matching name in thread members
+      if (!recipientUser) {
+        const allUsers = await ctx.db.query("users").collect();
+        recipientUser =
+          allUsers.find((user) => {
+            if (caller.userId && String(user._id) === String(caller.userId)) return false;
+            return thread.members.some(
+              (member) =>
+                member.name.toLowerCase() === user.name.toLowerCase() &&
+                member.name.toLowerCase() !== (senderUser?.name ?? "").toLowerCase(),
+            );
+          }) ?? null;
+      }
+
+      // Create user record for recipient if not found
+      if (!recipientUser) {
+        // Find the recipient's info from thread members (excluding sender)
+        const recipientMember = thread.members.find(
+          (m) => m.name.toLowerCase() !== (senderUser?.name ?? "").toLowerCase()
+        );
+        if (recipientMember?.name) {
+          recipientUser = await ensureUserExists(ctx, recipientMember.name);
+        }
+      }
+
+      // Get user IDs for friend check
+      const senderId = senderUser?._id;
+      const recipientId = recipientUser?._id;
+
+      if (!senderId || !recipientId || !(await areUsersFriends(ctx, senderId, recipientId))) {
         throw new Error("Accept friend request first to message or call");
       }
     }

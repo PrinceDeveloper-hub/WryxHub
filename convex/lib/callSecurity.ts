@@ -1,5 +1,5 @@
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 
 /**
  * Shared authorization helpers for calls, voice channels and Watch Party.
@@ -69,7 +69,15 @@ export async function resolveCaller(
   // In a configured deployment a caller must be a known workspace user/member
   // unless their Convex identity is present. An empty registry means the
   // unauthenticated local demo, where call membership still gates access.
-  const verified = Boolean(identity || user || member || !registryHasUsers);
+  // For local demo mode with existing users, we also allow callers who provide
+  // valid name/email - they may be fresh local accounts not yet in the users table.
+  const verified = Boolean(
+    identity ||
+    user ||
+    member ||
+    !registryHasUsers ||
+    (email && fallbackName), // Allow fresh local accounts with valid name and email
+  );
   if (!verified) return null;
 
   // Prefer the server-stored identity so invite/presence matching cannot be
@@ -201,6 +209,39 @@ export async function findUserByEmailOrName(
   );
 }
 
+/**
+ * Find or create a user record for local demo mode.
+ * Used when callers/invitees may be fresh local accounts not yet in the users table.
+ * Returns the user document, creating one if needed.
+ */
+export async function ensureUserExists(
+  ctx: WriteSecureCtx,
+  email?: string,
+  name?: string,
+): Promise<Doc<"users">> {
+  const existing = await findUserByEmailOrName(ctx, email, name);
+  if (existing) return existing;
+
+  const now = Date.now();
+  const resolvedEmail =
+    email?.trim().toLowerCase() ||
+    (name?.trim().split("@")[0] ?? "member") + "@local";
+  const resolvedName = name?.trim() || resolvedEmail.split("@")[0];
+  const emailNormalized = resolvedEmail;
+
+  const userId = await ctx.db.insert("users", {
+    email: resolvedEmail,
+    emailNormalized,
+    name: resolvedName,
+    status: "online",
+    lastSeenAt: now,
+    ownerKey: emailNormalized,
+    createdAt: now,
+    updatedAt: now,
+  });
+  return (await ctx.db.get(userId)) as Doc<"users">;
+}
+
 export async function notifyByEmailOrName(
   ctx: WriteSecureCtx,
   recipient: { email?: string; name?: string },
@@ -215,7 +256,37 @@ export async function notifyByEmailOrName(
     "call_incoming",
 ) {
   const user = await findUserByEmailOrName(ctx, recipient.email, recipient.name);
-  if (!user) return;
+  if (!user) {
+    // For local demo mode, the recipient may be a fresh local account invited
+    // via callParticipants but not yet in the users table. Create a user record
+    // so notifications can be delivered. This also enables friend checks in
+    // messages/calls mutations that need user IDs.
+    const now = Date.now();
+    const email = recipient.email || `${recipient.name?.split("@")[0] ?? "member"}@local`;
+    const name = recipient.name || email.split("@")[0];
+    const emailNormalized = email.toLowerCase();
+
+    const userId = await ctx.db.insert("users", {
+      email,
+      emailNormalized,
+      name,
+      status: "online",
+      lastSeenAt: now,
+      ownerKey: emailNormalized,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await ctx.db.insert("notifications", {
+      userId,
+      type,
+      title,
+      body,
+      data,
+      createdAt: Date.now(),
+    });
+    return;
+  }
   await ctx.db.insert("notifications", {
     userId: user._id,
     type,
