@@ -41,8 +41,12 @@ Root folders **not** part of the root build/typecheck:
 - `study/` — standalone AI Studio prototype (own `package.json`, `bun.lock`,
   Express server, Gemini). The live Study Zone is
   `src/views/StudyZoneView.tsx` + `src/components/study/`.
-- `companion/windows/` — separate Node project for the WryxOS Windows companion
-  (loopback WebSocket bridge); install/build/run inside that folder.
+- `companion/windows/` — separate pnpm project for the WryxBridge Windows
+  companion (loopback WebSocket + WSL PTY + real Ubuntu FS/system/APT). Not
+  typechecked by root `pnpm typecheck`; run commands inside that folder
+  (`pnpm install --frozen-lockfile`, `npx tsc`, `pnpm start`). `start` runs
+  `dist/main.js`, so rebuild after editing its `src/`. Its own
+  `pnpm-workspace.yaml` allowlists `esbuild` + `node-pty` build scripts.
 - `wryxos/`, `wryxstudio/` — Rust crates built by `pnpm build:wasm` /
   `pnpm build:studio` (bash + Rust + wasm-pack); unrelated to normal UI work.
 - `design/` — design prompts/HTML references.
@@ -52,9 +56,10 @@ Root folders **not** part of the root build/typecheck:
 ```bash
 pnpm dev          # Vite dev server
 pnpm typecheck    # tsc -b — main gate (tsconfig.app.json + tsconfig.node.json)
-pnpm test         # tsx --test src/utils/*.test.ts (node:test, 10 files, 66 tests)
+pnpm test         # tsx --test src/utils/*.test.ts (node:test, 18 files, 129 tests)
 pnpm build        # tsc -b && vite build
 npx convex dev    # separate terminal; pushes schema/functions + generates _generated
+# WryxBridge companion (separate terminal): cd companion/windows; npx tsc; pnpm start
 ```
 
 - No lint script; do not invent `pnpm lint`. Verify with `pnpm typecheck` +
@@ -64,10 +69,9 @@ npx convex dev    # separate terminal; pushes schema/functions + generates _gene
   editing `convex/`. `convex/_generated/` is generated; don't hand-edit it, and a
   non-clean `git status` is expected while `npx convex dev` runs.
 - `pnpm test` only globs `src/utils/*.test.ts`; put pure-logic tests there (no
-  DOM/Vitest). Files: `freshWorkspace`, `imageLogic`, `musicLogic`,
-  `passwordStrength`, `workspaceLogic`, `workspaceStorage`, `wryxosBoot`,
-  `wryxosExtra`, `wryxosSystem`, `bootAudio`. `wryxosSystem.test.ts`
-  intentionally logs `[Lifecycle] boot hook failed` — 66 passing is green.
+  DOM/Vitest). `wryxBridgeLinux.test.ts` imports companion TS validators
+  directly; `wryxosSystem.test.ts` intentionally logs `[Lifecycle] boot hook
+  failed` — 129 passing is green.
 - `tsc -b` is project-wide and incremental (`node_modules/.tmp`); no single-file
   check. `tsconfig.app.json` sets `strict`, `noUnusedLocals`,
   `noUnusedParameters`, `noFallthroughCasesInSwitch` — an unused import/parameter
@@ -125,6 +129,19 @@ npx convex dev    # separate terminal; pushes schema/functions + generates _gene
   imported by the desktop — do not rebuild WASM to change Dev Zone UI.
   `DesignZoneView` mounts `src/devzone/wryxstudio/WryxStudio.tsx` as a
   full-screen layer (uses `public/wryxstudio.wasm`).
+- **WryxOS Linux integration**: real Ubuntu WSL goes through `companion/windows`
+  only (browser cannot call WSL directly). Protocol version `1.1` must match in
+  `src/devzone/wryxos/system/companion.ts` and
+  `companion/windows/src/types.ts`. `system/linuxSystem.ts` is the shared
+  browser client for Ubuntu identity/home/FS/system/processes (used by File
+  Manager's `Ubuntu (WSL)` mode and System Monitor's host view); Wryxterm Linux
+  tabs use companion PTY sessions, and WryxPKG APT uses
+  `system/linuxPackages.ts`. WryxFS (`/home/wryx/...`, KERNEXT,
+  `BrowserApp`, package catalog) is a browser-only virtual workspace and must
+  stay labeled as such — never report Linux success from browser/demo data.
+  Companion FS/system handlers use fixed `sh -c` scripts with positional args
+  and `wsl.exe -d <distro> --exec ...`, base64/stdin for file content, `sudo -n`
+  then password stdin for APT. `docs/WRYXOS_AUDIT.md` records the audit.
 
 ## Auth
 
