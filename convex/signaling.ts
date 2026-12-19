@@ -303,7 +303,9 @@ export const getTurnCredentials = mutation({
 
     const caller = await resolveCaller(ctx, args);
     if (!caller) {
-      throw new Error("You must be signed in to get TURN credentials");
+      // TURN is optional: callers that cannot be resolved still get public STUN
+      // instead of a server error that would break the whole room config.
+      return STUN_ONLY;
     }
 
     const ttl = Math.min(
