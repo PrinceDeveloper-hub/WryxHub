@@ -176,8 +176,8 @@ wryxhub/
 - **Storage:** object storage behind a small adapter interface (local disk for dev,
   S3-compatible in production) with signed, short-lived URLs for private files.
 - **Media:** native browser WebRTC with a peer-to-peer mesh for small rooms (2–8
-  people), SDP/ICE relayed through Convex, public STUN by default and optional
-  short-lived TURN credentials minted server-side. No hosted SFU or media SDK.
+  people), SDP/ICE relayed through Convex, direct peer connections via public STUN.
+  No relay/TURN, hosted SFU, or media SDK.
 - **AI:** a provider interface with one implementation to start; transcription from session
   tracks, summaries and translations stored as derived artifacts with provenance, gated by
   room consent settings.
@@ -271,8 +271,7 @@ phase explicitly requires a change; nothing committed or pushed without permissi
    while keeping its design (recommended), or leave the port story in place?
 2. **Development database** — install MySQL locally, or point at a managed MySQL instance?
    (No Docker or MySQL client on this machine today.)
-3. **TURN relay** — STUN covers most home networks; add a self-hosted TURN server with
-   short-lived server-issued credentials only if real users fail to connect?
+3. **Relay fallback** — calls use direct WebRTC over public STUN with no relay server.
 4. **Email delivery** — development will log verification/reset links to the console;
    production needs a provider (Resend / Postmark / SendGrid) and a verified domain.
 5. **Repository** — `git init` with local commits per phase, or continue without version

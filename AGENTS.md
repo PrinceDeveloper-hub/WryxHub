@@ -200,11 +200,9 @@ directly.
   client-supplied user ids. `convex/calls.ts` owns room lifecycle.
 - Voice channels reuse the same rooms (`clientKey` `voice-<zone externalId>`,
   scope `voice-channel`) with `voiceChannelPresence` heartbeats (60s TTL).
-  `TURN_SECRET`/`TURN_DOMAIN`/`TURN_TTL` (or static
-  `TURN_URLS`/`TURN_USERNAME`/`TURN_CREDENTIAL`) are optional deployment env;
-  without them calls use public STUN only and symmetric-NAT/CGNAT pairs can't
-  connect directly. Static creds in `TURN_*` are also visible to browsers, so
-  prefer `TURN_SECRET` + `TURN_DOMAIN` or a managed provider's short-lived creds.
+  connects directly peer-to-peer using public STUN (`src/lib/webrtc/iceServers.ts`);
+  there is no TURN relay or media server, so callers behind restrictive
+  symmetric-NAT/CGNAT networks may need a different network/hotspot to connect.
 - Study backend is `convex/study.ts`, which now exposes only `listStudyFiles`
   (read by `convex/http.ts` `/api/zones/study/files`). Upload/AI tutor/quiz
   functions were removed; `.env.example`'s `GROQ_*` vars are unused.

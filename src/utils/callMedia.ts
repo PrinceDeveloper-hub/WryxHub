@@ -30,15 +30,9 @@ export function shouldShowAudioUnlock(failure: AudioPlaybackFailure): boolean {
   return failure === 'blocked' || failure === 'unknown';
 }
 
-export function connectionFailureMessage(
-  turnConfigured?: boolean,
-  detail?: string | null
-): string {
+export function connectionFailureMessage(detail?: string | null): string {
   if (detail && detail.trim()) return detail.trim();
-  if (turnConfigured === false) {
-    return 'Peers could not connect directly. This network pair needs a TURN relay — try another Wi-Fi or a mobile hotspot, then retry.';
-  }
-  return 'Peers could not connect. Check both connections, then retry.';
+  return 'Peers could not connect directly. Try switching Wi-Fi or a mobile hotspot, then retry.';
 }
 
 const CONFIG_RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 8000];

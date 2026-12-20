@@ -541,7 +541,7 @@ export function WebRTCStage({
             <div className="flex max-w-sm flex-col items-center gap-gutter-sm p-gutter-lg text-center">
               <span className="font-title text-title-md text-dark-on-surface">Connection failed</span>
               <span className="font-body text-body-sm text-dark-on-surface-variant">
-                {connectionFailureMessage(config.turnConfigured, lastError)}
+                {connectionFailureMessage(lastError)}
               </span>
               <button
                 type="button"

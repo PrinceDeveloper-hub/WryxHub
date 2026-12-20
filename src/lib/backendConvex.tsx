@@ -746,24 +746,6 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
           call.webrtcRoomName ??
           `wryxhub-${call.clientKey.toLowerCase().replace(/[^a-z0-9-]/g, '-')}`.slice(0, 64);
 
-        let iceServers: RTCIceServer[] = DEFAULT_ICE_SERVERS;
-        let turnConfigured = false;
-        try {
-          const turn = await withTimeout(
-            convexClient.mutation(api.signaling.getTurnCredentials, {
-              name: caller.name,
-              email: caller.email,
-            }),
-            8000
-          );
-          if (turn?.iceServers?.length) {
-            iceServers = turn.iceServers as RTCIceServer[];
-          }
-          turnConfigured = Boolean(turn?.turnConfigured);
-        } catch (error) {
-          console.warn('[wryxhub webrtc] TURN lookup failed; using STUN only', error);
-        }
-
         const self = call.participants.find((person) => {
           const personEmail = person.email?.toLocaleLowerCase();
           const callerEmail = caller.email?.toLocaleLowerCase();
@@ -776,8 +758,7 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
         return {
           configured: true,
           roomName,
-          iceServers,
-          turnConfigured,
+          iceServers: DEFAULT_ICE_SERVERS,
           startWithAudioMuted: audioMuted ?? false,
           startWithVideoMuted: videoMuted ?? call.kind === 'voice',
           kind: call.kind,

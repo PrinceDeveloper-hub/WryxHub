@@ -115,6 +115,7 @@ interface PeerState {
   remoteStream: MediaStream;
   audioSender: RTCRtpSender | null;
   videoSender: RTCRtpSender | null;
+  reconnectTimer: number | null;
 }
 
 const normalize = (value?: string | null) => (value ?? '').trim().toLocaleLowerCase();
@@ -264,6 +265,10 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
   }, [publishState]);
 
   const closePeer = useCallback((peer: PeerState) => {
+    if (peer.reconnectTimer !== null) {
+      window.clearTimeout(peer.reconnectTimer);
+      peer.reconnectTimer = null;
+    }
     peer.pc.onicecandidate = null;
     peer.pc.ontrack = null;
     peer.pc.onconnectionstatechange = null;
@@ -331,6 +336,51 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
     [createAndSendOffer]
   );
 
+  /** Retry ICE/offer a few times while a direct P2P connection is down. */
+  const scheduleReconnect = useCallback(
+    (peer: PeerState, firstDelay = 1500) => {
+      if (peer.polite || peer.reconnectTimer !== null) return;
+      const delays = [1500, 3000, 6000, 10000];
+      const run = (delay: number, attempt: number) => {
+        peer.reconnectTimer = window.setTimeout(() => {
+          peer.reconnectTimer = null;
+          if (!startedRef.current) return;
+          if (peersRef.current.get(peer.remoteId) !== peer) return;
+          if (
+            peer.pc.connectionState === 'connected' ||
+            peer.pc.connectionState === 'closed'
+          ) {
+            return;
+          }
+          try {
+            peer.pc.restartIce();
+          } catch {
+            // Not all browsers expose restartIce.
+          }
+          if (peer.pc.signalingState === 'stable') {
+            void createAndSendOffer(peer, true);
+          } else if (
+            peer.pc.signalingState === 'have-local-offer' &&
+            peer.pc.localDescription
+          ) {
+            // The answer may have been missed; replay the pending offer.
+            void sendOffer(
+              clientKeyRef.current,
+              peer.remoteId,
+              peer.pc.localDescription,
+              optionsRef.current.self
+            ).catch(() => {});
+          }
+          if (attempt + 1 < delays.length) {
+            run(delays[attempt + 1], attempt + 1);
+          }
+        }, delay);
+      };
+      run(firstDelay, 0);
+    },
+    [createAndSendOffer]
+  );
+
   const ensurePeer = useCallback(
     (remote: WebRTCPeerInfo): PeerState | null => {
       const existing = peersRef.current.get(remote.id);
@@ -361,6 +411,7 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
         remoteStream: new MediaStream(),
         audioSender: null,
         videoSender: null,
+        reconnectTimer: null,
       };
 
       const local = localStreamRef.current;
@@ -433,26 +484,36 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
 
       pc.onconnectionstatechange = () => {
         refreshAggregate();
-        if (pc.connectionState === 'failed' && !peer.polite) {
-          try {
-            pc.restartIce();
-          } catch {
-            // Not all browsers expose restartIce.
+        if (pc.connectionState === 'connected') {
+          if (peer.reconnectTimer !== null) {
+            window.clearTimeout(peer.reconnectTimer);
+            peer.reconnectTimer = null;
           }
-          void createAndSendOffer(peer, true);
+        } else if (pc.connectionState === 'failed') {
+          scheduleReconnect(peer, 800);
+        } else if (pc.connectionState === 'disconnected') {
+          scheduleReconnect(peer, 3000);
         }
       };
 
       pc.oniceconnectionstatechange = () => {
-        if (pc.iceConnectionState === 'failed' && !peer.polite) {
-          void createAndSendOffer(peer, true);
+        if (pc.iceConnectionState === 'failed') {
+          scheduleReconnect(peer, 800);
+        } else if (
+          pc.iceConnectionState === 'connected' ||
+          pc.iceConnectionState === 'completed'
+        ) {
+          if (peer.reconnectTimer !== null) {
+            window.clearTimeout(peer.reconnectTimer);
+            peer.reconnectTimer = null;
+          }
         }
       };
 
       peersRef.current.set(remote.id, peer);
       return peer;
     },
-    [createAndSendOffer, publishRemoteStream, refreshAggregate]
+    [createAndSendOffer, publishRemoteStream, refreshAggregate, scheduleReconnect]
   );
 
   const sendReadyToPeer = useCallback(

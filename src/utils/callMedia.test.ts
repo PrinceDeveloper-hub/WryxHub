@@ -23,11 +23,11 @@ test('only blocked/unknown audio failures surface the tap-to-enable control', ()
   assert.equal(shouldShowAudioUnlock('unsupported'), false);
 });
 
-test('connectionFailureMessage explains missing TURN without masking real errors', () => {
-  assert.equal(connectionFailureMessage(false, null).includes('TURN'), true);
-  assert.equal(connectionFailureMessage(true, null).includes('TURN'), false);
-  assert.equal(connectionFailureMessage(false, 'Permission denied.'), 'Permission denied.');
-  assert.equal(connectionFailureMessage(false, '   ').includes('TURN'), true);
+test('connectionFailureMessage explains direct-connect failures without masking real errors', () => {
+  assert.equal(connectionFailureMessage(null).includes('Peers could not connect'), true);
+  assert.equal(connectionFailureMessage(null).includes('TURN'), false);
+  assert.equal(connectionFailureMessage('Permission denied.'), 'Permission denied.');
+  assert.equal(connectionFailureMessage('   ').includes('Peers could not connect'), true);
 });
 
 test('nextWebRTCConfigRetryDelay backs off and then stops', () => {

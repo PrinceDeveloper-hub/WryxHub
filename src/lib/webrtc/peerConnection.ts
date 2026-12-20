@@ -15,5 +15,8 @@ export function createPeerConnection(
     iceTransportPolicy: 'all',
     bundlePolicy: 'max-bundle',
     rtcpMuxPolicy: 'require',
+    // Gather a few candidates before the offer so direct connections start
+    // faster even on networks where STUN replies are slow.
+    iceCandidatePoolSize: 4,
   });
 }
