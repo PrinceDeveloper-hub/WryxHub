@@ -157,6 +157,8 @@ export interface WebRTCRoomConfig {
   configured: boolean;
   roomName: string;
   iceServers: RTCIceServer[];
+  /** True when the deployment supplied a TURN relay in addition to STUN. */
+  turnConfigured?: boolean;
   startWithAudioMuted: boolean;
   startWithVideoMuted: boolean;
   kind: 'voice' | 'video';

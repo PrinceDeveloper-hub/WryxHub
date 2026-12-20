@@ -394,13 +394,41 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
       };
 
       pc.ontrack = (event) => {
-        const [stream] = event.streams;
-        if (stream) {
-          peer.remoteStream = stream;
-        } else if (!peer.remoteStream.getTracks().includes(event.track)) {
-          peer.remoteStream.addTrack(event.track);
+        // Build our own stable stream from every incoming track. Some browsers
+        // deliver `event.streams` empty or a different MediaStream instance per
+        // track; publishing a fresh snapshot makes React notice late audio/video
+        // tracks and lets the remote <audio> element start playing immediately.
+        let changed = false;
+        const incoming = [event.track, ...(event.streams[0]?.getTracks() ?? [])];
+        for (const track of incoming) {
+          if (!track) continue;
+          if (peer.remoteStream.getTracks().some((existing) => existing.id === track.id)) {
+            continue;
+          }
+          peer.remoteStream.addTrack(track);
+          changed = true;
         }
-        publishRemoteStream(peer.remoteId, peer.remoteStream);
+        if (changed) {
+          publishRemoteStream(
+            peer.remoteId,
+            new MediaStream(peer.remoteStream.getTracks())
+          );
+        }
+        event.track.addEventListener(
+          'ended',
+          () => {
+            if (peersRef.current.get(peer.remoteId) !== peer) return;
+            const remaining = peer.remoteStream
+              .getTracks()
+              .filter((track) => track.id !== event.track.id);
+            peer.remoteStream = new MediaStream(remaining);
+            publishRemoteStream(
+              peer.remoteId,
+              new MediaStream(peer.remoteStream.getTracks())
+            );
+          },
+          { once: true }
+        );
       };
 
       pc.onconnectionstatechange = () => {

@@ -291,12 +291,37 @@ function base64(bytes: Uint8Array) {
 }
 
 /**
- * Short-lived TURN REST credentials, minted server-side. Without
- * TURN_SECRET/TURN_DOMAIN configured this returns public STUN only.
+ * TURN relay credentials, minted server-side. Two deployment configurations
+ * are supported:
+ * - `TURN_SECRET` + `TURN_DOMAIN`: coturn REST auth (short-lived HMAC user).
+ * - `TURN_URLS` + `TURN_USERNAME` + `TURN_CREDENTIAL`: static credentials from
+ *   a managed TURN provider (comma-separated URLs).
+ * Without either, this returns public STUN only.
  */
 export const getTurnCredentials = mutation({
   args: { ...callerArgs },
   handler: async (ctx, args) => {
+    const staticUrls = (process.env.TURN_URLS ?? "")
+      .split(",")
+      .map((url) => url.trim())
+      .filter(Boolean);
+    const staticUsername = process.env.TURN_USERNAME?.trim();
+    const staticCredential = process.env.TURN_CREDENTIAL?.trim();
+    if (staticUrls.length > 0 && staticUsername && staticCredential) {
+      return {
+        iceServers: [
+          { urls: "stun:stun.l.google.com:19302" },
+          { urls: "stun:stun1.l.google.com:19302" },
+          {
+            urls: staticUrls,
+            username: staticUsername,
+            credential: staticCredential,
+          },
+        ],
+        turnConfigured: true,
+      };
+    }
+
     const secret = process.env.TURN_SECRET?.trim();
     const domain = process.env.TURN_DOMAIN?.trim();
     if (!secret || !domain) return STUN_ONLY;

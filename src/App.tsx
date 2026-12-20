@@ -66,6 +66,7 @@ import {
   type AccountSeed,
 } from './utils/workspaceStorage';
 import { ownDefaultZones } from './utils/freshWorkspace';
+import { nextWebRTCConfigRetryDelay } from './utils/callMedia';
 import { useBackend } from './lib/backend';
 import { useAuth } from './lib/auth';
 import {
@@ -1044,45 +1045,76 @@ export function App() {
     email: currentUserEmail ?? undefined,
   };
   const [webRTCConfig, setWebRTCConfig] = useState<WebRTCRoomConfig | null>(null);
+  const webRTCConfigRequestRef = useRef(0);
 
   const loadWebRTCConfig = useCallback(async () => {
     if (!backend.enabled || !state.activeCallKey) return null;
+    const request = (webRTCConfigRequestRef.current += 1);
     const config = await backend.actions.getWebRTCConfig(
       state.activeCallKey,
-      callCaller,
+      { name: state.settings.displayName, email: currentUserEmail ?? undefined },
       false,
       state.activeCallKind !== 'video'
     );
-    setWebRTCConfig(config);
+    // Ignore stale responses when the call was left or replaced meanwhile.
+    if (request === webRTCConfigRequestRef.current) setWebRTCConfig(config);
     return config;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [backend.enabled, state.activeCallKey, state.activeCallKind, state.settings.displayName]);
+  }, [
+    backend.enabled,
+    currentUserEmail,
+    state.activeCallKey,
+    state.activeCallKind,
+    state.settings.displayName,
+  ]);
 
   const callScreenOpen =
     state.activeScreen === 'video-call' || state.activeScreen === 'direct-call';
   useEffect(() => {
-    if (!callScreenOpen) {
-      setWebRTCConfig(null);
-      // Leaving the call screen without pressing End/Leave must still release
-      // the room: mark the participant left (or end the call for the host) and
-      // drop voice-channel presence, so nobody shows up as joined forever.
-      if (backend.enabled && state.activeCallKey) {
-        const key = state.activeCallKey;
-        const zoneId = key.startsWith('voice-') ? key.slice('voice-'.length) : null;
-        backend.actions.endCall(key, callCaller, backend.activeCall?.role === 'host');
-        backend.actions.setActiveCall(null);
-        if (zoneId) backend.actions.leaveVoiceChannel(zoneId, callCaller);
-        setState((prev) => ({
-          ...prev,
-          activeCallKey: '',
-          activeCallRoom: '',
-          activeCallParticipants: [],
-        }));
-      }
-      return;
+    if (callScreenOpen) return;
+    webRTCConfigRequestRef.current += 1;
+    setWebRTCConfig(null);
+    // Leaving the call screen without pressing End/Leave must still release
+    // the room: mark the participant left (or end the call for the host) and
+    // drop voice-channel presence, so nobody shows up as joined forever.
+    if (backend.enabled && state.activeCallKey) {
+      const key = state.activeCallKey;
+      const zoneId = key.startsWith('voice-') ? key.slice('voice-'.length) : null;
+      backend.actions.endCall(key, callCaller, backend.activeCall?.role === 'host');
+      backend.actions.setActiveCall(null);
+      if (zoneId) backend.actions.leaveVoiceChannel(zoneId, callCaller);
+      setState((prev) => ({
+        ...prev,
+        activeCallKey: '',
+        activeCallRoom: '',
+        activeCallParticipants: [],
+      }));
     }
-    void loadWebRTCConfig();
+    // `callCaller` is derived from the current user settings each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [callScreenOpen, backend.enabled, backend.activeCall?.role, state.activeCallKey]);
+
+  // Load the room config immediately, then retry transient failures (Convex
+  // wake-up, join race) with backoff instead of leaving the call media-less.
+  useEffect(() => {
+    if (!callScreenOpen) return;
+    let cancelled = false;
+    let timer: number | null = null;
+    let attempt = 0;
+    const load = async () => {
+      const config = await loadWebRTCConfig();
+      if (cancelled || config) return;
+      const delay = nextWebRTCConfigRetryDelay(attempt);
+      attempt += 1;
+      if (delay === null) return;
+      timer = window.setTimeout(() => {
+        void load();
+      }, delay);
+    };
+    void load();
+    return () => {
+      cancelled = true;
+      if (timer !== null) window.clearTimeout(timer);
+    };
   }, [callScreenOpen, loadWebRTCConfig]);
 
   // A call is answered only when the room is live and both people joined.
