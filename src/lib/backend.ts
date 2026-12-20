@@ -12,6 +12,7 @@ import type {
   IncomingCall,
   VoiceChannelPresence,
   PresenceStatus,
+  UserAvatarProfile,
   ViewerProfile,
   WatchPartyState,
   WebRTCRoomConfig,
@@ -61,6 +62,8 @@ export interface BackendActions {
   }) => void;
   /** Presence heartbeat. */
   updatePresence: (status: PresenceStatus) => void;
+  /** Update the signed-in user's primary avatar so every live view refreshes. */
+  updateAvatar: (avatarUrl: string) => void;
   /** Claim/change the unique username for the signed-in user. */
   claimUsername: (username: string) => Promise<FriendActionResult>;
   /** Send a friend request by username/email or user id. */
@@ -79,7 +82,6 @@ export interface BackendActions {
     threadId: string,
     authorName: string,
     text: string,
-    authorAvatar?: string,
     replyToMessageId?: string,
     attachment?: InboxAttachment
   ) => void;
@@ -173,6 +175,8 @@ export interface BackendBridge {
   enabled: boolean;
   /** Live inbox threads, mapped to the UI shape. */
   inboxThreads?: InboxMessage[];
+  /** Live public profiles keyed by user id (avatar directory). */
+  userProfiles?: Record<string, UserAvatarProfile>;
   /** Signed-in user's Convex profile and username state. */
   viewerProfile?: ViewerProfile | null;
   /** Live friends list. */
@@ -217,6 +221,7 @@ const removeFriendNoop = async () => {};
 export const NOOP_BACKEND_ACTIONS: BackendActions = {
   ensureUser: noop,
   updatePresence: noop,
+  updateAvatar: noop,
   claimUsername: friendActionNoop,
   sendFriendRequest: friendActionNoop,
   respondToFriendRequest: friendActionNoop,

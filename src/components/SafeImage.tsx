@@ -7,6 +7,8 @@ interface SafeImageProps {
   className?: string;
   fallbackText?: string;
   fallbackIcon?: string;
+  /** Optional override for the initials/icon fallback background and text. */
+  fallbackClassName?: string;
 }
 
 export const SafeImage: React.FC<SafeImageProps> = ({
@@ -15,6 +17,7 @@ export const SafeImage: React.FC<SafeImageProps> = ({
   className = '',
   fallbackText,
   fallbackIcon = 'image',
+  fallbackClassName,
 }) => {
   const [failed, setFailed] = useState(false);
 
@@ -27,7 +30,10 @@ export const SafeImage: React.FC<SafeImageProps> = ({
       <div
         role="img"
         aria-label={alt}
-        className={`flex items-center justify-center bg-gradient-to-br from-dark-primary-container/60 via-dark-surface-container-high to-dark-secondary-container/40 text-dark-on-surface select-none ${className}`}
+        className={`flex items-center justify-center select-none ${
+          fallbackClassName ??
+          'bg-gradient-to-br from-dark-primary-container/60 via-dark-surface-container-high to-dark-secondary-container/40 text-dark-on-surface'
+        } ${className}`}
       >
         {fallbackText ? (
           <span className="font-label text-label-sm font-semibold">{fallbackText}</span>

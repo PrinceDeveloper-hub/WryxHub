@@ -34,7 +34,8 @@ community/creator workspace with three independent layers:
 `README.md`, `docs/ROADMAP.md`, `knowledge.md`, and
 `.github/copilot-instructions.md` contain stale claims (Express/MySQL/Drizzle
 stack, `/app` routes, "no tests", `photocraft/`, `src/lib/study.ts`). Trust
-`package.json`, `src/`, and `convex/`. `CLAUDE.md` is just `@AGENTS.md`.
+`package.json`, `src/`, and `convex/`. `CLAUDE.md` is a standalone parallel
+guide for the same territory (with older test counts).
 
 Root folders **not** part of the root build/typecheck:
 
@@ -56,7 +57,7 @@ Root folders **not** part of the root build/typecheck:
 ```bash
 pnpm dev          # Vite dev server
 pnpm typecheck    # tsc -b — main gate (tsconfig.app.json + tsconfig.node.json)
-pnpm test         # tsx --test src/utils/*.test.ts (node:test, 18 files, 129 tests)
+pnpm test         # tsx --test src/utils/*.test.ts (node:test, 20 files, 136 tests)
 pnpm build        # tsc -b && vite build
 npx convex dev    # separate terminal; pushes schema/functions + generates _generated
 # WryxBridge companion (separate terminal): cd companion/windows; npx tsc; pnpm start
@@ -71,7 +72,7 @@ npx convex dev    # separate terminal; pushes schema/functions + generates _gene
 - `pnpm test` only globs `src/utils/*.test.ts`; put pure-logic tests there (no
   DOM/Vitest). `wryxBridgeLinux.test.ts` imports companion TS validators
   directly; `wryxosSystem.test.ts` intentionally logs `[Lifecycle] boot hook
-  failed` — 129 passing is green.
+  failed` — 136 passing is green.
 - `tsc -b` is project-wide and incremental (`node_modules/.tmp`); no single-file
   check. `tsconfig.app.json` sets `strict`, `noUnusedLocals`,
   `noUnusedParameters`, `noFallthroughCasesInSwitch` — an unused import/parameter
@@ -142,6 +143,29 @@ npx convex dev    # separate terminal; pushes schema/functions + generates _gene
   Companion FS/system handlers use fixed `sh -c` scripts with positional args
   and `wsl.exe -d <distro> --exec ...`, base64/stdin for file content, `sudo -n`
   then password stdin for APT. `docs/WRYXOS_AUDIT.md` records the audit.
+
+## Avatars (live profile directory)
+
+- `<UserAvatar userId={...} />` (`src/components/UserAvatar.tsx`) is the one
+  avatar renderer: resolves the image from `AvatarDirectoryProvider` by primary
+  `users` id, cache-busts replaced URLs via `?t=<avatarUpdatedAt>`
+  (`withAvatarCacheBust` in `src/utils/avatar.ts`), falls back to initials.
+  Friends list, Suggested Friends (Friends + Discover), the Inbox contact
+  strip, chat header, message bubbles, and the Online Clan Members sidebar all
+  use it — pass `userId`, not snapshot URLs.
+- `backend.userProfiles` (`src/lib/backendConvex.tsx`) builds the directory
+  from reactive Convex rows (viewer, friends, requests, suggestions, thread
+  members/messages); `src/App.tsx` merges the viewer's local Settings avatar on
+  top so uploads render before the mutation round-trip. An avatar change on the
+  `users` row re-runs every subscriber query, so all clients refresh without a
+  reload — don't add manual cache invalidation.
+- Settings upload → `backend.actions.updateAvatar()` → the `updateAvatar`
+  mutation in `convex/users.ts` patches `avatarUrl` + `avatarUpdatedAt`. Persist
+  user references, not images: new inbox messages store `authorUserId`, DM thread
+  members store `userId`, and `convex/inbox.ts` hydrates avatars from `users` on
+  read; legacy `avatarUrl` snapshots are fallbacks only.
+- `getSuggestedUsers` (`convex/friends.ts`) excludes accepted friends and
+  pending requests, so a user never appears in both Friends and Suggested.
 
 ## Auth
 

@@ -94,8 +94,12 @@ export interface ChatMessage {
 }
 
 export interface InboxMember {
+  /** Primary user row id; avatars resolve live from it. */
+  userId?: string;
   name: string;
+  /** Live-resolved avatar URL (legacy snapshot fallback only). */
   avatar?: string;
+  avatarUpdatedAt?: number;
   initials?: string;
 }
 
@@ -183,8 +187,11 @@ export interface ActiveCallInfo {
 
 export interface InboxMessage {
   id: string;
+  /** Live peer user row for direct conversations. */
+  senderUserId?: string;
   senderName: string;
   senderAvatar?: string;
+  senderAvatarUpdatedAt?: number;
   senderInitials?: string;
   senderRingClass?: string;
   isBot?: boolean;
@@ -197,7 +204,9 @@ export interface InboxMessage {
   detailText: string;
   /** Author of `detailText`; defaults to `senderName` when omitted. */
   detailAuthor?: string;
+  detailUserId?: string;
   detailAvatar?: string;
+  detailAvatarUpdatedAt?: number;
   detailInitials?: string;
   channelLabel: string;
   timestamp: string;
@@ -247,7 +256,9 @@ export interface InboxReply {
   author: string;
   text: string;
   timestamp: string;
+  authorUserId?: string;
   authorAvatar?: string;
+  authorAvatarUpdatedAt?: number;
   authorInitials?: string;
   /** Server time of the message, used for the 5-minute edit window. */
   createdAt?: number;
@@ -289,6 +300,7 @@ export interface FriendProfile {
   username: string;
   email: string;
   avatarUrl?: string;
+  avatarUpdatedAt?: number;
   status: PresenceStatus;
   lastSeenAt?: number;
   bio?: string;
@@ -310,11 +322,19 @@ export interface FriendActionResult {
   message: string;
 }
 
+export interface UserAvatarProfile {
+  id: string;
+  name: string;
+  avatarUrl?: string;
+  avatarUpdatedAt?: number;
+}
+
 export interface ViewerProfile {
   userId: string;
   name: string;
   email: string;
   avatarUrl?: string;
+  avatarUpdatedAt?: number;
   username: string;
   usernameSet: boolean;
   needsUsername: boolean;

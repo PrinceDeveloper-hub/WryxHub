@@ -14,7 +14,7 @@ import { resolvePresence } from '../utils/username';
 import { EMOJI_CHOICES, REACTION_GIFS } from '../data/chatMedia';
 import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
-import { SafeImage } from '../components/SafeImage';
+import { UserAvatar } from '../components/UserAvatar';
 import { TopHeader } from '../components/TopHeader';
 import {
   BUBBLE_SWATCHES,
@@ -55,6 +55,9 @@ interface BubbleData {
   text: string;
   mine: boolean;
   avatar?: string;
+  /** Primary user row id; the avatar resolves live from the directory. */
+  userId?: string;
+  avatarUpdatedAt?: number;
   fallbackAvatar?: string;
   initials?: string;
   createdAt?: number;
@@ -74,6 +77,8 @@ interface InboxViewProps {
   enforceFriendGate?: boolean;
   /** Display name of the signed-in user, used to align own messages. */
   currentUserName: string;
+  /** Primary user row id of the signed-in user (live mode); own avatars resolve from it. */
+  currentUserId?: string;
   currentUserAvatar: string;
   searchQuery: string;
   onSearchChange: (q: string) => void;
@@ -110,6 +115,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
   friends = [],
   enforceFriendGate = false,
   currentUserName,
+  currentUserId,
   currentUserAvatar,
   searchQuery,
   onSearchChange,
@@ -443,7 +449,9 @@ export const InboxView: React.FC<InboxViewProps> = ({
   // Live roster for the compact member panel: accepted friends plus clan members.
   const onlineMembers: {
     name: string;
+    userId?: string;
     avatar?: string;
+    avatarUpdatedAt?: number;
     initials?: string;
     presence: string;
     status: FriendProfile['status'];
@@ -453,7 +461,9 @@ export const InboxView: React.FC<InboxViewProps> = ({
     name: string,
     avatar?: string,
     initials?: string,
-    friend?: FriendProfile
+    friend?: FriendProfile,
+    userId?: string,
+    avatarUpdatedAt?: number
   ) => {
     const key = name.trim().toLocaleLowerCase();
     if (!name || key === currentUserName.trim().toLocaleLowerCase() || seenMembers.has(key)) return;
@@ -461,7 +471,9 @@ export const InboxView: React.FC<InboxViewProps> = ({
     const presence = resolvePresence(friend?.status ?? 'offline', friend?.lastSeenAt);
     onlineMembers.push({
       name,
+      userId,
       avatar: avatar ?? friend?.avatarUrl,
+      avatarUpdatedAt,
       initials,
       status: presence.status,
       presence: friend ? presence.label : 'Member',
@@ -469,16 +481,37 @@ export const InboxView: React.FC<InboxViewProps> = ({
   };
   directThreads.forEach((item) => {
     const friend = friendForThread(item);
-    addOnlineMember(item.senderName, item.senderAvatar ?? friend?.avatarUrl, item.senderInitials, friend);
+    addOnlineMember(
+      item.senderName,
+      item.senderAvatar ?? friend?.avatarUrl,
+      item.senderInitials,
+      friend,
+      item.senderUserId,
+      item.senderAvatarUpdatedAt
+    );
   });
   friends.forEach((friend) => {
-    addOnlineMember(friend.name, friend.avatarUrl ?? undefined, undefined, friend);
+    addOnlineMember(
+      friend.name,
+      friend.avatarUrl ?? undefined,
+      undefined,
+      friend,
+      friend.id,
+      friend.avatarUpdatedAt
+    );
   });
   clans.forEach((item) =>
     (item.members ?? []).forEach((member) => {
       const name = member.name.trim().toLowerCase();
       const friend = friends.find((f) => f.name.trim().toLowerCase() === name);
-      addOnlineMember(member.name, member.avatar ?? friend?.avatarUrl, member.initials, friend);
+      addOnlineMember(
+        member.name,
+        member.avatar ?? friend?.avatarUrl,
+        member.initials,
+        friend,
+        member.userId,
+        member.avatarUpdatedAt
+      );
     })
   );
 
@@ -573,24 +606,16 @@ export const InboxView: React.FC<InboxViewProps> = ({
         </span>
       );
     }
-    if (item.senderAvatar) {
-      return (
-        <SafeImage
-          src={item.senderAvatar}
-          alt={item.senderName}
-          fallbackText={item.senderName.slice(0, 2).toUpperCase()}
-          className={`${size} ${shape} object-cover shrink-0`}
-        />
-      );
-    }
     return (
-      <span
-        className={`${size} ${shape} bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center shrink-0`}
-      >
-        <span className="font-label text-label-md">
-          {item.senderInitials || item.senderName.slice(0, 2).toUpperCase()}
-        </span>
-      </span>
+      <UserAvatar
+        userId={item.senderUserId}
+        name={item.senderName}
+        avatarUrl={item.senderAvatar}
+        avatarUpdatedAt={item.senderAvatarUpdatedAt}
+        initials={item.senderInitials || item.senderName.slice(0, 2).toUpperCase()}
+        className={`${size} ${shape} object-cover shrink-0`}
+        fallbackClassName="bg-dark-secondary-container text-dark-on-secondary-container"
+      />
     );
   };
 
@@ -741,7 +766,14 @@ export const InboxView: React.FC<InboxViewProps> = ({
       >
         {mine && (
           <span className="shrink-0">
-            {renderBubbleAvatar(author, avatar, data.initials, 'primary')}
+            {renderBubbleAvatar(
+              author,
+              avatar,
+              data.initials,
+              'primary',
+              currentUserId ?? data.userId,
+              data.avatarUpdatedAt
+            )}
           </span>
         )}
 
@@ -881,7 +913,9 @@ export const InboxView: React.FC<InboxViewProps> = ({
               author,
               data.avatar ?? data.fallbackAvatar,
               data.initials,
-              'secondary'
+              'secondary',
+              data.userId,
+              data.avatarUpdatedAt
             )}
           </span>
         )}
@@ -893,7 +927,9 @@ export const InboxView: React.FC<InboxViewProps> = ({
     author: string,
     avatar: string | undefined,
     initials: string | undefined,
-    tone: 'primary' | 'secondary'
+    tone: 'primary' | 'secondary',
+    userId?: string,
+    avatarUpdatedAt?: number
   ) => (
     <span
       className={`w-8 h-8 rounded-full ${
@@ -902,18 +938,19 @@ export const InboxView: React.FC<InboxViewProps> = ({
           : 'bg-dark-secondary-container text-dark-on-secondary-container'
       } flex items-center justify-center shrink-0 overflow-hidden`}
     >
-      {avatar ? (
-        <SafeImage
-          src={avatar}
-          alt={`${author} profile`}
-          fallbackText={initials || author.slice(0, 2).toUpperCase()}
-          className="w-full h-full rounded-full object-cover"
-        />
-      ) : (
-        <span className="font-label text-label-md">
-          {initials || author.slice(0, 2).toUpperCase()}
-        </span>
-      )}
+      <UserAvatar
+        userId={userId}
+        name={author}
+        avatarUrl={avatar}
+        avatarUpdatedAt={avatarUpdatedAt}
+        initials={initials || author.slice(0, 2).toUpperCase()}
+        className="w-full h-full rounded-full object-cover"
+        fallbackClassName={
+          tone === 'primary'
+            ? 'bg-dark-primary-container text-dark-on-primary-container'
+            : 'bg-dark-secondary-container text-dark-on-secondary-container'
+        }
+      />
     </span>
   );
 
@@ -933,60 +970,58 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
         <section
           aria-label="Direct messages"
-          className="flex-1 min-h-0 flex flex-col overflow-hidden rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
+          className="flex-1 min-h-0 flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
         >
-          <div className="shrink-0 flex flex-col gap-gutter-xs pb-gutter-sm mb-gutter-sm border-b border-dark-outline-variant/40">
-            <div className="flex items-center justify-between gap-gutter-sm">
-              <h1 className="font-headline text-headline-md text-dark-on-surface">Inbox</h1>
-            </div>
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <h1 className="font-headline text-headline-lg text-dark-on-surface">Inbox</h1>
+          </div>
 
-            {/* Compact horizontal recent/recently online avatar row */}
-            <div
-              aria-label="Recent direct messages"
-              className="flex items-center gap-gutter-md overflow-x-auto py-0.5"
-            >
-              {directThreads.map((item) => {
-                const isSelected = selectedItem?.id === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleSelect(item.id)}
-                    aria-pressed={isSelected}
-                    title={`${item.senderName} · ${presenceOf(item).label}`}
-                    className="flex flex-col items-center gap-0.5 shrink-0 group"
+          {/* Compact horizontal recent/recently online avatar row */}
+          <div
+            aria-label="Recent direct messages"
+            className="flex items-center gap-5 overflow-x-auto py-1 mb-3 pb-3 border-b border-white/5"
+          >
+            {directThreads.map((item) => {
+              const isSelected = selectedItem?.id === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelect(item.id)}
+                  aria-pressed={isSelected}
+                  title={`${item.senderName} · ${presenceOf(item).label}`}
+                  className="flex flex-col items-center gap-0.5 shrink-0 group"
+                >
+                  <span
+                    className={`relative rounded-xl p-0.5 transition-colors ${
+                      isSelected
+                        ? 'ring-2 ring-dark-secondary'
+                        : 'ring-0 group-hover:ring-2 group-hover:ring-dark-outline-variant/60'
+                    }`}
                   >
+                    {renderAvatar(item, 'w-11 h-11', 'rounded-xl')}
+                    {item.unread && !mutedIds.includes(item.id) && (
+                      <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-dark-secondary ring-2 ring-dark-surface-container-low" />
+                    )}
                     <span
-                      className={`relative rounded-xl p-0.5 transition-colors ${
-                        isSelected
-                          ? 'ring-2 ring-dark-secondary'
-                          : 'ring-0 group-hover:ring-2 group-hover:ring-dark-outline-variant/60'
-                      }`}
-                    >
-                      {renderAvatar(item, 'w-9 h-9', 'rounded-xl')}
-                      {item.unread && !mutedIds.includes(item.id) && (
-                        <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-dark-secondary ring-2 ring-dark-surface-container-low" />
-                      )}
-                      <span
-                        className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-dark-surface-container-low ${PRESENCE_DOT[statusOf(item)]}`}
-                        aria-label={presenceOf(item).label}
-                      />
-                    </span>
-                    <span
-                      className={`font-label text-label-sm max-w-[56px] truncate ${
-                        isSelected ? 'text-dark-on-surface' : 'text-dark-on-surface-variant'
-                      }`}
-                    >
-                      {item.senderName.split(' ')[0]}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                      className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-dark-surface-container-low ${PRESENCE_DOT[statusOf(item)]}`}
+                      aria-label={presenceOf(item).label}
+                    />
+                  </span>
+                  <span
+                    className={`font-label text-label-sm max-w-[60px] truncate ${
+                      isSelected ? 'text-dark-on-surface' : 'text-dark-on-surface-variant'
+                    }`}
+                  >
+                    {item.senderName.split(' ')[0]}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           {/* Active conversation thread — expands across center pane */}
-          <div className="flex-1 min-h-0 flex flex-col gap-gutter-sm px-gutter-xs">
+          <div className="flex-1 min-h-0 flex flex-col gap-gutter-sm">
               {/* Active conversation header */}
               {selectedItem && (
                 <div className="flex items-center gap-gutter-sm pb-gutter-sm border-b border-dark-outline-variant/40">
@@ -1438,7 +1473,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                 )}
                 <div
                   ref={threadRef}
-                  className="relative z-10 h-full flex flex-col overflow-y-auto py-gutter-sm"
+                  className="relative z-10 h-full flex flex-col overflow-y-auto px-gutter-md py-gutter-sm"
                 >
                 {selectedItem ? (
                   <div className="flex w-full flex-col gap-gutter-xs">
@@ -1449,6 +1484,9 @@ export const InboxView: React.FC<InboxViewProps> = ({
                       text: selectedItem.detailText,
                       mine: isCurrentUser(selectedItem.detailAuthor ?? selectedItem.senderName),
                       avatar: selectedItem.detailAvatar ?? selectedItem.senderAvatar,
+                      userId: selectedItem.detailUserId ?? selectedItem.senderUserId,
+                      avatarUpdatedAt:
+                        selectedItem.detailAvatarUpdatedAt ?? selectedItem.senderAvatarUpdatedAt,
                       initials: selectedItem.detailInitials ?? selectedItem.senderInitials,
                       createdAt: selectedItem.detailCreatedAt,
                       edited: selectedItem.detailEdited,
@@ -1464,6 +1502,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
                         text: rep.text,
                         mine: isCurrentUser(rep.author),
                         avatar: rep.authorAvatar,
+                        userId: rep.authorUserId,
+                        avatarUpdatedAt: rep.authorAvatarUpdatedAt,
                         fallbackAvatar: selectedItem.senderAvatar,
                         initials: rep.authorInitials,
                         createdAt: rep.createdAt,
@@ -1937,10 +1977,12 @@ export const InboxView: React.FC<InboxViewProps> = ({
           {onlineMembers.slice(0, 8).map((member) => (
             <div key={member.name} className="flex items-center gap-gutter-xs min-w-0">
               <span className="relative shrink-0">
-                <SafeImage
-                  src={member.avatar ?? ''}
-                  alt={member.name}
-                  fallbackText={member.initials || member.name.slice(0, 2).toUpperCase()}
+                <UserAvatar
+                  userId={member.userId}
+                  name={member.name}
+                  avatarUrl={member.avatar}
+                  avatarUpdatedAt={member.avatarUpdatedAt}
+                  initials={member.initials || member.name.slice(0, 2).toUpperCase()}
                   className="w-7 h-7 rounded-full object-cover"
                 />
                 <span

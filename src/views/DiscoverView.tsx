@@ -10,6 +10,7 @@ import { ChangeableImage } from '../components/ChangeableImage';
 import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
 import { SafeImage } from '../components/SafeImage';
+import { UserAvatar } from '../components/UserAvatar';
 import { TopHeader } from '../components/TopHeader';
 
 interface DiscoverViewProps {
@@ -335,10 +336,12 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                 return (
                   <li key={friend.id} className="flex items-center justify-between gap-gutter-sm">
                     <div className="flex items-center gap-gutter-sm min-w-0">
-                      <SafeImage
-                        src={friend.avatarUrl ?? ''}
-                        alt={friend.name}
-                        fallbackText={friend.name.slice(0, 2).toUpperCase()}
+                      <UserAvatar
+                        userId={friend.id}
+                        name={friend.name}
+                        avatarUrl={friend.avatarUrl}
+                        avatarUpdatedAt={friend.avatarUpdatedAt}
+                        initials={friend.name.slice(0, 2).toUpperCase()}
                         className="w-7 h-7 rounded-full object-cover shrink-0"
                       />
                       <div className="flex flex-col min-w-0">

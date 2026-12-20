@@ -104,6 +104,8 @@ export const syncClerkUser = mutation({
     }
 
     if (existing) {
+      const previousAvatar = existing.avatarUrl ?? existing.image;
+      const avatarChanged = Boolean(args.image && args.image !== previousAvatar);
       await ctx.db.patch(existing._id, {
         clerkId: args.clerkId,
         authId: args.clerkId,
@@ -112,6 +114,7 @@ export const syncClerkUser = mutation({
         name: args.name,
         image: args.image,
         avatarUrl: args.image ?? existing.avatarUrl,
+        ...(avatarChanged ? { avatarUpdatedAt: now } : {}),
         ...(username && usernameLower
           ? { username, usernameLower }
           : {}),
@@ -132,6 +135,7 @@ export const syncClerkUser = mutation({
       name: args.name,
       image: args.image,
       avatarUrl: args.image,
+      avatarUpdatedAt: args.image ? now : undefined,
       ...(username && usernameLower ? { username, usernameLower } : {}),
       status: "online",
       lastSeenAt: now,
@@ -191,6 +195,7 @@ export const getViewerProfile = query({
       name: actor.name,
       email: actor.email,
       avatarUrl: actor.avatarUrl ?? actor.image,
+      avatarUpdatedAt: actor.avatarUpdatedAt,
       username: usernameSet ? username : "",
       usernameSet,
       needsUsername: !usernameSet,
@@ -229,6 +234,35 @@ export const upsertCurrentUser = mutation({
       userId: user._id,
       username: user.username ?? "",
       usernameSet: Boolean(user.usernameLower),
+    };
+  },
+});
+
+/**
+ * Updates the signed-in user's primary avatar. Convex reactive queries that
+ * hydrate friends/inbox/clan avatars re-run automatically, and the timestamp
+ * lets clients bust image caches without a full refresh.
+ */
+export const updateAvatar = mutation({
+  args: {
+    ...actorFields,
+    avatarUrl: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const avatarUrl = args.avatarUrl.trim();
+    if (!avatarUrl) throw new Error("Avatar image is required");
+    const user = await ensureActorUser(ctx, args as ActorInput);
+    const now = Date.now();
+    await ctx.db.patch(user._id, {
+      avatarUrl,
+      image: avatarUrl,
+      avatarUpdatedAt: now,
+      updatedAt: now,
+    });
+    return {
+      userId: user._id,
+      avatarUrl,
+      avatarUpdatedAt: now,
     };
   },
 });
