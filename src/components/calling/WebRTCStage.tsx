@@ -113,12 +113,14 @@ function RemoteAudio({
             (error: unknown) => {
               if (cancelled) return;
               const failure = classifyAudioPlayError(error);
+              console.warn('[webrtc] remote audio play failed for', peerId, failure);
               if (shouldShowAudioUnlock(failure)) publishBlocked(true);
             }
           );
         }
       } catch (error) {
         const failure = classifyAudioPlayError(error);
+        console.warn('[webrtc] remote audio play threw for', peerId, failure);
         if (shouldShowAudioUnlock(failure)) publishBlocked(true);
       }
     };
@@ -140,7 +142,10 @@ function RemoteAudio({
     const onVisibility = () => {
       if (document.visibilityState === 'visible') attemptPlay();
     };
-    const onPlaying = () => publishBlocked(false);
+    const onPlaying = () => {
+      console.log('[webrtc] remote audio playing', peerId);
+      publishBlocked(false);
+    };
 
     window.addEventListener('pointerdown', onGesture, true);
     window.addEventListener('touchstart', onGesture, { capture: true, passive: true });
@@ -200,7 +205,12 @@ function MediaTile({
     const video = videoRef.current;
     if (!video) return;
     video.srcObject = stream ?? null;
-    if (stream) void video.play().catch(() => {});
+    if (!stream) return;
+    video.play().catch((error) => {
+      // Tiles are display-only (muted video); remote audio lives in
+      // RemoteAudio. Never swallow the failure silently.
+      console.warn('[webrtc] video tile playback failed', classifyAudioPlayError(error));
+    });
   }, [stream]);
 
   return (
@@ -380,14 +390,6 @@ export function WebRTCStage({
     trackState.screenSharing,
     trackState.videoEnabled,
   ]);
-
-  const localVideoRef = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const video = localVideoRef.current;
-    if (!video) return;
-    video.srcObject = localStream;
-    if (localStream) void video.play().catch(() => {});
-  }, [localStream]);
 
   const selfId = rtc.selfId;
   const joined = participants.filter((person) => person.status === 'joined');

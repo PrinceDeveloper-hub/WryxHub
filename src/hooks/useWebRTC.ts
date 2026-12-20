@@ -844,6 +844,17 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
     const generation = ++generationRef.current;
     publishState('connecting');
 
+    // Diagnostic: record the microphone permission state up front so a denied
+    // or prompt-pending permission is distinguishable from a capture failure.
+    if (navigator.permissions) {
+      navigator.permissions
+        .query({ name: 'microphone' as PermissionName })
+        .then((status) => {
+          console.log('[webrtc] microphone permission:', status.state);
+        })
+        .catch(() => {});
+    }
+
     const run = (async () => {
       const kind = optionsRef.current.kind;
       let stream: MediaStream;
@@ -1271,6 +1282,82 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
       packetLoss: totalPackets > 0 ? packetsLost / totalPackets : 0,
     };
   }, []);
+
+  /**
+   * Periodic media-health snapshot per peer. `connectionState: connected`
+   * alone does not prove audio flows — the selected candidate pair and the
+   * inbound/outbound audio counters tell capture, transmit, ICE and reception
+   * failures apart from each other.
+   */
+  const logPeerDiagnostics = useCallback(async () => {
+    if (!startedRef.current) return;
+    const localAudio = localStreamRef.current?.getAudioTracks() ?? [];
+    for (const peer of peersRef.current.values()) {
+      const remoteAudio = peer.remoteStream.getAudioTracks();
+      const line: Record<string, unknown> = {
+        peer: peer.remoteName,
+        connectionState: peer.pc.connectionState,
+        iceConnectionState: peer.pc.iceConnectionState,
+        localAudioTracks: localAudio.length,
+        localAudioEnabled: localAudio.some((track) => track.enabled),
+        remoteAudioTracks: remoteAudio.length,
+        remoteAudioReadyState:
+          remoteAudio.map((track) => track.readyState).join(',') || 'none',
+      };
+      try {
+        const stats = await peer.pc.getStats();
+        stats.forEach((report) => {
+          const value = report as unknown as Record<string, unknown>;
+          const isAudio = value.kind === 'audio' || value.mediaType === 'audio';
+          if (value.type === 'candidate-pair' && value.state === 'succeeded') {
+            line.selectedCandidatePair = {
+              id: value.id,
+              rttMs:
+                typeof value.currentRoundTripTime === 'number'
+                  ? Math.round(value.currentRoundTripTime * 1000)
+                  : null,
+            };
+          }
+          if (value.type === 'transport' && value.selectedCandidatePairId) {
+            line.selectedPairId = value.selectedCandidatePairId;
+          }
+          if (value.type === 'inbound-rtp' && isAudio) {
+            line.inboundAudio = {
+              packetsReceived: value.packetsReceived,
+              bytesReceived: value.bytesReceived,
+              jitter: value.jitter,
+            };
+          }
+          if (value.type === 'outbound-rtp' && isAudio) {
+            line.outboundAudio = {
+              packetsSent: value.packetsSent,
+              bytesSent: value.bytesSent,
+            };
+          }
+          if (
+            value.type === 'codec' &&
+            typeof value.mimeType === 'string' &&
+            value.mimeType.startsWith('audio/')
+          ) {
+            line.audioCodec = value.mimeType;
+          }
+        });
+      } catch {
+        // Stats are best-effort diagnostics.
+      }
+      console.log('[webrtc] media diagnostics', line);
+    }
+  }, []);
+
+  // Sample media health every 5s while the call is active so one-way or no
+  // audio can be localized without external tooling.
+  useEffect(() => {
+    if (!options.active) return;
+    const timer = window.setInterval(() => {
+      void logPeerDiagnostics();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [options.active, logPeerDiagnostics]);
 
   return {
     connectionState,
