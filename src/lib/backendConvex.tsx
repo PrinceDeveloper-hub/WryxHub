@@ -857,10 +857,29 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
           );
         });
 
+        // TURN is optional: mint relay credentials server-side (env-driven) so
+        // mobile/cross-NAT calls can fall back to a relay. Unconfigured
+        // deployments simply get the public STUN list back.
+        let iceServers: RTCIceServer[] = DEFAULT_ICE_SERVERS;
+        try {
+          const turn = await withTimeout(
+            convexClient.mutation(api.signaling.getTurnCredentials, {
+              name: caller.name,
+              email: caller.email,
+            }),
+            5000
+          );
+          if (turn?.iceServers?.length) {
+            iceServers = turn.iceServers as RTCIceServer[];
+          }
+        } catch (error) {
+          console.warn('[wryxhub webrtc] TURN unavailable; using STUN only', error);
+        }
+
         return {
           configured: true,
           roomName,
-          iceServers: DEFAULT_ICE_SERVERS,
+          iceServers,
           startWithAudioMuted: audioMuted ?? false,
           startWithVideoMuted: videoMuted ?? call.kind === 'voice',
           kind: call.kind,

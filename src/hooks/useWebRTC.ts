@@ -31,6 +31,13 @@ export type MediaConnectionState =
   | 'disconnected'
   | 'failed';
 
+/** Voice-processing constraints requested for every call mic capture. */
+const AUDIO_CONSTRAINTS: MediaTrackConstraints = {
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: true,
+};
+
 /**
  * Resolution/frame-rate preset chosen in the party/meeting dialog. It is only a
  * capture hint: the browser and the physical camera still decide the track.
@@ -448,6 +455,16 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
       };
 
       pc.ontrack = (event) => {
+        // Diagnostic: a remote audio track here means the far side's mic is
+        // actually reaching this browser.
+        console.log(
+          '[webrtc] remote track from',
+          peer.remoteName,
+          '|',
+          event.track.kind,
+          '|',
+          event.track.readyState
+        );
         // Build our own stable stream from every incoming track. Some browsers
         // deliver `event.streams` empty or a different MediaStream instance per
         // track; publishing a fresh snapshot makes React notice late audio/video
@@ -486,6 +503,9 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
       };
 
       pc.onconnectionstatechange = () => {
+        // Diagnostic: must reach 'connected'; 'failed'/'disconnected' mean the
+        // ICE path (NAT/TURN) did not complete.
+        console.log('[webrtc] connectionState', peer.remoteName, '->', pc.connectionState);
         refreshAggregate();
         if (pc.connectionState === 'connected') {
           if (peer.reconnectTimer !== null) {
@@ -500,6 +520,7 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
       };
 
       pc.oniceconnectionstatechange = () => {
+        console.log('[webrtc] iceConnectionState', peer.remoteName, '->', pc.iceConnectionState);
         if (pc.iceConnectionState === 'failed') {
           scheduleReconnect(peer, 800);
         } else if (
@@ -828,14 +849,14 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
       let stream: MediaStream;
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
+          audio: AUDIO_CONSTRAINTS,
           video: kind === 'video' ? preferredVideoConstraints() : false,
         });
       } catch (error) {
         if (kind !== 'video') throw error;
         // A machine without a camera can still join a video room by audio.
         stream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
+          audio: AUDIO_CONSTRAINTS,
           video: false,
         });
         notifyError('Camera unavailable. Joined with audio only.');
@@ -852,6 +873,16 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
       cameraTrackRef.current = video;
       if (audio) audio.enabled = !optionsRef.current.startWithAudioMuted;
       if (video) video.enabled = !optionsRef.current.startWithVideoMuted;
+      // Diagnostic: the mic must be captured and enabled before any offer is
+      // negotiated; this line proves it happened for the current call.
+      console.log(
+        '[webrtc] local capture:',
+        kind,
+        '| audio tracks =',
+        stream.getAudioTracks().length,
+        '| mic enabled =',
+        audio?.enabled
+      );
 
       localStreamRef.current = stream;
       startedRef.current = true;
@@ -947,7 +978,9 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
     let track = micTrackRef.current;
     if (!track) {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: AUDIO_CONSTRAINTS,
+        });
         track = stream.getAudioTracks()[0] ?? null;
         if (!track) return false;
         micTrackRef.current = track;
