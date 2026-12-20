@@ -10,7 +10,7 @@ import {
   WorkspaceScreen,
   ZoneItem,
 } from '../types';
-import { presenceLabel } from '../utils/username';
+import { resolvePresence } from '../utils/username';
 import { EMOJI_CHOICES, REACTION_GIFS } from '../data/chatMedia';
 import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
@@ -432,10 +432,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
   };
   const presenceOf = (item: InboxMessage) => {
     const friend = friendForThread(item);
-    return presenceLabel(friend?.status ?? 'offline', friend?.lastSeenAt);
+    return resolvePresence(friend?.status ?? 'offline', friend?.lastSeenAt);
   };
   const statusOf = (item: InboxMessage): FriendProfile['status'] =>
-    friendForThread(item)?.status ?? 'offline';
+    presenceOf(item).status;
   const isDirectBlocked = (item: InboxMessage | null) =>
     Boolean(enforceFriendGate && item && !item.isGroup && !friendForThread(item));
   const selectedBlocked = isDirectBlocked(selectedItem);
@@ -458,12 +458,13 @@ export const InboxView: React.FC<InboxViewProps> = ({
     const key = name.trim().toLocaleLowerCase();
     if (!name || key === currentUserName.trim().toLocaleLowerCase() || seenMembers.has(key)) return;
     seenMembers.add(key);
+    const presence = resolvePresence(friend?.status ?? 'offline', friend?.lastSeenAt);
     onlineMembers.push({
       name,
       avatar: avatar ?? friend?.avatarUrl,
       initials,
-      status: friend?.status ?? 'offline',
-      presence: friend ? presenceLabel(friend.status, friend.lastSeenAt) : 'Member',
+      status: presence.status,
+      presence: friend ? presence.label : 'Member',
     });
   };
   directThreads.forEach((item) => {
@@ -932,58 +933,60 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
         <section
           aria-label="Direct messages"
-          className="flex-1 min-h-0 flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
+          className="flex-1 min-h-0 flex flex-col overflow-hidden rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
         >
-          <div className="flex items-center justify-between gap-gutter-sm">
-            <h1 className="font-headline text-headline-lg text-dark-on-surface">Inbox</h1>
-          </div>
+          <div className="shrink-0 flex flex-col gap-gutter-xs pb-gutter-sm mb-gutter-sm border-b border-dark-outline-variant/40">
+            <div className="flex items-center justify-between gap-gutter-sm">
+              <h1 className="font-headline text-headline-md text-dark-on-surface">Inbox</h1>
+            </div>
 
-          {/* Compact horizontal recent/recently online avatar row */}
-          <div
-            aria-label="Recent direct messages"
-            className="flex items-center gap-5 overflow-x-auto py-1 mb-3 pb-3 border-b border-white/5"
-          >
-            {directThreads.map((item) => {
-              const isSelected = selectedItem?.id === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleSelect(item.id)}
-                  aria-pressed={isSelected}
-                  title={`${item.senderName} · ${presenceOf(item)}`}
-                  className="flex flex-col items-center gap-0.5 shrink-0 group"
-                >
-                  <span
-                    className={`relative rounded-xl p-0.5 transition-colors ${
-                      isSelected
-                        ? 'ring-2 ring-dark-secondary'
-                        : 'ring-0 group-hover:ring-2 group-hover:ring-dark-outline-variant/60'
-                    }`}
+            {/* Compact horizontal recent/recently online avatar row */}
+            <div
+              aria-label="Recent direct messages"
+              className="flex items-center gap-gutter-md overflow-x-auto py-0.5"
+            >
+              {directThreads.map((item) => {
+                const isSelected = selectedItem?.id === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelect(item.id)}
+                    aria-pressed={isSelected}
+                    title={`${item.senderName} · ${presenceOf(item).label}`}
+                    className="flex flex-col items-center gap-0.5 shrink-0 group"
                   >
-                    {renderAvatar(item, 'w-11 h-11', 'rounded-xl')}
-                    {item.unread && !mutedIds.includes(item.id) && (
-                      <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-dark-secondary ring-2 ring-dark-surface-container-low" />
-                    )}
                     <span
-                      className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-dark-surface-container-low ${PRESENCE_DOT[statusOf(item)]}`}
-                      aria-label={presenceOf(item)}
-                    />
-                  </span>
-                  <span
-                    className={`font-label text-label-sm max-w-[60px] truncate ${
-                      isSelected ? 'text-dark-on-surface' : 'text-dark-on-surface-variant'
-                    }`}
-                  >
-                    {item.senderName.split(' ')[0]}
-                  </span>
-                </button>
-              );
-            })}
+                      className={`relative rounded-xl p-0.5 transition-colors ${
+                        isSelected
+                          ? 'ring-2 ring-dark-secondary'
+                          : 'ring-0 group-hover:ring-2 group-hover:ring-dark-outline-variant/60'
+                      }`}
+                    >
+                      {renderAvatar(item, 'w-9 h-9', 'rounded-xl')}
+                      {item.unread && !mutedIds.includes(item.id) && (
+                        <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-dark-secondary ring-2 ring-dark-surface-container-low" />
+                      )}
+                      <span
+                        className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-dark-surface-container-low ${PRESENCE_DOT[statusOf(item)]}`}
+                        aria-label={presenceOf(item).label}
+                      />
+                    </span>
+                    <span
+                      className={`font-label text-label-sm max-w-[56px] truncate ${
+                        isSelected ? 'text-dark-on-surface' : 'text-dark-on-surface-variant'
+                      }`}
+                    >
+                      {item.senderName.split(' ')[0]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Active conversation thread — expands across center pane */}
-          <div className="flex-1 min-h-0 flex flex-col gap-gutter-sm">
+          <div className="flex-1 min-h-0 flex flex-col gap-gutter-sm px-gutter-xs">
               {/* Active conversation header */}
               {selectedItem && (
                 <div className="flex items-center gap-gutter-sm pb-gutter-sm border-b border-dark-outline-variant/40">
@@ -1000,7 +1003,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                         aria-hidden="true"
                       />
                       <span className="font-label text-label-sm text-dark-on-surface-variant">
-                        {selectedItem.isGroup ? 'Group chat' : presenceOf(selectedItem)}
+                        {selectedItem.isGroup ? 'Group chat' : presenceOf(selectedItem).label}
                       </span>
                       {mutedIds.includes(selectedItem.id) && (
                         <Icon
@@ -1435,7 +1438,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                 )}
                 <div
                   ref={threadRef}
-                  className="relative z-10 h-full flex flex-col overflow-y-auto px-gutter-md py-gutter-sm"
+                  className="relative z-10 h-full flex flex-col overflow-y-auto py-gutter-sm"
                 >
                 {selectedItem ? (
                   <div className="flex w-full flex-col gap-gutter-xs">
@@ -1490,7 +1493,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
               </div>
 
               {/* Message composer — structure unchanged */}
-              <div className="mt-auto w-full max-w-3xl mx-auto flex flex-col gap-gutter-xs">
+              <div className="shrink-0 w-full flex flex-col gap-gutter-xs">
                 {selectedBlocked && (
                   <p className="px-gutter-sm py-2 rounded-xl bg-dark-surface-container-high clay-inset font-body text-body-sm text-dark-on-surface-variant">
                     Accept friend request first to message or call — send a request from Friends.

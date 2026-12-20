@@ -10,7 +10,7 @@ import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain, VIEW_TRANSITION } from '../components/MotionShell';
 import { SafeImage } from '../components/SafeImage';
 import { TopHeader } from '../components/TopHeader';
-import { presenceLabel } from '../utils/username';
+import { presenceLabel, resolvePresence } from '../utils/username';
 
 const springConfig = { type: 'spring' as const, stiffness: 300, damping: 25 };
 
@@ -71,6 +71,10 @@ const statusColor: Record<FriendProfile['status'], string> = {
 
 function presenceFor(profile: FriendProfile) {
   return presenceLabel(profile.status, profile.lastSeenAt);
+}
+
+function presenceTone(profile: FriendProfile) {
+  return resolvePresence(profile.status, profile.lastSeenAt).status;
 }
 
 function initialsFor(name: string) {
@@ -387,7 +391,7 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                               className="w-7 h-7 rounded-full object-cover"
                             />
                             <span
-                              className={`absolute bottom-0 right-0 w-2 h-2 rounded-full ring-2 ring-dark-surface-container ${statusColor[profile.status]}`}
+                              className={`absolute bottom-0 right-0 w-2 h-2 rounded-full ring-2 ring-dark-surface-container ${statusColor[presenceTone(profile)]}`}
                               aria-label={presenceFor(profile)}
                             />
                           </div>
@@ -612,7 +616,7 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                           />
                           <span
                             className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-dark-surface-container ${
-                              statusColor[friend.status]
+                              statusColor[presenceTone(friend)]
                             }`}
                             aria-label={presenceFor(friend)}
                           />
@@ -902,7 +906,7 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                               />
                               <span
                                 className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-dark-surface-container ${
-                                  statusColor[profile.status]
+                                  statusColor[presenceTone(profile)]
                                 }`}
                                 aria-label={presenceFor(profile)}
                               />
@@ -1063,7 +1067,7 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                             className="w-8 h-8 rounded-full object-cover"
                           />
                           <span
-                            className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-dark-surface-container ${statusColor[profile.status]}`}
+                            className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-dark-surface-container ${statusColor[presenceTone(profile)]}`}
                             aria-label={presenceFor(profile)}
                           />
                         </div>
