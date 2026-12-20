@@ -4,7 +4,9 @@ import {
   FriendProfile,
   InboxAttachment,
   InboxAttachmentKind,
+  InboxCallStatus,
   InboxMessage,
+  InboxMessageKind,
   InboxReplyReference,
   VoiceChannelPresence,
   WorkspaceScreen,
@@ -48,12 +50,25 @@ const PRESENCE_DOT: Record<FriendProfile['status'], string> = {
   offline: 'bg-dark-outline-variant',
 };
 
+/**
+ * System and call logs are events, not chat. Detect them by row kind (the
+ * server's message type) or a "System" author name before any mine/peer
+ * alignment or avatar handling.
+ */
+const isSystemLog = (message: { kind?: InboxMessageKind; author: string }) =>
+  message.kind === 'call' ||
+  message.kind === 'system' ||
+  message.author.trim().toLowerCase() === 'system';
+
 interface BubbleData {
   id: string;
   author: string;
   timestamp: string;
   text: string;
   mine: boolean;
+  /** Message row kind; system/call rows render as a centered pill. */
+  kind?: InboxMessageKind;
+  callStatus?: InboxCallStatus;
   avatar?: string;
   /** Primary user row id; the avatar resolves live from the directory. */
   userId?: string;
@@ -719,6 +734,33 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
   const renderBubble = (data: BubbleData) => {
     const { id, author, timestamp, text, mine } = data;
+    // System and call logs are events, not chat: render a subtle centered
+    // pill before any mine/peer alignment or avatar handling.
+    if (isSystemLog(data)) {
+      return (
+        <div key={id} id={`inbox-msg-${id}`} className="flex justify-center py-0.5">
+          <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-full bg-dark-surface-container-high/70 text-dark-on-surface-variant clay-pill">
+            <Icon
+              name={
+                data.kind === 'call'
+                  ? data.callStatus === 'missed'
+                    ? 'call_missed'
+                    : 'call'
+                  : 'info'
+              }
+              size={13}
+              className="shrink-0"
+            />
+            <span className="font-body text-body-sm">{text}</span>
+            {timestamp && (
+              <span className="font-mono text-mono-sm opacity-70 tabular-nums shrink-0">
+                {timestamp}
+              </span>
+            )}
+          </span>
+        </div>
+      );
+    }
     const isEditing = editing !== null && editing.id === id;
     const swipeOffset = swipingId === id ? (swipeRef.current?.dx ?? 0) : 0;
     const avatar = mine
@@ -1487,6 +1529,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
                       userId: selectedItem.detailUserId ?? selectedItem.senderUserId,
                       avatarUpdatedAt:
                         selectedItem.detailAvatarUpdatedAt ?? selectedItem.senderAvatarUpdatedAt,
+                      kind: selectedItem.detailKind,
+                      callStatus: selectedItem.detailCallStatus,
                       initials: selectedItem.detailInitials ?? selectedItem.senderInitials,
                       createdAt: selectedItem.detailCreatedAt,
                       edited: selectedItem.detailEdited,
@@ -1504,6 +1548,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
                         avatar: rep.authorAvatar,
                         userId: rep.authorUserId,
                         avatarUpdatedAt: rep.authorAvatarUpdatedAt,
+                        kind: rep.kind,
+                        callStatus: rep.callStatus,
                         fallbackAvatar: selectedItem.senderAvatar,
                         initials: rep.authorInitials,
                         createdAt: rep.createdAt,

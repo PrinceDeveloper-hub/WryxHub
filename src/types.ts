@@ -208,6 +208,9 @@ export interface InboxMessage {
   detailAvatar?: string;
   detailAvatarUpdatedAt?: number;
   detailInitials?: string;
+  /** Kind of the opening message; system/call rows render as pills. */
+  detailKind?: InboxMessageKind;
+  detailCallStatus?: InboxCallStatus;
   channelLabel: string;
   timestamp: string;
   unread: boolean;
@@ -225,6 +228,11 @@ export interface InboxMessage {
   detailReplyTo?: InboxReplyReference;
   detailAttachment?: InboxAttachment;
 }
+
+/** Message row kind; `system`/`call` rows are events, not chat. */
+export type InboxMessageKind = 'text' | 'system' | 'call';
+/** Lifecycle of a call-log row. */
+export type InboxCallStatus = 'started' | 'ended' | 'missed';
 
 export type InboxAttachmentKind = 'image' | 'video' | 'file' | 'audio';
 
@@ -256,6 +264,9 @@ export interface InboxReply {
   author: string;
   text: string;
   timestamp: string;
+  /** Message row kind; system/call rows render as centered pills. */
+  kind?: InboxMessageKind;
+  callStatus?: InboxCallStatus;
   authorUserId?: string;
   authorAvatar?: string;
   authorAvatarUpdatedAt?: number;
