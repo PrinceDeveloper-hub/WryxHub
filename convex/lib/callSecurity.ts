@@ -207,13 +207,22 @@ export async function assertCallParticipant(
   caller: Caller,
 ) {
   const participants = await getCallParticipants(ctx, callRoomId);
+  const callerEmail = caller.email ? normalize(caller.email) : "";
   const callerEmailLocal = caller.email?.split("@")[0];
-  const match = participants.find(
-    (participant) =>
-      (caller.email && participant.email && normalize(participant.email) === caller.email) ||
-      sameName(participant.name, caller.name) ||
-      sameName(participant.name, callerEmailLocal),
-  );
+  // An exact email match always wins: two participants sharing a display name
+  // must not resolve each other's caller identity by row order.
+  const match =
+    (callerEmail
+      ? participants.find(
+          (participant) =>
+            participant.email && normalize(participant.email) === callerEmail,
+        )
+      : undefined) ??
+    participants.find(
+      (participant) =>
+        sameName(participant.name, caller.name) ||
+        sameName(participant.name, callerEmailLocal),
+    );
   if (!match)
     throw new ConvexError("You are not a participant in this call");
   return { participants, participant: match };
