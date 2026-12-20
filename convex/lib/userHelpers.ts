@@ -223,11 +223,17 @@ export async function ensureActorUser(
   const claimLower = claimValid ? usernameLowerInput(rawClaim) : "";
 
   if (resolved.user) {
+    const previousAvatar = resolved.user.avatarUrl ?? resolved.user.image;
+    const incomingAvatar = input.avatarUrl?.trim() || undefined;
+    const avatarChanged = Boolean(incomingAvatar && incomingAvatar !== previousAvatar);
     const patch: Partial<Doc<"users">> = {
       email: email || resolved.user.email,
       name: resolved.user.name || fallbackName,
       emailNormalized: emailNormalized || resolved.user.emailNormalized,
-      avatarUrl: input.avatarUrl ?? resolved.user.avatarUrl ?? resolved.user.image,
+      avatarUrl: incomingAvatar ?? previousAvatar,
+      ...(avatarChanged
+        ? { image: incomingAvatar, avatarUpdatedAt: now }
+        : {}),
       status,
       lastSeenAt: now,
       ownerKey: resolved.ownerKey || resolved.user.ownerKey,
@@ -265,6 +271,7 @@ export async function ensureActorUser(
     name: fallbackName,
     image: input.avatarUrl,
     avatarUrl: input.avatarUrl,
+    avatarUpdatedAt: input.avatarUrl ? now : undefined,
     username,
     usernameLower,
     emailNormalized: emailNormalized || email || `${usernameLower || "member"}@local`,
@@ -317,6 +324,7 @@ export type PublicUserProfile = {
   username: string;
   email: string;
   avatarUrl?: string;
+  avatarUpdatedAt?: number;
   status: "online" | "idle" | "dnd" | "offline";
   lastSeenAt?: number;
   bio?: string;
@@ -379,6 +387,7 @@ export async function toPublicProfile(
     username: displayUsername(user),
     email: user.email,
     avatarUrl: user.avatarUrl ?? user.image,
+    avatarUpdatedAt: user.avatarUpdatedAt,
     status: presenceOf(user),
     lastSeenAt: user.lastSeenAt,
     bio: user.bio,

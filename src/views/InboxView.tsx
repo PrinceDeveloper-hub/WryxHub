@@ -4,18 +4,18 @@ import {
   FriendProfile,
   InboxAttachment,
   InboxAttachmentKind,
+  InboxCallStatus,
   InboxMessage,
+  InboxMessageKind,
   InboxReplyReference,
   VoiceChannelPresence,
-  WorkspaceScreen,
   ZoneItem,
 } from '../types';
-import { presenceLabel } from '../utils/username';
+import { resolvePresence } from '../utils/username';
 import { EMOJI_CHOICES, REACTION_GIFS } from '../data/chatMedia';
 import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
-import { SafeImage } from '../components/SafeImage';
-import { TopHeader } from '../components/TopHeader';
+import { UserAvatar } from '../components/UserAvatar';
 import {
   BUBBLE_SWATCHES,
   CHAT_THEME_PRESETS,
@@ -48,13 +48,29 @@ const PRESENCE_DOT: Record<FriendProfile['status'], string> = {
   offline: 'bg-dark-outline-variant',
 };
 
+/**
+ * System and call logs are events, not chat. Detect them by row kind (the
+ * server's message type) or a "System" author name before any mine/peer
+ * alignment or avatar handling.
+ */
+const isSystemLog = (message: { kind?: InboxMessageKind; author: string }) =>
+  message.kind === 'call' ||
+  message.kind === 'system' ||
+  message.author.trim().toLowerCase() === 'system';
+
 interface BubbleData {
   id: string;
   author: string;
   timestamp: string;
   text: string;
   mine: boolean;
+  /** Message row kind; system/call rows render as a centered pill. */
+  kind?: InboxMessageKind;
+  callStatus?: InboxCallStatus;
   avatar?: string;
+  /** Primary user row id; the avatar resolves live from the directory. */
+  userId?: string;
+  avatarUpdatedAt?: number;
   fallbackAvatar?: string;
   initials?: string;
   createdAt?: number;
@@ -74,11 +90,9 @@ interface InboxViewProps {
   enforceFriendGate?: boolean;
   /** Display name of the signed-in user, used to align own messages. */
   currentUserName: string;
+  /** Primary user row id of the signed-in user (live mode); own avatars resolve from it. */
+  currentUserId?: string;
   currentUserAvatar: string;
-  searchQuery: string;
-  onSearchChange: (q: string) => void;
-  notificationCount: number;
-  onClearNotifications: () => void;
   onMarkRead: (id: string) => void;
   /** Persist mute/unmute for a conversation. */
   onToggleMute: (id: string, muted: boolean) => void;
@@ -90,8 +104,6 @@ interface InboxViewProps {
   onResendMessage?: (threadId: string, messageId: string) => void;
   /** Start a 1:1 or group call with the selected conversation. */
   onCall: (target: InboxMessage, kind: 'voice' | 'video') => void;
-  onStartMeeting: () => void;
-  onNavigate: (screen: WorkspaceScreen) => void;
   onShowToast: (msg: string) => void;
   /** Zones are shown as live voice channels in the Clan panel. */
   zones: ZoneItem[];
@@ -110,11 +122,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
   friends = [],
   enforceFriendGate = false,
   currentUserName,
+  currentUserId,
   currentUserAvatar,
-  searchQuery,
-  onSearchChange,
-  notificationCount,
-  onClearNotifications,
   onMarkRead,
   onToggleMute,
   onReply,
@@ -123,8 +132,6 @@ export const InboxView: React.FC<InboxViewProps> = ({
   onDeleteMessage,
   onResendMessage,
   onCall,
-  onStartMeeting,
-  onNavigate,
   onShowToast,
   zones,
   voicePresence = [],
@@ -404,14 +411,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
     setMutedIds(mutedSignature ? mutedSignature.split('|') : []);
   }, [mutedSignature]);
 
-  const query = searchQuery.trim().toLowerCase();
-  const conversations = items.filter(
-    (item) =>
-      !query ||
-      item.senderName.toLowerCase().includes(query) ||
-      item.summary.toLowerCase().includes(query) ||
-      item.detailText.toLowerCase().includes(query)
-  );
+  const conversations = items;
 
   const selectedItem =
     conversations.find((item) => item.id === selectedId) ?? conversations[0] ?? null;
@@ -432,10 +432,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
   };
   const presenceOf = (item: InboxMessage) => {
     const friend = friendForThread(item);
-    return presenceLabel(friend?.status ?? 'offline', friend?.lastSeenAt);
+    return resolvePresence(friend?.status ?? 'offline', friend?.lastSeenAt);
   };
   const statusOf = (item: InboxMessage): FriendProfile['status'] =>
-    friendForThread(item)?.status ?? 'offline';
+    presenceOf(item).status;
   const isDirectBlocked = (item: InboxMessage | null) =>
     Boolean(enforceFriendGate && item && !item.isGroup && !friendForThread(item));
   const selectedBlocked = isDirectBlocked(selectedItem);
@@ -443,7 +443,9 @@ export const InboxView: React.FC<InboxViewProps> = ({
   // Live roster for the compact member panel: accepted friends plus clan members.
   const onlineMembers: {
     name: string;
+    userId?: string;
     avatar?: string;
+    avatarUpdatedAt?: number;
     initials?: string;
     presence: string;
     status: FriendProfile['status'];
@@ -453,31 +455,57 @@ export const InboxView: React.FC<InboxViewProps> = ({
     name: string,
     avatar?: string,
     initials?: string,
-    friend?: FriendProfile
+    friend?: FriendProfile,
+    userId?: string,
+    avatarUpdatedAt?: number
   ) => {
     const key = name.trim().toLocaleLowerCase();
     if (!name || key === currentUserName.trim().toLocaleLowerCase() || seenMembers.has(key)) return;
     seenMembers.add(key);
+    const presence = resolvePresence(friend?.status ?? 'offline', friend?.lastSeenAt);
     onlineMembers.push({
       name,
+      userId,
       avatar: avatar ?? friend?.avatarUrl,
+      avatarUpdatedAt,
       initials,
-      status: friend?.status ?? 'offline',
-      presence: friend ? presenceLabel(friend.status, friend.lastSeenAt) : 'Member',
+      status: presence.status,
+      presence: friend ? presence.label : 'Member',
     });
   };
   directThreads.forEach((item) => {
     const friend = friendForThread(item);
-    addOnlineMember(item.senderName, item.senderAvatar ?? friend?.avatarUrl, item.senderInitials, friend);
+    addOnlineMember(
+      item.senderName,
+      item.senderAvatar ?? friend?.avatarUrl,
+      item.senderInitials,
+      friend,
+      item.senderUserId,
+      item.senderAvatarUpdatedAt
+    );
   });
   friends.forEach((friend) => {
-    addOnlineMember(friend.name, friend.avatarUrl ?? undefined, undefined, friend);
+    addOnlineMember(
+      friend.name,
+      friend.avatarUrl ?? undefined,
+      undefined,
+      friend,
+      friend.id,
+      friend.avatarUpdatedAt
+    );
   });
   clans.forEach((item) =>
     (item.members ?? []).forEach((member) => {
       const name = member.name.trim().toLowerCase();
       const friend = friends.find((f) => f.name.trim().toLowerCase() === name);
-      addOnlineMember(member.name, member.avatar ?? friend?.avatarUrl, member.initials, friend);
+      addOnlineMember(
+        member.name,
+        member.avatar ?? friend?.avatarUrl,
+        member.initials,
+        friend,
+        member.userId,
+        member.avatarUpdatedAt
+      );
     })
   );
 
@@ -572,24 +600,16 @@ export const InboxView: React.FC<InboxViewProps> = ({
         </span>
       );
     }
-    if (item.senderAvatar) {
-      return (
-        <SafeImage
-          src={item.senderAvatar}
-          alt={item.senderName}
-          fallbackText={item.senderName.slice(0, 2).toUpperCase()}
-          className={`${size} ${shape} object-cover shrink-0`}
-        />
-      );
-    }
     return (
-      <span
-        className={`${size} ${shape} bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center shrink-0`}
-      >
-        <span className="font-label text-label-md">
-          {item.senderInitials || item.senderName.slice(0, 2).toUpperCase()}
-        </span>
-      </span>
+      <UserAvatar
+        userId={item.senderUserId}
+        name={item.senderName}
+        avatarUrl={item.senderAvatar}
+        avatarUpdatedAt={item.senderAvatarUpdatedAt}
+        initials={item.senderInitials || item.senderName.slice(0, 2).toUpperCase()}
+        className={`${size} ${shape} object-cover shrink-0`}
+        fallbackClassName="bg-dark-secondary-container text-dark-on-secondary-container"
+      />
     );
   };
 
@@ -693,6 +713,33 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
   const renderBubble = (data: BubbleData) => {
     const { id, author, timestamp, text, mine } = data;
+    // System and call logs are events, not chat: render a subtle centered
+    // pill before any mine/peer alignment or avatar handling.
+    if (isSystemLog(data)) {
+      return (
+        <div key={id} id={`inbox-msg-${id}`} className="flex justify-center py-0.5">
+          <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-full bg-dark-surface-container-high/70 text-dark-on-surface-variant clay-pill">
+            <Icon
+              name={
+                data.kind === 'call'
+                  ? data.callStatus === 'missed'
+                    ? 'call_missed'
+                    : 'call'
+                  : 'info'
+              }
+              size={13}
+              className="shrink-0"
+            />
+            <span className="font-body text-body-sm">{text}</span>
+            {timestamp && (
+              <span className="font-mono text-mono-sm opacity-70 tabular-nums shrink-0">
+                {timestamp}
+              </span>
+            )}
+          </span>
+        </div>
+      );
+    }
     const isEditing = editing !== null && editing.id === id;
     const swipeOffset = swipingId === id ? (swipeRef.current?.dx ?? 0) : 0;
     const avatar = mine
@@ -740,7 +787,14 @@ export const InboxView: React.FC<InboxViewProps> = ({
       >
         {mine && (
           <span className="shrink-0">
-            {renderBubbleAvatar(author, avatar, data.initials, 'primary')}
+            {renderBubbleAvatar(
+              author,
+              avatar,
+              data.initials,
+              'primary',
+              currentUserId ?? data.userId,
+              data.avatarUpdatedAt
+            )}
           </span>
         )}
 
@@ -880,7 +934,9 @@ export const InboxView: React.FC<InboxViewProps> = ({
               author,
               data.avatar ?? data.fallbackAvatar,
               data.initials,
-              'secondary'
+              'secondary',
+              data.userId,
+              data.avatarUpdatedAt
             )}
           </span>
         )}
@@ -892,7 +948,9 @@ export const InboxView: React.FC<InboxViewProps> = ({
     author: string,
     avatar: string | undefined,
     initials: string | undefined,
-    tone: 'primary' | 'secondary'
+    tone: 'primary' | 'secondary',
+    userId?: string,
+    avatarUpdatedAt?: number
   ) => (
     <span
       className={`w-8 h-8 rounded-full ${
@@ -901,47 +959,36 @@ export const InboxView: React.FC<InboxViewProps> = ({
           : 'bg-dark-secondary-container text-dark-on-secondary-container'
       } flex items-center justify-center shrink-0 overflow-hidden`}
     >
-      {avatar ? (
-        <SafeImage
-          src={avatar}
-          alt={`${author} profile`}
-          fallbackText={initials || author.slice(0, 2).toUpperCase()}
-          className="w-full h-full rounded-full object-cover"
-        />
-      ) : (
-        <span className="font-label text-label-md">
-          {initials || author.slice(0, 2).toUpperCase()}
-        </span>
-      )}
+      <UserAvatar
+        userId={userId}
+        name={author}
+        avatarUrl={avatar}
+        avatarUpdatedAt={avatarUpdatedAt}
+        initials={initials || author.slice(0, 2).toUpperCase()}
+        className="w-full h-full rounded-full object-cover"
+        fallbackClassName={
+          tone === 'primary'
+            ? 'bg-dark-primary-container text-dark-on-primary-container'
+            : 'bg-dark-secondary-container text-dark-on-secondary-container'
+        }
+      />
     </span>
   );
 
   return (
     <>
       <MotionMain className="h-full flex flex-col min-w-0 overflow-hidden">
-        <TopHeader
-          compact
-          searchPlaceholder="Search conversations..."
-          searchQuery={searchQuery}
-          onSearchChange={onSearchChange}
-          notificationCount={notificationCount}
-          onClearNotifications={onClearNotifications}
-          onOpenMembers={() => onNavigate('crew')}
-          onStartMeeting={onStartMeeting}
-        />
-
-        <section
-          aria-label="Direct messages"
-          className="flex-1 min-h-0 flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
-        >
-          <div className="flex items-center justify-between gap-gutter-sm">
-            <h1 className="font-headline text-headline-lg text-dark-on-surface">Inbox</h1>
-          </div>
+        {/* Compact Inbox header — the title + contact strip replace the old
+            search/meeting toolbar and align with the sidebar tops. */}
+        <header className="shrink-0 rounded-2xl bg-dark-surface-container-low clay-panel px-gutter-lg py-gutter-md flex items-center gap-gutter-md">
+          <h1 className="font-headline text-headline-lg text-dark-on-surface shrink-0">
+            Inbox
+          </h1>
 
           {/* Compact horizontal recent/recently online avatar row */}
           <div
             aria-label="Recent direct messages"
-            className="flex items-center gap-5 overflow-x-auto py-1 mb-3 pb-3 border-b border-white/5"
+            className="flex-1 min-w-0 flex items-center gap-5 overflow-x-auto py-0.5"
           >
             {directThreads.map((item) => {
               const isSelected = selectedItem?.id === item.id;
@@ -951,23 +998,23 @@ export const InboxView: React.FC<InboxViewProps> = ({
                   type="button"
                   onClick={() => handleSelect(item.id)}
                   aria-pressed={isSelected}
-                  title={`${item.senderName} · ${presenceOf(item)}`}
+                  title={`${item.senderName} · ${presenceOf(item).label}`}
                   className="flex flex-col items-center gap-0.5 shrink-0 group"
                 >
                   <span
-                    className={`relative rounded-xl p-0.5 transition-colors ${
+                    className={`relative rounded-full p-0.5 transition-colors ${
                       isSelected
                         ? 'ring-2 ring-dark-secondary'
                         : 'ring-0 group-hover:ring-2 group-hover:ring-dark-outline-variant/60'
                     }`}
                   >
-                    {renderAvatar(item, 'w-11 h-11', 'rounded-xl')}
+                    {renderAvatar(item, 'w-11 h-11')}
                     {item.unread && !mutedIds.includes(item.id) && (
                       <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-dark-secondary ring-2 ring-dark-surface-container-low" />
                     )}
                     <span
                       className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-dark-surface-container-low ${PRESENCE_DOT[statusOf(item)]}`}
-                      aria-label={presenceOf(item)}
+                      aria-label={presenceOf(item).label}
                     />
                   </span>
                   <span
@@ -981,7 +1028,12 @@ export const InboxView: React.FC<InboxViewProps> = ({
               );
             })}
           </div>
+        </header>
 
+        <section
+          aria-label="Direct messages"
+          className="flex-1 min-h-0 flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
+        >
           {/* Active conversation thread — expands across center pane */}
           <div className="flex-1 min-h-0 flex flex-col gap-gutter-sm">
               {/* Active conversation header */}
@@ -1000,7 +1052,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                         aria-hidden="true"
                       />
                       <span className="font-label text-label-sm text-dark-on-surface-variant">
-                        {selectedItem.isGroup ? 'Group chat' : presenceOf(selectedItem)}
+                        {selectedItem.isGroup ? 'Group chat' : presenceOf(selectedItem).label}
                       </span>
                       {mutedIds.includes(selectedItem.id) && (
                         <Icon
@@ -1446,6 +1498,11 @@ export const InboxView: React.FC<InboxViewProps> = ({
                       text: selectedItem.detailText,
                       mine: isCurrentUser(selectedItem.detailAuthor ?? selectedItem.senderName),
                       avatar: selectedItem.detailAvatar ?? selectedItem.senderAvatar,
+                      userId: selectedItem.detailUserId ?? selectedItem.senderUserId,
+                      avatarUpdatedAt:
+                        selectedItem.detailAvatarUpdatedAt ?? selectedItem.senderAvatarUpdatedAt,
+                      kind: selectedItem.detailKind,
+                      callStatus: selectedItem.detailCallStatus,
                       initials: selectedItem.detailInitials ?? selectedItem.senderInitials,
                       createdAt: selectedItem.detailCreatedAt,
                       edited: selectedItem.detailEdited,
@@ -1461,6 +1518,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
                         text: rep.text,
                         mine: isCurrentUser(rep.author),
                         avatar: rep.authorAvatar,
+                        userId: rep.authorUserId,
+                        avatarUpdatedAt: rep.authorAvatarUpdatedAt,
+                        kind: rep.kind,
+                        callStatus: rep.callStatus,
                         fallbackAvatar: selectedItem.senderAvatar,
                         initials: rep.authorInitials,
                         createdAt: rep.createdAt,
@@ -1490,7 +1551,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
               </div>
 
               {/* Message composer — structure unchanged */}
-              <div className="mt-auto w-full max-w-3xl mx-auto flex flex-col gap-gutter-xs">
+              <div className="shrink-0 w-full flex flex-col gap-gutter-xs">
                 {selectedBlocked && (
                   <p className="px-gutter-sm py-2 rounded-xl bg-dark-surface-container-high clay-inset font-body text-body-sm text-dark-on-surface-variant">
                     Accept friend request first to message or call — send a request from Friends.
@@ -1934,10 +1995,12 @@ export const InboxView: React.FC<InboxViewProps> = ({
           {onlineMembers.slice(0, 8).map((member) => (
             <div key={member.name} className="flex items-center gap-gutter-xs min-w-0">
               <span className="relative shrink-0">
-                <SafeImage
-                  src={member.avatar ?? ''}
-                  alt={member.name}
-                  fallbackText={member.initials || member.name.slice(0, 2).toUpperCase()}
+                <UserAvatar
+                  userId={member.userId}
+                  name={member.name}
+                  avatarUrl={member.avatar}
+                  avatarUpdatedAt={member.avatarUpdatedAt}
+                  initials={member.initials || member.name.slice(0, 2).toUpperCase()}
                   className="w-7 h-7 rounded-full object-cover"
                 />
                 <span

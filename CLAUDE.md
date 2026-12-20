@@ -61,7 +61,7 @@ npx convex dev    # separate terminal; pushes schema/functions + generates _gene
   - **Flat demo tables** (UI bridge): `zones`, `zoneMembers`, `chatMessages`, `inboxThreads`, `inboxMessages`, `crews`, `callRooms`, `callParticipants`, `voiceChannelPresence`, `watchParties`, plus study tables. These carry `ownerKey` so each account's workspace is private.
   - **Larger workspace model** (`convex/workspace.ts` + `users.ts`, `files.ts`): `workspaces`/`channels`/`messages`/`conversations`/`meetings` — **not wired to the UI**. Check before assuming a table is live.
 - Call media is native browser WebRTC: `src/lib/webrtc/*` + `src/hooks/useWebRTC.ts` keep one `RTCPeerConnection` per remote participant (P2P mesh, 2–8 people). `convex/signaling.ts` stores SDP/ICE rows in `callSignals`; client subscribes with `watchQuery` and addresses participant document ids, never client-supplied user ids. `convex/calls.ts` owns room lifecycle.
-- Voice channels reuse same rooms (`clientKey` `voice-<zone externalId>`, scope `voice-channel`) with `voiceChannelPresence` heartbeats (60s TTL). `TURN_SECRET`/`TURN_DOMAIN`/`TURN_TTL` optional deployment env; without them calls use public STUN only.
+- Voice channels reuse same rooms (`clientKey` `voice-<zone externalId>`, scope `voice-channel`) with `voiceChannelPresence` heartbeats (60s TTL). Calls connect directly peer-to-peer over public STUN (no TURN relay).
 - Study backend is `convex/study.ts`, exposing only `listStudyFiles` (read by `convex/http.ts` `/api/zones/study/files`). Upload/AI tutor/quiz functions removed; `.env.example`'s `GROQ_*` vars unused.
 - `convex/http.ts` exposes unauthenticated REST surface on `<deployment>.convex.site` (CORS `*`; dispatches `api.admin`, `api.chat`, `api.inbox`, `api.study`; many endpoints return `501 not_implemented`). Because it has no identity, `ownerKey`-scoped rows are invisible there.
 - Set deployment secrets with `npx convex env set`; only `VITE_*` reaches browser. Uploads use Convex storage (15 MB cap).
@@ -121,7 +121,10 @@ recommended components may all have changed. Before writing any Convex code,
 read `node_modules/convex/docs/what-to-use-when.md` first, then the relevant
 guide in `node_modules/convex/docs/`. They match the installed version.
 
-`node_modules/convex/docs/index.md` lists every page.
+<!-- prettier-ignore -->
+If your user has no Convex account, `npx convex dev` runs a backend on this
+machine only. To put the app online without an account, follow
+`node_modules/convex/docs/auth.md`.
 
 `npx convex dev` adds this block back if it's removed, so commit it with your
 work.

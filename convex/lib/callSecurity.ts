@@ -1,5 +1,6 @@
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
+import { ConvexError } from "convex/values";
 
 /**
  * Shared authorization helpers for calls, voice channels and Watch Party.
@@ -136,11 +137,11 @@ export async function assertZoneAccess(
     .query("zones")
     .withIndex("by_external_id", (q) => q.eq("externalId", zoneExternalId))
     .unique();
-  if (!zone) throw new Error("Voice channel not found");
+  if (!zone) throw new ConvexError("Voice channel not found");
 
   const allowed = (zone as { voiceAllowedEmails?: string[] }).voiceAllowedEmails;
   if (allowed?.length && !(caller.email && allowed.includes(normalize(caller.email)))) {
-    throw new Error("You do not have access to this voice channel");
+    throw new ConvexError("You do not have access to this voice channel");
   }
   return zone;
 }
@@ -154,7 +155,7 @@ export async function assertThreadMember(
     .query("inboxThreads")
     .withIndex("by_external_id", (q) => q.eq("externalId", threadExternalId))
     .unique();
-  if (!thread) throw new Error("Conversation not found");
+  if (!thread) throw new ConvexError("Conversation not found");
 
   const callerEmailLocal = caller.email?.split("@")[0];
   const isMember = thread.members.some(
@@ -163,7 +164,8 @@ export async function assertThreadMember(
       sameName(member.name, callerEmailLocal) ||
       (caller.email ? normalize(member.name).includes(normalize(caller.email)) : false),
   );
-  if (!isMember) throw new Error("You are not a member of this conversation");
+  if (!isMember)
+    throw new ConvexError("You are not a member of this conversation");
   return thread;
 }
 
@@ -177,12 +179,14 @@ export async function assertInviteesAllowed(
     .query("inboxThreads")
     .withIndex("by_external_id", (q) => q.eq("externalId", threadExternalId))
     .unique();
-  if (!thread) throw new Error("Conversation not found");
+  if (!thread) throw new ConvexError("Conversation not found");
 
   const allowed = new Set(thread.members.map((member) => normalize(member.name)));
   for (const person of participants) {
     if (!allowed.has(normalize(person.name))) {
-      throw new Error(`${person.name} is not a member of this conversation`);
+      throw new ConvexError(
+        `${person.name} is not a member of this conversation`,
+      );
     }
   }
 }
@@ -203,20 +207,30 @@ export async function assertCallParticipant(
   caller: Caller,
 ) {
   const participants = await getCallParticipants(ctx, callRoomId);
+  const callerEmail = caller.email ? normalize(caller.email) : "";
   const callerEmailLocal = caller.email?.split("@")[0];
-  const match = participants.find(
-    (participant) =>
-      (caller.email && participant.email && normalize(participant.email) === caller.email) ||
-      sameName(participant.name, caller.name) ||
-      sameName(participant.name, callerEmailLocal),
-  );
-  if (!match) throw new Error("You are not a participant in this call");
+  // An exact email match always wins: two participants sharing a display name
+  // must not resolve each other's caller identity by row order.
+  const match =
+    (callerEmail
+      ? participants.find(
+          (participant) =>
+            participant.email && normalize(participant.email) === callerEmail,
+        )
+      : undefined) ??
+    participants.find(
+      (participant) =>
+        sameName(participant.name, caller.name) ||
+        sameName(participant.name, callerEmailLocal),
+    );
+  if (!match)
+    throw new ConvexError("You are not a participant in this call");
   return { participants, participant: match };
 }
 
 export function assertHost(caller: Caller, hostName: string, role: string) {
   if (role !== "host" && !sameName(hostName, caller.name)) {
-    throw new Error("Only the call host can perform this action");
+    throw new ConvexError("Only the call host can perform this action");
   }
 }
 

@@ -100,10 +100,28 @@ async function ensureDmThreads(
       !existing.participantOwnerKeys ||
       merged.length !== existing.participantOwnerKeys.length;
     const missingUsers = !existing.dmUserIds || existing.dmUserIds.length < 2;
-    if (missingKeys || missingUsers) {
+    const needsMemberUserIds = existing.members.some((member) => !member.userId);
+    if (missingKeys || missingUsers || needsMemberUserIds) {
+      const members = needsMemberUserIds
+        ? existing.members.map((member) => {
+            const user = [a, b].find(
+              (candidate) =>
+                candidate.name.trim().toLowerCase() ===
+                member.name.trim().toLowerCase(),
+            );
+            const name = user?.name ?? member.name;
+            return {
+              ...(user ? { userId: user._id } : {}),
+              name,
+              initials: initialsFor(name),
+              ...(member.role ? { role: member.role } : {}),
+            };
+          })
+        : existing.members;
       await ctx.db.patch(existing._id, {
         ...(missingKeys ? { participantOwnerKeys: merged } : {}),
         ...(missingUsers ? { dmUserIds: [a._id, b._id] } : {}),
+        ...(needsMemberUserIds ? { members } : {}),
       });
     }
     return;
@@ -111,8 +129,6 @@ async function ensureDmThreads(
 
   const nameA = a.name || normalizeEmail(a.email).split("@")[0] || "Member";
   const nameB = b.name || normalizeEmail(b.email).split("@")[0] || "Member";
-  const avatarA = a.avatarUrl ?? a.image;
-  const avatarB = b.avatarUrl ?? b.image;
   const welcome = "You are now friends — say hi!";
   const threadId = await ctx.db.insert("inboxThreads", {
     externalId,
@@ -120,7 +136,6 @@ async function ensureDmThreads(
     participantOwnerKeys,
     kind: "dm",
     title: nameB,
-    avatar: avatarB,
     initials: initialsFor(nameB),
     tag: "Direct",
     tagStyleClass: "bg-dark-tertiary-container text-dark-on-tertiary-container",
@@ -133,14 +148,14 @@ async function ensureDmThreads(
     muted: false,
     members: [
       {
+        userId: a._id,
         name: nameA,
-        avatar: avatarA,
         initials: initialsFor(nameA),
         role: "friend",
       },
       {
+        userId: b._id,
         name: nameB,
-        avatar: avatarB,
         initials: initialsFor(nameB),
         role: "friend",
       },
@@ -266,12 +281,37 @@ export const getSuggestedUsers = query({
     const mutual = await buildMutualContext(ctx, actor);
     const allUsers = await ctx.db.query("users").collect();
 
+    // Accepted friendships and pending requests must not appear again as
+    // suggestions (e.g. an accepted friend showing in both categories).
+    const excludedUserIds = new Set<string>([String(actor._id)]);
+    const friendRows = await ctx.db
+      .query("friendships")
+      .withIndex("by_user", (q) => q.eq("userId", actor._id))
+      .collect();
+    for (const row of friendRows) excludedUserIds.add(String(row.friendId));
+    const [incomingPending, outgoingPending] = await Promise.all([
+      ctx.db
+        .query("friendRequests")
+        .withIndex("by_receiver_status", (q) =>
+          q.eq("receiverId", actor._id).eq("status", "pending"),
+        )
+        .collect(),
+      ctx.db
+        .query("friendRequests")
+        .withIndex("by_sender_status", (q) =>
+          q.eq("senderId", actor._id).eq("status", "pending"),
+        )
+        .collect(),
+    ]);
+    for (const request of incomingPending) excludedUserIds.add(String(request.senderId));
+    for (const request of outgoingPending) excludedUserIds.add(String(request.receiverId));
+
     const queryText = normalizeUsername(args.searchQuery ?? "").replace(/[^a-z0-9_.@-]/g, "");
     const rawQuery = (args.searchQuery ?? "").trim().toLowerCase().replace(/^@/, "");
 
     const matches: Array<{ user: Doc<"users">; profile: PublicUserProfile }> = [];
     for (const user of allUsers) {
-      if (String(user._id) === String(actor._id)) continue;
+      if (excludedUserIds.has(String(user._id))) continue;
       if (rawQuery) {
         const haystack = [
           normalizeUsername(user.username),

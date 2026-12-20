@@ -94,8 +94,12 @@ export interface ChatMessage {
 }
 
 export interface InboxMember {
+  /** Primary user row id; avatars resolve live from it. */
+  userId?: string;
   name: string;
+  /** Live-resolved avatar URL (legacy snapshot fallback only). */
   avatar?: string;
+  avatarUpdatedAt?: number;
   initials?: string;
 }
 
@@ -183,8 +187,11 @@ export interface ActiveCallInfo {
 
 export interface InboxMessage {
   id: string;
+  /** Live peer user row for direct conversations. */
+  senderUserId?: string;
   senderName: string;
   senderAvatar?: string;
+  senderAvatarUpdatedAt?: number;
   senderInitials?: string;
   senderRingClass?: string;
   isBot?: boolean;
@@ -197,8 +204,13 @@ export interface InboxMessage {
   detailText: string;
   /** Author of `detailText`; defaults to `senderName` when omitted. */
   detailAuthor?: string;
+  detailUserId?: string;
   detailAvatar?: string;
+  detailAvatarUpdatedAt?: number;
   detailInitials?: string;
+  /** Kind of the opening message; system/call rows render as pills. */
+  detailKind?: InboxMessageKind;
+  detailCallStatus?: InboxCallStatus;
   channelLabel: string;
   timestamp: string;
   unread: boolean;
@@ -216,6 +228,11 @@ export interface InboxMessage {
   detailReplyTo?: InboxReplyReference;
   detailAttachment?: InboxAttachment;
 }
+
+/** Message row kind; `system`/`call` rows are events, not chat. */
+export type InboxMessageKind = 'text' | 'system' | 'call';
+/** Lifecycle of a call-log row. */
+export type InboxCallStatus = 'started' | 'ended' | 'missed';
 
 export type InboxAttachmentKind = 'image' | 'video' | 'file' | 'audio';
 
@@ -247,7 +264,12 @@ export interface InboxReply {
   author: string;
   text: string;
   timestamp: string;
+  /** Message row kind; system/call rows render as centered pills. */
+  kind?: InboxMessageKind;
+  callStatus?: InboxCallStatus;
+  authorUserId?: string;
   authorAvatar?: string;
+  authorAvatarUpdatedAt?: number;
   authorInitials?: string;
   /** Server time of the message, used for the 5-minute edit window. */
   createdAt?: number;
@@ -289,6 +311,7 @@ export interface FriendProfile {
   username: string;
   email: string;
   avatarUrl?: string;
+  avatarUpdatedAt?: number;
   status: PresenceStatus;
   lastSeenAt?: number;
   bio?: string;
@@ -310,11 +333,19 @@ export interface FriendActionResult {
   message: string;
 }
 
+export interface UserAvatarProfile {
+  id: string;
+  name: string;
+  avatarUrl?: string;
+  avatarUpdatedAt?: number;
+}
+
 export interface ViewerProfile {
   userId: string;
   name: string;
   email: string;
   avatarUrl?: string;
+  avatarUpdatedAt?: number;
   username: string;
   usernameSet: boolean;
   needsUsername: boolean;

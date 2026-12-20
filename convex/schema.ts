@@ -14,6 +14,8 @@ export default defineSchema({
     usernameLower: v.optional(v.string()),
     emailNormalized: v.optional(v.string()),
     avatarUrl: v.optional(v.string()),
+    /** Timestamp of the last avatar change; used to bust image caches. */
+    avatarUpdatedAt: v.optional(v.number()),
     status: v.optional(
       v.union(v.literal("online"), v.literal("idle"), v.literal("dnd"), v.literal("offline")),
     ),
@@ -650,7 +652,10 @@ export default defineSchema({
     unreadCount: v.number(),
     muted: v.boolean(),
     members: v.array(v.object({
+      /** Primary user record for this member; avatars hydrate from it live. */
+      userId: v.optional(v.id("users")),
       name: v.string(),
+      /** Legacy avatar snapshot; new rows resolve avatars from `users`. */
       avatar: v.optional(v.string()),
       initials: v.optional(v.string()),
       role: v.optional(v.string()),
@@ -683,7 +688,10 @@ export default defineSchema({
     ),
     editedAt: v.optional(v.number()),
     deletedAt: v.optional(v.number()),
+    /** Author user record; live avatars hydrate from `users`. */
+    authorUserId: v.optional(v.id("users")),
     authorName: v.string(),
+    /** Legacy avatar snapshot; new rows resolve avatars from `users`. */
     authorAvatar: v.optional(v.string()),
     authorInitials: v.optional(v.string()),
     text: v.string(),

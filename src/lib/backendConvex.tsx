@@ -13,6 +13,7 @@ import type {
   IncomingCall,
   MeetingCardData,
   VoiceChannelPresence,
+  UserAvatarProfile,
   ViewerProfile,
   WatchPartyState,
   WebRTCRoomConfig,
@@ -140,6 +141,7 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const ensureUserMutation = useMutation(api.users.ensureUser);
   const updatePresenceMutation = useMutation(api.users.updatePresence);
+  const updateAvatarMutation = useMutation(api.users.updateAvatar);
   const claimUsernameMutation = useMutation(api.users.claimUsername);
   const sendFriendRequestMutation = useMutation(api.friends.sendFriendRequest);
   const respondFriendRequestMutation = useMutation(api.friends.respondToFriendRequest);
@@ -206,6 +208,78 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
   const viewerProfileName = (viewerProfileRow as ViewerProfile | null | undefined)?.name ?? callerName;
   const viewerLocalPart = callerEmail.split('@')[0] ?? '';
 
+  // Live avatar directory keyed by primary user id. Every source query below
+  // reads `users` rows reactively, so an avatar change re-runs this map and all
+  // `<UserAvatar userId=... />` instances refresh without a reload.
+  const userProfiles = useMemo<Record<string, UserAvatarProfile> | undefined>(() => {
+    const map: Record<string, UserAvatarProfile> = {};
+    const put = (
+      id: string | undefined,
+      name: string | undefined,
+      avatarUrl?: string,
+      avatarUpdatedAt?: number,
+    ) => {
+      if (!id) return;
+      const existing = map[id];
+      const next: UserAvatarProfile = {
+        id,
+        name: name?.trim() || existing?.name || 'Member',
+        avatarUrl: avatarUrl ?? existing?.avatarUrl,
+        avatarUpdatedAt: avatarUpdatedAt ?? existing?.avatarUpdatedAt,
+      };
+      if (!existing || (next.avatarUpdatedAt ?? 0) >= (existing.avatarUpdatedAt ?? 0)) {
+        map[id] = next;
+      }
+    };
+
+    const viewer = viewerProfileRow as ViewerProfile | null | undefined;
+    if (viewer?.userId) {
+      put(viewer.userId, viewer.name, viewer.avatarUrl, viewer.avatarUpdatedAt);
+    }
+    for (const friend of (friendRows as FriendProfile[] | undefined) ?? []) {
+      put(friend.id, friend.name, friend.avatarUrl, friend.avatarUpdatedAt);
+    }
+    const requests = friendRequestRows as
+      | { incoming: FriendRequestView[]; outgoing: FriendRequestView[] }
+      | undefined;
+    for (const request of [...(requests?.incoming ?? []), ...(requests?.outgoing ?? [])]) {
+      put(
+        request.user.id,
+        request.user.name,
+        request.user.avatarUrl,
+        request.user.avatarUpdatedAt,
+      );
+    }
+    for (const suggestion of (friendSuggestionRows as FriendProfile[] | undefined) ?? []) {
+      put(suggestion.id, suggestion.name, suggestion.avatarUrl, suggestion.avatarUpdatedAt);
+    }
+    for (const thread of threadRows ?? []) {
+      for (const member of thread.members) {
+        put(
+          member.userId ? String(member.userId) : undefined,
+          member.name,
+          member.avatar,
+          member.avatarUpdatedAt,
+        );
+      }
+      for (const message of thread.messages) {
+        put(
+          message.authorUserId ? String(message.authorUserId) : undefined,
+          message.authorName,
+          message.authorAvatar,
+          message.authorAvatarUpdatedAt,
+        );
+      }
+    }
+    return map;
+  }, [
+    viewerProfileRow,
+    friendRows,
+    friendRequestRows,
+    friendSuggestionRows,
+    threadRows,
+  ]);
+
   const inboxThreads = useMemo<InboxMessage[] | undefined>(() => {
     if (!threadRows) return undefined;
     return threadRows.map((thread) => {
@@ -223,7 +297,9 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
           : undefined;
       const displayTitle = peer?.name ?? thread.title;
       const displayAvatar = peer ? peer.avatar : thread.avatar;
+      const displayAvatarUpdatedAt = peer?.avatarUpdatedAt;
       const displayInitials = peer ? peer.initials : thread.initials;
+      const displayUserId = peer?.userId;
       const openerAuthor = opener?.authorName ?? displayTitle;
       // Resolve quoted replies inside this thread (ids are thread-local rows).
       const byId = new Map(
@@ -241,8 +317,10 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
       };
       return {
         id: thread.externalId,
+        senderUserId: displayUserId ? String(displayUserId) : undefined,
         senderName: displayTitle,
         senderAvatar: displayAvatar,
+        senderAvatarUpdatedAt: displayAvatarUpdatedAt,
         senderInitials: displayInitials,
         senderRingClass: thread.ringClass,
         isBot: thread.isBot,
@@ -253,6 +331,12 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
         summary: thread.summary,
         detailText: opener?.text ?? '',
         detailAuthor: openerAuthor,
+        detailUserId: opener?.authorUserId ? String(opener.authorUserId) : undefined,
+        detailAvatar: opener?.authorAvatar,
+        detailAvatarUpdatedAt: opener?.authorAvatarUpdatedAt,
+        detailInitials: opener?.authorInitials,
+        detailKind: opener?.kind,
+        detailCallStatus: opener?.callStatus,
         channelLabel: thread.channelLabel,
         timestamp: opener?.timestamp ?? '',
         unread: thread.unreadCount > 0,
@@ -267,9 +351,13 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
         replies: rest.map((message) => ({
           id: message._id,
           author: message.authorName,
+          authorUserId: message.authorUserId ? String(message.authorUserId) : undefined,
           authorAvatar: message.authorAvatar,
+          authorAvatarUpdatedAt: message.authorAvatarUpdatedAt,
           authorInitials: message.authorInitials,
           text: message.text,
+          kind: message.kind,
+          callStatus: message.callStatus,
           timestamp: message.timestamp,
           createdAt: message.createdAt,
           edited: Boolean(message.editedAt),
@@ -277,7 +365,13 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
           replyTo: quoteOf(message.replyToMessageId),
           attachment: message.attachment,
         })),
-        members: thread.members,
+        members: thread.members.map((member) => ({
+          userId: member.userId ? String(member.userId) : undefined,
+          name: member.name,
+          avatar: member.avatar,
+          avatarUpdatedAt: member.avatarUpdatedAt,
+          initials: member.initials,
+        })),
       } satisfies InboxMessage;
     });
   }, [threadRows, viewerProfileName, callerName, viewerLocalPart]);
@@ -476,6 +570,15 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
           status,
         }),
       ),
+    updateAvatar: (avatarUrl) =>
+      fire(
+        updateAvatarMutation({
+          avatarUrl,
+          email: callerEmail || undefined,
+          name: callerName || undefined,
+          ownerKey,
+        }),
+      ),
     claimUsername: (username) =>
       friendAction(async () =>
         (await withTimeout(
@@ -524,14 +627,13 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
         console.warn('[wryxhub friends]', error);
       }
     },
-    sendInboxMessage: (threadId, authorName, text, authorAvatar, replyToMessageId, attachment) =>
+    sendInboxMessage: (threadId, authorName, text, replyToMessageId, attachment) =>
       fire(
         sendInboxMutation({
           threadExternalId: threadId,
           ownerKey,
           authorName,
           authorEmail: callerEmail || undefined,
-          authorAvatar,
           text,
           timestamp: clockLabel(Date.now()),
           // Convex ids are opaque strings here; the mutation validates them.
@@ -746,22 +848,6 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
           call.webrtcRoomName ??
           `wryxhub-${call.clientKey.toLowerCase().replace(/[^a-z0-9-]/g, '-')}`.slice(0, 64);
 
-        let iceServers: RTCIceServer[] = DEFAULT_ICE_SERVERS;
-        try {
-          const turn = await withTimeout(
-            convexClient.mutation(api.signaling.getTurnCredentials, {
-              name: caller.name,
-              email: caller.email,
-            }),
-            8000
-          );
-          if (turn?.iceServers?.length) {
-            iceServers = turn.iceServers as RTCIceServer[];
-          }
-        } catch (error) {
-          console.warn('[wryxhub webrtc] TURN lookup failed; using STUN only', error);
-        }
-
         const self = call.participants.find((person) => {
           const personEmail = person.email?.toLocaleLowerCase();
           const callerEmail = caller.email?.toLocaleLowerCase();
@@ -770,6 +856,25 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
             person.name.toLocaleLowerCase() === caller.name.toLocaleLowerCase()
           );
         });
+
+        // TURN is optional: mint relay credentials server-side (env-driven) so
+        // mobile/cross-NAT calls can fall back to a relay. Unconfigured
+        // deployments simply get the public STUN list back.
+        let iceServers: RTCIceServer[] = DEFAULT_ICE_SERVERS;
+        try {
+          const turn = await withTimeout(
+            convexClient.mutation(api.signaling.getTurnCredentials, {
+              name: caller.name,
+              email: caller.email,
+            }),
+            5000
+          );
+          if (turn?.iceServers?.length) {
+            iceServers = turn.iceServers as RTCIceServer[];
+          }
+        } catch (error) {
+          console.warn('[wryxhub webrtc] TURN unavailable; using STUN only', error);
+        }
 
         return {
           configured: true,
@@ -874,6 +979,7 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
   const value: BackendBridge = {
     enabled: true,
     inboxThreads,
+    userProfiles,
     viewerProfile: viewerProfileRow as ViewerProfile | null | undefined,
     friendList: friendRows as FriendProfile[] | undefined,
     friendRequestsLive: friendRequestRows as

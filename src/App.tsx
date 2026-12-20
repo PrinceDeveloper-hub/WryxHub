@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -32,6 +32,7 @@ import {
   MusicVibe,
   ReplayClip,
   SafetyQueueItem,
+  UserAvatarProfile,
   UserSettings,
   WebRTCRoomConfig,
   WorkspaceScreen,
@@ -66,6 +67,8 @@ import {
   type AccountSeed,
 } from './utils/workspaceStorage';
 import { ownDefaultZones } from './utils/freshWorkspace';
+import { nextWebRTCConfigRetryDelay } from './utils/callMedia';
+import { isUserOnline } from './utils/username';
 import { useBackend } from './lib/backend';
 import { useAuth } from './lib/auth';
 import {
@@ -77,6 +80,7 @@ import {
 } from './components/Modals';
 import { ImagePickerModal, ImagePickerRequest } from './components/ImagePickerModal';
 import { Icon } from './components/Icon';
+import { AvatarDirectoryProvider } from './components/UserAvatar';
 import { AppShell } from './layouts/AppShell';
 import { ScreenErrorBoundary } from './components/ScreenErrorBoundary';
 import { IncomingCallPopup } from './components/calling/IncomingCallPopup';
@@ -413,6 +417,21 @@ export function App() {
     });
   }, [backend.enabled, backend.viewerProfile?.username]);
 
+  // If the primary profile avatar changes elsewhere (another device/tab), pull
+  // it into local settings so the viewer's own avatar stays consistent too.
+  useEffect(() => {
+    if (!backend.enabled) return;
+    const remoteAvatar = backend.viewerProfile?.avatarUrl;
+    if (!remoteAvatar) return;
+    setState((prev) => {
+      if (prev.settings.avatarUrl === remoteAvatar) return prev;
+      return {
+        ...prev,
+        settings: { ...prev.settings, avatarUrl: remoteAvatar },
+      };
+    });
+  }, [backend.enabled, backend.viewerProfile?.avatarUrl]);
+
   // Show a real-time banner when a new friend request arrives.
   useEffect(() => {
     const seen = seenIncomingRef.current;
@@ -437,7 +456,23 @@ export function App() {
     backend.inboxThreads
       ?.map(
         (thread) =>
-          `${thread.id}:${thread.replies.length}:${thread.summary}:${thread.unread ? 1 : 0}`
+          `${thread.id}:${thread.replies.length}:${thread.summary}:${thread.unread ? 1 : 0}:${
+            thread.senderUserId ?? ''
+          }:${thread.senderAvatar ?? ''}:${thread.senderAvatarUpdatedAt ?? ''}:${
+            thread.detailUserId ?? ''
+          }:${thread.detailAvatar ?? ''}:${thread.detailAvatarUpdatedAt ?? ''}:${thread.replies
+            .map(
+              (reply) =>
+                `${reply.id}:${reply.authorUserId ?? ''}:${reply.authorAvatar ?? ''}:${
+                  reply.authorAvatarUpdatedAt ?? ''
+                }`
+            )
+            .join(',')}:${(thread.members ?? [])
+            .map(
+              (member) =>
+                `${member.userId ?? ''}:${member.avatar ?? ''}:${member.avatarUpdatedAt ?? ''}`
+            )
+            .join(',')}`
       )
       .join('|') ?? '';
   const chatSignature = backend.chatMessages?.length
@@ -609,6 +644,30 @@ export function App() {
     state.musicTracks.find((t) => t.id === state.activeTrackId) || state.musicTracks[0];
   const unreadInboxCount = countUnreadInbox(backendInbox ?? state.inbox);
   const userAvatar = resolveCustomImage(state.settings.avatarUrl, IMAGES.avatarDefault);
+  const currentUserId = backend.viewerProfile?.userId;
+  // Live avatar directory: Convex profiles plus the viewer's local avatar so
+  // Settings uploads show instantly before the mutation round-trip.
+  const avatarProfiles = useMemo<Record<string, UserAvatarProfile>>(() => {
+    const map: Record<string, UserAvatarProfile> = { ...(backend.userProfiles ?? {}) };
+    const viewer = backend.viewerProfile;
+    if (viewer?.userId) {
+      map[viewer.userId] = {
+        id: viewer.userId,
+        name: state.settings.displayName || viewer.name,
+        avatarUrl: resolveCustomImage(
+          state.settings.avatarUrl || viewer.avatarUrl,
+          IMAGES.avatarDefault
+        ),
+        avatarUpdatedAt: viewer.avatarUpdatedAt,
+      };
+    }
+    return map;
+  }, [
+    backend.userProfiles,
+    backend.viewerProfile,
+    state.settings.avatarUrl,
+    state.settings.displayName,
+  ]);
   const isAdminScreen =
     state.activeScreen === 'admin-overview' ||
     state.activeScreen === 'admin-users' ||
@@ -1044,45 +1103,76 @@ export function App() {
     email: currentUserEmail ?? undefined,
   };
   const [webRTCConfig, setWebRTCConfig] = useState<WebRTCRoomConfig | null>(null);
+  const webRTCConfigRequestRef = useRef(0);
 
   const loadWebRTCConfig = useCallback(async () => {
     if (!backend.enabled || !state.activeCallKey) return null;
+    const request = (webRTCConfigRequestRef.current += 1);
     const config = await backend.actions.getWebRTCConfig(
       state.activeCallKey,
-      callCaller,
-      state.activeCallKind === 'voice',
+      { name: state.settings.displayName, email: currentUserEmail ?? undefined },
+      false,
       state.activeCallKind !== 'video'
     );
-    setWebRTCConfig(config);
+    // Ignore stale responses when the call was left or replaced meanwhile.
+    if (request === webRTCConfigRequestRef.current) setWebRTCConfig(config);
     return config;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [backend.enabled, state.activeCallKey, state.activeCallKind, state.settings.displayName]);
+  }, [
+    backend.enabled,
+    currentUserEmail,
+    state.activeCallKey,
+    state.activeCallKind,
+    state.settings.displayName,
+  ]);
 
   const callScreenOpen =
     state.activeScreen === 'video-call' || state.activeScreen === 'direct-call';
   useEffect(() => {
-    if (!callScreenOpen) {
-      setWebRTCConfig(null);
-      // Leaving the call screen without pressing End/Leave must still release
-      // the room: mark the participant left (or end the call for the host) and
-      // drop voice-channel presence, so nobody shows up as joined forever.
-      if (backend.enabled && state.activeCallKey) {
-        const key = state.activeCallKey;
-        const zoneId = key.startsWith('voice-') ? key.slice('voice-'.length) : null;
-        backend.actions.endCall(key, callCaller, backend.activeCall?.role === 'host');
-        backend.actions.setActiveCall(null);
-        if (zoneId) backend.actions.leaveVoiceChannel(zoneId, callCaller);
-        setState((prev) => ({
-          ...prev,
-          activeCallKey: '',
-          activeCallRoom: '',
-          activeCallParticipants: [],
-        }));
-      }
-      return;
+    if (callScreenOpen) return;
+    webRTCConfigRequestRef.current += 1;
+    setWebRTCConfig(null);
+    // Leaving the call screen without pressing End/Leave must still release
+    // the room: mark the participant left (or end the call for the host) and
+    // drop voice-channel presence, so nobody shows up as joined forever.
+    if (backend.enabled && state.activeCallKey) {
+      const key = state.activeCallKey;
+      const zoneId = key.startsWith('voice-') ? key.slice('voice-'.length) : null;
+      backend.actions.endCall(key, callCaller, backend.activeCall?.role === 'host');
+      backend.actions.setActiveCall(null);
+      if (zoneId) backend.actions.leaveVoiceChannel(zoneId, callCaller);
+      setState((prev) => ({
+        ...prev,
+        activeCallKey: '',
+        activeCallRoom: '',
+        activeCallParticipants: [],
+      }));
     }
-    void loadWebRTCConfig();
+    // `callCaller` is derived from the current user settings each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [callScreenOpen, backend.enabled, backend.activeCall?.role, state.activeCallKey]);
+
+  // Load the room config immediately, then retry transient failures (Convex
+  // wake-up, join race) with backoff instead of leaving the call media-less.
+  useEffect(() => {
+    if (!callScreenOpen) return;
+    let cancelled = false;
+    let timer: number | null = null;
+    let attempt = 0;
+    const load = async () => {
+      const config = await loadWebRTCConfig();
+      if (cancelled || config) return;
+      const delay = nextWebRTCConfigRetryDelay(attempt);
+      attempt += 1;
+      if (delay === null) return;
+      timer = window.setTimeout(() => {
+        void load();
+      }, delay);
+    };
+    void load();
+    return () => {
+      cancelled = true;
+      if (timer !== null) window.clearTimeout(timer);
+    };
   }, [callScreenOpen, loadWebRTCConfig]);
 
   // A call is answered only when the room is live and both people joined.
@@ -1353,7 +1443,7 @@ export function App() {
     const reply = {
       id: `rep-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       author: authorName,
-      authorAvatar: userAvatar,
+      authorUserId: currentUserId,
       text: '',
       timestamp: 'Just now',
       createdAt: Date.now(),
@@ -1379,7 +1469,7 @@ export function App() {
     if (file) {
       // Convex storage first, so the URL survives a reload.
       const stored = await backend.actions.uploadInboxAttachment(file);
-      backend.actions.sendInboxMessage(threadId, authorName, '', userAvatar, undefined, {
+      backend.actions.sendInboxMessage(threadId, authorName, '', undefined, {
         kind: draft.kind,
         name,
         size: file.size,
@@ -1389,7 +1479,7 @@ export function App() {
         storageId: stored?.storageId,
       });
     } else {
-      backend.actions.sendInboxMessage(threadId, authorName, '', userAvatar, undefined, {
+      backend.actions.sendInboxMessage(threadId, authorName, '', undefined, {
         kind: draft.kind,
         name,
         url: sourceUrl ?? '',
@@ -1426,7 +1516,6 @@ export function App() {
         threadId,
         state.settings.displayName,
         reply.text,
-        userAvatar,
         reply.replyTo?.id
       );
     }
@@ -1452,6 +1541,7 @@ export function App() {
             m.authorName === prev.settings.displayName ? { ...m, authorAvatar: nextSrc } : m
           ),
         }));
+        if (backend.enabled) backend.actions.updateAvatar(nextSrc);
         showToast('Profile avatar updated!');
       },
     });
@@ -1619,6 +1709,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+      <AvatarDirectoryProvider profiles={avatarProfiles}>
       <AppShell
         zones={state.zones}
         activeZoneId={state.activeZoneId}
@@ -1683,7 +1774,7 @@ export function App() {
             userAvatar={userAvatar}
             friendsCount={backend.friendList?.length ?? 0}
             onlineFriendsCount={
-              backend.friendList?.filter((friend) => friend.status === 'online').length ?? 0
+              backend.friendList?.filter((friend) => isUserOnline(friend)).length ?? 0
             }
             pendingRequestCount={incomingFriendRequests.length}
             unreadInboxCount={unreadInboxCount}
@@ -1709,14 +1800,8 @@ export function App() {
             friends={backend.friendList ?? []}
             enforceFriendGate={backend.enabled}
             currentUserName={state.settings.displayName}
+            currentUserId={currentUserId}
             currentUserAvatar={userAvatar}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            notificationCount={state.notificationCount}
-            onClearNotifications={() => {
-              setState((prev) => ({ ...prev, notificationCount: 0 }));
-              showToast('Notifications cleared.');
-            }}
             onMarkRead={(id) => {
               setState((prev) => ({
                 ...prev,
@@ -1780,7 +1865,7 @@ export function App() {
                           {
                             id: `rep-${Date.now()}`,
                             author: authorName,
-                            authorAvatar: userAvatar,
+                            authorUserId: currentUserId,
                             text,
                             timestamp: 'Just now',
                             createdAt: Date.now(),
@@ -1796,7 +1881,6 @@ export function App() {
                   id,
                   authorName,
                   text,
-                  userAvatar,
                   replyTo?.id
                 );
               }
@@ -1806,8 +1890,6 @@ export function App() {
             onEditMessage={handleEditInboxMessage}
             onDeleteMessage={handleDeleteInboxMessage}
             onResendMessage={handleResendInboxMessage}
-            onStartMeeting={() => handleStartCall('Crystal Citadel Raid')}
-            onNavigate={navigate}
             onShowToast={showToast}
             zones={state.zones}
             voicePresence={backend.voicePresence}
@@ -2533,6 +2615,7 @@ export function App() {
         <AnimatePresence>
           {toast && <ToastBanner message={toast} onDismiss={() => setToast(null)} />}
         </AnimatePresence>
+      </AvatarDirectoryProvider>
     </MotionConfig>
   );
 }

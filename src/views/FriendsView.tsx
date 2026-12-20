@@ -8,9 +8,9 @@ import {
 } from '../types';
 import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain, VIEW_TRANSITION } from '../components/MotionShell';
-import { SafeImage } from '../components/SafeImage';
+import { UserAvatar } from '../components/UserAvatar';
 import { TopHeader } from '../components/TopHeader';
-import { presenceLabel } from '../utils/username';
+import { presenceLabel, resolvePresence } from '../utils/username';
 
 const springConfig = { type: 'spring' as const, stiffness: 300, damping: 25 };
 
@@ -71,6 +71,10 @@ const statusColor: Record<FriendProfile['status'], string> = {
 
 function presenceFor(profile: FriendProfile) {
   return presenceLabel(profile.status, profile.lastSeenAt);
+}
+
+function presenceTone(profile: FriendProfile) {
+  return resolvePresence(profile.status, profile.lastSeenAt).status;
 }
 
 function initialsFor(name: string) {
@@ -179,7 +183,7 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
   const filteredFriends = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return friends.filter((friend) => {
-      if (friendFilter === 'online' && friend.status === 'offline') return false;
+      if (friendFilter === 'online' && presenceTone(friend) === 'offline') return false;
       if (!query) return true;
       return `${friend.name} ${friend.username} ${friend.email}`
         .toLowerCase()
@@ -304,7 +308,7 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                 </h1>
                 <p className="font-body text-body-sm text-dark-on-surface-variant">
                   {friends.length} friend{friends.length === 1 ? '' : 's'} ·{' '}
-                  {friends.filter((friend) => friend.status !== 'offline').length} online
+                  {friends.filter((friend) => presenceTone(friend) !== 'offline').length} online
                 </p>
               </div>
             </div>
@@ -380,14 +384,16 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                             className="p-2 rounded-lg hover:bg-dark-surface-container-high flex items-center gap-gutter-sm"
                           >
                           <div className="relative shrink-0">
-                            <SafeImage
-                              src={profile.avatarUrl ?? ''}
-                              alt={profile.name}
-                              fallbackText={initialsFor(profile.name)}
+                            <UserAvatar
+                              userId={profile.id}
+                              name={profile.name}
+                              avatarUrl={profile.avatarUrl}
+                              avatarUpdatedAt={profile.avatarUpdatedAt}
+                              initials={initialsFor(profile.name)}
                               className="w-7 h-7 rounded-full object-cover"
                             />
                             <span
-                              className={`absolute bottom-0 right-0 w-2 h-2 rounded-full ring-2 ring-dark-surface-container ${statusColor[profile.status]}`}
+                              className={`absolute bottom-0 right-0 w-2 h-2 rounded-full ring-2 ring-dark-surface-container ${statusColor[presenceTone(profile)]}`}
                               aria-label={presenceFor(profile)}
                             />
                           </div>
@@ -604,15 +610,17 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                     >
                       <div className="flex items-center gap-gutter-sm min-w-0">
                         <div className="relative shrink-0">
-                          <SafeImage
-                            src={friend.avatarUrl ?? ''}
-                            alt={friend.name}
-                            fallbackText={initialsFor(friend.name)}
+                          <UserAvatar
+                            userId={friend.id}
+                            name={friend.name}
+                            avatarUrl={friend.avatarUrl}
+                            avatarUpdatedAt={friend.avatarUpdatedAt}
+                            initials={initialsFor(friend.name)}
                             className="w-10 h-10 rounded-full object-cover"
                           />
                           <span
                             className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-dark-surface-container ${
-                              statusColor[friend.status]
+                              statusColor[presenceTone(friend)]
                             }`}
                             aria-label={presenceFor(friend)}
                           />
@@ -744,10 +752,12 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                           className="p-3 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm"
                         >
                           <div className="flex items-center gap-gutter-sm min-w-0">
-                            <SafeImage
-                              src={request.user.avatarUrl ?? ''}
-                              alt={request.user.name}
-                              fallbackText={initialsFor(request.user.name)}
+                            <UserAvatar
+                              userId={request.user.id}
+                              name={request.user.name}
+                              avatarUrl={request.user.avatarUrl}
+                              avatarUpdatedAt={request.user.avatarUpdatedAt}
+                              initials={initialsFor(request.user.name)}
                               className="w-9 h-9 rounded-full object-cover"
                             />
                             <div className="flex flex-col min-w-0">
@@ -810,10 +820,12 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                           className="p-3 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm"
                         >
                           <div className="flex items-center gap-gutter-sm min-w-0">
-                            <SafeImage
-                              src={request.user.avatarUrl ?? ''}
-                              alt={request.user.name}
-                              fallbackText={initialsFor(request.user.name)}
+                            <UserAvatar
+                              userId={request.user.id}
+                              name={request.user.name}
+                              avatarUrl={request.user.avatarUrl}
+                              avatarUpdatedAt={request.user.avatarUpdatedAt}
+                              initials={initialsFor(request.user.name)}
                               className="w-9 h-9 rounded-full object-cover"
                             />
                             <div className="flex flex-col min-w-0">
@@ -894,15 +906,17 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                         <div className="flex items-start justify-between gap-gutter-sm">
                           <div className="flex items-center gap-gutter-sm min-w-0">
                             <div className="relative shrink-0">
-                              <SafeImage
-                                src={profile.avatarUrl ?? ''}
-                                alt={profile.name}
-                                fallbackText={initialsFor(profile.name)}
+                              <UserAvatar
+                                userId={profile.id}
+                                name={profile.name}
+                                avatarUrl={profile.avatarUrl}
+                                avatarUpdatedAt={profile.avatarUpdatedAt}
+                                initials={initialsFor(profile.name)}
                                 className="w-10 h-10 rounded-full object-cover"
                               />
                               <span
                                 className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-dark-surface-container ${
-                                  statusColor[profile.status]
+                                  statusColor[presenceTone(profile)]
                                 }`}
                                 aria-label={presenceFor(profile)}
                               />
@@ -1056,14 +1070,16 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                     >
                       <div className="flex items-center gap-gutter-sm min-w-0">
                         <div className="relative shrink-0">
-                          <SafeImage
-                            src={profile.avatarUrl ?? ''}
-                            alt={profile.name}
-                            fallbackText={initialsFor(profile.name)}
+                          <UserAvatar
+                            userId={profile.id}
+                            name={profile.name}
+                            avatarUrl={profile.avatarUrl}
+                            avatarUpdatedAt={profile.avatarUpdatedAt}
+                            initials={initialsFor(profile.name)}
                             className="w-8 h-8 rounded-full object-cover"
                           />
                           <span
-                            className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-dark-surface-container ${statusColor[profile.status]}`}
+                            className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-dark-surface-container ${statusColor[presenceTone(profile)]}`}
                             aria-label={presenceFor(profile)}
                           />
                         </div>

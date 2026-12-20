@@ -1,4 +1,5 @@
 import { convexClient } from '@/lib/convexClient';
+import { describeSignalError, isPermanentSignalError } from '@/utils/callMedia';
 import { api } from '../../../convex/_generated/api';
 
 /**
@@ -40,6 +41,48 @@ function requireClient() {
   return convexClient;
 }
 
+interface SendSignalArgs {
+  clientKey: string;
+  receiverId: string;
+  type: SignalType;
+  payload: SignalPayload;
+  name?: string;
+  email?: string;
+}
+
+/** Short backoff for transient signaling failures (network blip, cold start). */
+const SIGNAL_RETRY_DELAYS_MS = [250, 750];
+
+/**
+ * Sends one signal. Handshake signals (offer/answer/ready/ICE) are retried
+ * briefly on transient errors because the same payload is safe to deliver
+ * twice. `hangup` and `media-update` are fire-and-forget: retrying a stale
+ * hangup or media patch has no value.
+ */
+async function mutateSignal(args: SendSignalArgs, retryable: boolean): Promise<void> {
+  const client = requireClient();
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await client.mutation(api.signaling.sendSignal, args);
+      return;
+    } catch (error) {
+      const delay = retryable ? SIGNAL_RETRY_DELAYS_MS[attempt] : undefined;
+      if (delay === undefined || isPermanentSignalError(error)) {
+        // Convex prints only "Server Error" in production; log the readable
+        // application reason so a rejected signal can be diagnosed.
+        console.warn(
+          '[webrtc] signal',
+          args.type,
+          'failed:',
+          describeSignalError(error) || 'unknown error'
+        );
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+}
+
 export async function sendSignal(
   clientKey: string,
   receiverId: string,
@@ -47,15 +90,18 @@ export async function sendSignal(
   payload: SignalPayload,
   caller: CallerIdentity
 ): Promise<void> {
-  const client = requireClient();
-  await client.mutation(api.signaling.sendSignal, {
-    clientKey,
-    receiverId,
-    type,
-    payload,
-    name: caller.name,
-    email: caller.email,
-  });
+  const retryable = type !== 'hangup' && type !== 'media-update';
+  await mutateSignal(
+    {
+      clientKey,
+      receiverId,
+      type,
+      payload,
+      name: caller.name,
+      email: caller.email,
+    },
+    retryable
+  );
 }
 
 export function sendOffer(
@@ -82,12 +128,15 @@ export function sendIceCandidate(
   candidate: RTCIceCandidateInit,
   caller: CallerIdentity
 ): Promise<void> {
+  // A null/empty candidate is the end-of-gathering sentinel: there is nothing
+  // to relay, and an empty string would fail server-side validation.
+  if (!candidate?.candidate?.trim()) return Promise.resolve();
   return sendSignal(
     clientKey,
     receiverId,
     'ice-candidate',
     {
-      candidate: candidate.candidate ?? '',
+      candidate: candidate.candidate,
       sdpMid: candidate.sdpMid ?? null,
       sdpMLineIndex: candidate.sdpMLineIndex ?? null,
       usernameFragment: candidate.usernameFragment ?? null,

@@ -1,9 +1,10 @@
 import { mutation, query } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { canAccessInboxThread, resolveOwnerKey } from "./lib/ownerKey";
 import { resolveCaller, ensureUserExists } from "./lib/callSecurity";
-import { areUsersFriends } from "./lib/userHelpers";
+import { areUsersFriends, initialsFor } from "./lib/userHelpers";
 
 // Inbox = direct messages + created groups ("Clan" in the UI).
 // Every field here maps 1:1 to InboxMessage in src/types.ts.
@@ -45,6 +46,172 @@ function cleanText(text: string) {
   return trimmed;
 }
 
+type RawMember = Doc<"inboxThreads">["members"][number];
+
+type UserLookup = {
+  users: Doc<"users">[];
+  byId: Map<string, Doc<"users">>;
+  byName: Map<string, Doc<"users">>;
+  byHandle: Map<string, Doc<"users">>;
+};
+
+function normalizeKey(value?: string | null) {
+  return (value ?? "").trim().toLocaleLowerCase();
+}
+
+function buildUserLookup(users: Doc<"users">[]): UserLookup {
+  const byId = new Map<string, Doc<"users">>();
+  const byName = new Map<string, Doc<"users">>();
+  const byHandle = new Map<string, Doc<"users">>();
+  for (const user of users) {
+    byId.set(String(user._id), user);
+    const nameKey = normalizeKey(user.name);
+    if (nameKey && !byName.has(nameKey)) byName.set(nameKey, user);
+    for (const handle of [
+      user.email,
+      user.emailNormalized,
+      user.username,
+      user.usernameLower,
+      user.email?.split("@")[0],
+    ]) {
+      const key = normalizeKey(handle).replace(/^@+/, "");
+      if (key && !byHandle.has(key)) byHandle.set(key, user);
+    }
+  }
+  return { users, byId, byName, byHandle };
+}
+
+function liveAvatar(user: Doc<"users"> | null | undefined) {
+  return user ? user.avatarUrl ?? user.image : undefined;
+}
+
+function resolveMemberUser(
+  thread: Doc<"inboxThreads">,
+  member: RawMember,
+  lookup: UserLookup,
+): Doc<"users"> | null {
+  if (member.userId) {
+    const byId = lookup.byId.get(String(member.userId));
+    if (byId) return byId;
+  }
+  const dmUsers = (thread.dmUserIds ?? [])
+    .map((id) => lookup.byId.get(String(id)))
+    .filter((user): user is Doc<"users"> => Boolean(user));
+  const key = normalizeKey(member.name).replace(/^@+/, "");
+  const dmMatch = dmUsers.find((user) => {
+    const localPart = normalizeKey(user.email.split("@")[0]);
+    return (
+      normalizeKey(user.name) === key ||
+      normalizeKey(user.username) === key ||
+      normalizeKey(user.usernameLower) === key ||
+      localPart === key ||
+      normalizeKey(user.email) === key
+    );
+  });
+  if (dmMatch) return dmMatch;
+  const generic = lookup.byName.get(key) ?? lookup.byHandle.get(key);
+  if (generic) return generic;
+  return null;
+}
+
+/**
+ * Replaces stored avatar snapshots with the live primary user profile. Legacy
+ * rows without user ids are matched by name/email as a compatibility fallback.
+ */
+function hydrateThread(thread: Doc<"inboxThreads">, lookup: UserLookup) {
+  const members = thread.members.map((member) => {
+    const user = resolveMemberUser(thread, member, lookup);
+    const name = user?.name ?? member.name;
+    const avatar = user
+      ? liveAvatar(user)
+      : member.userId
+        ? undefined
+        : member.avatar;
+    return {
+      userId: user?._id ?? member.userId,
+      name,
+      avatar,
+      avatarUpdatedAt: user?.avatarUpdatedAt,
+      initials: initialsFor(name),
+      role: member.role,
+    };
+  });
+  return {
+    ...thread,
+    // Group threads may carry a non-user illustration; DMs resolve the peer
+    // avatar from live member profiles on the client.
+    avatar: thread.kind === "dm" ? undefined : thread.avatar,
+    initials: thread.kind === "dm" ? undefined : thread.initials,
+    members,
+  };
+}
+
+function hydrateMessage(
+  message: Doc<"inboxMessages">,
+  lookup: UserLookup,
+) {
+  let user: Doc<"users"> | null = null;
+  if (message.authorUserId) {
+    user = lookup.byId.get(String(message.authorUserId)) ?? null;
+  }
+  if (!user) {
+    const key = normalizeKey(message.authorName).replace(/^@+/, "");
+    if (key && key !== "system") {
+      user = lookup.byName.get(key) ?? lookup.byHandle.get(key) ?? null;
+    }
+  }
+  const authorName = user?.name ?? message.authorName;
+  const authorAvatar = user
+    ? liveAvatar(user)
+    : message.authorUserId
+      ? undefined
+      : message.authorAvatar;
+  return {
+    ...message,
+    authorUserId: user?._id ?? message.authorUserId,
+    authorName,
+    authorAvatar,
+    authorAvatarUpdatedAt: user?.avatarUpdatedAt,
+    authorInitials: user
+      ? initialsFor(authorName)
+      : message.authorInitials ?? initialsFor(authorName),
+  };
+}
+
+async function hydrateThreadForRead(
+  ctx: QueryCtx,
+  thread: Doc<"inboxThreads">,
+  lookup: UserLookup,
+  resolveAttachmentUrls: boolean,
+) {
+  const messages = await ctx.db
+    .query("inboxMessages")
+    .withIndex("by_thread_created", (q) => q.eq("threadId", thread._id))
+    .order("asc")
+    .collect();
+  const hydratedMessages = messages.map((message) =>
+    hydrateMessage(message, lookup),
+  );
+  const withUrls = resolveAttachmentUrls
+    ? await Promise.all(
+        hydratedMessages.map(async (message) =>
+          message.attachment?.storageId
+            ? {
+                ...message,
+                attachment: {
+                  ...message.attachment,
+                  url:
+                    (await ctx.storage.getUrl(message.attachment.storageId)) ??
+                    undefined,
+                },
+              }
+            : message,
+        ),
+      )
+    : hydratedMessages;
+  return { ...hydrateThread(thread, lookup), messages: withUrls };
+}
+
 // ============ Queries =================
 
 /** Every thread with its messages, newest thread first. Scoped to one account. */
@@ -61,30 +228,11 @@ export const listThreads = query({
         .collect()
     ).filter((thread) => canAccessInboxThread(thread, ownerKey));
 
+    const lookup = buildUserLookup(await ctx.db.query("users").collect());
     return await Promise.all(
-      threads.map(async (thread) => {
-        const messages = await ctx.db
-          .query("inboxMessages")
-          .withIndex("by_thread_created", (q) => q.eq("threadId", thread._id))
-          .order("asc")
-          .collect();
-        const withUrls = await Promise.all(
-          messages.map(async (message) =>
-            message.attachment?.storageId
-              ? {
-                  ...message,
-                  attachment: {
-                    ...message.attachment,
-                    url:
-                      (await ctx.storage.getUrl(message.attachment.storageId)) ??
-                      undefined,
-                  },
-                }
-              : message,
-          ),
-        );
-        return { ...thread, messages: withUrls };
-      }),
+      threads.map((thread) =>
+        hydrateThreadForRead(ctx, thread, lookup, true),
+      ),
     );
   },
 });
@@ -105,13 +253,8 @@ export const getThread = query({
       .unique();
     if (!thread || !canAccessInboxThread(thread, ownerKey)) return null;
 
-    const messages = await ctx.db
-      .query("inboxMessages")
-      .withIndex("by_thread_created", (q) => q.eq("threadId", thread._id))
-      .order("asc")
-      .collect();
-
-    return { ...thread, messages };
+    const lookup = buildUserLookup(await ctx.db.query("users").collect());
+    return await hydrateThreadForRead(ctx, thread, lookup, false);
   },
 });
 
@@ -138,6 +281,7 @@ export const sendMessage = mutation({
     ownerKey: v.optional(v.string()),
     authorName: v.string(),
     authorEmail: v.optional(v.string()),
+    /** Legacy client fields; ignored because avatars resolve from `users`. */
     authorAvatar: v.optional(v.string()),
     authorInitials: v.optional(v.string()),
     /** Optional when an attachment carries the message. */
@@ -160,22 +304,27 @@ export const sendMessage = mutation({
       throw new Error("Conversation not found");
     }
 
+    // Resolve the author from verified identity / known user registry so the
+    // message stores a stable user reference instead of an avatar snapshot.
+    const caller = await resolveCaller(ctx, {
+      name: args.authorName,
+      email: args.authorEmail,
+    });
+    let senderUser: Doc<"users"> | null = null;
+    if (caller) {
+      senderUser = caller.userId
+        ? await ctx.db.get(caller.userId)
+        : await ensureUserExists(ctx, caller.email, caller.name);
+    }
+
     // Strict friend-request-first gate for 1:1 DMs.
     // Use ensureUserExists for both sender and recipient so fresh local accounts
     // can participate even before explicit registration.
     if (thread.kind === "dm") {
-      const caller = await resolveCaller(ctx, {
-        name: args.authorName,
-        email: args.authorEmail,
-      });
-
       // Ensure sender user exists (for fresh local accounts)
       if (!caller) {
         throw new Error("You must be signed in to message");
       }
-      const senderUser = caller.userId
-        ? await ctx.db.get(caller.userId)
-        : await ensureUserExists(ctx, caller.email, caller.name);
 
       // Find the recipient user from dmUserIds or thread members
       const dmIds = thread.dmUserIds ?? [];
@@ -238,9 +387,8 @@ export const sendMessage = mutation({
     const messageId = await ctx.db.insert("inboxMessages", {
       threadId: thread._id,
       replyToMessageId: args.replyToMessageId,
-      authorName: args.authorName,
-      authorAvatar: args.authorAvatar,
-      authorInitials: args.authorInitials,
+      ...(senderUser?._id ? { authorUserId: senderUser._id } : {}),
+      authorName: senderUser?.name ?? args.authorName,
       text,
       attachment: args.attachment,
       kind: "text",

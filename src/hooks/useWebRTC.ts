@@ -31,6 +31,13 @@ export type MediaConnectionState =
   | 'disconnected'
   | 'failed';
 
+/** Voice-processing constraints requested for every call mic capture. */
+const AUDIO_CONSTRAINTS: MediaTrackConstraints = {
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: true,
+};
+
 /**
  * Resolution/frame-rate preset chosen in the party/meeting dialog. It is only a
  * capture hint: the browser and the physical camera still decide the track.
@@ -115,6 +122,11 @@ interface PeerState {
   remoteStream: MediaStream;
   audioSender: RTCRtpSender | null;
   videoSender: RTCRtpSender | null;
+  reconnectTimer: number | null;
+  /** Initial ready/offer handshake finished; later changes renegotiate. */
+  hasNegotiated: boolean;
+  /** A media change needs a new offer once signaling is stable again. */
+  renegotiatePending: boolean;
 }
 
 const normalize = (value?: string | null) => (value ?? '').trim().toLocaleLowerCase();
@@ -187,6 +199,17 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
   const signalHandlerRef = useRef<(signals: PendingSignal[]) => void>(() => {});
   const aggregateStateRef = useRef<MediaConnectionState>('idle');
   const stopScreenShareRef = useRef<() => Promise<boolean>>(async () => false);
+  const diagnosticsPrevRef = useRef<
+    Map<
+      string,
+      {
+        sentPackets: number;
+        receivedPackets: number;
+        sentEnergy: number;
+        receivedEnergy: number;
+      }
+    >
+  >(new Map());
 
   const selfParticipant = useMemo(
     () => findParticipant(options.participants, options.self),
@@ -264,6 +287,10 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
   }, [publishState]);
 
   const closePeer = useCallback((peer: PeerState) => {
+    if (peer.reconnectTimer !== null) {
+      window.clearTimeout(peer.reconnectTimer);
+      peer.reconnectTimer = null;
+    }
     peer.pc.onicecandidate = null;
     peer.pc.ontrack = null;
     peer.pc.onconnectionstatechange = null;
@@ -306,12 +333,14 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
         const offer = await peer.pc.createOffer();
         await peer.pc.setLocalDescription(offer);
         peer.offerSent = true;
+        peer.hasNegotiated = true;
         await sendOffer(
           clientKeyRef.current,
           peer.remoteId,
           peer.pc.localDescription ?? offer,
           optionsRef.current.self
         );
+        peer.renegotiatePending = false;
       } catch (error) {
         peer.offerSent = false;
         notifyError(errorMessage(error, 'Could not start the peer connection.'));
@@ -325,8 +354,58 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
   const requestNegotiation = useCallback(
     async (peer: PeerState) => {
       if (!startedRef.current) return;
-      if (peer.pc.signalingState !== 'stable') return;
+      if (peer.pc.signalingState !== 'stable') {
+        // Never drop a media change made while a negotiation is in flight;
+        // retry from the answer/offer handler or the 2s handshake timer.
+        peer.renegotiatePending = true;
+        return;
+      }
       await createAndSendOffer(peer, true);
+    },
+    [createAndSendOffer]
+  );
+
+  /** Retry ICE/offer a few times while a direct P2P connection is down. */
+  const scheduleReconnect = useCallback(
+    (peer: PeerState, firstDelay = 1500) => {
+      if (peer.polite || peer.reconnectTimer !== null) return;
+      const delays = [1500, 3000, 6000, 10000];
+      const run = (delay: number, attempt: number) => {
+        peer.reconnectTimer = window.setTimeout(() => {
+          peer.reconnectTimer = null;
+          if (!startedRef.current) return;
+          if (peersRef.current.get(peer.remoteId) !== peer) return;
+          if (
+            peer.pc.connectionState === 'connected' ||
+            peer.pc.connectionState === 'closed'
+          ) {
+            return;
+          }
+          try {
+            peer.pc.restartIce();
+          } catch {
+            // Not all browsers expose restartIce.
+          }
+          if (peer.pc.signalingState === 'stable') {
+            void createAndSendOffer(peer, true);
+          } else if (
+            peer.pc.signalingState === 'have-local-offer' &&
+            peer.pc.localDescription
+          ) {
+            // The answer may have been missed; replay the pending offer.
+            void sendOffer(
+              clientKeyRef.current,
+              peer.remoteId,
+              peer.pc.localDescription,
+              optionsRef.current.self
+            ).catch(() => {});
+          }
+          if (attempt + 1 < delays.length) {
+            run(delays[attempt + 1], attempt + 1);
+          }
+        }, delay);
+      };
+      run(firstDelay, 0);
     },
     [createAndSendOffer]
   );
@@ -361,16 +440,47 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
         remoteStream: new MediaStream(),
         audioSender: null,
         videoSender: null,
+        reconnectTimer: null,
+        hasNegotiated: false,
+        renegotiatePending: false,
       };
 
-      const local = localStreamRef.current;
-      if (local) {
-        for (const track of local.getTracks()) {
-          const sender = pc.addTrack(track, local);
-          if (track.kind === 'audio') peer.audioSender = sender;
-          else peer.videoSender = sender;
+      // Register the peer before adding tracks so the async
+      // `negotiationneeded` event can find it in the map.
+      peersRef.current.set(remote.id, peer);
+
+      // Any local media change (new mic track, camera, share) that needs a new
+      // m-line/negotiation is offered here once the initial handshake finished.
+      pc.onnegotiationneeded = () => {
+        if (!startedRef.current) return;
+        if (peersRef.current.get(remote.id) !== peer) return;
+        peer.renegotiatePending = true;
+        if (
+          !peer.hasNegotiated ||
+          peer.makingOffer ||
+          peer.pc.signalingState !== 'stable'
+        ) {
+          return;
         }
-      }
+        peer.renegotiatePending = false;
+        void createAndSendOffer(peer, true);
+      };
+
+      // Attach every live capture track, not just `localStreamRef`: the stream
+      // snapshot can be rebuilt by a camera/share toggle, and a peer created
+      // afterwards must still send the microphone audio.
+      const local = localStreamRef.current;
+      const attached = new Set<string>();
+      const addTrackOnce = (track: MediaStreamTrack | null | undefined) => {
+        if (!track || track.readyState === 'ended' || attached.has(track.id)) return;
+        attached.add(track.id);
+        const sender = pc.addTrack(track, local ?? new MediaStream([track]));
+        if (track.kind === 'audio') peer.audioSender = sender;
+        else peer.videoSender = sender;
+      };
+      local?.getTracks().forEach(addTrackOnce);
+      addTrackOnce(micTrackRef.current);
+      addTrackOnce(cameraTrackRef.current);
       // Voice rooms still need a video m-line so screen sharing can replace
       // its track later without renegotiating a brand-new connection.
       if (optionsRef.current.kind === 'voice' && !peer.videoSender) {
@@ -385,6 +495,9 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
 
       pc.onicecandidate = (event) => {
         if (!event.candidate || !startedRef.current) return;
+        // Stop relaying candidates once this peer has been torn down (call
+        // ended or peer replaced); stale candidates fail server-side checks.
+        if (peersRef.current.get(peer.remoteId) !== peer) return;
         void sendIceCandidate(
           clientKeyRef.current,
           peer.remoteId,
@@ -394,37 +507,91 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
       };
 
       pc.ontrack = (event) => {
-        const [stream] = event.streams;
-        if (stream) {
-          peer.remoteStream = stream;
-        } else if (!peer.remoteStream.getTracks().includes(event.track)) {
-          peer.remoteStream.addTrack(event.track);
+        // Diagnostic: a remote audio track here means the far side's mic is
+        // actually reaching this browser.
+        console.log(
+          '[webrtc] remote track from',
+          peer.remoteName,
+          '|',
+          event.track.kind,
+          '|',
+          event.track.readyState
+        );
+        // Build our own stable stream from every incoming track. Some browsers
+        // deliver `event.streams` empty or a different MediaStream instance per
+        // track; publishing a fresh snapshot makes React notice late audio/video
+        // tracks and lets the remote <audio> element start playing immediately.
+        let changed = false;
+        const incoming = [event.track, ...(event.streams[0]?.getTracks() ?? [])];
+        for (const track of incoming) {
+          if (!track) continue;
+          if (peer.remoteStream.getTracks().some((existing) => existing.id === track.id)) {
+            continue;
+          }
+          peer.remoteStream.addTrack(track);
+          changed = true;
         }
-        publishRemoteStream(peer.remoteId, peer.remoteStream);
+        if (changed) {
+          // Publish the same live MediaStream object instead of a fresh
+          // snapshot: tracks added later arrive through the stream's own
+          // `addtrack` event, so the playback element never swaps `srcObject`
+          // (a swap restarts playback and can leave audio silent).
+          publishRemoteStream(peer.remoteId, peer.remoteStream);
+        }
+        event.track.addEventListener(
+          'ended',
+          () => {
+            if (peersRef.current.get(peer.remoteId) !== peer) return;
+            peer.remoteStream.removeTrack(event.track);
+            if (peer.remoteStream.getTracks().length === 0) {
+              removeRemoteStream(peer.remoteId);
+            }
+          },
+          { once: true }
+        );
       };
 
       pc.onconnectionstatechange = () => {
+        // Diagnostic: must reach 'connected'; 'failed'/'disconnected' mean the
+        // ICE path (NAT/TURN) did not complete.
+        console.log('[webrtc] connectionState', peer.remoteName, '->', pc.connectionState);
         refreshAggregate();
-        if (pc.connectionState === 'failed' && !peer.polite) {
-          try {
-            pc.restartIce();
-          } catch {
-            // Not all browsers expose restartIce.
+        if (pc.connectionState === 'connected') {
+          if (peer.reconnectTimer !== null) {
+            window.clearTimeout(peer.reconnectTimer);
+            peer.reconnectTimer = null;
           }
-          void createAndSendOffer(peer, true);
+        } else if (pc.connectionState === 'failed') {
+          scheduleReconnect(peer, 800);
+        } else if (pc.connectionState === 'disconnected') {
+          scheduleReconnect(peer, 3000);
         }
       };
 
       pc.oniceconnectionstatechange = () => {
-        if (pc.iceConnectionState === 'failed' && !peer.polite) {
-          void createAndSendOffer(peer, true);
+        console.log('[webrtc] iceConnectionState', peer.remoteName, '->', pc.iceConnectionState);
+        if (pc.iceConnectionState === 'failed') {
+          scheduleReconnect(peer, 800);
+        } else if (
+          pc.iceConnectionState === 'connected' ||
+          pc.iceConnectionState === 'completed'
+        ) {
+          if (peer.reconnectTimer !== null) {
+            window.clearTimeout(peer.reconnectTimer);
+            peer.reconnectTimer = null;
+          }
         }
       };
 
-      peersRef.current.set(remote.id, peer);
       return peer;
     },
-    [createAndSendOffer, publishRemoteStream, refreshAggregate]
+    [
+      createAndSendOffer,
+      publishRemoteStream,
+      refreshAggregate,
+      removeRemoteStream,
+      scheduleReconnect,
+    ]
   );
 
   const sendReadyToPeer = useCallback(
@@ -521,6 +688,7 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
         if (offerCollision) {
           await peer.pc.setLocalDescription({ type: 'rollback' });
         }
+        const firstNegotiation = !peer.hasNegotiated;
         await peer.pc.setRemoteDescription({ type: 'offer', sdp });
         await flushCandidates(peer);
         const answer = await peer.pc.createAnswer();
@@ -531,6 +699,13 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
           peer.pc.localDescription ?? answer,
           optionsRef.current.self
         );
+        peer.hasNegotiated = true;
+        if (peer.renegotiatePending) {
+          peer.renegotiatePending = false;
+          // The first answer already carries every local track; only a media
+          // change made after the handshake needs a follow-up offer.
+          if (!firstNegotiation) void createAndSendOffer(peer, true);
+        }
         return true;
       }
 
@@ -541,6 +716,11 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
         await peer.pc.setRemoteDescription({ type: 'answer', sdp });
         await flushCandidates(peer);
         peer.offerSent = true;
+        peer.hasNegotiated = true;
+        if (peer.renegotiatePending) {
+          peer.renegotiatePending = false;
+          void createAndSendOffer(peer, true);
+        }
         return true;
       }
 
@@ -698,6 +878,17 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
     const timer = window.setInterval(() => {
       if (!startedRef.current) return;
       for (const peer of peersRef.current.values()) {
+        // Media changes made while a negotiation was in flight must still be
+        // offered, even on an already connected peer.
+        if (
+          peer.hasNegotiated &&
+          peer.renegotiatePending &&
+          peer.pc.signalingState === 'stable' &&
+          !peer.makingOffer
+        ) {
+          peer.renegotiatePending = false;
+          void createAndSendOffer(peer, true);
+        }
         if (peer.pc.connectionState === 'connected') continue;
         if (!peer.readySent) sendReadyToPeer(peer);
         if (peer.remoteReady && !peer.polite && !peer.offerSent) {
@@ -731,19 +922,30 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
     const generation = ++generationRef.current;
     publishState('connecting');
 
+    // Diagnostic: record the microphone permission state up front so a denied
+    // or prompt-pending permission is distinguishable from a capture failure.
+    if (navigator.permissions) {
+      navigator.permissions
+        .query({ name: 'microphone' as PermissionName })
+        .then((status) => {
+          console.log('[webrtc] microphone permission:', status.state);
+        })
+        .catch(() => {});
+    }
+
     const run = (async () => {
       const kind = optionsRef.current.kind;
       let stream: MediaStream;
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
+          audio: AUDIO_CONSTRAINTS,
           video: kind === 'video' ? preferredVideoConstraints() : false,
         });
       } catch (error) {
         if (kind !== 'video') throw error;
         // A machine without a camera can still join a video room by audio.
         stream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
+          audio: AUDIO_CONSTRAINTS,
           video: false,
         });
         notifyError('Camera unavailable. Joined with audio only.');
@@ -760,6 +962,16 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
       cameraTrackRef.current = video;
       if (audio) audio.enabled = !optionsRef.current.startWithAudioMuted;
       if (video) video.enabled = !optionsRef.current.startWithVideoMuted;
+      // Diagnostic: the mic must be captured and enabled before any offer is
+      // negotiated; this line proves it happened for the current call.
+      console.log(
+        '[webrtc] local capture:',
+        kind,
+        '| audio tracks =',
+        stream.getAudioTracks().length,
+        '| mic enabled =',
+        audio?.enabled
+      );
 
       localStreamRef.current = stream;
       startedRef.current = true;
@@ -789,7 +1001,13 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
     return run;
   }, [notifyError, publishState]);
 
-  const stop = useCallback(async () => {
+  const stop = useCallback(async (keyOverride?: string) => {
+    // Use the call key of the session being stopped. When the stage stays
+    // mounted while switching calls, clientKeyRef already points at the new
+    // call, and a hangup addressed with the new key would target a participant
+    // id that only exists in the old call (a server-side "receiver is not a
+    // participant" error).
+    const callKey = keyOverride ?? clientKeyRef.current;
     generationRef.current += 1;
     startingRef.current = null;
     startedRef.current = false;
@@ -799,7 +1017,7 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
     peersRef.current.clear();
     for (const peer of peers) {
       void sendHangup(
-        clientKeyRef.current,
+        callKey,
         peer.remoteId,
         optionsRef.current.self
       ).catch(() => {});
@@ -814,6 +1032,7 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
     cameraTrackRef.current = null;
     screenTrackRef.current = null;
 
+    diagnosticsPrevRef.current.clear();
     setLocalStream(null);
     setScreenStream(null);
     setRemoteStreams(new Map());
@@ -827,13 +1046,14 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
   }, [closePeer, publishState]);
 
   useEffect(() => {
+    const callKey = options.clientKey;
     if (options.active) {
       void start();
     } else {
-      void stop();
+      void stop(callKey);
     }
     return () => {
-      void stop();
+      void stop(callKey);
     };
   }, [options.active, options.clientKey, start, stop]);
 
@@ -853,28 +1073,45 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
 
   const toggleAudio = useCallback(async () => {
     let track = micTrackRef.current;
-    if (!track) {
+    if (!track || track.readyState === 'ended') {
+      // Mic was never captured or the device track died (permission revoked,
+      // device unplugged). Re-capture and re-attach to every peer.
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        track = stream.getAudioTracks()[0] ?? null;
-        if (!track) return false;
-        micTrackRef.current = track;
-        const local = localStreamRef.current;
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: AUDIO_CONSTRAINTS,
+        });
+        const fresh = stream.getAudioTracks()[0] ?? null;
+        if (!fresh) return false;
+        const previous = micTrackRef.current;
+        micTrackRef.current = fresh;
+        fresh.enabled = true;
+        let local = localStreamRef.current;
         if (local) {
-          local.addTrack(track);
-          setLocalStream(new MediaStream(local.getTracks()));
+          if (previous && previous.id !== fresh.id) {
+            try {
+              local.removeTrack(previous);
+            } catch {
+              // Was not part of the local stream.
+            }
+            previous.stop();
+          }
+          if (!local.getAudioTracks().includes(fresh)) local.addTrack(fresh);
         } else {
-          localStreamRef.current = new MediaStream([track]);
-          setLocalStream(localStreamRef.current);
+          local = new MediaStream([fresh]);
+          localStreamRef.current = local;
         }
+        setLocalStream(new MediaStream(local.getTracks()));
         for (const peer of peersRef.current.values()) {
           if (peer.audioSender) {
-            await peer.audioSender.replaceTrack(track);
-          } else if (localStreamRef.current) {
-            peer.audioSender = peer.pc.addTrack(track, localStreamRef.current);
+            await peer.audioSender.replaceTrack(fresh);
+          } else {
+            peer.audioSender = peer.pc.addTrack(fresh, local);
             await requestNegotiation(peer);
           }
         }
+        setTrackState((prev) => ({ ...prev, audioEnabled: true }));
+        sendMediaUpdateToAll({ isMuted: false });
+        return true;
       } catch (error) {
         notifyError(errorMessage(error, 'Microphone permission was denied.'));
         return false;
@@ -907,7 +1144,14 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
       track.enabled = true;
       let local = localStreamRef.current;
       if (!local) {
-        local = new MediaStream([track]);
+        // Keep the microphone track in the rebuilt local stream; dropping it
+        // here would leave peers created afterwards with video only.
+        const seedTracks: MediaStreamTrack[] = [];
+        if (micTrackRef.current && micTrackRef.current.readyState === 'live') {
+          seedTracks.push(micTrackRef.current);
+        }
+        seedTracks.push(track);
+        local = new MediaStream(seedTracks);
         localStreamRef.current = local;
       } else if (!local.getVideoTracks().includes(track)) {
         local.addTrack(track);
@@ -1146,6 +1390,278 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
       packetLoss: totalPackets > 0 ? packetsLost / totalPackets : 0,
     };
   }, []);
+
+  /**
+   * Periodic media-health snapshot per peer. `connectionState: connected`
+   * alone does not prove audio flows — the selected candidate pair, the
+   * inbound/outbound RTP counters, audio levels/energy and track states tell
+   * capture, transmit, ICE and reception failures apart from each other.
+   *
+   * Every entry names the remote participant and separates `outboundAudio`
+   * (what this browser sends) from `inboundAudio` (what it receives). Only
+   * counters and levels are logged, never audio content.
+   */
+  const logPeerDiagnostics = useCallback(async () => {
+    if (!startedRef.current) return;
+    const numberOrNull = (value: unknown): number | null =>
+      typeof value === 'number' && Number.isFinite(value) ? value : null;
+    const describeTrack = (track: MediaStreamTrack) => ({
+      id: track.id,
+      kind: track.kind,
+      readyState: track.readyState,
+      enabled: track.enabled,
+      muted: track.muted,
+    });
+    const localTrackSet = new Set<MediaStreamTrack>();
+    localStreamRef.current?.getTracks().forEach((track) => localTrackSet.add(track));
+    if (micTrackRef.current) localTrackSet.add(micTrackRef.current);
+    if (cameraTrackRef.current) localTrackSet.add(cameraTrackRef.current);
+    const localTracks = Array.from(localTrackSet).map(describeTrack);
+
+    for (const peer of peersRef.current.values()) {
+      const line: Record<string, unknown> = {
+        peer: { id: peer.remoteId, name: peer.remoteName },
+        connectionState: peer.pc.connectionState,
+        iceConnectionState: peer.pc.iceConnectionState,
+        signalingState: peer.pc.signalingState,
+        audioSenderAttached: Boolean(peer.audioSender),
+        audioSenderTrack: peer.audioSender?.track
+          ? {
+              id: peer.audioSender.track.id,
+              enabled: peer.audioSender.track.enabled,
+              readyState: peer.audioSender.track.readyState,
+              sameAsMicRef:
+                Boolean(micTrackRef.current) &&
+                peer.audioSender.track.id === micTrackRef.current?.id,
+            }
+          : null,
+        localTracks,
+        remoteTracks: peer.remoteStream.getTracks().map(describeTrack),
+      };
+
+      const audioReport: {
+        outbound: Record<string, unknown> | null;
+        inbound: Record<string, unknown> | null;
+        remoteInbound: Record<string, unknown> | null;
+        selectedPair: Record<string, unknown> | null;
+        transport: Record<string, unknown> | null;
+      } = {
+        outbound: null,
+        inbound: null,
+        remoteInbound: null,
+        selectedPair: null,
+        transport: null,
+      };
+      const codecs = new Map<
+        string,
+        { mimeType: string; clockRate: number | null; channels: number | null }
+      >();
+      const candidates = new Map<
+        string,
+        { candidateType: unknown; protocol: unknown; relayProtocol: unknown }
+      >();
+      let stats: RTCStatsReport | null = null;
+      try {
+        stats = await peer.pc.getStats();
+      } catch {
+        stats = null;
+      }
+      if (stats) {
+        // Pass 1: codecs and candidates so later reports can reference them.
+        stats.forEach((entry) => {
+          const value = entry as unknown as Record<string, unknown>;
+          const type = String(value.type ?? '');
+          if (
+            type === 'codec' &&
+            typeof value.mimeType === 'string' &&
+            value.mimeType.startsWith('audio/')
+          ) {
+            codecs.set(String(value.id), {
+              mimeType: value.mimeType,
+              clockRate: numberOrNull(value.clockRate),
+              channels: numberOrNull(value.channels),
+            });
+          }
+          if (type === 'local-candidate' || type === 'remote-candidate') {
+            candidates.set(String(value.id), {
+              candidateType: value.candidateType ?? null,
+              protocol: value.protocol ?? null,
+              relayProtocol: value.relayProtocol ?? null,
+            });
+          }
+        });
+        // Pass 2: transport, pair and RTP streams for this peer.
+        stats.forEach((entry) => {
+          const value = entry as unknown as Record<string, unknown>;
+          const type = String(value.type ?? '');
+          const isAudio = value.kind === 'audio' || value.mediaType === 'audio';
+          if (type === 'candidate-pair' && value.state === 'succeeded') {
+            const rtt = numberOrNull(value.currentRoundTripTime);
+            audioReport.selectedPair = {
+              localCandidate:
+                candidates.get(String(value.localCandidateId)) ?? null,
+              remoteCandidate:
+                candidates.get(String(value.remoteCandidateId)) ?? null,
+              nominated: Boolean(value.nominated),
+              rttMs: rtt === null ? null : Math.round(rtt * 1000),
+              availableOutgoingBitrate: numberOrNull(
+                value.availableOutgoingBitrate
+              ),
+              bytesSent: numberOrNull(value.bytesSent),
+              bytesReceived: numberOrNull(value.bytesReceived),
+            };
+          }
+          if (type === 'transport') {
+            audioReport.transport = {
+              dtlsState: value.dtlsState ?? null,
+              iceState: value.iceState ?? null,
+              iceRole: value.iceRole ?? null,
+              selectedCandidatePairId: value.selectedCandidatePairId ?? null,
+            };
+          }
+          if (type === 'outbound-rtp' && isAudio) {
+            audioReport.outbound = {
+              packetsSent: numberOrNull(value.packetsSent),
+              bytesSent: numberOrNull(value.bytesSent),
+              audioLevel: numberOrNull(value.audioLevel),
+              totalAudioEnergy: numberOrNull(value.totalAudioEnergy),
+              totalSampleDuration: numberOrNull(value.totalSampleDuration),
+              codec: codecs.get(String(value.codecId)) ?? null,
+            };
+          }
+          if (type === 'inbound-rtp' && isAudio) {
+            audioReport.inbound = {
+              packetsReceived: numberOrNull(value.packetsReceived),
+              bytesReceived: numberOrNull(value.bytesReceived),
+              packetsLost: numberOrNull(value.packetsLost),
+              jitter: numberOrNull(value.jitter),
+              audioLevel: numberOrNull(value.audioLevel),
+              totalAudioEnergy: numberOrNull(value.totalAudioEnergy),
+              totalSampleDuration: numberOrNull(value.totalSampleDuration),
+              concealedSamples: numberOrNull(value.concealedSamples),
+              codec: codecs.get(String(value.codecId)) ?? null,
+            };
+          }
+          if (type === 'remote-inbound-rtp' && isAudio) {
+            audioReport.remoteInbound = {
+              packetsLost: numberOrNull(value.packetsLost),
+              jitter: numberOrNull(value.jitter),
+              roundTripTime: numberOrNull(value.roundTripTime),
+            };
+          }
+        });
+      }
+
+      const outSent = numberOrNull(audioReport.outbound?.packetsSent);
+      const inReceived = numberOrNull(audioReport.inbound?.packetsReceived);
+      const outEnergy = numberOrNull(audioReport.outbound?.totalAudioEnergy);
+      const inEnergy = numberOrNull(audioReport.inbound?.totalAudioEnergy);
+      const previous = diagnosticsPrevRef.current.get(peer.remoteId);
+      const delta = {
+        outboundPackets:
+          previous && outSent !== null
+            ? outSent - previous.sentPackets
+            : null,
+        inboundPackets:
+          previous && inReceived !== null
+            ? inReceived - previous.receivedPackets
+            : null,
+        outboundAudioEnergy:
+          previous && outEnergy !== null
+            ? Number((outEnergy - previous.sentEnergy).toFixed(6))
+            : null,
+        inboundAudioEnergy:
+          previous && inEnergy !== null
+            ? Number((inEnergy - previous.receivedEnergy).toFixed(6))
+            : null,
+      };
+      diagnosticsPrevRef.current.set(peer.remoteId, {
+        sentPackets: outSent ?? previous?.sentPackets ?? 0,
+        receivedPackets: inReceived ?? previous?.receivedPackets ?? 0,
+        sentEnergy: outEnergy ?? previous?.sentEnergy ?? 0,
+        receivedEnergy: inEnergy ?? previous?.receivedEnergy ?? 0,
+      });
+
+      const warnings: string[] = [];
+      const micTrack = micTrackRef.current;
+      if (!micTrack || micTrack.readyState !== 'live') {
+        warnings.push('no live microphone track');
+      } else if (!micTrack.enabled) {
+        warnings.push('microphone track is muted');
+      }
+      if (peer.pc.connectionState === 'connected') {
+        if (!peer.audioSender) {
+          warnings.push('no outbound audio sender attached');
+        }
+        if (outSent === 0) {
+          warnings.push('outbound audio packets are zero');
+        } else if (delta.outboundPackets === 0) {
+          warnings.push('no outbound audio RTP in this interval');
+        }
+        if (!audioReport.inbound) {
+          warnings.push('no inbound audio report from this peer');
+        } else if (inReceived === 0) {
+          warnings.push('inbound audio packets are zero');
+        } else if (delta.inboundPackets === 0) {
+          warnings.push('no inbound audio RTP in this interval');
+        }
+      }
+
+      line.outboundAudio = audioReport.outbound;
+      line.inboundAudio = audioReport.inbound;
+      line.remoteReportedInbound = audioReport.remoteInbound;
+      line.audioIntervalDelta = delta;
+      line.selectedCandidatePair = audioReport.selectedPair;
+      line.transport = audioReport.transport;
+      line.audioCodecs = Array.from(codecs.values());
+      line.warnings = warnings;
+      const out = audioReport.outbound;
+      const inc = audioReport.inbound;
+      console.log(
+        '[webrtc] media summary ' +
+          JSON.stringify({
+            peer: peer.remoteName,
+            conn: peer.pc.connectionState,
+            ice: peer.pc.iceConnectionState,
+            senderTrack: line.audioSenderTrack,
+            out: out
+              ? {
+                  sent: out.packetsSent,
+                  bytes: out.bytesSent,
+                  level: out.audioLevel,
+                  energy: out.totalAudioEnergy,
+                }
+              : null,
+            in: inc
+              ? {
+                  recv: inc.packetsReceived,
+                  bytes: inc.bytesReceived,
+                  level: inc.audioLevel,
+                  energy: inc.totalAudioEnergy,
+                  lost: inc.packetsLost,
+                  jitter: inc.jitter,
+                }
+              : null,
+            delta,
+            pair: audioReport.selectedPair,
+            localTracks,
+            remoteTracks: peer.remoteStream.getTracks().map(describeTrack),
+            warnings,
+          })
+      );
+      console.log('[webrtc] media diagnostics', line);
+    }
+  }, []);
+
+  // Sample media health every 5s while the call is active so one-way or no
+  // audio can be localized without external tooling.
+  useEffect(() => {
+    if (!options.active) return;
+    const timer = window.setInterval(() => {
+      void logPeerDiagnostics();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [options.active, logPeerDiagnostics]);
 
   return {
     connectionState,
