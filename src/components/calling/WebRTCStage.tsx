@@ -60,9 +60,12 @@ interface MediaTileProps {
 /**
  * Plays one remote participant's audio for the lifetime of the call stage.
  * Kept outside the layout branches so switching grid/share never remounts the
- * element or drops playback. When autoplay is blocked it stays retrying on any
- * tap/key press and reports the blocked state so the stage can show an explicit
- * "Tap to enable call audio" control.
+ * element or drops playback. Uses a dedicated hidden <audio> element and one
+ * stable MediaStream per peer: tracks added later arrive through the stream's
+ * `addtrack` event without swapping `srcObject`. When autoplay is blocked it
+ * stays retrying on any tap/key press and reports the blocked state so the
+ * stage can show an explicit "Tap to enable call audio" control. Playback
+ * failures are logged with their reason instead of masked.
  */
 function RemoteAudio({
   peerId,
@@ -75,13 +78,14 @@ function RemoteAudio({
   unlockTick: number;
   onBlockedChange: (peerId: string, blocked: boolean) => void;
 }) {
-  const audioRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
   const blockedRef = useRef(false);
 
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
     let cancelled = false;
+    let pauseRetry: number | null = null;
 
     const publishBlocked = (blocked: boolean) => {
       if (cancelled || blockedRef.current === blocked) return;
@@ -98,8 +102,12 @@ function RemoteAudio({
         publishBlocked(false);
         return;
       }
-      if (audio.srcObject !== stream) audio.srcObject = stream;
-      if (!audio.paused && !audio.ended) {
+      if (audio.srcObject !== stream) {
+        audio.muted = false;
+        audio.volume = 1;
+        audio.srcObject = stream;
+      }
+      if (!audio.paused && !audio.ended && audio.readyState >= 2) {
         publishBlocked(false);
         return;
       }
@@ -113,14 +121,14 @@ function RemoteAudio({
             (error: unknown) => {
               if (cancelled) return;
               const failure = classifyAudioPlayError(error);
-              console.warn('[webrtc] remote audio play failed for', peerId, failure);
+              console.warn('[webrtc] remote audio play failed for', peerId, failure, error);
               if (shouldShowAudioUnlock(failure)) publishBlocked(true);
             }
           );
         }
       } catch (error) {
         const failure = classifyAudioPlayError(error);
-        console.warn('[webrtc] remote audio play threw for', peerId, failure);
+        console.warn('[webrtc] remote audio play threw for', peerId, failure, error);
         if (shouldShowAudioUnlock(failure)) publishBlocked(true);
       }
     };
@@ -146,6 +154,23 @@ function RemoteAudio({
       console.log('[webrtc] remote audio playing', peerId);
       publishBlocked(false);
     };
+    const onPause = () => {
+      // Never let the element sit paused while a live audio track exists.
+      if (!hasLiveAudio()) return;
+      if (pauseRetry !== null) window.clearTimeout(pauseRetry);
+      pauseRetry = window.setTimeout(() => {
+        pauseRetry = null;
+        if (!cancelled) attemptPlay();
+      }, 250);
+    };
+    const onError = () => {
+      const mediaError = audio.error;
+      console.warn('[webrtc] remote audio element error for', peerId, {
+        code: mediaError?.code ?? null,
+        message: mediaError?.message ?? null,
+      });
+      attemptPlay();
+    };
 
     window.addEventListener('pointerdown', onGesture, true);
     window.addEventListener('touchstart', onGesture, { capture: true, passive: true });
@@ -155,11 +180,18 @@ function RemoteAudio({
     document.addEventListener('visibilitychange', onVisibility);
     audio.addEventListener('playing', onPlaying);
     audio.addEventListener('canplay', onGesture);
+    audio.addEventListener('pause', onPause);
+    audio.addEventListener('error', onError);
+    // Tracks can arrive after the stream was first attached (audio then video);
+    // start playback as soon as a live audio track exists.
+    stream.addEventListener('addtrack', onGesture);
+    stream.addEventListener('removetrack', onGesture);
 
     attemptPlay();
 
     return () => {
       cancelled = true;
+      if (pauseRetry !== null) window.clearTimeout(pauseRetry);
       window.removeEventListener('pointerdown', onGesture, true);
       window.removeEventListener('touchstart', onGesture, true);
       window.removeEventListener('click', onGesture, true);
@@ -168,6 +200,10 @@ function RemoteAudio({
       document.removeEventListener('visibilitychange', onVisibility);
       audio.removeEventListener('playing', onPlaying);
       audio.removeEventListener('canplay', onGesture);
+      audio.removeEventListener('pause', onPause);
+      audio.removeEventListener('error', onError);
+      stream.removeEventListener('addtrack', onGesture);
+      stream.removeEventListener('removetrack', onGesture);
       if (blockedRef.current) {
         blockedRef.current = false;
         onBlockedChange(peerId, false);
@@ -176,10 +212,9 @@ function RemoteAudio({
   }, [onBlockedChange, peerId, stream, unlockTick]);
 
   return (
-    <video
+    <audio
       ref={audioRef}
       autoPlay
-      playsInline
       preload="auto"
       aria-hidden="true"
       tabIndex={-1}

@@ -168,11 +168,14 @@ export const sendSignal = mutation({
       throw new ConvexError("You must be signed in to send signals");
     }
     // Target checks run before any insert so stale signals (e.g. trailing ICE
-    // candidates arriving after the call ended) never write orphan rows.
+    // candidates or the hangup fired while leaving) never write orphan rows.
+    // A call/participant that left or ended is a lifecycle race, not a bug:
+    // return without writing instead of throwing, so the client never logs a
+    // redacted "Server Error" for a signal that can no longer be delivered.
     const call = await findCallByKey(ctx, args.clientKey);
     if (!call) throw new ConvexError("Call not found");
     if (call.status === "ended") {
-      throw new ConvexError("Call has already ended");
+      return { signalId: null, skipped: "call-ended" as const };
     }
 
     const { participants, participant: sender } = await assertCallParticipant(
@@ -181,7 +184,7 @@ export const sendSignal = mutation({
       caller,
     );
     if (sender.status === "left" || sender.status === "declined") {
-      throw new ConvexError("You are not active in this call");
+      return { signalId: null, skipped: "sender-inactive" as const };
     }
     if (String(sender._id) === args.receiverId) {
       throw new ConvexError("Cannot signal yourself");
@@ -193,7 +196,7 @@ export const sendSignal = mutation({
       throw new ConvexError("Receiver is not a participant in this call");
     }
     if (receiver.status === "left" || receiver.status === "declined") {
-      throw new ConvexError("Receiver is not active in this call");
+      return { signalId: null, skipped: "receiver-inactive" as const };
     }
 
     const validated = validatePayload(args.type, args.payload);

@@ -21,7 +21,7 @@ Standalone root folders not part of the root build/typecheck:
 pnpm install      # install dependencies (pnpm-lock.yaml)
 pnpm dev          # Vite dev server
 pnpm typecheck    # tsc -b — main gate
-pnpm test         # tsx --test src/utils/*.test.ts (node:test, no DOM; 18 files, 129 tests)
+pnpm test         # tsx --test src/utils/*.test.ts (node:test, no DOM; 22 files, 148 tests)
 pnpm build        # tsc -b && vite build
 pnpm preview      # serve dist/
 npx convex dev    # separate terminal; pushes schema/functions and generates _generated
@@ -69,7 +69,8 @@ nginx.conf              static SPA deployment config
 - `convex/schema.ts` has two parallel models (55 tables). The live UI bridge uses the flat demo tables: `zones`, `zoneMembers`, `chatMessages`, `inboxThreads`, `inboxMessages`, `crews`, `callRooms`, `callParticipants`, `voiceChannelPresence`, `watchParties`, plus study tables. `zones`, `chatMessages`, `inboxThreads`, `crews`, and `users` carry `ownerKey`, resolved server-side via `convex/lib/ownerKey.ts`, keeping each account's workspace private.
 - The larger `workspaces` / `channels` / `messages` / `conversations` / `meetings` model in `convex/workspace.ts` (plus `users.ts`, `files.ts`) is not wired to the UI. Check before assuming a table is live.
 - Call media is native browser WebRTC (P2P mesh, 2–8 participants). `src/lib/webrtc/*` + `src/hooks/useWebRTC.ts` keep one `RTCPeerConnection` per remote participant. `convex/signaling.ts` stores SDP/ICE rows in `callSignals`; clients subscribe with `watchQuery` and address participant document IDs, never client-supplied user IDs. `convex/calls.ts` owns room lifecycle.
-- Voice channels reuse the same rooms (`clientKey` `voice-<zone externalId>`, scope `voice-channel`) with `voiceChannelPresence` heartbeats (60s TTL). Calls connect directly peer-to-peer over public STUN; no TURN relay is used.
+- `signaling.sendSignal` treats a call that already ended, or a sender/receiver who already left, as a no-op (`{ signalId: null, skipped }`) instead of throwing, so stale hangup/ICE signals do not log redacted `Server Error` entries. Auth and participant checks still throw for outsiders.
+- Voice channels reuse the same rooms (`clientKey` `voice-<zone externalId>`, scope `voice-channel`) with `voiceChannelPresence` heartbeats (60s TTL). Calls connect peer-to-peer over public STUN. Optional TURN relay credentials are minted server-side by `signaling.getTurnCredentials` when the deployment sets `TURN_URLS`/`TURN_USERNAME`/`TURN_CREDENTIAL` or `TURN_SECRET`/`TURN_DOMAIN`. Without a relay, callers behind restrictive NAT/CGNAT may need a different network.
 - Study backend `convex/study.ts` exposes only `listStudyFiles` (read by `convex/http.ts` `/api/zones/study/files`). Upload/AI tutor/quiz functions were removed; `.env.example` `GROQ_*` vars are unused.
 - Email helpers in `convex/emails.ts` call the `resend` SDK directly with `RESEND_API_KEY`. The `@convex-dev/resend` component is registered in `convex/convex.config.ts` but `convex/resend/send.ts` is currently unreferenced.
 - `convex/http.ts` is an unauthenticated REST surface on `<deployment>.convex.site` (CORS `*`; dispatches `api.admin`, `api.chat`, `api.inbox`, `api.study`; many endpoints return `501 not_implemented`). Because it has no identity, `ownerKey`-scoped rows are invisible there.
@@ -92,6 +93,11 @@ nginx.conf              static SPA deployment config
 - Real Ubuntu WSL access goes only through `companion/windows` (browser cannot call WSL). Protocol version `1.1` must match in `src/devzone/wryxos/system/companion.ts` and `companion/windows/src/types.ts`. `system/linuxSystem.ts` handles identity/home/FS/system/processes; Wryxterm Linux tabs use companion PTY sessions; WryxPKG APT uses `system/linuxPackages.ts`. WryxFS (`/home/wryx/...`, package catalog) is browser-only virtual data and must stay labeled as such.
 - `companion/windows/` is a separate pnpm project: run `pnpm install --frozen-lockfile`, `npx tsc`, `pnpm start` inside that folder. `start` runs `dist/main.js`, so rebuild after editing its `src/`.
 
+## Avatars and presence
+- `<UserAvatar userId={...} />` (`src/components/UserAvatar.tsx`) is the one avatar renderer. It resolves by primary `users` id through `AvatarDirectoryProvider`, cache-busts URLs via `?t=<avatarUpdatedAt>`, and falls back to initials. Pass `userId`, not snapshot URLs.
+- `backend.userProfiles` builds the directory from reactive Convex rows; `src/App.tsx` merges the viewer's local Settings avatar on top. Avatar changes re-run subscriber queries automatically.
+- Presence has one source of truth: `resolvePresence` / `isUserOnline` / `presenceLabel` in `src/utils/username.ts`, with a 45s staleness gate matching the server. Never read raw `friend.status`.
+
 ## Styling and conventions
 - Tailwind CSS 4 tokens are in `src/index.css` (`--color-dark-*`, `--font-*`, gutter/radius tokens) with `@utility` classes: `clay-panel`, `clay-card`, `clay-pill`, `clay-inset`, `clay-btn-primary`, plus `clay-btn-teal` and `clay-btn-danger`. Reuse them; avoid raw hex and arbitrary spacing in app UI. Scoped cinematic CSS (`boot.css`, `study.css`) uses literal colors.
 - Icons are Material Symbols names through `src/components/Icon.tsx`; lucide is installed but secondary.
@@ -105,7 +111,7 @@ nginx.conf              static SPA deployment config
 - New accounts start from `createFreshState()` in `App.tsx`: own profile, default zone catalog owned by it (`ownDefaultZones` in `src/utils/freshWorkspace.ts`), and no message/inbox/notification/moderation history.
 - Older buckets (`wryxhub_workspace_v4`, every `wryxhub_workspace_v5:*`) are deleted on load, not migrated. A bad shape sticks until that account's key is cleared. Blob URLs are stripped on save.
 - Other storage keys include `wryx-session`, `wryx-accounts`, and theme keys (`wryxhub-theme`, `wryx-theme`, `freebuff-theme`).
-- `pnpm test` only globs `src/utils/*.test.ts`; put pure-logic tests there (no DOM/Vitest). `wryxosSystem.test.ts` intentionally logs `[Lifecycle] boot hook failed`.
+- `pnpm test` only globs `src/utils/*.test.ts`; put pure-logic tests there (no DOM/Vitest). `wryxosSystem.test.ts` intentionally logs `[Lifecycle] boot hook failed`; 148 passing is green.
 - `convex/convex.config.ts` registers `@convex-dev/resend` and declares `CLERK_JWT_ISSUER_DOMAIN` as required deployment env. Convex agent skills are vendored under `.agents/skills/` and `.claude/skills/`.
 - Vite's watcher ignores `.tmp-chrome/` and `.tmp-*` (Windows-locked headless Chrome files), and dev responses send `Cache-Control: no-store`; keep both.
 - Vercel + Convex: an unreachable Convex deployment makes `query()` / `mutation()` hang. `src/lib/convexClient.ts` validates `VITE_CONVEX_URL`; `src/pages/Login.tsx` races `checkUsername` / `registerUser` with 5s timeouts. Add the same guard to any new caller that can hang.
