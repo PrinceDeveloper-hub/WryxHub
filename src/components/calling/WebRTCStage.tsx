@@ -151,7 +151,17 @@ function RemoteAudio({
       if (document.visibilityState === 'visible') attemptPlay();
     };
     const onPlaying = () => {
-      console.log('[webrtc] remote audio playing', peerId);
+      console.log('[webrtc] remote audio playing', peerId, {
+        muted: audio.muted,
+        volume: audio.volume,
+        paused: audio.paused,
+        readyState: audio.readyState,
+        audioTracks: stream.getAudioTracks().map((track) => ({
+          enabled: track.enabled,
+          muted: track.muted,
+          readyState: track.readyState,
+        })),
+      });
       publishBlocked(false);
     };
     const onPause = () => {

@@ -1615,6 +1615,40 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
       line.transport = audioReport.transport;
       line.audioCodecs = Array.from(codecs.values());
       line.warnings = warnings;
+      const out = audioReport.outbound;
+      const inc = audioReport.inbound;
+      console.log(
+        '[webrtc] media summary ' +
+          JSON.stringify({
+            peer: peer.remoteName,
+            conn: peer.pc.connectionState,
+            ice: peer.pc.iceConnectionState,
+            senderTrack: line.audioSenderTrack,
+            out: out
+              ? {
+                  sent: out.packetsSent,
+                  bytes: out.bytesSent,
+                  level: out.audioLevel,
+                  energy: out.totalAudioEnergy,
+                }
+              : null,
+            in: inc
+              ? {
+                  recv: inc.packetsReceived,
+                  bytes: inc.bytesReceived,
+                  level: inc.audioLevel,
+                  energy: inc.totalAudioEnergy,
+                  lost: inc.packetsLost,
+                  jitter: inc.jitter,
+                }
+              : null,
+            delta,
+            pair: audioReport.selectedPair,
+            localTracks,
+            remoteTracks: peer.remoteStream.getTracks().map(describeTrack),
+            warnings,
+          })
+      );
       console.log('[webrtc] media diagnostics', line);
     }
   }, []);
