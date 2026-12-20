@@ -1,5 +1,5 @@
 import { convexClient } from '@/lib/convexClient';
-import { isPermanentSignalError } from '@/utils/callMedia';
+import { describeSignalError, isPermanentSignalError } from '@/utils/callMedia';
 import { api } from '../../../convex/_generated/api';
 
 /**
@@ -67,7 +67,17 @@ async function mutateSignal(args: SendSignalArgs, retryable: boolean): Promise<v
       return;
     } catch (error) {
       const delay = retryable ? SIGNAL_RETRY_DELAYS_MS[attempt] : undefined;
-      if (delay === undefined || isPermanentSignalError(error)) throw error;
+      if (delay === undefined || isPermanentSignalError(error)) {
+        // Convex prints only "Server Error" in production; log the readable
+        // application reason so a rejected signal can be diagnosed.
+        console.warn(
+          '[webrtc] signal',
+          args.type,
+          'failed:',
+          describeSignalError(error) || 'unknown error'
+        );
+        throw error;
+      }
       await new Promise((resolve) => setTimeout(resolve, delay));
     }
   }

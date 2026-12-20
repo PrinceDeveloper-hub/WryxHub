@@ -1001,7 +1001,13 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
     return run;
   }, [notifyError, publishState]);
 
-  const stop = useCallback(async () => {
+  const stop = useCallback(async (keyOverride?: string) => {
+    // Use the call key of the session being stopped. When the stage stays
+    // mounted while switching calls, clientKeyRef already points at the new
+    // call, and a hangup addressed with the new key would target a participant
+    // id that only exists in the old call (a server-side "receiver is not a
+    // participant" error).
+    const callKey = keyOverride ?? clientKeyRef.current;
     generationRef.current += 1;
     startingRef.current = null;
     startedRef.current = false;
@@ -1011,7 +1017,7 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
     peersRef.current.clear();
     for (const peer of peers) {
       void sendHangup(
-        clientKeyRef.current,
+        callKey,
         peer.remoteId,
         optionsRef.current.self
       ).catch(() => {});
@@ -1040,13 +1046,14 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
   }, [closePeer, publishState]);
 
   useEffect(() => {
+    const callKey = options.clientKey;
     if (options.active) {
       void start();
     } else {
-      void stop();
+      void stop(callKey);
     }
     return () => {
-      void stop();
+      void stop(callKey);
     };
   }, [options.active, options.clientKey, start, stop]);
 

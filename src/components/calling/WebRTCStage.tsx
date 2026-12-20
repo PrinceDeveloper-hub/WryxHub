@@ -239,14 +239,32 @@ function MediaTile({
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    video.srcObject = stream ?? null;
-    if (!stream) return;
-    video.play().catch((error) => {
-      // Tiles are display-only (muted video); remote audio lives in
-      // RemoteAudio. Never swallow the failure silently.
-      console.warn('[webrtc] video tile playback failed', classifyAudioPlayError(error));
-    });
-  }, [stream]);
+    if (!stream || !showVideo) {
+      video.srcObject = null;
+      return;
+    }
+    let cancelled = false;
+    if (video.srcObject !== stream) video.srcObject = stream;
+    const attemptPlay = () => {
+      if (cancelled) return;
+      video.play().catch((error) => {
+        if (cancelled) return;
+        const failure = classifyAudioPlayError(error);
+        // AbortError means the element was unmounted or got a new source
+        // while play() was pending; the next effect run starts playback.
+        if (failure === 'aborted') return;
+        // Tiles are display-only (muted video); remote audio lives in
+        // RemoteAudio. Never swallow other failures silently.
+        console.warn('[webrtc] video tile playback failed', failure);
+      });
+    };
+    video.addEventListener('loadedmetadata', attemptPlay);
+    attemptPlay();
+    return () => {
+      cancelled = true;
+      video.removeEventListener('loadedmetadata', attemptPlay);
+    };
+  }, [showVideo, stream]);
 
   return (
     <article className="relative flex h-full min-h-[110px] items-center justify-center overflow-hidden rounded-xl bg-dark-surface-container clay-card">
