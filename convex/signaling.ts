@@ -1,7 +1,7 @@
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import { v } from "convex/values";
+import { v, ConvexError } from "convex/values";
 import { assertCallParticipant, resolveCaller } from "./lib/callSecurity";
 
 const callerArgs = {
@@ -25,24 +25,36 @@ async function findCallByKey(ctx: ReadCtx, clientKey: string) {
 
 /** Validates the payload for each signal type before it is stored. */
 function validatePayload(type: string, payload: unknown) {
-  if (!payload || typeof payload !== "object") {
-    throw new Error("Invalid signaling payload");
-  }
-  const value = payload as Record<string, unknown>;
+  // hangup/ready may legitimately arrive with a null/absent payload.
+  const value = (
+    payload && typeof payload === "object" ? payload : {}
+  ) as Record<string, unknown>;
   if (type === "offer" || type === "answer") {
-    if (typeof value.sdp !== "string") throw new Error("Invalid SDP payload");
-    if (value.sdp.length === 0 || value.sdp.length > MAX_SDP_LENGTH) {
-      throw new Error("SDP payload is too large");
+    const sdp = typeof value.sdp === "string" ? value.sdp : "";
+    if (!sdp) {
+      throw new ConvexError("Signaling payload is missing an SDP description");
     }
-    if (!value.sdp.startsWith("v=0")) throw new Error("Malformed SDP payload");
-    return { sdp: value.sdp };
+    if (sdp.length > MAX_SDP_LENGTH) {
+      throw new ConvexError("SDP payload is too large");
+    }
+    if (!sdp.startsWith("v=0")) {
+      throw new ConvexError("Malformed SDP payload");
+    }
+    return { sdp };
   }
   if (type === "ice-candidate") {
-    if (typeof value.candidate !== "string" || value.candidate.length > 4_000) {
-      throw new Error("Invalid ICE candidate");
+    // Nullable/empty candidates (end-of-gathering sentinels) must never be
+    // stored; the client skips them before sending.
+    const candidate =
+      typeof value.candidate === "string" ? value.candidate.trim() : "";
+    if (!candidate) {
+      throw new ConvexError("ICE candidate is missing");
+    }
+    if (candidate.length > 4_000) {
+      throw new ConvexError("ICE candidate is too large");
     }
     return {
-      candidate: value.candidate,
+      candidate,
       sdpMid: typeof value.sdpMid === "string" ? value.sdpMid : null,
       sdpMLineIndex:
         typeof value.sdpMLineIndex === "number" ? value.sdpMLineIndex : null,
@@ -57,14 +69,14 @@ function validatePayload(type: string, payload: unknown) {
     for (const key of ["isMuted", "isCameraOn", "isScreenSharing"] as const) {
       if (value[key] !== undefined) {
         if (typeof value[key] !== "boolean") {
-          throw new Error("Invalid media state payload");
+          throw new ConvexError("Invalid media state payload");
         }
         allowed[key] = value[key] as boolean;
       }
     }
     return allowed;
   }
-  // hangup carries no data beyond the signal type
+  // hangup/ready carry no data beyond the signal type
   return {};
 }
 
@@ -148,10 +160,20 @@ export const sendSignal = mutation({
     ...callerArgs,
   },
   handler: async (ctx, args) => {
+    // Auth: resolve the caller from the verified identity (or the local
+    // name/email fallback) and fail with a descriptive application error —
+    // plain Errors are sanitized to a generic "Server Error" in prod.
     const caller = await resolveCaller(ctx, args);
-    if (!caller) throw new Error("You must be signed in to send signals");
+    if (!caller) {
+      throw new ConvexError("You must be signed in to send signals");
+    }
+    // Target checks run before any insert so stale signals (e.g. trailing ICE
+    // candidates arriving after the call ended) never write orphan rows.
     const call = await findCallByKey(ctx, args.clientKey);
-    if (!call || call.status === "ended") throw new Error("Call not found");
+    if (!call) throw new ConvexError("Call not found");
+    if (call.status === "ended") {
+      throw new ConvexError("Call has already ended");
+    }
 
     const { participants, participant: sender } = await assertCallParticipant(
       ctx,
@@ -159,19 +181,19 @@ export const sendSignal = mutation({
       caller,
     );
     if (sender.status === "left" || sender.status === "declined") {
-      throw new Error("You are not active in this call");
+      throw new ConvexError("You are not active in this call");
     }
     if (String(sender._id) === args.receiverId) {
-      throw new Error("Cannot signal yourself");
+      throw new ConvexError("Cannot signal yourself");
     }
     const receiver = participants.find(
       (person) => String(person._id) === args.receiverId,
     );
     if (!receiver) {
-      throw new Error("Receiver is not a participant in this call");
+      throw new ConvexError("Receiver is not a participant in this call");
     }
     if (receiver.status === "left" || receiver.status === "declined") {
-      throw new Error("Receiver is not active in this call");
+      throw new ConvexError("Receiver is not active in this call");
     }
 
     const validated = validatePayload(args.type, args.payload);
@@ -187,7 +209,7 @@ export const sendSignal = mutation({
       )
       .collect();
     if (recent.length >= MAX_SIGNALS_PER_SECOND) {
-      throw new Error("Signaling rate limit exceeded");
+      throw new ConvexError("Signaling rate limit exceeded");
     }
 
     if (Math.random() < 0.05) {

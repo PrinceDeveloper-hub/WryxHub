@@ -82,12 +82,15 @@ export function sendIceCandidate(
   candidate: RTCIceCandidateInit,
   caller: CallerIdentity
 ): Promise<void> {
+  // A null/empty candidate is the end-of-gathering sentinel: there is nothing
+  // to relay, and an empty string would fail server-side validation.
+  if (!candidate?.candidate?.trim()) return Promise.resolve();
   return sendSignal(
     clientKey,
     receiverId,
     'ice-candidate',
     {
-      candidate: candidate.candidate ?? '',
+      candidate: candidate.candidate,
       sdpMid: candidate.sdpMid ?? null,
       sdpMLineIndex: candidate.sdpMLineIndex ?? null,
       usernameFragment: candidate.usernameFragment ?? null,

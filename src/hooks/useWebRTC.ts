@@ -436,6 +436,9 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
 
       pc.onicecandidate = (event) => {
         if (!event.candidate || !startedRef.current) return;
+        // Stop relaying candidates once this peer has been torn down (call
+        // ended or peer replaced); stale candidates fail server-side checks.
+        if (peersRef.current.get(peer.remoteId) !== peer) return;
         void sendIceCandidate(
           clientKeyRef.current,
           peer.remoteId,
