@@ -808,11 +808,19 @@ export class BootManager {
       if (!status.paired) {
         const pairing = await this.withTimeout(bridge.ensurePaired(), 3500);
         if (!pairing.success) {
-          this.emit(
-            'service_initializing',
-            `WryxBridge connected but pairing failed (${pairing.error ?? 'unknown error'})`,
-            'warn',
-          );
+          if (pairing.pending) {
+            this.emit(
+              'service_initializing',
+              'WryxBridge connected and awaiting pairing code approval in Settings → System Integration',
+              'info',
+            );
+          } else {
+            this.emit(
+              'service_initializing',
+              `WryxBridge connected but pairing failed (${pairing.error ?? 'unknown error'})`,
+              'warn',
+            );
+          }
           return;
         }
         status = bridge.getStatus();

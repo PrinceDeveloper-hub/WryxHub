@@ -9,12 +9,14 @@ import {
   ensurePaired,
   listWslDistros,
   sendLinuxPackageRequest,
+  sendWslGuiRequest,
   type LinuxPackageAction,
   type LinuxPackageBridgeRequest,
   type LinuxPackageBridgeResponse,
   type LinuxPackageEnvironment,
   type WslDistro,
   type WslListResult,
+  type WslGuiBridgeResponse,
 } from './companion';
 import { readStoredJson, writeStoredJson } from './store';
 import { addAuditEntry } from './security';
@@ -194,9 +196,60 @@ export async function launchLinuxGuiApplication(distro: string, packageName: str
   if (!isValidDebianPackageName(packageName)) return { ok: false, action: 'launch_gui', distro, error: 'Invalid package name' };
   const response = await sendLinuxPackageRequest({ distro, action: 'launch_gui', packageName }, QUERY_TIMEOUT_MS);
   addAuditEntry('linux_package_launch_gui', `${distro}:${packageName}`, response.ok ? 'allowed' : 'error', {
+    launchId: response.launchId,
+    desktopId: response.desktopId,
+    status: response.launch?.status,
     error: response.error,
   });
   return response;
+}
+
+/** Real WSLg desktop-entry discovery (list / launch / status / stop). */
+export async function listLinuxGuiDesktopEntries(distro: string): Promise<WslGuiBridgeResponse> {
+  if (!isValidLinuxDistroName(distro)) {
+    return { ok: false, action: 'list', distro, error: 'Invalid distribution name', code: 'invalid' };
+  }
+  return sendWslGuiRequest({ distro, action: 'list' }, QUERY_TIMEOUT_MS);
+}
+
+export async function launchLinuxDesktopEntry(
+  distro: string,
+  desktopId: string,
+  packageName?: string,
+): Promise<WslGuiBridgeResponse> {
+  if (!isValidLinuxDistroName(distro)) {
+    return { ok: false, action: 'launch', distro, error: 'Invalid distribution name', code: 'invalid' };
+  }
+  if (typeof desktopId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(desktopId)) {
+    return { ok: false, action: 'launch', distro, error: 'Invalid desktop entry id', code: 'invalid' };
+  }
+  const response = await sendWslGuiRequest(
+    { distro, action: 'launch', desktopId, ...(packageName ? { packageName } : {}) },
+    QUERY_TIMEOUT_MS,
+  );
+  addAuditEntry('linux_gui_launch', `${distro}:${desktopId}`, response.ok ? 'allowed' : 'error', {
+    launchId: response.launchId,
+    status: response.launch?.status,
+    code: response.code,
+  });
+  return response;
+}
+
+export async function getLinuxGuiLaunches(distro: string): Promise<WslGuiBridgeResponse> {
+  if (!isValidLinuxDistroName(distro)) {
+    return { ok: false, action: 'status', distro, error: 'Invalid distribution name', code: 'invalid' };
+  }
+  return sendWslGuiRequest({ distro, action: 'status' }, QUERY_TIMEOUT_MS);
+}
+
+export async function stopLinuxGuiLaunch(distro: string, launchId: string): Promise<WslGuiBridgeResponse> {
+  if (!isValidLinuxDistroName(distro)) {
+    return { ok: false, action: 'stop', distro, error: 'Invalid distribution name', code: 'invalid' };
+  }
+  if (typeof launchId !== 'string' || !/^[A-Za-z0-9-]{1,128}$/.test(launchId)) {
+    return { ok: false, action: 'stop', distro, error: 'Invalid launch id', code: 'invalid' };
+  }
+  return sendWslGuiRequest({ distro, action: 'stop', launchId }, QUERY_TIMEOUT_MS);
 }
 
 type PrivilegedAction = 'install' | 'remove' | 'upgrade' | 'update_index' | 'clean_cache';
@@ -206,6 +259,7 @@ async function runPrivilegedAction(
   action: PrivilegedAction,
   packageName: string | undefined,
   password?: string,
+  signal?: AbortSignal,
 ): Promise<LinuxPackageBridgeResponse> {
   if (!isValidLinuxDistroName(distro)) return { ok: false, action, distro, error: 'Invalid distribution name' };
   if (action !== 'update_index' && action !== 'clean_cache' && !isValidDebianPackageName(packageName)) {
@@ -217,7 +271,7 @@ async function runPrivilegedAction(
     ...(packageName ? { packageName } : {}),
     ...(password !== undefined ? { password } : {}),
   };
-  const response = await sendLinuxPackageRequest(request, CHANGE_TIMEOUT_MS);
+  const response = await sendLinuxPackageRequest(request, CHANGE_TIMEOUT_MS, { signal });
   if (response.ok) {
     addAuditEntry(`linux_package_${action}`, `${distro}:${packageName ?? 'apt-index'}`, 'allowed', {
       version: response.installedVersion,
@@ -244,28 +298,28 @@ export function linuxLogsFromResponse(response: LinuxPackageBridgeResponse): str
   return logs.slice(-20).map((entry) => entry.slice(-4000));
 }
 
-export async function installAptPackage(distro: string, packageName: string, password?: string): Promise<LinuxActionResult> {
-  const response = await runPrivilegedAction(distro, 'install', packageName, password);
+export async function installAptPackage(distro: string, packageName: string, password?: string, signal?: AbortSignal): Promise<LinuxActionResult> {
+  const response = await runPrivilegedAction(distro, 'install', packageName, password, signal);
   return { ...response, logs: linuxLogsFromResponse(response) };
 }
 
-export async function removeAptPackage(distro: string, packageName: string, password?: string): Promise<LinuxActionResult> {
-  const response = await runPrivilegedAction(distro, 'remove', packageName, password);
+export async function removeAptPackage(distro: string, packageName: string, password?: string, signal?: AbortSignal): Promise<LinuxActionResult> {
+  const response = await runPrivilegedAction(distro, 'remove', packageName, password, signal);
   return { ...response, logs: linuxLogsFromResponse(response) };
 }
 
-export async function upgradeAptPackage(distro: string, packageName: string, password?: string): Promise<LinuxActionResult> {
-  const response = await runPrivilegedAction(distro, 'upgrade', packageName, password);
+export async function upgradeAptPackage(distro: string, packageName: string, password?: string, signal?: AbortSignal): Promise<LinuxActionResult> {
+  const response = await runPrivilegedAction(distro, 'upgrade', packageName, password, signal);
   return { ...response, logs: linuxLogsFromResponse(response) };
 }
 
-export async function updateAptIndex(distro: string, password?: string): Promise<LinuxActionResult> {
-  const response = await runPrivilegedAction(distro, 'update_index', undefined, password);
+export async function updateAptIndex(distro: string, password?: string, signal?: AbortSignal): Promise<LinuxActionResult> {
+  const response = await runPrivilegedAction(distro, 'update_index', undefined, password, signal);
   return { ...response, logs: linuxLogsFromResponse(response) };
 }
 
-export async function cleanAptCache(distro: string, password?: string): Promise<LinuxActionResult> {
-  const response = await runPrivilegedAction(distro, 'clean_cache', undefined, password);
+export async function cleanAptCache(distro: string, password?: string, signal?: AbortSignal): Promise<LinuxActionResult> {
+  const response = await runPrivilegedAction(distro, 'clean_cache', undefined, password, signal);
   return { ...response, logs: linuxLogsFromResponse(response) };
 }
 

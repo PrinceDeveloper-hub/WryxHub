@@ -1,14 +1,31 @@
 //! WryxBridge — WryxOS Windows Companion WebSocket Server
 //!
 //! Secure local bridge for WryxOS browser clients: approved application
-//! launching, WSL distribution discovery, and Linux shell sessions.
+//! launching, WSL distribution discovery, Linux shell sessions, streaming file
+//! transfers, WSLg GUI applications and Ubuntu APT package operations.
+//!
+//! Every authenticated request must carry a valid paired session token plus a
+//! timestamp, unique nonce and HMAC-SHA256 signature over the canonical
+//! request (see security.ts / pairing.ts). Sessions are persisted encrypted
+//! with Windows DPAPI, and failed authentication attempts are audit-logged and
+//! terminate the connection after repeated failures.
 
 import WebSocket, { WebSocketServer } from 'ws';
 import * as http from 'http';
 import * as https from 'https';
 import * as fs from 'fs';
-import { getConfig } from './config';
-import { confirmPairing, handlePairingRequest, validatePairingToken } from './pairing';
+import { getConfig, validateOrigin as validateConfiguredOrigin } from './config';
+import {
+  confirmPairingWithCode,
+  getDeviceIdentity,
+  handlePairingRequest,
+  handleValidateTokenRequest,
+  revokeSessionByToken,
+  verifySignedRequest,
+} from './pairing';
+import { cleanupClientTransfers, handleFileTransferMessage } from './fileTransfer';
+import { auditEvent, RateLimiter } from './security';
+import { handleWslGuiRequest, killAllGuiLaunches } from './linuxGui';
 import {
   handleLaunchRequest,
   handleStatusRequest,
@@ -24,13 +41,17 @@ import {
   probeWslDistro,
   type PtySessionHandle,
 } from './wsl';
-import { handleLinuxPackageRequest, LINUX_PACKAGE_ACTIONS } from './linuxPackages';
+import { cancelLinuxPackageOperation, handleLinuxPackageRequest, LINUX_PACKAGE_ACTIONS } from './linuxPackages';
 import { handleWslFsRequest, handleWslSystemRequest } from './linuxSystem';
 import {
   LinuxPkgRequest,
+  LinuxPkgCancelRequest,
   CompanionMessage,
   PairingRequest,
+  PairingConfirmRequest,
   ValidateTokenRequest,
+  SessionRevokeRequest,
+  WslGuiRequest,
   LaunchRequest,
   StatusRequest,
   ListAppsRequest,
@@ -49,8 +70,11 @@ import {
 interface ClientConnection {
   ws: WebSocket;
   origin: string;
+  remote: string;
   paired: boolean;
   token?: string;
+  sessionId?: string;
+  failedAuthCount: number;
   lastActivity: number;
   ptySessions: Set<string>;
 }
@@ -71,23 +95,13 @@ function generateMessageId(): string {
   return `${Date.now()}-${++messageIdCounter.current}`;
 }
 
+const MAX_MESSAGES_PER_WINDOW = 2400;
+const MESSAGE_RATE_WINDOW_MS = 10_000;
+const MAX_FAILED_AUTH = 8;
+const messageLimiter = new RateLimiter();
+
 function validateOrigin(origin: string): boolean {
-  const config = getConfig();
-  try {
-    const originUrl = new URL(origin);
-    if (!['http:', 'https:'].includes(originUrl.protocol)) return false;
-    return config.allowedOrigins.some((allowed) => {
-      if (allowed === '*') return true;
-      if (allowed === origin) return true;
-      if (allowed.startsWith('*.')) {
-        const domain = allowed.slice(2);
-        return originUrl.hostname === domain || originUrl.hostname.endsWith(`.${domain}`);
-      }
-      return false;
-    });
-  } catch {
-    return false;
-  }
+  return validateConfiguredOrigin(origin, getConfig().allowedOrigins);
 }
 
 function sendMessage(ws: WebSocket, message: CompanionMessage | Record<string, unknown>): void {
@@ -96,11 +110,12 @@ function sendMessage(ws: WebSocket, message: CompanionMessage | Record<string, u
   }
 }
 
-function sendError(ws: WebSocket, requestId: string, error: string): void {
+function sendError(ws: WebSocket, requestId: string, error: string, code?: string): void {
   sendMessage(ws, {
     type: 'error_response',
     requestId,
     error,
+    ...(code ? { code } : {}),
   });
 }
 
@@ -123,6 +138,23 @@ function getOwnedSession(client: ClientConnection, sessionId: string): PtySessio
   return session;
 }
 
+function registerFailedAuth(ws: WebSocket, client: ClientConnection, requestId: string, error: string, code?: string): void {
+  client.failedAuthCount += 1;
+  sendError(ws, requestId, error, code);
+  if (client.failedAuthCount >= MAX_FAILED_AUTH) {
+    auditEvent('auth_lockout', 'denied', {
+      origin: client.origin,
+      remote: client.remote,
+      failedAttempts: client.failedAuthCount,
+    });
+    try {
+      ws.close(4003, 'Too many authentication failures');
+    } catch {
+      // Socket may already be closing.
+    }
+  }
+}
+
 async function handleMessage(
   ws: WebSocket,
   client: ClientConnection,
@@ -134,24 +166,64 @@ async function handleMessage(
       ? incomingRequestId
       : generateMessageId();
 
-  const requirePaired = (): boolean => {
-    if (!client.paired || !client.token) {
-      sendError(ws, requestId, 'Not paired');
+  const authenticate = (): boolean => {
+    const verified = verifySignedRequest(message as unknown as Record<string, unknown>, client.origin);
+    if (!verified.ok) {
+      auditEvent('auth_failure', 'denied', {
+        origin: client.origin,
+        remote: client.remote,
+        type: (message as { type?: string }).type,
+        code: verified.code,
+        error: verified.error,
+      });
+      registerFailedAuth(ws, client, requestId, verified.error ?? 'Authentication required', verified.code);
       return false;
     }
+    client.paired = true;
+    client.token = verified.token;
+    client.sessionId = verified.session?.sessionId;
+    client.failedAuthCount = 0;
     return true;
   };
 
   const messageType = (message as { type: string }).type;
   try {
+    if (typeof messageType === 'string' && messageType.startsWith('ft_')) {
+      if (!authenticate()) return;
+      const handled = await handleFileTransferMessage(
+        ws,
+        message as unknown as Record<string, unknown> & { type?: string },
+        sendMessage,
+      );
+      if (handled) return;
+      sendError(ws, requestId, `Unknown message type: ${messageType}`);
+      return;
+    }
+
     switch (messageType) {
       case 'pairing_request': {
         const response = handlePairingRequest(message as PairingRequest);
         if (response.success && response.token) {
-          // Origin is validated and the client explicitly requested pairing.
-          confirmPairing(response.token);
+          // Pairing completed: bind this connection to the newly created session.
           client.paired = true;
           client.token = response.token;
+          client.sessionId = response.sessionId;
+          client.failedAuthCount = 0;
+        }
+        sendMessage(ws, { ...response, requestId });
+        break;
+      }
+
+      case 'pairing_confirm': {
+        const request = message as PairingConfirmRequest;
+        const pairingId = typeof request.pairingId === 'string' ? request.pairingId : '';
+        const code = typeof request.code === 'string' ? request.code : '';
+        const response = confirmPairingWithCode(pairingId, code, client.origin, request.clientInfo);
+        if (response.success && response.token) {
+          client.paired = true;
+          client.token = response.token;
+          client.sessionId = response.sessionId;
+          client.failedAuthCount = 0;
         }
         sendMessage(ws, { ...response, requestId });
         break;
@@ -159,22 +231,39 @@ async function handleMessage(
 
       case 'validate_token': {
         const request = message as ValidateTokenRequest;
-        const validation = validatePairingToken(request.token, client.origin);
-        if (validation.valid) {
+        const validation = handleValidateTokenRequest(request, client.origin);
+        if (validation.success) {
           client.paired = true;
           client.token = request.token;
+          client.sessionId = validation.sessionId;
+          client.failedAuthCount = 0;
+        } else {
+          auditEvent('validate_token', 'denied', {
+            origin: client.origin,
+            remote: client.remote,
+            error: validation.error,
+          });
+          registerFailedAuth(ws, client, requestId, validation.error ?? 'Invalid session');
         }
-        sendMessage(ws, {
-          type: 'validate_token_response',
-          requestId,
-          success: validation.valid,
-          error: validation.error,
-        });
+        sendMessage(ws, { ...validation, requestId });
+        break;
+      }
+
+      case 'session_revoke': {
+        if (!authenticate()) return;
+        const request = message as SessionRevokeRequest;
+        const success = revokeSessionByToken(client.token ?? request.token, client.origin);
+        if (success) {
+          client.paired = false;
+          client.token = undefined;
+          client.sessionId = undefined;
+        }
+        sendMessage(ws, { type: 'session_revoke_response', requestId, success });
         break;
       }
 
       case 'launch_request': {
-        if (!requirePaired()) return;
+        if (!authenticate()) return;
         const launchRequest = message as LaunchRequest;
         launchRequest.token = client.token!;
         launchRequest.requestId = requestId;
@@ -184,7 +273,7 @@ async function handleMessage(
       }
 
       case 'status_request': {
-        if (!requirePaired()) return;
+        if (!authenticate()) return;
         const statusRequest = message as StatusRequest;
         statusRequest.token = client.token!;
         statusRequest.requestId = requestId;
@@ -194,7 +283,7 @@ async function handleMessage(
       }
 
       case 'list_apps_request': {
-        if (!requirePaired()) return;
+        if (!authenticate()) return;
         const listRequest = message as ListAppsRequest;
         listRequest.token = client.token!;
         listRequest.requestId = requestId;
@@ -204,7 +293,7 @@ async function handleMessage(
       }
 
       case 'terminate_request': {
-        if (!requirePaired()) return;
+        if (!authenticate()) return;
         const { pid } = message as unknown as { pid: number };
         const success = terminateProcess(pid, client.token!);
         sendMessage(ws, {
@@ -216,8 +305,7 @@ async function handleMessage(
       }
 
       case 'wsl_list_request': {
-        if (!requirePaired()) return;
-        const request = message as WslListRequest;
+        if (!authenticate()) return;
         const config = getConfig();
         if (config.wslEnabled === false) {
           sendMessage(ws, {
@@ -241,7 +329,7 @@ async function handleMessage(
       }
 
       case 'wsl_probe_request': {
-        if (!requirePaired()) return;
+        if (!authenticate()) return;
         const request = message as WslProbeRequest;
         const config = getConfig();
         if (config.wslEnabled === false) {
@@ -270,7 +358,7 @@ async function handleMessage(
       }
 
       case 'pty_open_request': {
-        if (!requirePaired()) return;
+        if (!authenticate()) return;
         const request = message as PtyOpenRequest;
         const config = getConfig();
         if (config.wslEnabled === false) {
@@ -360,6 +448,7 @@ async function handleMessage(
       }
 
       case 'pty_input': {
+        if (!authenticate()) return;
         const request = message as PtyInputMessage;
         const session = getOwnedSession(client, request.sessionId);
         if (!session) {
@@ -377,6 +466,7 @@ async function handleMessage(
       }
 
       case 'pty_resize': {
+        if (!authenticate()) return;
         const request = message as PtyResizeMessage;
         const session = getOwnedSession(client, request.sessionId);
         if (!session) return;
@@ -386,6 +476,7 @@ async function handleMessage(
       }
 
       case 'pty_close': {
+        if (!authenticate()) return;
         const request = message as PtyCloseMessage;
         const session = getOwnedSession(client, request.sessionId);
         if (!session) return;
@@ -396,7 +487,7 @@ async function handleMessage(
       }
 
       case 'linux_pkg_request': {
-        if (!requirePaired()) return;
+        if (!authenticate()) return;
         const request = message as LinuxPkgRequest;
         const config = getConfig();
         if (config.wslEnabled === false) {
@@ -434,19 +525,41 @@ async function handleMessage(
         }
         // Pass only allowlisted fields; passwords are forwarded to sudo stdin
         // and are never logged or included in responses.
-        const response = await handleLinuxPackageRequest({
-          distro: request.distro,
-          action: request.action,
-          packageName: typeof request.packageName === 'string' ? request.packageName : undefined,
-          query: typeof request.query === 'string' ? request.query : undefined,
-          password: typeof request.password === 'string' ? request.password : undefined,
-        });
+        const response = await handleLinuxPackageRequest(
+          {
+            distro: request.distro,
+            action: request.action,
+            packageName: typeof request.packageName === 'string' ? request.packageName : undefined,
+            query: typeof request.query === 'string' ? request.query : undefined,
+            password: typeof request.password === 'string' ? request.password : undefined,
+          },
+          requestId,
+        );
         sendMessage(ws, { type: 'linux_pkg_response', requestId, ...response });
         break;
       }
 
+      case 'linux_pkg_cancel': {
+        if (!authenticate()) return;
+        const request = message as LinuxPkgCancelRequest;
+        const operationRequestId =
+          typeof request.operationRequestId === 'string' ? request.operationRequestId : '';
+        const cancelled = operationRequestId ? cancelLinuxPackageOperation(operationRequestId) : false;
+        sendMessage(ws, {
+          type: 'linux_pkg_cancel_response',
+          requestId,
+          ok: cancelled,
+          cancelled,
+          operationRequestId: operationRequestId || undefined,
+          ...(cancelled
+            ? {}
+            : { error: 'No matching in-flight package operation could be cancelled' }),
+        });
+        break;
+      }
+
       case 'wsl_fs_request': {
-        if (!requirePaired()) return;
+        if (!authenticate()) return;
         const request = message as WslFsRequest;
         if (getConfig().wslEnabled === false) {
           sendMessage(ws, {
@@ -472,7 +585,7 @@ async function handleMessage(
       }
 
       case 'wsl_system_request': {
-        if (!requirePaired()) return;
+        if (!authenticate()) return;
         const request = message as WslSystemRequest;
         if (getConfig().wslEnabled === false) {
           sendMessage(ws, {
@@ -492,6 +605,26 @@ async function handleMessage(
           pid: typeof request.pid === 'number' ? request.pid : undefined,
         });
         sendMessage(ws, { type: 'wsl_system_response', requestId, ...response });
+        break;
+      }
+
+      case 'wsl_gui_request': {
+        if (!authenticate()) return;
+        const request = message as WslGuiRequest;
+        if (getConfig().wslEnabled === false) {
+          sendMessage(ws, {
+            type: 'wsl_gui_response',
+            requestId,
+            ok: false,
+            action: request.action,
+            distro: request.distro,
+            error: 'WSL integration is disabled in the WryxBridge configuration',
+            code: 'disabled',
+          });
+          return;
+        }
+        const response = await handleWslGuiRequest(request);
+        sendMessage(ws, { type: 'wsl_gui_response', requestId, ...response });
         break;
       }
 
@@ -546,8 +679,10 @@ function createServer(): http.Server {
       server = https.createServer({ cert, key }, requestListener);
       tlsEnabled = true;
     } catch (error) {
-      console.warn('TLS configuration failed, falling back to plain HTTP/WS:', error);
-      server = http.createServer(requestListener);
+      // Fail closed: silently downgrading to plaintext could expose a
+      // non-loopback bind (or an HTTPS-hosted page) without encryption.
+      console.error('TLS configuration failed; refusing to start without TLS:', error);
+      throw new Error('TLS configuration failed; companion will not fall back to plaintext');
     }
   } else {
     server = http.createServer(requestListener);
@@ -563,6 +698,7 @@ function createServer(): http.Server {
 
     if (!validateOrigin(origin)) {
       console.warn(`Rejected connection from unauthorized origin: ${origin}`);
+      auditEvent('connection_rejected', 'denied', { origin, remote: clientIp, reason: 'origin_not_allowed' });
       ws.close(4001, 'Unauthorized origin');
       return;
     }
@@ -570,16 +706,29 @@ function createServer(): http.Server {
     const client: ClientConnection = {
       ws,
       origin,
+      remote: clientIp,
       paired: false,
+      failedAuthCount: 0,
       lastActivity: Date.now(),
       ptySessions: new Set(),
     };
 
     clients.set(ws, client);
+    const identity = getDeviceIdentity();
+    auditEvent('connection', 'allowed', { origin, remote: clientIp });
 
     ws.on('message', (data) => {
       try {
         client.lastActivity = Date.now();
+        if (!messageLimiter.allow(`conn:${client.remote}`, MAX_MESSAGES_PER_WINDOW, MESSAGE_RATE_WINDOW_MS)) {
+          auditEvent('rate_limited', 'denied', { origin: client.origin, remote: client.remote });
+          try {
+            ws.close(4008, 'Rate limit exceeded');
+          } catch {
+            // Socket may already be closing.
+          }
+          return;
+        }
         const message = JSON.parse(data.toString()) as CompanionMessage;
         void handleMessage(ws, client, message);
       } catch (error) {
@@ -588,16 +737,23 @@ function createServer(): http.Server {
       }
     });
 
-    ws.on('close', (code, reason) => {
-      console.log(`Connection closed: ${origin} (code: ${code}, reason: ${reason})`);
-      closeSessionsForClient(client);
+    const cleanup = (reason: string): void => {
+      if (!clients.has(ws)) return;
       clients.delete(ws);
+      closeSessionsForClient(client);
+      cleanupClientTransfers(ws);
+      auditEvent('disconnect', 'info', { origin: client.origin, remote: client.remote, reason });
+    };
+
+    ws.on('close', (code, reason) => {
+      const reasonText = reason?.toString?.() ?? '';
+      console.log(`Connection closed: ${origin} (code: ${code}, reason: ${reasonText})`);
+      cleanup(`close:${code}`);
     });
 
     ws.on('error', (error) => {
       console.error(`WebSocket error for ${origin}:`, error);
-      closeSessionsForClient(client);
-      clients.delete(ws);
+      cleanup('error');
     });
 
     sendMessage(ws, {
@@ -605,6 +761,8 @@ function createServer(): http.Server {
       protocolVersion: COMPANION_PROTOCOL_VERSION,
       serverTime: Date.now(),
       service: WRYXBRIDGE_SERVICE_NAME,
+      deviceId: identity.deviceId,
+      deviceName: identity.deviceName,
     });
   });
 
@@ -622,6 +780,13 @@ function startServer(): Promise<void> {
         `WryxBridge companion listening on ${config.host}:${config.port} (${tls ? 'wss/https' : 'ws/http — loopback only'})`,
       );
       console.log(`Allowed origins: ${config.allowedOrigins.join(', ')}`);
+      const loopbackHost = ['127.0.0.1', 'localhost', '::1'].includes(String(config.host).toLowerCase());
+      const autoPair = config.requirePairingCode !== true && loopbackHost;
+      console.log(
+        autoPair
+          ? 'Pairing: auto-approve allowed origins on loopback (no code required)'
+          : 'Pairing: 6-digit approval code required for new browsers',
+      );
       if (!tls) {
         console.warn(
           'TLS is not configured. ws:// works from http://localhost pages only; HTTPS-hosted WryxHub requires tlsCertPath/tlsKeyPath.',
@@ -638,7 +803,7 @@ function startServer(): Promise<void> {
 }
 
 // Heartbeat to clean up stale connections
-setInterval(() => {
+const heartbeat = setInterval(() => {
   const now = Date.now();
   for (const [ws, client] of clients.entries()) {
     if (now - client.lastActivity > 60000) {
@@ -647,5 +812,13 @@ setInterval(() => {
     }
   }
 }, 30000);
+heartbeat.unref?.();
+
+const shutdown = (): void => {
+  killAllGuiLaunches();
+};
+
+process.once('SIGINT', shutdown);
+process.once('SIGTERM', shutdown);
 
 export { startServer, clients, ptySessions };

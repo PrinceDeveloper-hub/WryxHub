@@ -31,7 +31,9 @@ import {
   listWslDistros,
   discoverLinuxEnvironment,
   retryCompanionConnection,
-  ensurePaired,
+  requestPairing,
+  confirmPairing,
+  revokeCompanionSession,
   type CompanionStatus,
   type WslDistro,
   type LinuxEnvironment,
@@ -152,6 +154,10 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
   } | null>(null);
   const [linuxEnv, setLinuxEnv] = useState<LinuxEnvironment | null>(null);
   const [companionBusy, setCompanionBusy] = useState(false);
+  const [pairingPrompt, setPairingPrompt] = useState<{ pairingId: string; expiresAt?: number } | null>(null);
+  const [pairingCode, setPairingCode] = useState('');
+  const [pairingMessage, setPairingMessage] = useState<string | null>(null);
+  const [pairingError, setPairingError] = useState<string | null>(null);
 
   // User preferences state
   const [userPrefs, setUserPrefs] = useState<UserPreferences | null>(null);
@@ -279,14 +285,63 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
   };
 
   const handlePairCompanion = async () => {
-    const result = await ensurePaired();
-    if (!result.success) {
-      setWslInfo({
-        loading: false,
-        available: false,
-        distros: [],
-        error: result.error ?? 'Pairing failed',
-      });
+    setPairingError(null);
+    setPairingMessage(null);
+    const result = await requestPairing();
+    if (result.success) {
+      setPairingPrompt(null);
+      setPairingCode('');
+      await refreshWslStatus();
+      return;
+    }
+    if (result.pending && result.pairingId) {
+      setPairingPrompt({ pairingId: result.pairingId, expiresAt: result.expiresAt });
+      setPairingMessage(
+        'Enter the 6-digit code shown in the WryxBridge companion console (or ~/.wryxos/pairing-code.txt on Windows).',
+      );
+      return;
+    }
+    setPairingError(result.error ?? 'Pairing failed');
+    setWslInfo({
+      loading: false,
+      available: false,
+      distros: [],
+      error: result.error ?? 'Pairing failed',
+    });
+  };
+
+  const handleConfirmPairing = async () => {
+    if (!pairingPrompt) return;
+    setCompanionBusy(true);
+    setPairingError(null);
+    try {
+      const result = await confirmPairing(pairingPrompt.pairingId, pairingCode.trim());
+      if (result.success) {
+        setPairingPrompt(null);
+        setPairingCode('');
+        setPairingMessage(null);
+        await refreshWslStatus();
+      } else {
+        setPairingError(result.error ?? 'Pairing failed');
+        if (!result.pending) setPairingPrompt(null);
+      }
+    } finally {
+      setCompanionBusy(false);
+    }
+  };
+
+  const handleRevokeCompanionSession = async () => {
+    setCompanionBusy(true);
+    setPairingError(null);
+    try {
+      await revokeCompanionSession();
+      setPairingPrompt(null);
+      setPairingCode('');
+      setPairingMessage(null);
+      setWslInfo(null);
+      setLinuxEnv(null);
+    } finally {
+      setCompanionBusy(false);
     }
   };
 
@@ -2110,15 +2165,47 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
         )}
 
         {companionStatus.connected && !companionStatus.paired && (
-          <div className="flex items-center gap-gutter-sm">
-            <button
-              type="button"
-              onClick={() => void handlePairCompanion()}
-              className="px-2 py-1 rounded bg-dark-primary-container/25 border border-dark-primary/40 font-mono text-mono-xs text-dark-primary hover:bg-dark-primary-container/40"
-            >
-              Pair with companion
-            </button>
-            {wslInfo?.error && (
+          <div className="flex flex-col gap-gutter-xs">
+            <div className="flex items-center gap-gutter-sm flex-wrap">
+              <button
+                type="button"
+                onClick={() => void handlePairCompanion()}
+                disabled={companionBusy}
+                className="px-2 py-1 rounded bg-dark-primary-container/25 border border-dark-primary/40 font-mono text-mono-xs text-dark-primary hover:bg-dark-primary-container/40 disabled:opacity-40"
+              >
+                {pairingPrompt ? 'Request new pairing code' : 'Pair with companion'}
+              </button>
+              {pairingMessage && (
+                <span className="font-mono text-mono-xs text-dark-on-surface-variant">{pairingMessage}</span>
+              )}
+            </div>
+            {pairingPrompt && (
+              <div className="flex items-center gap-gutter-xs flex-wrap">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={pairingCode}
+                  onChange={(event) => setPairingCode(event.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
+                  placeholder="6-digit code"
+                  aria-label="WryxBridge pairing code"
+                  className="w-28 px-2 py-1 rounded bg-dark-surface-container-low border border-dark-outline-variant/50 font-mono text-mono-xs text-dark-on-surface"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleConfirmPairing()}
+                  disabled={companionBusy || pairingCode.length !== 6}
+                  className="px-2 py-1 rounded bg-dark-primary-container/25 border border-dark-primary/40 font-mono text-mono-xs text-dark-primary hover:bg-dark-primary-container/40 disabled:opacity-40"
+                >
+                  {companionBusy ? 'Confirming.' : 'Confirm pairing code'}
+                </button>
+              </div>
+            )}
+            {pairingError && (
+              <span className="font-mono text-mono-xs text-danger">{pairingError}</span>
+            )}
+            {!pairingPrompt && wslInfo?.error && (
               <span className="font-mono text-mono-xs text-danger">{wslInfo.error}</span>
             )}
           </div>
@@ -2126,6 +2213,22 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
 
         {companionStatus.connected && companionStatus.paired && (
           <div className="flex flex-col gap-gutter-xs">
+            <div className="flex items-center gap-gutter-sm flex-wrap">
+              <span className="font-mono text-mono-xs text-dark-on-surface-variant">
+                {companionStatus.deviceName ? `${companionStatus.deviceName} (${companionStatus.deviceId ?? 'unknown device'})` : 'Authenticated companion session'}
+                {companionStatus.sessionExpiresAt
+                  ? ` · expires ${new Date(companionStatus.sessionExpiresAt).toLocaleString()}`
+                  : ''}
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleRevokeCompanionSession()}
+                disabled={companionBusy}
+                className="px-2 py-1 rounded bg-dark-surface-container-low border border-dark-outline-variant/50 font-mono text-mono-xs text-danger hover:bg-dark-surface-container-high disabled:opacity-40"
+              >
+                {companionBusy ? 'Revoking.' : 'Revoke companion session'}
+              </button>
+            </div>
             {wslInfo?.loading && (
               <span className="font-mono text-mono-xs text-dark-on-surface-variant">
                 Querying WSL distributions on the host…

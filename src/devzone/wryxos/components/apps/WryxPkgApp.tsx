@@ -174,18 +174,19 @@ function mapInstallResult(result: InstallResult): PkgQueueRunResult {
 function runLinuxPrivilegedSpec(
   spec: LinuxPrivilegedActionSpec,
   password?: string,
+  signal?: AbortSignal,
 ): Promise<LinuxPackageBridgeResponse> {
   switch (spec.action) {
     case 'install':
-      return installAptPackage(spec.distro, spec.packageName as string, password);
+      return installAptPackage(spec.distro, spec.packageName as string, password, signal);
     case 'remove':
-      return removeAptPackage(spec.distro, spec.packageName as string, password);
+      return removeAptPackage(spec.distro, spec.packageName as string, password, signal);
     case 'upgrade':
-      return upgradeAptPackage(spec.distro, spec.packageName as string, password);
+      return upgradeAptPackage(spec.distro, spec.packageName as string, password, signal);
     case 'update_index':
-      return updateAptIndex(spec.distro, password);
+      return updateAptIndex(spec.distro, password, signal);
     case 'clean_cache':
-      return cleanAptCache(spec.distro, password);
+      return cleanAptCache(spec.distro, password, signal);
     default:
       return Promise.resolve({
         ok: false,
@@ -1310,7 +1311,7 @@ export const WryxPkgApp: React.FC = () => {
             if (signal.aborted) {
               return { ok: false, cancelled: true, error: 'Cancelled before APT was started' };
             }
-            response = await runLinuxPrivilegedSpec(spec);
+            response = await runLinuxPrivilegedSpec(spec, undefined, signal);
             if (!response.ok && response.authRequired) {
               const challengeLogs = linuxLogsFromResponse(response);
               if (signal.aborted) {
@@ -1349,7 +1350,7 @@ export const WryxPkgApp: React.FC = () => {
               // The password lives only in this local call argument and is
               // never placed in state, logs, history or error messages.
               try {
-                response = await runLinuxPrivilegedSpec(spec, oneTimePassword);
+                response = await runLinuxPrivilegedSpec(spec, oneTimePassword, signal);
               } finally {
                 // Drop our reference to the transient credential as soon as possible.
                 oneTimePassword = '';
@@ -1377,7 +1378,12 @@ export const WryxPkgApp: React.FC = () => {
               logs,
             };
           }
-          return { ok: false, error: response.error ?? 'APT operation failed', logs };
+          return {
+            ok: false,
+            cancelled: response.cancelled === true,
+            error: response.error ?? `APT operation failed${response.code ? ` (${response.code})` : ''}`,
+            logs,
+          };
         },
         onSettled: (task) => {
           if (!mountedRef.current) return;
@@ -1523,9 +1529,27 @@ export const WryxPkgApp: React.FC = () => {
             const launched = await launchLinuxGuiApplication(distro, packageName);
             if (!mountedRef.current) return;
             if (launched.ok) {
-              notifyApp('wryxpkg', 'Launched', `Launched ${packageName} through WSLg in ${distro}`, 'normal');
+              const info = launched.launch;
+              const details = info
+                ? ` (${info.status}${typeof info.pid === 'number' ? `, PID ${info.pid}` : ''}${
+                    info.launchId ? `, launch ${info.launchId}` : ''
+                  })`
+                : launched.launchId
+                  ? ` (launch ${launched.launchId})`
+                  : '';
+              notifyApp(
+                'wryxpkg',
+                'Launched',
+                `Launched ${packageName} through WSLg in ${distro}${details}`,
+                'normal',
+              );
             } else {
-              notifySystem('Launch failed', `Unable to launch ${packageName} through WSLg: ${launched.error ?? 'unknown error'}`, 'high');
+              const code = launched.code ? ` (${launched.code})` : '';
+              notifySystem(
+                'Launch failed',
+                `Unable to launch ${packageName} through WSLg${code}: ${launched.error ?? 'unknown error'}`,
+                'high',
+              );
             }
             return;
           }

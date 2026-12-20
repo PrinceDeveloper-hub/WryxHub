@@ -59,6 +59,9 @@ export interface CompanionStatus {
   protocolVersion?: string;
   serverTime?: number;
   lastError?: string;
+  deviceId?: string;
+  deviceName?: string;
+  sessionExpiresAt?: number;
 }
 
 export interface WslDistro {
@@ -112,6 +115,70 @@ export interface PairingResult {
   token?: string;
   expiresAt?: number;
   error?: string;
+  /** First step of the two-step pairing flow: a 6-digit code must be confirmed. */
+  pending?: boolean;
+  requiresApproval?: boolean;
+  pairingId?: string;
+  deviceId?: string;
+  deviceName?: string;
+}
+
+export interface LinuxGuiDesktopEntry {
+  desktopId: string;
+  name: string;
+  comment?: string;
+  icon?: string;
+  exec: string;
+  categories?: string[];
+  path?: string;
+  terminal: boolean;
+}
+
+export interface LinuxGuiEnvironmentStatus {
+  wslgAvailable: boolean;
+  display?: string;
+  waylandDisplay?: string;
+  gtkLaunchAvailable?: boolean;
+  missingDependencies: string[];
+}
+
+export interface LinuxGuiLaunchInfo {
+  launchId: string;
+  desktopId: string;
+  packageName?: string;
+  name: string;
+  status: 'launching' | 'running' | 'exited' | 'failed';
+  startedAt: number;
+  endedAt?: number;
+  pid?: number;
+  linuxPid?: number;
+  exitCode?: number | null;
+  signal?: string | null;
+  error?: string;
+  missingDependency?: string;
+}
+
+export interface WslGuiBridgeRequest {
+  distro: string;
+  action: 'list' | 'launch' | 'status' | 'stop';
+  desktopId?: string;
+  packageName?: string;
+  launchId?: string;
+}
+
+export interface WslGuiBridgeResponse {
+  ok: boolean;
+  action: 'list' | 'launch' | 'status' | 'stop';
+  distro: string;
+  entries?: LinuxGuiDesktopEntry[];
+  launch?: LinuxGuiLaunchInfo;
+  launches?: LinuxGuiLaunchInfo[];
+  wslg?: LinuxGuiEnvironmentStatus;
+  desktopId?: string;
+  launchId?: string;
+  error?: string;
+  code?: string;
+  missingDependency?: string;
 }
 
 type StatusListener = (status: CompanionStatus) => void;
@@ -185,11 +252,17 @@ export interface LinuxPackageBridgeResponse {
   ok: boolean;
   action: LinuxPackageAction;
   distro: string;
+  /** requestId of the operation (use with cancelLinuxPackageRequest). */
+  operationRequestId?: string;
   exitCode?: number | null;
   stdout?: string;
   stderr?: string;
   error?: string;
+  code?: string;
+  cancelled?: boolean;
   authRequired?: boolean;
+  launchId?: string;
+  launch?: LinuxGuiLaunchInfo;
   environment?: LinuxPackageEnvironment;
   packages?: Array<{ name: string; description: string }>;
   info?: LinuxPackageInfo;
@@ -227,10 +300,15 @@ let config: CompanionConfig = { ...DEFAULT_COMPANION_CONFIG };
 let ws: WebSocket | null = null;
 let paired = false;
 let pairingToken: string | null = null;
+/** Per-session HMAC key returned once at pairing; persisted for signed requests. */
+let hmacKey: string | null = null;
+let deviceId: string | undefined;
+let deviceName: string | undefined;
 let reconnectAttempts = 0;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let manualDisconnect = false;
 let requestIdCounter = 0;
+const PAIRING_STORAGE_KEY = 'companion-pairing';
 const pendingRequests = new Map<
   string,
   {
@@ -241,6 +319,7 @@ const pendingRequests = new Map<
 >();
 const statusListeners = new Set<StatusListener>();
 const processListeners = new Set<ProcessListener>();
+const messageListeners = new Set<(message: any) => void>();
 const ptyHandlers = new Map<
   string,
   {
@@ -258,10 +337,148 @@ function generateRequestId(): string {
   return `${Date.now()}-${++requestIdCounter}`;
 }
 
+function hasSession(): boolean {
+  return paired && Boolean(pairingToken) && Boolean(hmacKey);
+}
+
+function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(new ArrayBuffer(binary.length));
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  let output = '';
+  for (let index = 0; index < bytes.length; index += 1) {
+    output += bytes[index].toString(16).padStart(2, '0');
+  }
+  return output;
+}
+
+function generateNonce(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return bytesToHex(bytes);
+}
+
+/** Deterministic JSON (sorted object keys, undefined omitted) — must match companion security.ts. */
+export function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => (item === undefined ? 'null' : stableStringify(item))).join(',')}]`;
+  }
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, entry]) => entry !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return `{${entries
+    .map(([key, entry]) => `${JSON.stringify(key)}:${stableStringify(entry)}`)
+    .join(',')}}`;
+}
+
+async function sha256HexClient(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return bytesToHex(new Uint8Array(digest));
+}
+
+export async function computeRequestSignatureClient(
+  keyBase64: string,
+  message: Record<string, unknown>,
+  requestId: string,
+  timestamp: number,
+  nonce: string,
+): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    base64ToBytes(keyBase64),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const withoutSignature: Record<string, unknown> = { ...message };
+  delete withoutSignature.signature;
+  const type = typeof message.type === 'string' ? message.type : '';
+  const digest = await sha256HexClient(stableStringify(withoutSignature));
+  const canonical = `${type}\n${requestId}\n${timestamp}\n${nonce}\n${digest}`;
+  const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(canonical));
+  return bytesToHex(new Uint8Array(signature));
+}
+
+async function buildSignedPayload(
+  message: Record<string, unknown>,
+  requestId: string,
+): Promise<Record<string, unknown>> {
+  if (!pairingToken || !hmacKey) {
+    throw new Error('Companion session key unavailable; pair again');
+  }
+  const payload: Record<string, unknown> = { ...message, requestId };
+  delete payload.signature;
+  const timestamp = Date.now();
+  const nonce = generateNonce();
+  payload.token = pairingToken;
+  payload.timestamp = timestamp;
+  payload.nonce = nonce;
+  payload.signature = await computeRequestSignatureClient(
+    hmacKey,
+    payload,
+    requestId,
+    timestamp,
+    nonce,
+  );
+  return payload;
+}
+
+async function persistSession(response: any): Promise<void> {
+  if (!response || typeof response.token !== 'string' || typeof response.hmacKey !== 'string') return;
+  pairingToken = response.token;
+  hmacKey = response.hmacKey;
+  deviceId = typeof response.deviceId === 'string' ? response.deviceId : deviceId;
+  deviceName = typeof response.deviceName === 'string' ? response.deviceName : deviceName;
+  const expiresAt = typeof response.expiresAt === 'number' ? response.expiresAt : undefined;
+  paired = true;
+  updateStatus({
+    paired: true,
+    deviceId,
+    deviceName,
+    sessionExpiresAt: expiresAt,
+  });
+  try {
+    const { putConfig } = await import('../storage');
+    await putConfig(PAIRING_STORAGE_KEY, {
+      token: pairingToken,
+      hmacKey,
+      expiresAt,
+      deviceId,
+      deviceName,
+      sessionId: typeof response.sessionId === 'string' ? response.sessionId : undefined,
+      savedAt: Date.now(),
+    });
+  } catch {
+    // Storage may be unavailable (private browsing); the in-memory session still works.
+  }
+}
+
+async function clearSession(): Promise<void> {
+  pairingToken = null;
+  hmacKey = null;
+  paired = false;
+  updateStatus({ paired: false });
+  try {
+    const { putConfig } = await import('../storage');
+    await putConfig(PAIRING_STORAGE_KEY, {});
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
 /** Build the loopback WebSocket URL for a companion configuration. */
 export function buildCompanionSocketUrl(overrides?: Partial<CompanionConfig>): string {
   const merged = { ...config, ...overrides };
-  const protocol = merged.secure ? 'wss:' : 'ws:';
+  const pageHttps =
+    typeof window !== 'undefined' && window.location?.protocol === 'https:';
+  const protocol = merged.secure || pageHttps ? 'wss:' : 'ws:';
   return `${protocol}//${merged.host}:${merged.port}`;
 }
 
@@ -324,6 +541,16 @@ function connect(): Promise<void> {
 
     clearReconnectTimer();
     manualDisconnect = false;
+    const pageHttps =
+      typeof window !== 'undefined' && window.location?.protocol === 'https:';
+    if (pageHttps && !config.secure) {
+      reject(
+        new Error(
+          'HTTPS-hosted WryxHub requires a TLS-enabled companion (set secure: true and configure companion TLS certificates)',
+        ),
+      );
+      return;
+    }
     const url = buildCompanionSocketUrl();
     console.log(`[Companion] Connecting to ${url}...`);
 
@@ -368,7 +595,7 @@ function connect(): Promise<void> {
       ws = null;
       updateStatus({ connected: false, paired: false });
       paired = false;
-      pairingToken = null;
+      // Keep the saved session token/key for re-authentication on reconnect.
       failAllPending('Connection closed');
       notifyPtyDisconnected();
 
@@ -382,9 +609,11 @@ function connect(): Promise<void> {
         );
         reconnectTimer = setTimeout(() => {
           reconnectTimer = null;
-          connect().catch(() => {
-            // Reconnect will be retried by onclose
-          });
+          connect()
+            .then(() => restoreSession())
+            .catch(() => {
+              // Reconnect will be retried by onclose
+            });
         }, config.reconnectInterval);
       } else {
         console.error('[Companion] Max reconnect attempts reached');
@@ -411,11 +640,21 @@ function connect(): Promise<void> {
 function handleMessage(message: any): void {
   if (!message || typeof message !== 'object') return;
 
+  for (const listener of messageListeners) {
+    try {
+      listener(message);
+    } catch {
+      // Listener failures must never break protocol handling.
+    }
+  }
+
   // Handle welcome message
   if (message.type === 'welcome') {
     updateStatus({
       protocolVersion: message.protocolVersion,
       serverTime: message.serverTime,
+      ...(typeof message.deviceId === 'string' ? { deviceId: message.deviceId } : {}),
+      ...(typeof message.deviceName === 'string' ? { deviceName: message.deviceName } : {}),
     });
     if (message.protocolVersion && message.protocolVersion !== COMPANION_PROTOCOL_VERSION) {
       updateStatus({
@@ -492,16 +731,30 @@ function handleMessage(message: any): void {
   }
 }
 
-function sendRequest(request: any, timeout = config.requestTimeout): Promise<any> {
+async function sendRequest(
+  request: Record<string, unknown>,
+  timeout = config.requestTimeout,
+  explicitRequestId?: string,
+): Promise<any> {
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    throw new Error('Not connected');
+  }
+
+  const requestId = explicitRequestId ?? generateRequestId();
+  const type = typeof request.type === 'string' ? request.type : '';
+  const requiresAuth = type !== 'pairing_request' && type !== 'pairing_confirm' && type !== 'ping';
+  let payload: Record<string, unknown>;
+  if (requiresAuth) {
+    payload = await buildSignedPayload(request, requestId);
+  } else {
+    payload = { ...request, requestId };
+  }
+
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    throw new Error('Not connected');
+  }
+
   return new Promise((resolve, reject) => {
-    if (!ws || ws.readyState !== WebSocket.OPEN) {
-      reject(new Error('Not connected'));
-      return;
-    }
-
-    const requestId = generateRequestId();
-    const requestWithId = { ...request, requestId };
-
     const timeoutId = setTimeout(() => {
       pendingRequests.delete(requestId);
       reject(new Error('Request timeout'));
@@ -509,8 +762,72 @@ function sendRequest(request: any, timeout = config.requestTimeout): Promise<any
 
     pendingRequests.set(requestId, { resolve, reject, timeout: timeoutId });
 
-    ws!.send(JSON.stringify(requestWithId));
+    try {
+      ws!.send(JSON.stringify(payload));
+    } catch (error) {
+      clearTimeout(timeoutId);
+      pendingRequests.delete(requestId);
+      reject(error instanceof Error ? error : new Error(String(error)));
+    }
   });
+}
+
+/** Send an authenticated request and resolve with the companion response. */
+export async function sendCompanionRequest(
+  request: Record<string, unknown>,
+  timeoutMs = config.requestTimeout,
+): Promise<any> {
+  return sendRequest(request, timeoutMs);
+}
+
+/** Subscribe to every message received from the companion (notifications + responses). */
+export function onCompanionMessage(listener: (message: any) => void): () => void {
+  messageListeners.add(listener);
+  return () => messageListeners.delete(listener);
+}
+
+/** Send a signed one-way message (PTY input/resize/close, transfer chunks). */
+export async function sendSignedNotification(message: Record<string, unknown>): Promise<boolean> {
+  if (!ws || ws.readyState !== WebSocket.OPEN || !hasSession()) return false;
+  try {
+    const payload = await buildSignedPayload(message, generateRequestId());
+    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+    ws.send(JSON.stringify(payload));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function restoreSession(): Promise<boolean> {
+  if (!pairingToken || !hmacKey) return false;
+  if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+  try {
+    const response = await sendRequest({ type: 'validate_token', token: pairingToken }, 8000);
+    if (response?.success) {
+      paired = true;
+      if (typeof response.deviceId === 'string') deviceId = response.deviceId;
+      updateStatus({
+        paired: true,
+        deviceId,
+        deviceName,
+        sessionExpiresAt:
+          typeof response.expiresAt === 'number' ? response.expiresAt : currentStatus.sessionExpiresAt,
+      });
+      console.log('[Companion] Restored pairing session');
+      return true;
+    }
+    await clearSession();
+    updateStatus({ lastError: typeof response?.error === 'string' ? response.error : 'Pairing session rejected' });
+    return false;
+  } catch (error) {
+    paired = false;
+    updateStatus({
+      paired: false,
+      lastError: error instanceof Error ? error.message : String(error),
+    });
+    return false;
+  }
 }
 
 export async function initializeCompanion(customConfig?: Partial<CompanionConfig>): Promise<void> {
@@ -520,12 +837,18 @@ export async function initializeCompanion(customConfig?: Partial<CompanionConfig
   // reset the 10-attempt budget forever.
   if (!reconnectTimer && !ws) reconnectAttempts = 0;
 
-  // Try to load saved pairing token
+  // Try to load saved pairing session (token + per-session HMAC key).
   try {
     const { getConfig: getStorageConfig } = await import('../storage');
-    const saved = await getStorageConfig<any>('companion-pairing');
-    if (saved?.token) {
-      pairingToken = saved.token;
+    const saved = await getStorageConfig<any>(PAIRING_STORAGE_KEY);
+    if (saved?.token && saved?.hmacKey) {
+      pairingToken = String(saved.token);
+      hmacKey = String(saved.hmacKey);
+      if (typeof saved.deviceId === 'string') deviceId = saved.deviceId;
+      if (typeof saved.deviceName === 'string') deviceName = saved.deviceName;
+    } else {
+      pairingToken = null;
+      hmacKey = null;
     }
   } catch {
     // Ignore
@@ -533,23 +856,10 @@ export async function initializeCompanion(customConfig?: Partial<CompanionConfig
 
   await connect();
 
-  // If we have a saved token, attempt to use it
-  if (pairingToken) {
-    try {
-      const response = await sendRequest({
-        type: 'validate_token',
-        token: pairingToken,
-      });
-      if (response.success) {
-        paired = true;
-        updateStatus({ paired: true });
-        console.log('[Companion] Restored pairing from saved token');
-      } else {
-        pairingToken = null;
-      }
-    } catch {
-      pairingToken = null;
-    }
+  if (pairingToken && hmacKey) {
+    await restoreSession();
+  } else {
+    updateStatus({ paired: false });
   }
 }
 
@@ -579,50 +889,111 @@ export async function retryCompanionConnection(
   await initializeCompanion();
 }
 
-export async function requestPairing(
-  origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173',
-): Promise<PairingResult> {
-  const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : 'WryxOS';
-  const response = await sendRequest({
-    type: 'pairing_request',
-    origin,
-    timestamp: Date.now(),
-    clientInfo: {
-      userAgent,
-      wryxosVersion: COMPANION_PROTOCOL_VERSION,
-    },
-  });
-
-  if (response.success && response.token) {
-    pairingToken = response.token;
-    paired = true;
-    updateStatus({ paired: true });
-
-    // Save token
-    try {
-      const { putConfig } = await import('../storage');
-      await putConfig('companion-pairing', {
-        token: response.token,
-        expiresAt: response.expiresAt,
-        savedAt: Date.now(),
-      });
-    } catch {
-      // Ignore
-    }
+function pairingResultFromResponse(response: any, fallbackError: string): PairingResult {
+  if (response?.success && response.token && response.hmacKey) {
+    return {
+      success: true,
+      token: response.token,
+      expiresAt: response.expiresAt,
+      deviceId: deviceId,
+      deviceName: deviceName,
+    };
   }
-
-  updateStatus({ paired: response.success });
+  const pending = Boolean(response?.pending || response?.requiresApproval);
   return {
-    success: Boolean(response.success),
-    token: response.token,
-    expiresAt: response.expiresAt,
-    error: response.error,
+    success: false,
+    pending,
+    requiresApproval: pending,
+    pairingId: typeof response?.pairingId === 'string' ? response.pairingId : undefined,
+    expiresAt: typeof response?.expiresAt === 'number' ? response.expiresAt : undefined,
+    error: typeof response?.error === 'string' ? response.error : fallbackError,
   };
 }
 
-/** Ensure the client has a valid pairing; pairs with the loopback companion if needed. */
+function pairingOrigin(origin?: string): string {
+  if (origin) return origin;
+  return typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
+}
+
+function pairingClientInfo(): { userAgent: string; wryxosVersion: string } {
+  return {
+    userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'WryxOS',
+    wryxosVersion: COMPANION_PROTOCOL_VERSION,
+  };
+}
+
+/**
+ * Step 1 of pairing: asks the companion to begin pairing. The companion prints
+ * a 6-digit one-time code in its console / `~/.wryxos/pairing-code.txt`; the
+ * browser never receives the code. Call `confirmPairing(pairingId, code)`
+ * with the code displayed on the Windows companion to finish pairing.
+ */
+export async function requestPairing(origin?: string): Promise<PairingResult> {
+  // Reuse an existing valid session when available.
+  if (hasSession()) {
+    return { success: true, token: pairingToken ?? undefined, deviceId, deviceName };
+  }
+  if (pairingToken && hmacKey && ws && ws.readyState === WebSocket.OPEN) {
+    const restored = await restoreSession();
+    if (restored) return { success: true, token: pairingToken ?? undefined, deviceId, deviceName };
+  }
+
+  const response = await sendRequest({
+    type: 'pairing_request',
+    origin: pairingOrigin(origin),
+    timestamp: Date.now(),
+    clientInfo: pairingClientInfo(),
+  });
+
+  if (response?.success && response.token) {
+    await persistSession(response);
+  } else {
+    paired = false;
+    updateStatus({ paired: false });
+  }
+  return pairingResultFromResponse(response, 'Pairing failed');
+}
+
+/** Step 2 of pairing: confirm the pending pairing with the displayed 6-digit code. */
+export async function confirmPairing(
+  pairingId: string,
+  code: string,
+  origin?: string,
+): Promise<PairingResult> {
+  const response = await sendRequest({
+    type: 'pairing_confirm',
+    pairingId,
+    code,
+    origin: pairingOrigin(origin),
+    clientInfo: pairingClientInfo(),
+  });
+  if (response?.success && response.token) {
+    await persistSession(response);
+    return pairingResultFromResponse(response, 'Pairing failed');
+  }
+  paired = false;
+  updateStatus({ paired: false });
+  return pairingResultFromResponse(response, 'Pairing failed');
+}
+
+/** Revoke the current paired session on the companion and forget it locally. */
+export async function revokeCompanionSession(): Promise<boolean> {
+  try {
+    if (ws && ws.readyState === WebSocket.OPEN && hasSession()) {
+      const response = await sendRequest({ type: 'session_revoke' }, 8000);
+      await clearSession();
+      return Boolean(response?.success);
+    }
+  } catch {
+    // Fall through to local cleanup.
+  }
+  await clearSession();
+  return false;
+}
+
+/** Ensure the client has a valid pairing; starts pairing approval when needed. */
 export async function ensurePaired(origin?: string): Promise<PairingResult> {
-  if (paired && pairingToken) return { success: true, token: pairingToken };
+  if (hasSession()) return { success: true, token: pairingToken ?? undefined, deviceId, deviceName };
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     return { success: false, error: 'Companion is not connected' };
   }
@@ -630,7 +1001,7 @@ export async function ensurePaired(origin?: string): Promise<PairingResult> {
 }
 
 export async function launchNativeApp(options: LaunchOptions): Promise<LaunchResult> {
-  if (!paired || !pairingToken) {
+  if (!hasSession()) {
     return { success: false, error: 'Not paired with companion' };
   }
 
@@ -660,7 +1031,7 @@ export async function launchNativeApp(options: LaunchOptions): Promise<LaunchRes
 }
 
 export async function getAppStatus(appId: string): Promise<NativeProcessInfo | null> {
-  if (!paired || !pairingToken) return null;
+  if (!hasSession()) return null;
 
   const response = await sendRequest({
     type: 'status_request',
@@ -682,7 +1053,7 @@ export async function getAppStatus(appId: string): Promise<NativeProcessInfo | n
 }
 
 export async function listApprovedApps(): Promise<ApprovedApplication[]> {
-  if (!paired || !pairingToken) return [];
+  if (!hasSession()) return [];
 
   const response = await sendRequest({
     type: 'list_apps_request',
@@ -694,7 +1065,7 @@ export async function listApprovedApps(): Promise<ApprovedApplication[]> {
 }
 
 export async function terminateNativeApp(pid: number): Promise<boolean> {
-  if (!paired || !pairingToken) return false;
+  if (!hasSession()) return false;
 
   const response = await sendRequest({
     type: 'terminate_request',
@@ -711,7 +1082,7 @@ export async function listWslDistros(): Promise<WslListResult> {
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     return { available: false, distros: [], error: 'Companion is not connected' };
   }
-  if (!paired || !pairingToken) {
+  if (!hasSession()) {
     return { available: false, distros: [], error: 'Not paired with companion' };
   }
 
@@ -740,7 +1111,7 @@ export async function probeWslDistro(distro: string): Promise<WslProbeResult> {
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     return { reachable: false, distro, error: 'Companion is not connected' };
   }
-  if (!paired || !pairingToken) {
+  if (!hasSession()) {
     return { reachable: false, distro, error: 'Not paired with companion' };
   }
 
@@ -778,7 +1149,7 @@ export async function openLinuxSession(
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     return { ok: false, error: 'Companion is not connected' };
   }
-  if (!paired || !pairingToken) {
+  if (!hasSession()) {
     return { ok: false, error: 'Not paired with companion' };
   }
 
@@ -819,17 +1190,13 @@ export async function openLinuxSession(
       shell: response.shell ?? options.shell ?? 'bash',
       pty: Boolean(response.pty),
       write: (data: string) => {
-        if (!ws || ws.readyState !== WebSocket.OPEN) return;
-        ws.send(JSON.stringify({ type: 'pty_input', sessionId, data }));
+        void sendSignedNotification({ type: 'pty_input', sessionId, data });
       },
       resize: (cols: number, rows: number) => {
-        if (!ws || ws.readyState !== WebSocket.OPEN) return;
-        ws.send(JSON.stringify({ type: 'pty_resize', sessionId, cols, rows }));
+        void sendSignedNotification({ type: 'pty_resize', sessionId, cols, rows });
       },
       close: () => {
-        if (ws && ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ type: 'pty_close', sessionId }));
-        }
+        void sendSignedNotification({ type: 'pty_close', sessionId });
         ptyHandlers.delete(sessionId);
         earlyPtyOutput.delete(sessionId);
       },
@@ -848,20 +1215,30 @@ export async function openLinuxSession(
 export async function sendLinuxPackageRequest(
   request: LinuxPackageBridgeRequest,
   timeoutMs = 30000,
+  options: { signal?: AbortSignal } = {},
 ): Promise<LinuxPackageBridgeResponse> {
-  const base = { action: request.action, distro: request.distro };
+  const operationRequestId = generateRequestId();
+  const base = { action: request.action, distro: request.distro, operationRequestId };
+  if (options.signal?.aborted) {
+    return { ...base, ok: false, error: 'Operation cancelled', cancelled: true, code: 'cancelled' };
+  }
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     return { ...base, ok: false, error: 'Companion is not connected' };
   }
-  if (!paired || !pairingToken) {
+  if (!hasSession()) {
     return { ...base, ok: false, error: 'Not paired with companion' };
   }
+  let cancelSent = false;
+  const onAbort = (): void => {
+    if (cancelSent) return;
+    cancelSent = true;
+    void cancelLinuxPackageRequest(operationRequestId, request.distro).catch(() => undefined);
+  };
+  options.signal?.addEventListener('abort', onAbort, { once: true });
   try {
     const response = await sendRequest(
       {
         type: 'linux_pkg_request',
-        token: pairingToken,
-        requestId: generateRequestId(),
         distro: request.distro,
         action: request.action,
         packageName: request.packageName,
@@ -869,6 +1246,7 @@ export async function sendLinuxPackageRequest(
         password: request.password,
       },
       timeoutMs,
+      operationRequestId,
     );
     return {
       ...base,
@@ -877,7 +1255,11 @@ export async function sendLinuxPackageRequest(
       stdout: typeof response.stdout === 'string' ? response.stdout : undefined,
       stderr: typeof response.stderr === 'string' ? response.stderr : undefined,
       error: typeof response.error === 'string' ? response.error : undefined,
+      code: typeof response.code === 'string' ? response.code : undefined,
+      cancelled: response.cancelled === true ? true : undefined,
       authRequired: response.authRequired === true ? true : undefined,
+      launchId: typeof response.launchId === 'string' ? response.launchId : undefined,
+      launch: response.launch && typeof response.launch === 'object' ? response.launch : undefined,
       environment: response.environment,
       packages: Array.isArray(response.packages) ? response.packages : undefined,
       info: response.info,
@@ -906,6 +1288,98 @@ export async function sendLinuxPackageRequest(
       ...base,
       ok: false,
       error: error instanceof Error ? error.message : String(error),
+      ...(cancelSent ? { cancelled: true, code: 'cancelled' } : {}),
+    };
+  } finally {
+    options.signal?.removeEventListener('abort', onAbort);
+  }
+}
+
+export interface LinuxPkgCancelResult {
+  ok: boolean;
+  cancelled: boolean;
+  operationRequestId?: string;
+  error?: string;
+}
+
+/** Cancel an in-flight APT/package operation by the operationRequestId returned from sendLinuxPackageRequest. */
+export async function cancelLinuxPackageRequest(
+  operationRequestId: string,
+  distro = '',
+): Promise<LinuxPkgCancelResult> {
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    return { ok: false, cancelled: false, operationRequestId, error: 'Companion is not connected' };
+  }
+  if (!hasSession()) {
+    return { ok: false, cancelled: false, operationRequestId, error: 'Not paired with companion' };
+  }
+  try {
+    const response = await sendRequest(
+      { type: 'linux_pkg_cancel', distro, operationRequestId },
+      15000,
+    );
+    return {
+      ok: Boolean(response.ok),
+      cancelled: Boolean(response.cancelled),
+      operationRequestId:
+        typeof response.operationRequestId === 'string' ? response.operationRequestId : operationRequestId,
+      error: typeof response.error === 'string' ? response.error : undefined,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      cancelled: false,
+      operationRequestId,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+/** Send a WSLg desktop-entry lifecycle request (list / launch / status / stop). */
+export async function sendWslGuiRequest(
+  request: WslGuiBridgeRequest,
+  timeoutMs = 30000,
+): Promise<WslGuiBridgeResponse> {
+  const base = { action: request.action, distro: request.distro } as Pick<
+    WslGuiBridgeResponse,
+    'action' | 'distro'
+  >;
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    return { ...base, ok: false, error: 'Companion is not connected', code: 'not_connected' };
+  }
+  if (!hasSession()) {
+    return { ...base, ok: false, error: 'Not paired with companion', code: 'not_connected' };
+  }
+  try {
+    const response = await sendRequest(
+      {
+        type: 'wsl_gui_request',
+        distro: request.distro,
+        action: request.action,
+        desktopId: request.desktopId,
+        packageName: request.packageName,
+        launchId: request.launchId,
+      },
+      timeoutMs,
+    );
+    return {
+      ...base,
+      ok: Boolean(response.ok),
+      entries: Array.isArray(response.entries) ? response.entries : undefined,
+      launch: response.launch && typeof response.launch === 'object' ? response.launch : undefined,
+      launches: Array.isArray(response.launches) ? response.launches : undefined,
+      wslg: response.wslg && typeof response.wslg === 'object' ? response.wslg : undefined,
+      desktopId: typeof response.desktopId === 'string' ? response.desktopId : undefined,
+      launchId: typeof response.launchId === 'string' ? response.launchId : undefined,
+      error: typeof response.error === 'string' ? response.error : undefined,
+      code: typeof response.code === 'string' ? response.code : undefined,
+    };
+  } catch (error) {
+    return {
+      ...base,
+      ok: false,
+      error: error instanceof Error ? error.message : String(error),
+      code: 'failed',
     };
   }
 }
@@ -981,15 +1455,13 @@ export async function sendLinuxFsRequest(
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     return { ...base, ok: false, code: 'not_connected', error: 'Companion is not connected' };
   }
-  if (!paired || !pairingToken) {
+  if (!hasSession()) {
     return { ...base, ok: false, code: 'not_connected', error: 'Not paired with companion' };
   }
   try {
     const response = await sendRequest(
       {
         type: 'wsl_fs_request',
-        token: pairingToken,
-        requestId: generateRequestId(),
         distro: request.distro,
         action: request.action,
         path: request.path,
@@ -1027,15 +1499,13 @@ export async function sendLinuxSystemRequest(
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     return { ...base, ok: false, code: 'not_connected', error: 'Companion is not connected' };
   }
-  if (!paired || !pairingToken) {
+  if (!hasSession()) {
     return { ...base, ok: false, code: 'not_connected', error: 'Not paired with companion' };
   }
   try {
     const response = await sendRequest(
       {
         type: 'wsl_system_request',
-        token: pairingToken,
-        requestId: generateRequestId(),
         distro: request.distro,
         action: request.action,
         pid: request.pid,
@@ -1097,7 +1567,8 @@ export async function disconnect(): Promise<void> {
     }
   }
   paired = false;
-  pairingToken = null;
+  // Saved session credentials stay available for the next explicit reconnect;
+  // use revokeCompanionSession() to permanently drop them.
   failAllPending('Disconnected');
   notifyPtyDisconnected();
   updateStatus({ connected: false, paired: false });
