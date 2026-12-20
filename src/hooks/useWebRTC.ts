@@ -1306,6 +1306,18 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
       };
       try {
         const stats = await peer.pc.getStats();
+        // Collect candidate types first: a succeeded pair may appear before
+        // its candidate reports, and `relay` here proves TURN is carrying media.
+        const candidateTypes = new Map<string, unknown>();
+        stats.forEach((report) => {
+          const value = report as unknown as Record<string, unknown>;
+          if (
+            value.type === 'local-candidate' ||
+            value.type === 'remote-candidate'
+          ) {
+            candidateTypes.set(String(value.id), value.candidateType);
+          }
+        });
         stats.forEach((report) => {
           const value = report as unknown as Record<string, unknown>;
           const isAudio = value.kind === 'audio' || value.mediaType === 'audio';
@@ -1316,6 +1328,10 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
                 typeof value.currentRoundTripTime === 'number'
                   ? Math.round(value.currentRoundTripTime * 1000)
                   : null,
+              localType:
+                candidateTypes.get(String(value.localCandidateId)) ?? null,
+              remoteType:
+                candidateTypes.get(String(value.remoteCandidateId)) ?? null,
             };
           }
           if (value.type === 'transport' && value.selectedCandidatePairId) {
