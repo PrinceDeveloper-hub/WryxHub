@@ -7,7 +7,7 @@ import type {
   WebRTCRoomConfig,
   WorkspaceScreen,
 } from '../types';
-import { presenceLabel } from '../utils/username';
+import { resolvePresence } from '../utils/username';
 import type { CallIdentity } from '../lib/backend';
 import { formatCallTimer } from '../utils/workspaceLogic';
 import { resolveCustomImage } from '../utils/imageLogic';
@@ -240,13 +240,21 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
           friend.email.trim().toLowerCase() === (otherParticipant.email ?? '').trim().toLowerCase()
       )
     : undefined;
-  const remotePresence = presenceLabel(remoteFriend?.status ?? 'offline', remoteFriend?.lastSeenAt);
+  // One presence call drives both the dot and the label so they can never
+  // contradict (stale "online" rows demote to offline + last seen).
+  const remotePresenceInfo = resolvePresence(
+    remoteFriend?.status ?? 'offline',
+    remoteFriend?.lastSeenAt
+  );
+  const remotePresence = remotePresenceInfo.label;
   const remoteDot =
-    remoteFriend?.status === 'online'
+    remotePresenceInfo.status === 'online'
       ? 'bg-online'
-      : remoteFriend?.status === 'idle'
+      : remotePresenceInfo.status === 'idle'
         ? 'bg-amber-400'
-        : 'bg-dark-outline-variant';
+        : remotePresenceInfo.status === 'dnd'
+          ? 'bg-dark-error'
+          : 'bg-dark-outline-variant';
 
   // Chat drawer gesture handling for swipe to dismiss
   const drawerRef = useRef<HTMLDivElement>(null);

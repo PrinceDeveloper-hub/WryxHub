@@ -57,7 +57,7 @@ Root folders **not** part of the root build/typecheck:
 ```bash
 pnpm dev          # Vite dev server
 pnpm typecheck    # tsc -b — main gate (tsconfig.app.json + tsconfig.node.json)
-pnpm test         # tsx --test src/utils/*.test.ts (node:test, 20 files, 136 tests)
+pnpm test         # tsx --test src/utils/*.test.ts (node:test, 21 files, 143 tests)
 pnpm build        # tsc -b && vite build
 npx convex dev    # separate terminal; pushes schema/functions + generates _generated
 # WryxBridge companion (separate terminal): cd companion/windows; npx tsc; pnpm start
@@ -72,7 +72,7 @@ npx convex dev    # separate terminal; pushes schema/functions + generates _gene
 - `pnpm test` only globs `src/utils/*.test.ts`; put pure-logic tests there (no
   DOM/Vitest). `wryxBridgeLinux.test.ts` imports companion TS validators
   directly; `wryxosSystem.test.ts` intentionally logs `[Lifecycle] boot hook
-  failed` — 136 passing is green.
+  failed` — 143 passing is green.
 - `tsc -b` is project-wide and incremental (`node_modules/.tmp`); no single-file
   check. `tsconfig.app.json` sets `strict`, `noUnusedLocals`,
   `noUnusedParameters`, `noFallthroughCasesInSwitch` — an unused import/parameter
@@ -250,6 +250,11 @@ directly.
   `study.css`) is the exception and uses literal colors.
 - Icons are Material Symbols names via `src/components/Icon.tsx` (lucide is
   installed but secondary). Shared class strings live in `src/lib/ui.ts`.
+- Presence has one source of truth: `resolvePresence` / `isUserOnline` /
+  `presenceLabel` in `src/utils/username.ts`, with a 45s staleness gate that
+  mirrors the server's `presenceOf` so a stale cached `'online'` row never
+  keeps a green dot. Dots, labels, online counts and the Friends filter must
+  read from it — never raw `friend.status`.
 - `@/*` → `src/*` (tsconfig + vite alias). Workspace mutations go through
   `setState` in `App.tsx`; there is no store or query library for demo state.
 

@@ -183,7 +183,7 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
   const filteredFriends = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return friends.filter((friend) => {
-      if (friendFilter === 'online' && friend.status === 'offline') return false;
+      if (friendFilter === 'online' && presenceTone(friend) === 'offline') return false;
       if (!query) return true;
       return `${friend.name} ${friend.username} ${friend.email}`
         .toLowerCase()
@@ -308,7 +308,7 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                 </h1>
                 <p className="font-body text-body-sm text-dark-on-surface-variant">
                   {friends.length} friend{friends.length === 1 ? '' : 's'} ·{' '}
-                  {friends.filter((friend) => friend.status !== 'offline').length} online
+                  {friends.filter((friend) => presenceTone(friend) !== 'offline').length} online
                 </p>
               </div>
             </div>

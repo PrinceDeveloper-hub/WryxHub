@@ -68,6 +68,7 @@ import {
 } from './utils/workspaceStorage';
 import { ownDefaultZones } from './utils/freshWorkspace';
 import { nextWebRTCConfigRetryDelay } from './utils/callMedia';
+import { isUserOnline } from './utils/username';
 import { useBackend } from './lib/backend';
 import { useAuth } from './lib/auth';
 import {
@@ -1773,7 +1774,7 @@ export function App() {
             userAvatar={userAvatar}
             friendsCount={backend.friendList?.length ?? 0}
             onlineFriendsCount={
-              backend.friendList?.filter((friend) => friend.status === 'online').length ?? 0
+              backend.friendList?.filter((friend) => isUserOnline(friend)).length ?? 0
             }
             pendingRequestCount={incomingFriendRequests.length}
             unreadInboxCount={unreadInboxCount}
