@@ -1802,13 +1802,6 @@ export function App() {
             currentUserName={state.settings.displayName}
             currentUserId={currentUserId}
             currentUserAvatar={userAvatar}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            notificationCount={state.notificationCount}
-            onClearNotifications={() => {
-              setState((prev) => ({ ...prev, notificationCount: 0 }));
-              showToast('Notifications cleared.');
-            }}
             onMarkRead={(id) => {
               setState((prev) => ({
                 ...prev,
@@ -1897,8 +1890,6 @@ export function App() {
             onEditMessage={handleEditInboxMessage}
             onDeleteMessage={handleDeleteInboxMessage}
             onResendMessage={handleResendInboxMessage}
-            onStartMeeting={() => handleStartCall('Crystal Citadel Raid')}
-            onNavigate={navigate}
             onShowToast={showToast}
             zones={state.zones}
             voicePresence={backend.voicePresence}

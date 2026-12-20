@@ -9,7 +9,6 @@ import {
   InboxMessageKind,
   InboxReplyReference,
   VoiceChannelPresence,
-  WorkspaceScreen,
   ZoneItem,
 } from '../types';
 import { resolvePresence } from '../utils/username';
@@ -17,7 +16,6 @@ import { EMOJI_CHOICES, REACTION_GIFS } from '../data/chatMedia';
 import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
 import { UserAvatar } from '../components/UserAvatar';
-import { TopHeader } from '../components/TopHeader';
 import {
   BUBBLE_SWATCHES,
   CHAT_THEME_PRESETS,
@@ -95,10 +93,6 @@ interface InboxViewProps {
   /** Primary user row id of the signed-in user (live mode); own avatars resolve from it. */
   currentUserId?: string;
   currentUserAvatar: string;
-  searchQuery: string;
-  onSearchChange: (q: string) => void;
-  notificationCount: number;
-  onClearNotifications: () => void;
   onMarkRead: (id: string) => void;
   /** Persist mute/unmute for a conversation. */
   onToggleMute: (id: string, muted: boolean) => void;
@@ -110,8 +104,6 @@ interface InboxViewProps {
   onResendMessage?: (threadId: string, messageId: string) => void;
   /** Start a 1:1 or group call with the selected conversation. */
   onCall: (target: InboxMessage, kind: 'voice' | 'video') => void;
-  onStartMeeting: () => void;
-  onNavigate: (screen: WorkspaceScreen) => void;
   onShowToast: (msg: string) => void;
   /** Zones are shown as live voice channels in the Clan panel. */
   zones: ZoneItem[];
@@ -132,10 +124,6 @@ export const InboxView: React.FC<InboxViewProps> = ({
   currentUserName,
   currentUserId,
   currentUserAvatar,
-  searchQuery,
-  onSearchChange,
-  notificationCount,
-  onClearNotifications,
   onMarkRead,
   onToggleMute,
   onReply,
@@ -144,8 +132,6 @@ export const InboxView: React.FC<InboxViewProps> = ({
   onDeleteMessage,
   onResendMessage,
   onCall,
-  onStartMeeting,
-  onNavigate,
   onShowToast,
   zones,
   voicePresence = [],
@@ -425,14 +411,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
     setMutedIds(mutedSignature ? mutedSignature.split('|') : []);
   }, [mutedSignature]);
 
-  const query = searchQuery.trim().toLowerCase();
-  const conversations = items.filter(
-    (item) =>
-      !query ||
-      item.senderName.toLowerCase().includes(query) ||
-      item.summary.toLowerCase().includes(query) ||
-      item.detailText.toLowerCase().includes(query)
-  );
+  const conversations = items;
 
   const selectedItem =
     conversations.find((item) => item.id === selectedId) ?? conversations[0] ?? null;
@@ -999,29 +978,17 @@ export const InboxView: React.FC<InboxViewProps> = ({
   return (
     <>
       <MotionMain className="h-full flex flex-col min-w-0 overflow-hidden">
-        <TopHeader
-          compact
-          searchPlaceholder="Search conversations..."
-          searchQuery={searchQuery}
-          onSearchChange={onSearchChange}
-          notificationCount={notificationCount}
-          onClearNotifications={onClearNotifications}
-          onOpenMembers={() => onNavigate('crew')}
-          onStartMeeting={onStartMeeting}
-        />
-
-        <section
-          aria-label="Direct messages"
-          className="flex-1 min-h-0 flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
-        >
-          <div className="flex items-center justify-between gap-gutter-sm">
-            <h1 className="font-headline text-headline-lg text-dark-on-surface">Inbox</h1>
-          </div>
+        {/* Compact Inbox header — the title + contact strip replace the old
+            search/meeting toolbar and align with the sidebar tops. */}
+        <header className="shrink-0 rounded-2xl bg-dark-surface-container-low clay-panel px-gutter-lg py-gutter-md flex items-center gap-gutter-md">
+          <h1 className="font-headline text-headline-lg text-dark-on-surface shrink-0">
+            Inbox
+          </h1>
 
           {/* Compact horizontal recent/recently online avatar row */}
           <div
             aria-label="Recent direct messages"
-            className="flex items-center gap-5 overflow-x-auto py-1 mb-3 pb-3 border-b border-white/5"
+            className="flex-1 min-w-0 flex items-center gap-5 overflow-x-auto py-0.5"
           >
             {directThreads.map((item) => {
               const isSelected = selectedItem?.id === item.id;
@@ -1035,13 +1002,13 @@ export const InboxView: React.FC<InboxViewProps> = ({
                   className="flex flex-col items-center gap-0.5 shrink-0 group"
                 >
                   <span
-                    className={`relative rounded-xl p-0.5 transition-colors ${
+                    className={`relative rounded-full p-0.5 transition-colors ${
                       isSelected
                         ? 'ring-2 ring-dark-secondary'
                         : 'ring-0 group-hover:ring-2 group-hover:ring-dark-outline-variant/60'
                     }`}
                   >
-                    {renderAvatar(item, 'w-11 h-11', 'rounded-xl')}
+                    {renderAvatar(item, 'w-11 h-11')}
                     {item.unread && !mutedIds.includes(item.id) && (
                       <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-dark-secondary ring-2 ring-dark-surface-container-low" />
                     )}
@@ -1061,7 +1028,12 @@ export const InboxView: React.FC<InboxViewProps> = ({
               );
             })}
           </div>
+        </header>
 
+        <section
+          aria-label="Direct messages"
+          className="flex-1 min-h-0 flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
+        >
           {/* Active conversation thread — expands across center pane */}
           <div className="flex-1 min-h-0 flex flex-col gap-gutter-sm">
               {/* Active conversation header */}
