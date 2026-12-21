@@ -38,15 +38,12 @@ export interface PathContext {
   zoneSlug?: string;
   /** Replay clip to open on the replay player. */
   replayId?: string;
-<<<<<<< HEAD
   /** Party room to open on the party room screen. */
   partyId?: string;
-=======
   /** Jamendo artist id for the music artist page. */
   artistId?: string;
   /** Jamendo album id for the music album page. */
   albumId?: string;
->>>>>>> e3e4e4885e329167d98a83da1aa1e269bfd8e5f7
 }
 
 /** The URL for a screen. `dashboard` and `replay-player` need a context. */
@@ -104,13 +101,12 @@ export interface RouteTarget {
   /** Zone id resolved from the URL slug, when the URL names a zone. */
   zoneId?: string;
   replayId?: string;
-<<<<<<< HEAD
   /** Party external id resolved from /party/<id>, when the URL names one. */
   partyId?: string;
-=======
+  /** Jamendo artist id for the music artist screen. */
   artistId?: string;
+  /** Jamendo album id for the music album screen. */
   albumId?: string;
->>>>>>> e3e4e4885e329167d98a83da1aa1e269bfd8e5f7
 }
 
 const PATH_TO_SCREEN: Record<string, WorkspaceScreen> = {

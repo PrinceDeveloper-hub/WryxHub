@@ -1498,7 +1498,7 @@ export const MusicDiscoveryView: React.FC<MusicDiscoveryViewProps> = ({
         onSearchChange={onSearchChange}
         notificationCount={notificationCount}
         onClearNotifications={onClearNotifications}
-        onOpenMembers={() => onNavigate('crew')}
+        onOpenMembers={() => onNavigate('party')}
         onStartMeeting={onStartMeeting}
       />
 
