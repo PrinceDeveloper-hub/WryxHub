@@ -29,7 +29,8 @@ export interface CallSessionConfig {
   startWithVideoMuted: boolean;
   /** Duration starts when the call is answered, not while it is ringing. */
   timerRunning: boolean;
-  screen: 'video-call' | 'direct-call';
+  /** Screen "Return to call" navigates to; party rooms key off clientKey. */
+  screen: 'video-call' | 'direct-call' | 'party-room';
   title: string;
 }
 

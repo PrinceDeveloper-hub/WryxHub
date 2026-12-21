@@ -12,7 +12,7 @@ export const PAGE_PATHS = {
   inbox: '/inbox',
   friends: '/friends',
   discover: '/discover',
-  crew: '/crew',
+  party: '/party',
   streams: '/streams',
   music: '/music',
   devZone: '/dev-zone',
@@ -36,6 +36,8 @@ export interface PathContext {
   zoneSlug?: string;
   /** Replay clip to open on the replay player. */
   replayId?: string;
+  /** Party room to open on the party room screen. */
+  partyId?: string;
 }
 
 /** The URL for a screen. `dashboard` and `replay-player` need a context. */
@@ -51,6 +53,8 @@ export function screenPath(screen: WorkspaceScreen, ctx: PathContext = {}): stri
       return PAGE_PATHS.directCall;
     case 'video-call':
       return PAGE_PATHS.videoCall;
+    case 'party-room':
+      return ctx.partyId ? `/party/${ctx.partyId}` : PAGE_PATHS.party;
     case 'dev-zone':
       return PAGE_PATHS.devZone;
     case 'design-zone':
@@ -83,6 +87,8 @@ export interface RouteTarget {
   /** Zone id resolved from the URL slug, when the URL names a zone. */
   zoneId?: string;
   replayId?: string;
+  /** Party external id resolved from /party/<id>, when the URL names one. */
+  partyId?: string;
 }
 
 const PATH_TO_SCREEN: Record<string, WorkspaceScreen> = {
@@ -90,7 +96,7 @@ const PATH_TO_SCREEN: Record<string, WorkspaceScreen> = {
   [PAGE_PATHS.inbox]: 'inbox',
   [PAGE_PATHS.friends]: 'friends',
   [PAGE_PATHS.discover]: 'discover',
-  [PAGE_PATHS.crew]: 'crew',
+  [PAGE_PATHS.party]: 'party',
   [PAGE_PATHS.streams]: 'streams',
   [PAGE_PATHS.music]: 'music',
   [PAGE_PATHS.devZone]: 'dev-zone',
@@ -118,6 +124,13 @@ export function resolveRoute(
   if (replayMatch) {
     return { screen: 'replay-player', replayId: decodeURIComponent(replayMatch[1]) };
   }
+
+  // /party/<partyId> opens that party room; /crew is the legacy crew hub URL.
+  const partyMatch = /^\/party\/([^/]+)$/.exec(path);
+  if (partyMatch) {
+    return { screen: 'party-room', partyId: decodeURIComponent(partyMatch[1]) };
+  }
+  if (path === '/crew') return { screen: 'party' };
 
   // /zones/<slug>
   const zoneMatch = /^\/zones\/([^/]+)(?:\/([^/]+))?$/.exec(path);

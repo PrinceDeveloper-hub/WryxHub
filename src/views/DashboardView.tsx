@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChatMessage, UserSettings, WorkspaceScreen, ZoneItem } from '../types';
 import { CHANNEL_SHORTCUTS, IMAGES } from '../data/mockData';
@@ -149,7 +149,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onSearchChange={onSearchChange}
           notificationCount={notificationCount}
           onClearNotifications={onClearNotifications}
-          onOpenMembers={() => onNavigate('crew')}
+          onOpenMembers={() => onNavigate('party')}
           onStartMeeting={onStartMeeting}
         />
 
@@ -212,7 +212,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               />
               <div className="flex-1 flex flex-col items-start gap-gutter-sm">
                 <h1 className="font-headline text-headline-lg text-dark-on-surface text-balance">
-                  Welcome to {activeChannel === 'general' ? activeZone.name : `${activeZone.name} · ${activeChannel}`}!
+                  Welcome to {activeChannel === 'general' ? activeZone.name : `${activeZone.name} Â· ${activeChannel}`}!
                 </h1>
                 <p className="font-body text-body-md text-dark-on-surface-variant text-pretty max-w-prose">
                   {activeZone.description}
@@ -510,7 +510,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </section>
       </MotionMain>
 
-      {/* 3. FULL-HEIGHT RIGHT SIDEBAR — PARTIES */}
+      {/* 3. FULL-HEIGHT RIGHT SIDEBAR â€” PARTIES */}
       <MotionAside
         aria-label={`Parties and ${activeZone.name} zone info`}
         className="min-h-0 flex flex-col gap-gutter-lg overflow-y-auto overscroll-contain rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg"
@@ -519,7 +519,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <h2 className="font-headline text-headline-md text-dark-on-surface">Parties</h2>
           <button
             type="button"
-            onClick={() => onNavigate('crew')}
+            onClick={() => onNavigate('party')}
             className="text-dark-secondary hover:underline font-label text-label-md"
           >
             See All

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ReplayClip, WorkspaceScreen } from '../types';
 import { formatSeconds as formatTime } from '../utils/workspaceLogic';
@@ -92,7 +92,7 @@ export const ReplayPlayerView: React.FC<ReplayPlayerViewProps> = ({
 
   return (
     <>
-      {/* 2. CENTER MAIN WORKSPACE — REPLAY PLAYER */}
+      {/* 2. CENTER MAIN WORKSPACE â€” REPLAY PLAYER */}
       <MotionMain className="flex flex-col gap-gutter-md min-w-0">
         <TopHeader
           searchPlaceholder="Search streams, replays, or players..."
@@ -100,7 +100,7 @@ export const ReplayPlayerView: React.FC<ReplayPlayerViewProps> = ({
           onSearchChange={onSearchChange}
           notificationCount={notificationCount}
           onClearNotifications={onClearNotifications}
-          onOpenMembers={() => onNavigate('crew')}
+          onOpenMembers={() => onNavigate('party')}
           onStartMeeting={onStartMeeting}
         />
 
@@ -160,7 +160,7 @@ export const ReplayPlayerView: React.FC<ReplayPlayerViewProps> = ({
             />
             <span className="absolute top-3 left-3 px-gutter-sm py-0.5 rounded-full bg-dark-primary-container text-dark-on-primary-container clay-pill">
               <span className="font-label text-label-sm">
-                {clip.badgeLabel} · 1080p 60fps
+                {clip.badgeLabel} Â· 1080p 60fps
               </span>
             </span>
             <button
@@ -314,7 +314,7 @@ export const ReplayPlayerView: React.FC<ReplayPlayerViewProps> = ({
                   {clip.authorName}
                 </span>
                 <span className="font-body text-body-sm text-dark-on-surface-variant tabular-nums">
-                  {clip.viewsLabel} · Recorded {clip.ageLabel} in {clip.zoneName}
+                  {clip.viewsLabel} Â· Recorded {clip.ageLabel} in {clip.zoneName}
                 </span>
               </div>
             </div>
@@ -360,7 +360,7 @@ export const ReplayPlayerView: React.FC<ReplayPlayerViewProps> = ({
         </section>
       </MotionMain>
 
-      {/* 3. FULL-HEIGHT RIGHT SIDEBAR — TIMESTAMPED REACTIONS */}
+      {/* 3. FULL-HEIGHT RIGHT SIDEBAR â€” TIMESTAMPED REACTIONS */}
       <MotionAside
         aria-label="Timestamped squad reactions"
         className="flex flex-col justify-between gap-gutter-md rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg"

@@ -315,9 +315,9 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             type="button"
             whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
-            onClick={() => onSelectScreen('crew')}
+            onClick={() => onSelectScreen('party')}
             className={`flex items-center gap-gutter-md px-gutter-md py-1.5 rounded-lg text-left transition-colors duration-150 ${
-              activeScreen === 'crew'
+              activeScreen === 'party' || activeScreen === 'party-room'
                 ? 'bg-dark-surface-container text-dark-on-surface clay-pill'
                 : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
             }`}
@@ -325,9 +325,9 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             <Icon
               name="groups"
               size={20}
-              className={activeScreen === 'crew' ? 'text-dark-secondary' : ''}
+              className={activeScreen === 'party' || activeScreen === 'party-room' ? 'text-dark-secondary' : ''}
             />
-            <span className="font-label text-label-lg">Crew</span>
+            <span className="font-label text-label-lg">Parties</span>
           </motion.button>
 
           <motion.button

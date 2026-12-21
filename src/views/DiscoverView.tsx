@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import {
   CreatorProfile,
   DiscoverCrew,
@@ -90,7 +90,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
           onSearchChange={onSearchChange}
           notificationCount={notificationCount}
           onClearNotifications={onClearNotifications}
-          onOpenMembers={() => onNavigate('crew')}
+          onOpenMembers={() => onNavigate('party')}
           onStartMeeting={onStartMeeting}
         />
 
@@ -170,9 +170,9 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                     {featuredCrew.name}
                   </h1>
                   <p className="font-body text-body-sm text-dark-on-surface-variant tabular-nums">
-                    {featuredCrew.members.toLocaleString()} / {featuredCrew.maxMembers.toLocaleString()} members ·{' '}
-                    {featuredCrew.online} online ·{' '}
-                    {featuredCrew.visibility === 'private' ? 'Private' : 'Public'} ·{' '}
+                    {featuredCrew.members.toLocaleString()} / {featuredCrew.maxMembers.toLocaleString()} members Â·{' '}
+                    {featuredCrew.online} online Â·{' '}
+                    {featuredCrew.visibility === 'private' ? 'Private' : 'Public'} Â·{' '}
                     {featuredCrew.description}
                   </p>
                 </div>
@@ -181,7 +181,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                   disabled={!featuredCrew.joined && featuredCrew.members >= featuredCrew.maxMembers}
                   onClick={() =>
                     featuredCrew.joined
-                      ? onNavigate('crew')
+                      ? onNavigate('party')
                       : onToggleJoinCrew(featuredCrew.id)
                   }
                   className={`inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-lg transition-all whitespace-nowrap disabled:opacity-50 ${
@@ -238,15 +238,15 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                       {crew.name}
                     </h3>
                     <span className="font-body text-body-sm text-dark-on-surface-variant tabular-nums">
-                      {crew.members.toLocaleString()} / {crew.maxMembers.toLocaleString()} members ·{' '}
-                      {crew.online} online · {crew.visibility === 'private' ? 'Private' : 'Public'}
+                      {crew.members.toLocaleString()} / {crew.maxMembers.toLocaleString()} members Â·{' '}
+                      {crew.online} online Â· {crew.visibility === 'private' ? 'Private' : 'Public'}
                     </span>
                   </div>
                   <button
                     type="button"
                     disabled={!crew.joined && crew.members >= crew.maxMembers}
                     onClick={() =>
-                      crew.joined ? onNavigate('crew') : onToggleJoinCrew(crew.id)
+                      crew.joined ? onNavigate('party') : onToggleJoinCrew(crew.id)
                     }
                     className={`px-gutter-sm py-1.5 rounded-lg shrink-0 transition-colors disabled:opacity-50 ${
                       crew.joined
@@ -274,7 +274,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
         </section>
       </MotionMain>
 
-      {/* 3. RIGHT SIDEBAR — FEATURED CREATORS & TAGS - tighter */}
+      {/* 3. RIGHT SIDEBAR â€” FEATURED CREATORS & TAGS - tighter */}
       <MotionAside
         aria-label="Featured creators and trending tags"
         className="flex flex-col justify-between gap-gutter-sm rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"

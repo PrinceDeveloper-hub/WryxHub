@@ -74,6 +74,9 @@ export interface CallEngineValue {
   unlockAudio: () => void;
   setAudioBlocked: (peerId: string, blocked: boolean) => void;
   registerEndCall: (handler: () => void) => void;
+  /** Deafen silences all remote audio playback (party overlay/room control). */
+  deafened: boolean;
+  setDeafened: (deafened: boolean) => void;
 }
 
 const CallEngineContext = createContext<CallEngineValue | null>(null);
@@ -88,6 +91,7 @@ export function CallEngineProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const [session, setSession] = useState<CallSessionConfig | null>(null);
   const [blockedAudioPeers, setBlockedAudioPeers] = useState<ReadonlySet<string>>(new Set());
+  const [deafened, setDeafened] = useState(false);
   const [audioUnlockTick, setAudioUnlockTick] = useState(0);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [pip, setPip] = useState<{ open: boolean; mode: PipMode | null; error: string | null }>({
@@ -150,6 +154,7 @@ export function CallEngineProvider({ children }: { children: ReactNode }) {
     startedAtRef.current = null;
     setElapsedSec(0);
     setBlockedAudioPeers(new Set());
+    setDeafened(false);
     setSession(null);
     releaseCallAudioContext();
     void closePipRef.current();
@@ -272,7 +277,12 @@ export function CallEngineProvider({ children }: { children: ReactNode }) {
     const active = sessionRef.current;
     void closePipRef.current();
     if (!active) return;
-    navigateRef.current(screenPath(active.screen));
+    // Party rooms key off the client key (the party external id doubles as it).
+    navigateRef.current(
+      active.screen === 'party-room'
+        ? screenPath('party-room', { partyId: active.clientKey })
+        : screenPath(active.screen)
+    );
     console.log('[call-engine] returned to full call', active.screen);
   }, []);
   const returnToCallRef = useRef(returnToCall);
@@ -320,6 +330,8 @@ export function CallEngineProvider({ children }: { children: ReactNode }) {
       unlockAudio,
       setAudioBlocked,
       registerEndCall,
+      deafened,
+      setDeafened,
     }),
     [
       session,
@@ -327,6 +339,7 @@ export function CallEngineProvider({ children }: { children: ReactNode }) {
       elapsedSec,
       blockedAudioPeers,
       pip,
+      deafened,
       startSession,
       endSession,
       retryMedia,
@@ -347,6 +360,7 @@ export function CallEngineProvider({ children }: { children: ReactNode }) {
         participants={session?.participants ?? NO_PARTICIPANTS}
         unlockTick={audioUnlockTick}
         onBlockedChange={setAudioBlocked}
+        muted={deafened}
       />
       <video
         ref={hiddenVideoRef}

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   FriendActionResult,
@@ -145,7 +145,7 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
 
   const copyInviteLink = async () => {
     const text = currentUsername
-      ? `Add me on WryxHub: @${currentUsername} · ${window.location.origin}`
+      ? `Add me on WryxHub: @${currentUsername} Â· ${window.location.origin}`
       : window.location.origin;
     try {
       await navigator.clipboard.writeText(text);
@@ -289,7 +289,7 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
           onSearchChange={onSearchChange}
           notificationCount={notificationCount}
           onClearNotifications={onClearNotifications}
-          onOpenMembers={() => onNavigate('crew')}
+          onOpenMembers={() => onNavigate('party')}
           onStartMeeting={onStartMeeting}
         />
 
@@ -307,7 +307,7 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                   Friends
                 </h1>
                 <p className="font-body text-body-sm text-dark-on-surface-variant">
-                  {friends.length} friend{friends.length === 1 ? '' : 's'} ·{' '}
+                  {friends.length} friend{friends.length === 1 ? '' : 's'} Â·{' '}
                   {friends.filter((friend) => presenceTone(friend) !== 'offline').length} online
                 </p>
               </div>
@@ -402,7 +402,7 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                               {profile.name}
                             </span>
                             <span className="font-mono text-mono-sm text-dark-secondary truncate">
-                              @{profile.username} · {presenceFor(profile)}
+                              @{profile.username} Â· {presenceFor(profile)}
                             </span>
                           </span>
                           {isFriend ? (
@@ -594,7 +594,7 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                   className="p-3.5 rounded-xl bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant"
                 >
                   {friends.length === 0
-                    ? 'No friends yet — share your username or invite link to connect!'
+                    ? 'No friends yet â€” share your username or invite link to connect!'
                     : 'No friends match this filter.'}
                 </motion.p>
               ) : (
@@ -630,12 +630,12 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                             {friend.name}
                           </span>
                           <span className="font-mono text-mono-sm text-dark-secondary truncate">
-                            @{friend.username} · {presenceFor(friend)}
+                            @{friend.username} Â· {presenceFor(friend)}
                           </span>
                           <span className="font-body text-body-sm text-dark-on-surface-variant truncate">
                             {friend.bio || friend.tag || 'WryxHub member'}
                             {(friend.mutualZones > 0 || friend.mutualCrews > 0) &&
-                              ` · ${friend.mutualZones} mutual zone${
+                              ` Â· ${friend.mutualZones} mutual zone${
                                 friend.mutualZones === 1 ? '' : 's'
                               }, ${friend.mutualCrews} mutual crew${
                                 friend.mutualCrews === 1 ? '' : 's'
@@ -765,7 +765,7 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                                 {request.user.name}
                               </span>
                               <span className="font-mono text-mono-sm text-dark-secondary truncate">
-                                @{request.user.username} · {formatTime(request.createdAt)}
+                                @{request.user.username} Â· {formatTime(request.createdAt)}
                               </span>
                             </div>
                           </div>
@@ -833,7 +833,7 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                                 {request.user.name}
                               </span>
                               <span className="font-mono text-mono-sm text-dark-secondary truncate">
-                                @{request.user.username} · {formatTime(request.createdAt)}
+                                @{request.user.username} Â· {formatTime(request.createdAt)}
                               </span>
                             </div>
                           </div>
@@ -926,13 +926,13 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                                 {profile.name}
                               </span>
                               <span className="font-mono text-mono-sm text-dark-secondary truncate">
-                                @{profile.username} · {presenceFor(profile)}
+                                @{profile.username} Â· {presenceFor(profile)}
                               </span>
                               <span className="font-body text-body-sm text-dark-on-surface-variant truncate">
                                 {profile.mutualZones + profile.mutualCrews > 0
                                   ? `${profile.mutualZones} mutual zone${
                                       profile.mutualZones === 1 ? '' : 's'
-                                    } · ${profile.mutualCrews} mutual crew${
+                                    } Â· ${profile.mutualCrews} mutual crew${
                                       profile.mutualCrews === 1 ? '' : 's'
                                     }`
                                   : profile.tag || profile.bio || 'New on WryxHub'}
@@ -1088,7 +1088,7 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                             {profile.name}
                           </span>
                           <span className="font-mono text-mono-sm text-dark-secondary truncate">
-                            @{profile.username} · {presenceFor(profile)}
+                            @{profile.username} Â· {presenceFor(profile)}
                           </span>
                         </div>
                       </div>

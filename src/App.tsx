@@ -67,19 +67,26 @@ import {
 } from './utils/workspaceStorage';
 import { ownDefaultZones } from './utils/freshWorkspace';
 import { nextWebRTCConfigRetryDelay, primeCallAudio } from './utils/callMedia';
-import { getCrewPresenceSessionId } from './utils/crewPresence';
-import { CREW_PRESENCE_HEARTBEAT_MS } from '../shared/crewRules';
+import { PARTY_PRESENCE_HEARTBEAT_MS } from '../shared/partyRules';
 import { isUserOnline } from './utils/username';
 import { useBackend } from './lib/backend';
 import { useAuth } from './lib/auth';
 import {
-  CreatePartyModal,
   CreateZoneModal,
   CreateZonePayload,
   InfoActionModal,
   ManageZonesModal,
 } from './components/Modals';
+import { CreatePartyModal } from './components/party/PartyModals';
+import { PartyOverlay } from './components/party/PartyOverlay';
 import { CreateCrewModal } from './components/CrewModals';
+import {
+  createPartyAction,
+  endPartyAction,
+  heartbeatPartyAction,
+  leavePartyAction,
+  type PartyActor,
+} from './lib/party';
 import { ImagePickerModal, ImagePickerRequest } from './components/ImagePickerModal';
 import { Icon } from './components/Icon';
 import { AvatarDirectoryProvider } from './components/UserAvatar';
@@ -105,7 +112,12 @@ const InboxView = lazy(() => import('./views/InboxView').then((m) => ({ default:
 const DiscoverView = lazy(() =>
   import('./views/DiscoverView').then((m) => ({ default: m.DiscoverView }))
 );
-const CrewView = lazy(() => import('./views/CrewView').then((m) => ({ default: m.CrewView })));
+const PartyHubView = lazy(() =>
+  import('./views/PartyHubView').then((m) => ({ default: m.PartyHubView }))
+);
+const PartyRoomView = lazy(() =>
+  import('./views/PartyRoomView').then((m) => ({ default: m.PartyRoomView }))
+);
 const FriendsView = lazy(() =>
   import('./views/FriendsView').then((m) => ({ default: m.FriendsView }))
 );
@@ -165,6 +177,8 @@ interface PersistedState {
   activeCallKind: 'voice' | 'video';
   activeCallParticipants: CallParticipant[];
   activeCallKey: string;
+  /** Party whose media session is live; drives the floating party overlay. */
+  activePartyExternalId: string;
   zones: ZoneItem[];
   messages: ChatMessage[];
   inbox: InboxMessage[];
@@ -220,6 +234,7 @@ function createFreshState(account: AccountSeed): PersistedState {
     activeCallKind: 'video',
     activeCallParticipants: [],
     activeCallKey: '',
+    activePartyExternalId: '',
     zones,
     messages: [],
     inbox: [],
@@ -271,6 +286,7 @@ function loadInitialState(account: AccountSeed = UNKNOWN_ACCOUNT): PersistedStat
           ? parsed.activeCallParticipants
           : [],
         activeCallKey: parsed.activeCallKey || '',
+        activePartyExternalId: parsed.activePartyExternalId || '',
         zones: Array.isArray(parsed.zones) ? parsed.zones : INITIAL_ZONES,
         messages: Array.isArray(parsed.messages) ? parsed.messages : [],
         // Empty is a valid saved value: a fresh account has no conversations yet.
@@ -494,12 +510,6 @@ export function App() {
         )
         .join('|')
     : undefined;
-  const joinedCrewIds = useMemo(
-    () => (backend.crews ?? []).filter((crew) => crew.joined).map((crew) => crew.id),
-    [backend.crews]
-  );
-  const joinedCrewSignature = joinedCrewIds.join('|');
-
   // Hydrate the local demo state from Convex so messages survive reloads and
   // stay in sync across tabs. Convex rows are scoped by account, so a brand-new
   // account reads nothing here and keeps its empty workspace.
@@ -520,32 +530,6 @@ export function App() {
     if (remote === undefined) return;
     setState((prev) => ({ ...prev, crews: remote }));
   }, [crewSignature]);
-
-  // Crew presence heartbeat: one session per tab, refreshed while connected,
-  // explicitly removed on unmount/pagehide, and ignored once stale server-side.
-  useEffect(() => {
-    if (!backend.enabled || !user?.email) return;
-    const ids = joinedCrewSignature ? joinedCrewSignature.split('|') : [];
-    if (ids.length === 0) return;
-    const sessionId = getCrewPresenceSessionId();
-    const beat = () => backend.actions.heartbeatCrewPresence(ids, sessionId);
-    const leave = () => backend.actions.leaveCrewPresence(ids, sessionId);
-    beat();
-    const timer = window.setInterval(beat, CREW_PRESENCE_HEARTBEAT_MS);
-    window.addEventListener('focus', beat);
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') beat();
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', leave);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener('focus', beat);
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pagehide', leave);
-      leave();
-    };
-  }, [backend.enabled, user?.email, joinedCrewSignature]);
 
   // Keep the call subscription alive for the whole call, not just while a call
   // screen is mounted. Navigation only changes the view; it never leaves the
@@ -570,10 +554,14 @@ export function App() {
     setState((prev) => {
       const nextZoneId = target.zoneId ?? prev.activeZoneId;
       const nextReplayId = target.replayId ?? prev.activeReplayId;
+      // A party id in the URL re-targets the party room; navigating elsewhere
+      // keeps `activePartyExternalId` so the floating overlay survives.
+      const nextPartyExternalId = target.partyId ?? prev.activePartyExternalId;
       if (
         prev.activeScreen === target.screen &&
         prev.activeZoneId === nextZoneId &&
-        prev.activeReplayId === nextReplayId
+        prev.activeReplayId === nextReplayId &&
+        prev.activePartyExternalId === nextPartyExternalId
       ) {
         return prev;
       }
@@ -582,6 +570,7 @@ export function App() {
         activeScreen: target.screen,
         activeZoneId: nextZoneId,
         activeReplayId: nextReplayId,
+        activePartyExternalId: nextPartyExternalId,
       };
     });
   }, [pathname, state.zones]);
@@ -1148,7 +1137,9 @@ export function App() {
   const webRTCConfigRequestRef = useRef(0);
   // The screen the call started on. PiP "Return to call" uses this instead of
   // whichever view happens to be mounted, and navigation never changes it.
-  const callReturnScreenRef = useRef<'video-call' | 'direct-call'>('video-call');
+  const callReturnScreenRef = useRef<'video-call' | 'direct-call' | 'party-room'>(
+    'video-call'
+  );
 
   const loadWebRTCConfig = useCallback(async () => {
     if (!backend.enabled || !state.activeCallKey) return null;
@@ -1387,8 +1378,17 @@ export function App() {
     const voiceZoneId = state.activeCallKey.startsWith('voice-')
       ? state.activeCallKey.slice('voice-'.length)
       : null;
+    // Ending a party call also leaves the party (membership + overlay), and
+    // lands on the party hub instead of the dashboard.
+    const isPartyCall =
+      Boolean(state.activePartyExternalId) &&
+      state.activeCallKey === state.activePartyExternalId;
     if (backend.enabled && state.activeCallKey) {
-      backend.actions.endCall(state.activeCallKey, callCaller, endForAll);
+      if (isPartyCall && state.activePartyExternalId) {
+        void leavePartyAction(partyActor(), state.activePartyExternalId);
+      } else {
+        backend.actions.endCall(state.activeCallKey, callCaller, endForAll);
+      }
       backend.actions.setActiveCall(null);
     }
     if (backend.enabled && voiceZoneId) {
@@ -1405,9 +1405,16 @@ export function App() {
       activeCallKey: '',
       activeCallRoom: '',
       activeCallParticipants: [],
+      activePartyExternalId: isPartyCall ? '' : prev.activePartyExternalId,
     }));
-    navigate('dashboard');
-    showToast(endForAll ? 'Ended the call for everyone.' : 'Left the call.');
+    navigate(isPartyCall ? 'party' : 'dashboard');
+    showToast(
+      isPartyCall
+        ? 'Left the party.'
+        : endForAll
+          ? 'Ended the call for everyone.'
+          : 'Left the call.'
+    );
   };
 
   // PiP's End button runs this exact host cleanup instead of stopping media
@@ -1416,6 +1423,106 @@ export function App() {
   useEffect(() => {
     registerEndCall(() => endActiveCall(false));
   }, [registerEndCall, endActiveCall]);
+
+  // --- Party sessions (persistent overlay + dedicated room) ---
+  const partyActor = (): PartyActor => ({
+    name: state.settings.displayName,
+    email: currentUserEmail ?? undefined,
+  });
+
+  /**
+   * Opens a party's media session. Membership was already added server-side
+   * (parties.joinParty); this only wires the existing global call pipeline —
+   * activeCallKey drives the WebRTC config load and the engine feed, so the
+   * session survives navigation exactly like a regular call.
+   */
+  const handleJoinParty = (partyId: string, title: string) => {
+    if (!partyId) return;
+    primeCallAudio();
+    callReturnScreenRef.current = 'party-room';
+    setState((prev) => ({
+      ...prev,
+      activeCallRoom: title,
+      activeCallKind: 'video',
+      activeCallParticipants: [],
+      activeCallKey: partyId,
+      activePartyExternalId: partyId,
+      activeScreen: 'party-room',
+    }));
+    if (backend.enabled) backend.actions.setActiveCall(partyId);
+    const nextPath = screenPath('party-room', { partyId });
+    if (pathname !== nextPath) navigateUrl(nextPath);
+  };
+
+  const teardownPartySession = () => {
+    // Only an explicit Leave/End tears down the engine; navigation never does.
+    callEngine.endSession();
+    webRTCConfigRequestRef.current += 1;
+    setWebRTCConfig(null);
+    setState((prev) => ({
+      ...prev,
+      activeCallKey: '',
+      activeCallRoom: '',
+      activeCallParticipants: [],
+      activePartyExternalId: '',
+    }));
+  };
+
+  const handleLeaveParty = async () => {
+    const partyId = state.activePartyExternalId;
+    if (!partyId) return;
+    if (backend.enabled) {
+      const result = await leavePartyAction(partyActor(), partyId);
+      if (!result.ok) {
+        showToast(result.message);
+        return;
+      }
+      backend.actions.setActiveCall(null);
+    }
+    teardownPartySession();
+    navigate('party');
+    showToast('Left the party.');
+  };
+
+  const handleEndParty = async () => {
+    const partyId = state.activePartyExternalId;
+    if (!partyId) return;
+    if (backend.enabled) {
+      const result = await endPartyAction(partyActor(), partyId);
+      if (!result.ok) {
+        showToast(result.message);
+        return;
+      }
+      backend.actions.setActiveCall(null);
+    }
+    teardownPartySession();
+    navigate('party');
+    showToast('Party ended.');
+  };
+
+  // Party presence heartbeat while a session is live. App never unmounts in
+  // the workspace, so the beat survives navigation like the call itself.
+  useEffect(() => {
+    const partyId = state.activePartyExternalId;
+    if (!backend.enabled || !partyId) return;
+    const beat = () => {
+      void heartbeatPartyAction(
+        { name: state.settings.displayName, email: currentUserEmail ?? undefined },
+        partyId
+      );
+    };
+    beat();
+    const timer = window.setInterval(beat, PARTY_PRESENCE_HEARTBEAT_MS);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') beat();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [backend.enabled, state.activePartyExternalId]);
 
   const activeVoiceZoneId = state.activeCallKey.startsWith('voice-')
     ? state.activeCallKey.slice('voice-'.length)
@@ -2067,23 +2174,40 @@ export function App() {
           />
         )}
 
-        {state.activeScreen === 'crew' && (
-          <CrewView
+        {state.activeScreen === 'party' && (
+          <PartyHubView
             userAvatar={userAvatar}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
-            notificationCount={state.notificationCount}
-            onClearNotifications={() => {
-              setState((prev) => ({ ...prev, notificationCount: 0 }));
-              showToast('Notifications cleared.');
-            }}
-            onStartMeeting={(title) => handleStartCall(title ?? 'Crew Voice Lobby')}
-            onNavigate={navigate}
-            onSelectZone={selectZone}
+            onOpenParty={handleJoinParty}
             onShowToast={showToast}
-            onCreateCrew={() => setModal('create-crew')}
           />
         )}
+
+        {state.activeScreen === 'party-room' &&
+          (state.activePartyExternalId ? (
+            <PartyRoomView
+              partyId={state.activePartyExternalId}
+              webRTCConfig={webRTCConfig}
+              mediaJoined={
+                state.activeCallKey === state.activePartyExternalId &&
+                Boolean(webRTCConfig?.configured)
+              }
+              participants={callParticipants}
+              caller={callCaller}
+              onJoinMedia={handleJoinParty}
+              onLeave={() => void handleLeaveParty()}
+              onEndParty={() => void handleEndParty()}
+              onNavigate={navigate}
+              onShowToast={showToast}
+            />
+          ) : (
+            <div className="h-full flex items-center justify-center">
+              <span className="font-body text-body-sm text-dark-on-surface-variant">
+                Opening party…
+              </span>
+            </div>
+          ))}
 
         {state.activeScreen === 'streams' && (
           <StreamsLibraryView
@@ -2628,6 +2752,25 @@ export function App() {
           />
         )}
 
+        {/* Persistent party overlay: lives above every workspace route, so
+            navigating or minimizing never disconnects the party. */}
+        {backend.enabled &&
+          state.activePartyExternalId &&
+          state.activeScreen !== 'party-room' && (
+            <PartyOverlay
+              partyId={state.activePartyExternalId}
+              onExpand={() => {
+                const partyId = state.activePartyExternalId;
+                if (!partyId) return;
+                setState((prev) => ({ ...prev, activeScreen: 'party-room' }));
+                const nextPath = screenPath('party-room', { partyId });
+                if (pathname !== nextPath) navigateUrl(nextPath);
+              }}
+              onLeave={() => void handleLeaveParty()}
+              onEnd={() => void handleEndParty()}
+            />
+          )}
+
         {/* MODALS */}
         <AnimatePresence>
           {modal === 'create-zone' && (
@@ -2654,20 +2797,20 @@ export function App() {
           {modal === 'create-party' && (
             <CreatePartyModal
               onClose={() => setModal(null)}
-              onStartCall={(roomTitle) => {
-                const invitees: CallParticipant[] = (backend.friendList ?? [])
-                  .slice(0, 6)
-                  .map((friend) => ({
-                    id: `invite-${friend.id}`,
-                    name: friend.name,
-                    email: friend.email,
-                    avatar: friend.avatarUrl,
-                  }));
-                handleStartCall(roomTitle, {
-                  kind: 'voice',
-                  scope: 'party',
-                  participants: invitees,
-                });
+              onCreate={async (input) => {
+                if (!backend.enabled) {
+                  return {
+                    ok: false,
+                    message: 'Parties need a live Convex backend.',
+                  };
+                }
+                const result = await createPartyAction(partyActor(), input);
+                if (result.ok && result.externalId) {
+                  setModal(null);
+                  showToast('Party created.');
+                  handleJoinParty(result.externalId, input.partyName);
+                }
+                return result;
               }}
             />
           )}
@@ -2688,7 +2831,7 @@ export function App() {
               onCreate={async (input) => {
                 const result = await backend.actions.createCrew(input);
                 showToast(result.message);
-                if (result.ok) navigate('crew');
+                if (result.ok) navigate('discover');
                 return result;
               }}
             />

@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { WorkspaceScreen, ZoneItem } from '../types';
 import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
@@ -78,7 +78,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           onSearchChange={onSearchChange}
           notificationCount={notificationCount}
           onClearNotifications={onClearNotifications}
-          onOpenMembers={() => onNavigate('crew')}
+          onOpenMembers={() => onNavigate('party')}
           onStartMeeting={onStartMeeting}
         />
 
@@ -159,7 +159,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                           {zone.name}
                         </h3>
                         <span className="font-body text-body-sm text-dark-on-surface-variant tabular-nums truncate">
-                          {zone.members?.filter((member) => member.online).length ?? 0} online ·{' '}
+                          {zone.members?.filter((member) => member.online).length ?? 0} online Â·{' '}
                           {zone.messageCount} messages
                         </span>
                       </div>
@@ -183,7 +183,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <div className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex flex-wrap items-center justify-between gap-gutter-sm">
                 <div className="flex flex-col min-w-0">
                   <span className="font-title text-title-sm text-dark-on-surface">
-                    No friends yet — share your username or invite link to connect!
+                    No friends yet â€” share your username or invite link to connect!
                   </span>
                   <span className="font-body text-body-sm text-dark-on-surface-variant">
                     Find people by @username or email, then message or call after they accept.
@@ -235,13 +235,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <p className="p-3 rounded-xl bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant">
           {friendsCount === 0 && pendingRequestCount === 0
             ? 'No recent activity yet. Add a friend to start messaging and calling.'
-            : `${pendingRequestCount} pending request${pendingRequestCount === 1 ? '' : 's'} · ${onlineFriendsCount} online`}
+            : `${pendingRequestCount} pending request${pendingRequestCount === 1 ? '' : 's'} Â· ${onlineFriendsCount} online`}
         </p>
         <div className="p-3 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
           <div className="flex flex-col">
             <span className="font-label text-label-sm text-dark-on-surface">Friends</span>
             <span className="font-body text-body-sm text-dark-tertiary tabular-nums">
-              {friendsCount} total · {onlineFriendsCount} online
+              {friendsCount} total Â· {onlineFriendsCount} online
             </span>
           </div>
           <button

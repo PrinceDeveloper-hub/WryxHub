@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+﻿import React, { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { IMAGES, INITIAL_MUSIC_LISTENERS } from '../data/mockData';
 import {
@@ -214,7 +214,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
 
   return (
     <>
-      {/* 2. CENTER MAIN WORKSPACE — MUSIC LOUNGE */}
+      {/* 2. CENTER MAIN WORKSPACE â€” MUSIC LOUNGE */}
       <MotionMain className="h-full flex flex-col min-w-0 overflow-hidden">
         <TopHeader
           searchPlaceholder="Search tracks, artists, albums, or vibes..."
@@ -222,7 +222,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
           onSearchChange={onSearchChange}
           notificationCount={notificationCount}
           onClearNotifications={onClearNotifications}
-          onOpenMembers={() => onNavigate('crew')}
+          onOpenMembers={() => onNavigate('party')}
           onStartMeeting={onStartMeeting}
         />
 
@@ -396,7 +396,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
                       htmlFor="music-track-url"
                       className="font-label text-label-sm text-dark-on-surface"
                     >
-                      Audio Stream URL (optional — uses Wryx Synth Engine if blank)
+                      Audio Stream URL (optional â€” uses Wryx Synth Engine if blank)
                     </label>
                     <input
                       id="music-track-url"
@@ -478,7 +478,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
                     {activeTrack.title}
                   </h1>
                   <p className="font-body text-body-md text-dark-on-surface-variant truncate">
-                    {activeTrack.artist} · {activeTrack.album}
+                    {activeTrack.artist} Â· {activeTrack.album}
                   </p>
                 </div>
 
@@ -758,7 +758,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
                           )}
                         </div>
                         <span className="font-body text-body-sm text-dark-on-surface-variant truncate">
-                          {track.artist} · {vibeMeta.label} · Added by {track.addedBy}
+                          {track.artist} Â· {vibeMeta.label} Â· Added by {track.addedBy}
                         </span>
                       </div>
                     </div>
@@ -829,7 +829,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
         </section>
       </MotionMain>
 
-      {/* 3. RIGHT SIDEBAR — SQUAD LISTENING ROOM, QUEUE & EQ - tighter */}
+      {/* 3. RIGHT SIDEBAR â€” SQUAD LISTENING ROOM, QUEUE & EQ - tighter */}
       <MotionAside
         aria-label="Squad listening room, queue, and equalizer"
         className="h-full flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
@@ -881,7 +881,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
                       {userSettings.displayName}
                     </span>
                     <span className="font-body text-body-sm text-dark-primary">
-                      Room DJ · Host
+                      Room DJ Â· Host
                     </span>
                   </div>
                 </div>
@@ -947,7 +947,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
             {queuedTracks.length === 0 ? (
               <div className="p-3 rounded-xl bg-dark-surface-container-lowest clay-inset text-center">
                 <p className="font-body text-body-sm text-dark-on-surface-variant">
-                  Queue is empty — click the playlist icon on any track to line it up next.
+                  Queue is empty â€” click the playlist icon on any track to line it up next.
                 </p>
               </div>
             ) : (

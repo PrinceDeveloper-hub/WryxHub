@@ -21,12 +21,15 @@ function RemoteAudio({
   stream,
   unlockTick,
   onBlockedChange,
+  deafened = false,
 }: {
   peerId: string;
   peerName: string;
   stream: MediaStream | null;
   unlockTick: number;
   onBlockedChange: (peerId: string, blocked: boolean) => void;
+  /** Deafen: playback stays attached but the element is silenced. */
+  deafened?: boolean;
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const blockedRef = useRef(false);
@@ -76,8 +79,8 @@ function RemoteAudio({
         publishBlocked(false);
         return;
       }
+      audio.muted = deafened;
       if (audio.srcObject !== stream) {
-        audio.muted = false;
         audio.volume = 1;
         audio.srcObject = stream;
       }
@@ -116,7 +119,7 @@ function RemoteAudio({
         cancelled = true;
       };
     }
-    audio.muted = false;
+    audio.muted = deafened;
     audio.volume = 1;
     audio.srcObject = stream;
 
@@ -191,7 +194,13 @@ function RemoteAudio({
         onBlockedChange(peerId, false);
       }
     };
-  }, [onBlockedChange, peerId, peerName, stream, unlockTick]);
+  }, [deafened, onBlockedChange, peerId, peerName, stream, unlockTick]);
+
+  // Deafen toggles only silence/unmute the element; playback state is kept.
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (audio) audio.muted = deafened;
+  }, [deafened]);
 
   return (
     <audio
@@ -210,11 +219,14 @@ export function CallAudioHost({
   participants,
   unlockTick,
   onBlockedChange,
+  muted = false,
 }: {
   streams: ReadonlyMap<string, MediaStream>;
   participants: CallSessionParticipant[];
   unlockTick: number;
   onBlockedChange: (peerId: string, blocked: boolean) => void;
+  /** Deafen switch owned by the call engine (party overlay control). */
+  muted?: boolean;
 }) {
   const entries = selectRemoteAudioEntries(streams, participants);
   return (
@@ -227,6 +239,7 @@ export function CallAudioHost({
           stream={entry.stream}
           unlockTick={unlockTick}
           onBlockedChange={onBlockedChange}
+          deafened={muted}
         />
       ))}
     </>

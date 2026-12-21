@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { IMAGES } from '../data/mockData';
 import { ReplayClip, WorkspaceScreen } from '../types';
 import { resolveCustomImage } from '../utils/imageLogic';
@@ -67,7 +67,7 @@ export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
           onSearchChange={onSearchChange}
           notificationCount={notificationCount}
           onClearNotifications={onClearNotifications}
-          onOpenMembers={() => onNavigate('crew')}
+          onOpenMembers={() => onNavigate('party')}
           onStartMeeting={onStartMeeting}
         />
 
@@ -147,7 +147,7 @@ export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
             <div className="absolute top-2 right-2 z-20 flex items-center gap-gutter-xs">
               <span className="px-gutter-xs py-0.5 rounded-full bg-dark-surface-container-lowest/90 text-dark-on-surface clay-pill">
                 <span className="font-mono text-mono-sm tabular-nums">
-                  1080p · 60fps
+                  1080p Â· 60fps
                 </span>
               </span>
               <button
@@ -171,13 +171,13 @@ export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
                 />
                 <div className="flex flex-col min-w-0">
                   <span className="font-label text-label-sm text-dark-secondary uppercase tracking-wider">
-                    Featured Stream · Gaming Zone
+                    Featured Stream Â· Gaming Zone
                   </span>
                   <h1 className="font-headline text-headline-md text-dark-on-surface text-balance">
-                    Cyber-Arena Finals — Squad Scrim
+                    Cyber-Arena Finals â€” Squad Scrim
                   </h1>
                   <p className="font-body text-body-sm text-dark-on-surface-variant">
-                    Your squad · Ranked 4v4 · Started 24m ago
+                    Your squad Â· Ranked 4v4 Â· Started 24m ago
                   </p>
                 </div>
               </div>
@@ -283,7 +283,7 @@ export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
                         {clip.title}
                       </h3>
                       <span className="font-body text-body-sm text-dark-on-surface-variant tabular-nums truncate">
-                        {clip.authorName} · {clip.viewsLabel} · {clip.ageLabel}
+                        {clip.authorName} Â· {clip.viewsLabel} Â· {clip.ageLabel}
                       </span>
                     </div>
                   </div>
@@ -305,7 +305,7 @@ export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
         </section>
       </MotionMain>
 
-      {/* 3. RIGHT SIDEBAR — STREAM QUEUE & CREATORS - tighter */}
+      {/* 3. RIGHT SIDEBAR â€” STREAM QUEUE & CREATORS - tighter */}
       <MotionAside
         aria-label="Stream queue and active streamers"
         className="h-full flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"

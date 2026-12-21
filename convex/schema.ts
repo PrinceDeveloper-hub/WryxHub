@@ -854,6 +854,100 @@ export default defineSchema({
     createdAt: v.number(),
   }).index("by_user_action_created", ["userId", "action", "createdAt"]),
 
+  // ============ Parties (real-time voice/video rooms) ============
+
+  // A persistent party room. `externalId` doubles as the `callRooms.clientKey`
+  // of its media session, so joining a party is joining its WebRTC room and
+  // signaling/membership stay validated through the existing call tables.
+  partyRooms: defineTable({
+    externalId: v.string(),
+    name: v.string(),
+    description: v.optional(v.string()),
+    visibility: v.union(v.literal("public"), v.literal("private")),
+    maxParticipants: v.number(),
+    status: v.union(v.literal("live"), v.literal("ended")),
+    hostUserId: v.id("users"),
+    hostName: v.string(),
+    hostEmail: v.optional(v.string()),
+    hostAvatar: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    endedAt: v.optional(v.number()),
+    endedBy: v.optional(v.string()),
+  })
+    .index("by_external_id", ["externalId"])
+    .index("by_status", ["status"])
+    .index("by_host", ["hostUserId"]),
+
+  // Party membership. `userId` is the server-resolved authority for roles and
+  // moderation; the profile fields are display snapshots only.
+  partyMembers: defineTable({
+    partyExternalId: v.string(),
+    userId: v.id("users"),
+    name: v.string(),
+    email: v.optional(v.string()),
+    avatar: v.optional(v.string()),
+    initials: v.optional(v.string()),
+    role: v.union(v.literal("owner"), v.literal("admin"), v.literal("member")),
+    membershipStatus: v.union(
+      v.literal("active"),
+      v.literal("left"),
+      v.literal("removed"),
+    ),
+    joinedAt: v.number(),
+    leftAt: v.optional(v.number()),
+    /** Presence heartbeat; online while fresh (PARTY_PRESENCE_TTL_MS). */
+    lastSeenAt: v.number(),
+  })
+    .index("by_party", ["partyExternalId"])
+    .index("by_party_user", ["partyExternalId", "userId"])
+    .index("by_user", ["userId"]),
+
+  partyInvitations: defineTable({
+    partyExternalId: v.string(),
+    inviterId: v.id("users"),
+    inviteeId: v.optional(v.id("users")),
+    inviteCode: v.string(),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("accepted"),
+      v.literal("declined"),
+      v.literal("revoked"),
+      v.literal("expired"),
+    ),
+    expiresAt: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_party", ["partyExternalId"])
+    .index("by_invitee", ["inviteeId"])
+    .index("by_code", ["inviteCode"])
+    .index("by_party_invitee", ["partyExternalId", "inviteeId"]),
+
+  // Party chat. Durable per party (survives media sessions), with edit/delete
+  // authorization resolved server-side from partyMembers roles.
+  partyMessages: defineTable({
+    partyExternalId: v.string(),
+    authorUserId: v.id("users"),
+    authorName: v.string(),
+    authorAvatar: v.optional(v.string()),
+    authorInitials: v.optional(v.string()),
+    text: v.string(),
+    createdAt: v.number(),
+    editedAt: v.optional(v.number()),
+    deletedAt: v.optional(v.number()),
+  }).index("by_party_created", ["partyExternalId", "createdAt"]),
+
+  partyRateLimits: defineTable({
+    userId: v.id("users"),
+    action: v.union(
+      v.literal("create"),
+      v.literal("invite"),
+      v.literal("message"),
+    ),
+    createdAt: v.number(),
+  }).index("by_user_action_created", ["userId", "action", "createdAt"]),
+
   // ============ Study Zone ============
 
   // Study material uploaded by a signed-in member. The file bytes live in

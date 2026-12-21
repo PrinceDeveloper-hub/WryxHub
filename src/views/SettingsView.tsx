@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { IMAGES } from '../data/mockData';
 import { UserSettings, WorkspaceScreen } from '../types';
 import { resolveCustomImage } from '../utils/imageLogic';
@@ -52,7 +52,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   return (
     <>
-      {/* 2. CENTER MAIN WORKSPACE — SETTINGS */}
+      {/* 2. CENTER MAIN WORKSPACE â€” SETTINGS */}
       <MotionMain className="h-full flex flex-col min-w-0 overflow-hidden">
         <TopHeader
           searchPlaceholder="Search settings..."
@@ -60,7 +60,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           onSearchChange={onSearchChange}
           notificationCount={notificationCount}
           onClearNotifications={onClearNotifications}
-          onOpenMembers={() => onNavigate('crew')}
+          onOpenMembers={() => onNavigate('party')}
           onStartMeeting={onStartMeeting}
         />
 
@@ -118,7 +118,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       {settings.displayName}
                     </span>
                     <span className="font-mono text-mono-sm text-dark-secondary truncate">
-                      {settings.handle} · Pro Squad Host
+                      {settings.handle} Â· Pro Squad Host
                     </span>
                   </div>
                 )}
@@ -228,7 +228,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </section>
       </MotionMain>
 
-      {/* 3. FULL-HEIGHT RIGHT SIDEBAR — RIG DIAGNOSTICS */}
+      {/* 3. FULL-HEIGHT RIGHT SIDEBAR â€” RIG DIAGNOSTICS */}
       <MotionAside
         aria-label="Rig and network diagnostics"
         className="h-full flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
