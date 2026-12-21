@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AuthView, type AuthSubmitResult } from "@/views/AuthView";
 import { clerkConfigured, useAuth, useClerkAuthHooks } from "@/lib/auth";
-import { convexClient } from "@/lib/convexClient";
-import { api } from "../../convex/_generated/api";
+import { invokeApi } from "@/lib/supabase/api";
+import { supabaseConfigured } from "@/lib/supabase/client";
 import { cleanUsername, usernameLower, validateUsername } from "@/utils/username";
 import { MIN_PASSWORD_LENGTH, useLocalAuth } from "@/components/LocalAuthProvider";
 import { IMAGES, INITIAL_ZONES } from "@/data/mockData";
@@ -30,22 +30,21 @@ async function checkUsername(username: string, email?: string, ownerKey?: string
   if (validationError) {
     return { available: false, valid: false, message: validationError };
   }
-  if (!convexClient) {
+  if (!supabaseConfigured) {
     return { available: true, valid: true, message: "Username available" };
   }
   try {
-    const timeoutMs = 5000;
-    const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("Convex query timed out")), timeoutMs)
-    );
-    return await Promise.race([
-      convexClient.query(api.users.checkUsernameAvailable, {
+    return await invokeApi<
+      { available: boolean; valid: boolean; message: string }
+    >(
+      "users.checkUsernameAvailable",
+      {
         username: usernameLower(username),
         email: email || undefined,
         ownerKey: ownerKey || undefined,
-      }),
-      timeoutPromise,
-    ]);
+      },
+      { timeoutMs: 5000 },
+    );
   } catch {
     return null; // fallback to "available" — matches existing UI behavior
   }
@@ -488,31 +487,8 @@ function LocalLogin() {
       return availability.message || "Username already taken";
     }
 
-    if (convexClient) {
-      try {
-        // Timeout so an unreachable Convex backend doesn't hang the signup flow
-        // (common on Vercel when VITE_CONVEX_URL is set but deployment isn't accessible).
-        const timeoutMs = 5000;
-        const timeoutPromise = new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("Convex mutation timed out")), timeoutMs)
-        );
-        await Promise.race([
-          convexClient.mutation(api.users.registerUser, {
-            name: payload.fullName,
-            email: payload.email,
-            username,
-            ownerKey: payload.email.trim().toLowerCase(),
-          }),
-          timeoutPromise,
-        ]);
-      } catch (error) {
-        // If Convex is unreachable, still create the local account so the user
-        // can use the app in local-only mode. Log the error for debugging.
-        console.warn("[wryxhub] Convex registerUser failed, continuing with local-only:", error);
-        // Don't return an error — let local signup proceed
-      }
-    }
-
+    // Live accounts are created by Clerk and synced into Supabase by ensureUser.
+    // Local (no-Clerk) accounts stay in localStorage.
     const result = await signUp(
       payload.fullName,
       username,

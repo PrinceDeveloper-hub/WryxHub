@@ -5,18 +5,19 @@ import type {
   UserSettings,
   ZoneItem,
 } from '@/types';
+import { edgeFunctionUrl, edgeHeaders } from '@/lib/supabase/api';
+import { supabaseConfigured } from '@/lib/supabase/client';
 
 /**
- * Thin HTTP client for the separated API routes in `convex/http.ts`.
- *
- * The app stays local-first: set `VITE_API_BASE_URL` (the Convex `.convex.site`
- * origin, or `/api` behind the nginx proxy) to read and write through the API.
- * Without it every call is skipped and the local demo state is used.
+ * Thin HTTP client for the separated API routes. The Study Zone file list is
+ * served by the Supabase `study-files` Edge Function; other routes remain
+ * available behind `VITE_API_BASE_URL` (a domain proxying `/api/*`). Without
+ * either, API calls are skipped and local demo state is used.
  */
 
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
 
-export const apiEnabled = BASE.length > 0;
+export const apiEnabled = BASE.length > 0 || supabaseConfigured;
 
 /**
  * The current HTTP handler for POST /api/zones/study/ai-tutor returns 501.
@@ -126,8 +127,22 @@ export const gaming = {
 };
 
 export const study = {
-  files: (zoneSlug = 'study') =>
-    request<{ files: unknown[] }>(`/api/zones/study/files?zone=${encodeURIComponent(zoneSlug)}`),
+  files: async (zoneSlug = 'study') => {
+    if (supabaseConfigured) {
+      const response = await fetch(
+        `${edgeFunctionUrl('study-files')}?zone=${encodeURIComponent(zoneSlug)}`,
+        { headers: { Accept: 'application/json', ...(await edgeHeaders()) } },
+      );
+      if (!response.ok) {
+        const detail = await response.text().catch(() => '');
+        throw new ApiError(detail || `Request failed (${response.status})`, response.status);
+      }
+      return (await response.json()) as { files: unknown[] };
+    }
+    return request<{ files: unknown[] }>(
+      `/api/zones/study/files?zone=${encodeURIComponent(zoneSlug)}`,
+    );
+  },
   askTutor: (body: { question: string; fileIds?: string[]; mode?: string }) =>
     request<{ answer: string }>('/api/zones/study/ai-tutor', { method: 'POST', json: body }),
 };

@@ -299,10 +299,10 @@ export const JamendoSearchPanel: React.FC<JamendoSearchPanelProps> = ({
             Jamendo discovery is not configured
           </p>
           <p className="font-body text-body-sm text-dark-on-surface-variant">
-            Set <span className="font-mono text-mono-sm">VITE_API_BASE_URL</span> to the Convex{' '}
-            <span className="font-mono text-mono-sm">.convex.site</span> origin and add{' '}
-            <span className="font-mono text-mono-sm">JAMENDO_CLIENT_ID</span> on the Convex
-            deployment to enable song search.
+            Set <span className="font-mono text-mono-sm">VITE_SUPABASE_URL</span> and{' '}
+            <span className="font-mono text-mono-sm">VITE_SUPABASE_PUBLISHABLE_KEY</span> and add{' '}
+            <span className="font-mono text-mono-sm">JAMENDO_CLIENT_ID</span> as a Supabase
+            Edge Function secret to enable song search.
           </p>
         </div>
       </div>

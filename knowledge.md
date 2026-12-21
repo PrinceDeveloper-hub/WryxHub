@@ -21,9 +21,11 @@ Standalone root folders not part of the root build/typecheck:
 pnpm install      # install dependencies (pnpm-lock.yaml)
 pnpm dev          # Vite dev server
 pnpm typecheck    # tsc -b — main gate
-pnpm test         # tsx --test src/utils/*.test.ts (node:test, no DOM; 22 files, 148 tests)
+pnpm test         # tsx --test src/utils/*.test.ts (node:test, no DOM; 28 files, 202 tests)
 pnpm build        # tsc -b && vite build
 pnpm preview      # serve dist/
+pnpm build:wasm   # bash wryxos/build.sh (WryxOS Rust/WASM)
+pnpm build:studio # bash wryxstudio/build.sh (WryxStudio WASM)
 npx convex dev    # separate terminal; pushes schema/functions and generates _generated
 ```
 There is no lint script; do not invent one. Verify changes with `pnpm typecheck` and `pnpm test`. `pnpm typecheck` does not typecheck `convex/`; run `npx convex dev` or `npx tsc -p convex` after editing Convex code. `npx convex dev` can rewrite `convex/_generated/` files, so a non-clean git status is expected while it runs. Copy `.env.example` to `.env.local` for local config; never commit `.env.local`. Only `VITE_*` reaches the browser.
@@ -48,13 +50,16 @@ src/
   index.css             Tailwind tokens and clay-* utilities
   assets/images/        root-relative image assets
 convex/                 schema, functions, auth config, HTTP API
+shared/                 pure rules used by both UI and Convex (jamendo.ts, partyRules.ts,
+                        crewRules.ts, participantResolver.ts, signalRetention.ts)
+rust/music-core/        Rust crate + prebuilt pkg/ for music queue logic
 public/                 static assets, wallpaper, boot BGM, WASM modules
 nginx.conf              static SPA deployment config
 ```
 `@/*` maps to `src/*`. Images use `/src/assets/images/...`; keep the `copy-unbundled-src-assets` plugin in `vite.config.ts`.
 
 ## Routing and navigation
-- URLs are the source of truth. `src/routes/paths.ts` maps screens to paths: `/overview`, `/inbox`, `/friends`, `/discover`, `/crew`, `/streams`, `/music`, `/dev-zone`, `/design-zone`, `/call`, `/call/direct`, `/settings`, `/admin/*`, `/zones/<slug>`, `/streams/<id>`, `/login`, `/signup`. Public guest pages `/`, `/manifesto`, `/arsenal`, `/signal` render under `GuestLayout`.
+- URLs are the source of truth. `src/routes/paths.ts` maps screens to paths: `/overview`, `/inbox`, `/friends`, `/discover`, `/crew`, `/party`, `/party/<id>`, `/streams`, `/music`, `/music/discover`, `/music/library`, `/music/artists/<id>`, `/music/albums/<id>`, `/dev-zone`, `/design-zone`, `/call`, `/call/direct`, `/settings`, `/admin/*`, `/zones/<slug>`, `/streams/<id>`, `/login`, `/signup`. Public guest pages `/`, `/manifesto`, `/arsenal`, `/signal` render under `GuestLayout`.
 - `src/main.tsx` keeps one workspace route mounted so the shell never remounts. `src/App.tsx` syncs `activeScreen` from the pathname in an effect via `resolveRoute`; switch screens by navigating with `screenPath` / `zonePath`, never by setting `activeScreen` alone.
 - `/zones/<slug>` opens `dashboard`, unless the zone is `dev` (`id` or name) → `dev-zone`, or `design` → `design-zone`. A zone with `slug === 'study'` renders `StudyZoneView`; study tabs are query params (`/zones/study?tab=...`), not `/zones/study/<tab>`.
 - Adding a screen: extend `WorkspaceScreen` in `src/types.ts`; update `PAGE_PATHS` and `PATH_TO_SCREEN` in `src/routes/paths.ts`; create `src/views/XView.tsx`; add a lazy import and render branch in `src/App.tsx`; add nav in `src/components/LeftSidebar.tsx` (or `AdminLeftSidebar.tsx`). Admin screens also need `ADMIN_PATHS` in `src/routes/paths.ts`.
@@ -85,6 +90,14 @@ nginx.conf              static SPA deployment config
 - Password rules are shared: `MIN_PASSWORD_LENGTH = 8` and the 0–4 score in `src/utils/passwordStrength.ts`; `src/components/PasswordStrengthMeter.tsx` renders the hint. The minimum is what submit checks.
 - Local mode sends no Convex token (`useLocalConvexAuth` is unauthenticated), so `convex/lib/ownerKey.ts` resolves the owner from the verified identity subject when present, else the client-supplied account ID. Never trust a client-supplied role.
 
+## Music and parties
+- Music lives in `src/views/MusicView.tsx`, `src/views/MusicDiscoveryView.tsx`, `src/components/music/`, and `src/utils/musicLogic.ts` + `src/utils/musicEngine.ts`.
+- Jamendo is the external music provider. The pure rules and normalizers are in `shared/jamendo.ts` (imported by both UI and Convex). The backend is `convex/jamendo.ts`, served as unauthenticated GET routes at `https://<deployment>.convex.site/api/music/jamendo/...` (`status`, `discover`, `search`, `tracks/:id`, `tracks/:id/stream`, `artists/:id`, `albums/:id`). Set `JAMENDO_CLIENT_ID` on the Convex deployment (`npx convex env set JAMENDO_CLIENT_ID ...`); it is never returned to the browser. `JAMENDO_CLIENT_SECRET` is unused (OAuth is not implemented). `convex/http.ts` registers the Jamendo routes; `src/api/jamendo.ts` is the browser client (same `VITE_API_BASE_URL` / `/api` pattern as `src/api/client.ts`, but usable in more than Study Zone).
+- The user's own liked songs and playlists are in `convex/music.ts` (owner-scoped snapshots of Jamendo tracks; audio streams from Jamendo, never copied into Convex).
+- Party rooms: `src/views/PartyHubView.tsx`, `src/views/PartyRoomView.tsx`, `src/components/party/PartyOverlay.tsx`. Backend is `convex/parties.ts` with tables `partyRooms`, `partyMembers`, `partyInvitations`, `partyMessages`, `partyRateLimits`. A party's `externalId` is also the `callRooms.clientKey`, so joining a party joins its WebRTC room. Shared limits and permission rules (capacity 2–8, presence TTL 45s, heartbeat 15s, invite TTL 7 days) are in `shared/partyRules.ts`.
+- `rust/music-core/` holds a small Rust crate and prebuilt `pkg/` (`music_core.js`, `music_core_bg.wasm`) for queue/repeat/shuffle logic. `src/lib/wasmMusic.ts` wraps it, but no UI code imports that wrapper right now; the live playback path is `src/utils/musicEngine.ts`.
+- `shared/` is not in `tsconfig.app.json` `include` (only `src`), but files there are compiled when imported from `src/` or `convex/`.
+
 ## Dev Zone
 - `src/devzone/wryxos/` is plain TypeScript: `BootScreen.tsx` → boot cinematic (~30s timeline in `system/bootPresentation.ts`) → `system/boot.ts` boot manager → desktop `App.tsx`.
 - `system/bootAudio.ts` plays `public/WryxOS_Signature_Professional_Boot_BGM.wav` once when the boot cinematic starts (a 10s self-fading phrase, not looped), retries playback on the first gesture if autoplay is blocked, and stops on failure/hand-off/unmount.
@@ -111,7 +124,7 @@ nginx.conf              static SPA deployment config
 - New accounts start from `createFreshState()` in `App.tsx`: own profile, default zone catalog owned by it (`ownDefaultZones` in `src/utils/freshWorkspace.ts`), and no message/inbox/notification/moderation history.
 - Older buckets (`wryxhub_workspace_v4`, every `wryxhub_workspace_v5:*`) are deleted on load, not migrated. A bad shape sticks until that account's key is cleared. Blob URLs are stripped on save.
 - Other storage keys include `wryx-session`, `wryx-accounts`, and theme keys (`wryxhub-theme`, `wryx-theme`, `freebuff-theme`).
-- `pnpm test` only globs `src/utils/*.test.ts`; put pure-logic tests there (no DOM/Vitest). `wryxosSystem.test.ts` intentionally logs `[Lifecycle] boot hook failed`; 148 passing is green.
+- `pnpm test` only globs `src/utils/*.test.ts`; put pure-logic tests there (no DOM/Vitest). `wryxosSystem.test.ts` intentionally logs `[Lifecycle] boot hook failed`; 202 passing is green.
 - `convex/convex.config.ts` registers `@convex-dev/resend` and declares `CLERK_JWT_ISSUER_DOMAIN` as required deployment env. Convex agent skills are vendored under `.agents/skills/` and `.claude/skills/`.
 - Vite's watcher ignores `.tmp-chrome/` and `.tmp-*` (Windows-locked headless Chrome files), and dev responses send `Cache-Control: no-store`; keep both.
 - Vercel + Convex: an unreachable Convex deployment makes `query()` / `mutation()` hang. `src/lib/convexClient.ts` validates `VITE_CONVEX_URL`; `src/pages/Login.tsx` races `checkUsername` / `registerUser` with 5s timeouts. Add the same guard to any new caller that can hang.

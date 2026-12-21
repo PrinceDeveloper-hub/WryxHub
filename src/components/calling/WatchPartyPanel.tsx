@@ -292,7 +292,7 @@ export const WatchPartyPanel: React.FC<WatchPartyPanelProps> = ({
 
       {!enabled ? (
         <p className="p-gutter-md rounded-xl bg-dark-surface-container clay-card font-body text-body-sm text-dark-on-surface-variant">
-          Connect Convex to load and sync Watch Party playback.
+          Connect Supabase to load and sync Watch Party playback.
         </p>
       ) : !active ? (
         canControl ? (

@@ -178,7 +178,7 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
       onShowToast(
         webRTCConfig?.configured
           ? 'Microphone starts once the call connects.'
-          : 'Live media needs a Convex deployment (VITE_CONVEX_URL).'
+          : 'Live media needs a Supabase backend (VITE_SUPABASE_URL).'
       );
       return;
     }
@@ -191,7 +191,7 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
       onShowToast(
         webRTCConfig?.configured
           ? 'Camera starts once the call connects.'
-          : 'Live media needs a Convex deployment (VITE_CONVEX_URL).'
+          : 'Live media needs a Supabase backend (VITE_SUPABASE_URL).'
       );
       return;
     }
@@ -204,7 +204,7 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
       onShowToast(
         webRTCConfig?.configured
           ? 'Screen sharing starts once the call connects.'
-          : 'Live media needs a Convex deployment (VITE_CONVEX_URL).'
+          : 'Live media needs a Supabase backend (VITE_SUPABASE_URL).'
       );
       return;
     }

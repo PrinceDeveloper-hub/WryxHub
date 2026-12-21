@@ -2034,7 +2034,7 @@ export function App() {
 
   const handleJoinVoiceChannel = (zone: ZoneItem) => {
     if (!backend.enabled) {
-      showToast('Voice channels need a live Convex backend.');
+      showToast('Voice channels need a live Supabase backend.');
       return;
     }
     primeCallAudio();
@@ -2647,7 +2647,7 @@ export function App() {
             onToggleJoinCrew={(crewId) => {
               const target = state.crews.find((c) => c.id === crewId);
               if (!backend.enabled) {
-                showToast('Crews need a live Convex backend.');
+                showToast('Crews need a live Supabase backend.');
                 return;
               }
               if (!target) return;
@@ -3364,7 +3364,7 @@ export function App() {
                 if (!backend.enabled) {
                   return {
                     ok: false,
-                    message: 'Parties need a live Convex backend.',
+                    message: 'Parties need a live Supabase backend.',
                   };
                 }
                 const result = await createPartyAction(partyActor(), input);
@@ -3417,8 +3417,8 @@ export function App() {
           playlists={musicPlaylistsLive}
           storageNote={
             backend.enabled
-              ? 'Liked songs and personal playlists are saved to your WryxHub account in the Convex database.'
-              : 'Local mode: liked songs and personal playlists are kept in this browser until a Convex backend is connected.'
+              ? 'Liked songs and personal playlists are saved to your WryxHub account in the Supabase database.'
+              : 'Local mode: liked songs and personal playlists are kept in this browser until a Supabase backend is connected.'
           }
           onClose={() => setPlaylistPickerTrack(null)}
           onAdd={handlePickerAdd}

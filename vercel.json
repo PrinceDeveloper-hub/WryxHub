@@ -3,10 +3,6 @@
   "buildCommand": "pnpm build",
   "outputDirectory": "dist",
   "rewrites": [
-    {
-      "source": "/api/music/jamendo/:path*",
-      "destination": "https://exciting-antelope-53.convex.site/api/music/jamendo/:path*"
-    },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

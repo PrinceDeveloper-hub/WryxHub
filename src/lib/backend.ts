@@ -113,9 +113,9 @@ export interface BackendActions {
     replyToMessageId?: string,
     attachment?: InboxAttachment
   ) => void;
-  /** Uploads a file to Convex storage; null in local demo mode. */
+  /** Uploads a file to Supabase storage; null in local demo mode. */
   uploadInboxAttachment: (file: File) => Promise<{ storageId: string } | null>;
-  /** Edit an own message; Convex refuses after five minutes. */
+  /** Edit an own message; The server refuses after five minutes. */
   editInboxMessage: (messageId: string, authorName: string, text: string) => void;
   /** Soft-delete an own message. */
   deleteInboxMessage: (messageId: string, authorName: string) => void;
@@ -176,7 +176,7 @@ export interface BackendActions {
   heartbeatCrewPresence: (crewIds: string[], sessionId: string) => void;
   leaveCrewPresence: (crewIds: string[], sessionId: string) => void;
 
-  /** Call lifecycle: Convex metadata/invites/presence and native WebRTC signaling. */
+  /** Call lifecycle: Supabase metadata/invites/presence and native WebRTC signaling. */
   startCall: (input: CallStartInput, startedBy: string, caller?: CallIdentity) => void;
   joinCall: (clientKey: string, caller: CallIdentity) => void;
   acceptCall: (clientKey: string, caller: CallIdentity) => void;
@@ -264,13 +264,13 @@ export interface BackendActions {
 }
 
 export interface BackendBridge {
-  /** True when a Convex client is reachable and the bridge is live. */
+  /** True when a Supabase client is reachable and the bridge is live. */
   enabled: boolean;
   /** Live inbox threads, mapped to the UI shape. */
   inboxThreads?: InboxMessage[];
   /** Live public profiles keyed by user id (avatar directory). */
   userProfiles?: Record<string, UserAvatarProfile>;
-  /** Signed-in user's Convex profile and username state. */
+  /** Signed-in user's Supabase profile and username state. */
   viewerProfile?: ViewerProfile | null;
   /** Live friends list. */
   friendList?: FriendProfile[];
@@ -303,9 +303,9 @@ export interface BackendBridge {
   voicePresence?: VoiceChannelPresence[];
   /** Watch Party state for the active call. */
   watchParty?: WatchPartyState | null;
-  /** Live liked songs for the signed-in account (Convex-backed). */
+  /** Live liked songs for the signed-in account (Supabase-backed). */
   musicLikes?: MusicLikedTrack[];
-  /** Live personal playlists for the signed-in account (Convex-backed). */
+  /** Live personal playlists for the signed-in account (Supabase-backed). */
   musicPlaylists?: MusicUserPlaylist[];
   actions: BackendActions;
 }
@@ -317,12 +317,12 @@ const noopUpload = async () => null;
 
 const friendActionNoop = async () => ({
   status: 'unavailable',
-  message: 'Friends need a live Convex backend.',
+  message: 'Friends need a live Supabase backend.',
 });
 const removeFriendNoop = async () => {};
 const crewActionNoop = async () => ({
   ok: false,
-  message: 'Crews need a live Convex backend.',
+  message: 'Crews need a live Supabase backend.',
 });
 const musicActionNoop = async () => false;
 const musicCreatePlaylistNoop = async () => null;

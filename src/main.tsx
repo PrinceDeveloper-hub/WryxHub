@@ -1,6 +1,5 @@
-import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
 import { ClerkProvider, useAuth as useClerkAuth } from "@clerk/react";
-import React, { useCallback, useMemo } from "react";
+import React, { useEffect } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import App from "./App";
@@ -12,13 +11,17 @@ import { LaunchpadPage } from "./pages/guest/LaunchpadPage";
 import { ManifestoPage } from "./pages/guest/ManifestoPage";
 import { ArsenalPage } from "./pages/guest/ArsenalPage";
 import { SignalPage } from "./pages/guest/SignalPage";
-import { LocalAuthProvider, useLocalAuth } from "@/components/LocalAuthProvider";
+import { LocalAuthProvider } from "@/components/LocalAuthProvider";
 import { CallEngineProvider } from "@/components/calling/CallEngineProvider";
-import { ConvexBackendProviders } from "@/lib/backendConvex";
+import { SupabaseBackendProviders } from "@/lib/backendSupabase";
 import { PostHogWrapper } from "@/lib/posthog";
 import { initTheme } from "@/lib/theme";
 import { useAuth } from "@/lib/auth";
-import { convexClient } from "@/lib/convexClient";
+import {
+  registerSupabaseTokenProvider,
+  supabase,
+  supabaseConfigured,
+} from "@/lib/supabase/client";
 import { INITIAL_ZONES } from "@/data/mockData";
 import { isAdminPath, resolveRoute } from "@/routes/paths";
 import "./index.css";
@@ -68,87 +71,64 @@ window.addEventListener("vite:preloadError", (event) => {
 
 const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
-// Adapter so Convex can read the localStorage auth. It must be used *inside*
-// LocalAuthProvider (see LocalConvexProvider below).
-// Cache a failed "convex" template token fetch so a missing JWT template in
-// Clerk does not spam the network with repeated 422s / reconnect attempts.
-let convexTemplateFailed = false;
+/**
+ * Feeds Clerk's session JWT to Supabase (third-party auth). The callback is
+ * registered before children render so the first data request is authorised.
+ * Realtime auth is refreshed periodically while the session stays active.
+ */
+function SupabaseAuthBridge({ children }: { children: React.ReactNode }) {
+  const { isLoaded, isSignedIn, getToken } = useClerkAuth() as any;
 
-function useClerkConvexAuth() {
-  const auth = useClerkAuth() as any;
-  const { isLoaded, isSignedIn, getToken, sessionId, sessionClaims } = auth;
-  const audIsConvex = sessionClaims?.aud === "convex";
+  registerSupabaseTokenProvider(async () => {
+    if (!isSignedIn) return null;
+    try {
+      return await getToken();
+    } catch {
+      return null;
+    }
+  });
 
-  const fetchAccessToken = useCallback(
-    async ({ forceRefreshToken }: { forceRefreshToken: boolean }) => {
-      if (!isSignedIn) return null;
-      if (convexTemplateFailed && !audIsConvex) return null;
+  useEffect(() => {
+    const client = supabase;
+    if (!client || !isLoaded || !isSignedIn) return;
+    let cancelled = false;
+    const sync = async () => {
       try {
-        if (audIsConvex) {
-          return await getToken({ skipCache: forceRefreshToken });
-        }
-        return await getToken({ template: "convex", skipCache: forceRefreshToken });
+        const token = await getToken();
+        if (!cancelled && token) await client.realtime.setAuth(token);
       } catch {
-        if (!audIsConvex) {
-          if (!convexTemplateFailed) {
-            convexTemplateFailed = true;
-            console.warn(
-              "Clerk convex JWT template failed. Create a JWT template named convex in Clerk Dashboard, or Convex will run without a signed-in identity."
-            );
-          }
-          return null;
-        }
-        return null;
+        // Realtime auth is best-effort; REST and Storage requests still refresh.
       }
-    },
-    [getToken, isSignedIn, sessionId, audIsConvex]
-  );
+    };
+    void sync();
+    const timer = window.setInterval(sync, 30_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [isLoaded, isSignedIn, getToken]);
 
-  return useMemo(
-    () => ({
-      isLoading: !isLoaded,
-      isAuthenticated: Boolean(isSignedIn),
-      fetchAccessToken,
-    }),
-    [isLoaded, isSignedIn, fetchAccessToken]
-  );
+  return <>{children}</>;
 }
 
-function useLocalConvexAuth() {
-  const { isLoaded } = useLocalAuth();
-  return {
-    isLoading: !isLoaded,
-    // Local sign-in gives no Convex token, so Convex stays unauthenticated.
-    isAuthenticated: false,
-    fetchAccessToken: async () => null,
-  };
-}
-
-function LocalConvexProvider({
-  client,
-  children,
-}: {
-  client: ConvexReactClient;
-  children: React.ReactNode;
-}) {
-  return (
-    <ConvexProviderWithAuth client={client} useAuth={useLocalConvexAuth}>
-      {children}
-    </ConvexProviderWithAuth>
-  );
+/** Mounts the Supabase-backed bridge only while a Clerk session is active. */
+function SupabaseBackendGate({ children }: { children: React.ReactNode }) {
+  const { isSignedIn } = useAuth();
+  if (!isSignedIn) return <>{children}</>;
+  return <SupabaseBackendProviders>{children}</SupabaseBackendProviders>;
 }
 
 function AppProviders({ children }: { children: React.ReactNode }) {
-  // Clerk is the source of truth whenever a publishable key exists, with or
-  // without Convex, because `useAuth()` is the Clerk adapter in that build.
-  if (clerkPublishableKey && convexClient) {
+  // Clerk is the source of truth whenever a publishable key exists. Supabase is
+  // enabled when VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY are set.
+  if (clerkPublishableKey && supabaseConfigured && supabase) {
     return (
       <ClerkProvider publishableKey={clerkPublishableKey}>
-        <ConvexProviderWithAuth client={convexClient} useAuth={useClerkConvexAuth}>
-          <ConvexBackendProviders>
+        <SupabaseAuthBridge>
+          <SupabaseBackendGate>
             <PostHogWrapper>{children}</PostHogWrapper>
-          </ConvexBackendProviders>
-        </ConvexProviderWithAuth>
+          </SupabaseBackendGate>
+        </SupabaseAuthBridge>
       </ClerkProvider>
     );
   }
@@ -161,21 +141,7 @@ function AppProviders({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (convexClient) {
-    // LocalStorage auth with Convex for queries/actions. LocalAuthProvider must
-    // be the outer component: the Convex adapter hook reads its context.
-    return (
-      <LocalAuthProvider>
-        <LocalConvexProvider client={convexClient}>
-          <ConvexBackendProviders>
-            <PostHogWrapper>{children}</PostHogWrapper>
-          </ConvexBackendProviders>
-        </LocalConvexProvider>
-      </LocalAuthProvider>
-    );
-  }
-
-  // No Convex at all - pure localStorage mode
+  // No Clerk key: on-device accounts + localStorage only (no live backend).
   return (
     <LocalAuthProvider>
       <PostHogWrapper>{children}</PostHogWrapper>

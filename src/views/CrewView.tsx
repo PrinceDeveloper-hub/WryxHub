@@ -346,7 +346,7 @@ export const CrewView: React.FC<CrewViewProps> = ({
 
           {disabled && (
             <div className="p-4 rounded-xl bg-dark-error-container text-dark-on-error-container clay-inset font-body text-body-sm">
-              Crews need the live Convex backend. Set VITE_CONVEX_URL to create, join, and sync
+              Crews need the live Supabase backend. Set VITE_SUPABASE_URL to create, join, and sync
               crews in real time.
             </div>
           )}

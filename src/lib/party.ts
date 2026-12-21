@@ -1,15 +1,13 @@
-import { useQuery } from 'convex/react';
-import { convexClient } from '@/lib/convexClient';
-import { api } from '../../convex/_generated/api';
+import { invokeApi } from '@/lib/supabase/api';
+import { useApiQuery } from '@/lib/supabase/live';
 import { useAuth } from '@/lib/auth';
 import { describePartyError } from '@/utils/party';
 import type { PartyRole, PartyVisibility } from '../../shared/partyRules';
 
 /**
- * Party client: imperative mutations (like `lib/webrtc/signaling.ts`, usable
- * from anywhere with a Convex client) plus reactive read hooks for the party
- * hub, room, overlay and chat. Query hooks require a mounted Convex provider —
- * render the components that use them only when `backend.enabled` is true.
+ * Party client: imperative mutations plus reactive read hooks for the party
+ * hub, room, overlay and chat. Actions call the `api` Edge Function (Clerk JWT
+ * verified server-side); reads refresh through Supabase Realtime.
  */
 
 export interface PartyActor {
@@ -100,19 +98,12 @@ export interface CreatePartyInput {
   maxMembers: number;
 }
 
-function requireClient() {
-  if (!convexClient) {
-    throw new Error('Parties need a live Convex deployment (VITE_CONVEX_URL).');
-  }
-  return convexClient;
-}
-
 async function runPartyMutation<T extends PartyActionResult>(
-  fn: (client: NonNullable<typeof convexClient>) => Promise<T>
+  fn: string,
+  args: Record<string, unknown>,
 ): Promise<T> {
-  const client = requireClient();
   try {
-    return await fn(client);
+    return await invokeApi<T>(fn, args, { timeoutMs: 8000 });
   } catch (error) {
     // Server rejections still surface as one readable line for the UI.
     return { ok: false, message: describePartyError(error) } as T;
@@ -125,42 +116,34 @@ export function createPartyAction(
   actor: PartyActor,
   input: CreatePartyInput
 ): Promise<PartyActionResult & { externalId?: string }> {
-  return runPartyMutation((client) =>
-    client.mutation(api.parties.createParty, {
-      partyName: input.partyName,
-      description: input.description,
-      visibility: input.visibility,
-      maxMembers: input.maxMembers,
-      ...actor,
-    })
-  );
+  return runPartyMutation('parties.createParty', {
+    partyName: input.partyName,
+    description: input.description,
+    visibility: input.visibility,
+    maxMembers: input.maxMembers,
+    ...actor,
+  });
 }
 
 export function joinPartyAction(
   actor: PartyActor,
   partyExternalId: string
 ): Promise<PartyActionResult & { externalId?: string; clientKey?: string }> {
-  return runPartyMutation((client) =>
-    client.mutation(api.parties.joinParty, { partyExternalId, ...actor })
-  );
+  return runPartyMutation('parties.joinParty', { partyExternalId, ...actor });
 }
 
 export function leavePartyAction(
   actor: PartyActor,
   partyExternalId: string
 ): Promise<PartyActionResult> {
-  return runPartyMutation((client) =>
-    client.mutation(api.parties.leaveParty, { partyExternalId, ...actor })
-  );
+  return runPartyMutation('parties.leaveParty', { partyExternalId, ...actor });
 }
 
 export function heartbeatPartyAction(
   actor: PartyActor,
   partyExternalId: string
 ): Promise<PartyActionResult> {
-  return runPartyMutation((client) =>
-    client.mutation(api.parties.heartbeatParty, { partyExternalId, ...actor })
-  );
+  return runPartyMutation('parties.heartbeatParty', { partyExternalId, ...actor });
 }
 
 export function updatePartySettingsAction(
@@ -168,16 +151,14 @@ export function updatePartySettingsAction(
   partyExternalId: string,
   input: { partyName: string; description?: string; visibility: PartyVisibility; maxMembers: number }
 ): Promise<PartyActionResult> {
-  return runPartyMutation((client) =>
-    client.mutation(api.parties.updatePartySettings, {
-      partyExternalId,
-      partyName: input.partyName,
-      description: input.description,
-      visibility: input.visibility,
-      maxMembers: input.maxMembers,
-      ...actor,
-    })
-  );
+  return runPartyMutation('parties.updatePartySettings', {
+    partyExternalId,
+    partyName: input.partyName,
+    description: input.description,
+    visibility: input.visibility,
+    maxMembers: input.maxMembers,
+    ...actor,
+  });
 }
 
 export function setPartyMemberRoleAction(
@@ -186,14 +167,12 @@ export function setPartyMemberRoleAction(
   userId: string,
   role: 'admin' | 'member'
 ): Promise<PartyActionResult> {
-  return runPartyMutation((client) =>
-    client.mutation(api.parties.setPartyMemberRole, {
-      partyExternalId,
-      userId,
-      role,
-      ...actor,
-    })
-  );
+  return runPartyMutation('parties.setPartyMemberRole', {
+    partyExternalId,
+    userId,
+    role,
+    ...actor,
+  });
 }
 
 export function removePartyMemberAction(
@@ -201,13 +180,11 @@ export function removePartyMemberAction(
   partyExternalId: string,
   userId: string
 ): Promise<PartyActionResult> {
-  return runPartyMutation((client) =>
-    client.mutation(api.parties.removePartyMember, {
-      partyExternalId,
-      userId,
-      ...actor,
-    })
-  );
+  return runPartyMutation('parties.removePartyMember', {
+    partyExternalId,
+    userId,
+    ...actor,
+  });
 }
 
 export function transferPartyOwnershipAction(
@@ -215,22 +192,18 @@ export function transferPartyOwnershipAction(
   partyExternalId: string,
   userId: string
 ): Promise<PartyActionResult> {
-  return runPartyMutation((client) =>
-    client.mutation(api.parties.transferPartyOwnership, {
-      partyExternalId,
-      userId,
-      ...actor,
-    })
-  );
+  return runPartyMutation('parties.transferPartyOwnership', {
+    partyExternalId,
+    userId,
+    ...actor,
+  });
 }
 
 export function endPartyAction(
   actor: PartyActor,
   partyExternalId: string
 ): Promise<PartyActionResult> {
-  return runPartyMutation((client) =>
-    client.mutation(api.parties.endParty, { partyExternalId, ...actor })
-  );
+  return runPartyMutation('parties.endParty', { partyExternalId, ...actor });
 }
 
 export function invitePartyMemberAction(
@@ -238,14 +211,12 @@ export function invitePartyMemberAction(
   partyExternalId: string,
   input: { inviteeUserId?: string; identifier?: string }
 ): Promise<PartyActionResult & { inviteeName?: string }> {
-  return runPartyMutation((client) =>
-    client.mutation(api.parties.invitePartyMember, {
-      partyExternalId,
-      inviteeUserId: input.inviteeUserId,
-      identifier: input.identifier,
-      ...actor,
-    })
-  );
+  return runPartyMutation('parties.invitePartyMember', {
+    partyExternalId,
+    inviteeUserId: input.inviteeUserId,
+    identifier: input.identifier,
+    ...actor,
+  });
 }
 
 export function respondPartyInvitationAction(
@@ -253,13 +224,11 @@ export function respondPartyInvitationAction(
   invitationId: string,
   action: 'accept' | 'decline'
 ): Promise<PartyActionResult> {
-  return runPartyMutation((client) =>
-    client.mutation(api.parties.respondPartyInvitation, {
-      invitationId,
-      action,
-      ...actor,
-    })
-  );
+  return runPartyMutation('parties.respondPartyInvitation', {
+    invitationId,
+    action,
+    ...actor,
+  });
 }
 
 export function sendPartyMessageAction(
@@ -267,13 +236,11 @@ export function sendPartyMessageAction(
   partyExternalId: string,
   text: string
 ): Promise<PartyActionResult> {
-  return runPartyMutation((client) =>
-    client.mutation(api.parties.sendPartyMessage, {
-      partyExternalId,
-      text,
-      ...actor,
-    })
-  );
+  return runPartyMutation('parties.sendPartyMessage', {
+    partyExternalId,
+    text,
+    ...actor,
+  });
 }
 
 export function editPartyMessageAction(
@@ -282,14 +249,12 @@ export function editPartyMessageAction(
   messageId: string,
   text: string
 ): Promise<PartyActionResult> {
-  return runPartyMutation((client) =>
-    client.mutation(api.parties.editPartyMessage, {
-      partyExternalId,
-      messageId,
-      text,
-      ...actor,
-    })
-  );
+  return runPartyMutation('parties.editPartyMessage', {
+    partyExternalId,
+    messageId,
+    text,
+    ...actor,
+  });
 }
 
 export function deletePartyMessageAction(
@@ -297,13 +262,11 @@ export function deletePartyMessageAction(
   partyExternalId: string,
   messageId: string
 ): Promise<PartyActionResult> {
-  return runPartyMutation((client) =>
-    client.mutation(api.parties.deletePartyMessage, {
-      partyExternalId,
-      messageId,
-      ...actor,
-    })
-  );
+  return runPartyMutation('parties.deletePartyMessage', {
+    partyExternalId,
+    messageId,
+    ...actor,
+  });
 }
 
 // ============ Identity + reactive queries =================
@@ -335,28 +298,43 @@ function actorArgs(actor: PartyActor | null) {
   };
 }
 
+const PARTY_TABLES = [
+  'party_rooms',
+  'party_members',
+  'party_invitations',
+  'party_messages',
+  'call_rooms',
+  'call_participants',
+];
+
 export function usePartyList(actor: PartyActor | null) {
-  return useQuery(api.parties.listParties, actorArgs(actor));
+  return useApiQuery<PartySummary[]>(
+    actor ? 'parties.listParties' : null,
+    actorArgs(actor),
+    PARTY_TABLES,
+  );
 }
 
 export function usePartyDetails(actor: PartyActor | null, partyExternalId: string | null) {
-  return useQuery(
-    api.parties.getParty,
-    actor && partyExternalId
-      ? { partyExternalId, ...actorArgs(actor) }
-      : 'skip'
+  return useApiQuery<PartyDetails | null>(
+    actor && partyExternalId ? 'parties.getParty' : null,
+    actor && partyExternalId ? { partyExternalId, ...actorArgs(actor) } : {},
+    PARTY_TABLES,
   );
 }
 
 export function usePartyInvitations(actor: PartyActor | null) {
-  return useQuery(api.parties.listPartyInvitations, actorArgs(actor));
+  return useApiQuery<PartyInvitation[]>(
+    actor ? 'parties.listPartyInvitations' : null,
+    actorArgs(actor),
+    PARTY_TABLES,
+  );
 }
 
 export function usePartyMessages(actor: PartyActor | null, partyExternalId: string | null) {
-  return useQuery(
-    api.parties.listPartyMessages,
-    actor && partyExternalId
-      ? { partyExternalId, ...actorArgs(actor) }
-      : 'skip'
+  return useApiQuery<PartyMessage[]>(
+    actor && partyExternalId ? 'parties.listPartyMessages' : null,
+    actor && partyExternalId ? { partyExternalId, ...actorArgs(actor) } : {},
+    PARTY_TABLES,
   );
 }

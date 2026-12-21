@@ -1,13 +1,14 @@
-import { convexClient } from '@/lib/convexClient';
+import { getSupabaseAccessToken, supabase } from '@/lib/supabase/client';
+import { invokeApi } from '@/lib/supabase/api';
 import { describeSignalError, isPermanentSignalError } from '@/utils/callMedia';
-import { api } from '../../../convex/_generated/api';
 
 /**
- * Thin client wrapper around `convex/signaling.ts`.
+ * Thin client wrapper around the `signaling.*` API actions.
  *
- * The server resolves the caller from their Clerk identity (or, in the local
- * demo, the account name/email) and addresses signals to callParticipants row
- * ids. Clients never choose their own sender id.
+ * The server resolves the caller from their verified Clerk identity and
+ * addresses signals to callParticipants row ids. Clients never choose their own
+ * sender id. Unprocessed signals are fetched and refreshed through Supabase
+ * Realtime (Postgres Changes on `call_signals`).
  */
 
 export type SignalType =
@@ -34,13 +35,6 @@ export interface PendingSignal {
 
 type SignalPayload = Record<string, unknown>;
 
-function requireClient() {
-  if (!convexClient) {
-    throw new Error('Live calls need a Convex deployment (VITE_CONVEX_URL).');
-  }
-  return convexClient;
-}
-
 interface SendSignalArgs {
   clientKey: string;
   receiverId: string;
@@ -56,20 +50,16 @@ const SIGNAL_RETRY_DELAYS_MS = [250, 750];
 /**
  * Sends one signal. Handshake signals (offer/answer/ready/ICE) are retried
  * briefly on transient errors because the same payload is safe to deliver
- * twice. `hangup` and `media-update` are fire-and-forget: retrying a stale
- * hangup or media patch has no value.
+ * twice. `hangup` and `media-update` are fire-and-forget.
  */
 async function mutateSignal(args: SendSignalArgs, retryable: boolean): Promise<void> {
-  const client = requireClient();
   for (let attempt = 0; ; attempt += 1) {
     try {
-      await client.mutation(api.signaling.sendSignal, args);
+      await invokeApi('signaling.sendSignal', { ...args });
       return;
     } catch (error) {
       const delay = retryable ? SIGNAL_RETRY_DELAYS_MS[attempt] : undefined;
       if (delay === undefined || isPermanentSignalError(error)) {
-        // Convex prints only "Server Error" in production; log the readable
-        // application reason so a rejected signal can be diagnosed.
         console.warn(
           '[webrtc] signal',
           args.type,
@@ -176,8 +166,7 @@ export async function acknowledgeSignals(
   caller: CallerIdentity
 ): Promise<void> {
   if (signalIds.length === 0) return;
-  const client = requireClient();
-  await client.mutation(api.signaling.acknowledgeSignals, {
+  await invokeApi('signaling.acknowledgeSignals', {
     clientKey,
     signalIds,
     name: caller.name,
@@ -185,10 +174,11 @@ export async function acknowledgeSignals(
   });
 }
 
+let signalChannelCounter = 0;
+
 /**
- * Imperative subscription to unprocessed signals. `watchQuery` is used instead
- * of `useQuery` because the WebRTC hook must also work in trees that are not
- * wrapped by a Convex provider (the demo falls back to local-only mode).
+ * Imperative subscription to unprocessed signals. Works outside React trees
+ * (the WebRTC hook can run in local-only mode without a backend provider).
  */
 export function watchPendingSignals(
   clientKey: string,
@@ -196,35 +186,57 @@ export function watchPendingSignals(
   onSignals: (signals: PendingSignal[]) => void,
   onError?: (error: Error) => void
 ): () => void {
-  if (!convexClient) return () => {};
+  if (!supabase || !clientKey) return () => {};
 
-  let watch: {
-    onUpdate: (callback: () => void) => () => void;
-    localQueryResult: () => unknown;
-  } | null = null;
-  try {
-    watch = convexClient.watchQuery(api.signaling.pendingSignals, {
-      clientKey,
-      name: caller.name,
-      email: caller.email,
-    });
-  } catch (error) {
-    onError?.(error instanceof Error ? error : new Error('Could not subscribe to signals'));
-    return () => {};
-  }
-  if (!watch) return () => {};
+  let active = true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let channel: ReturnType<typeof supabase.channel> | null = null;
 
-  const read = () => {
+  const read = async () => {
     try {
-      const rows = watch.localQueryResult();
-      if (Array.isArray(rows)) onSignals(rows as PendingSignal[]);
-    } catch {
-      // The first localQueryResult() throws until the subscription has loaded.
-      // onUpdate fires once, so there is nothing to report here.
+      const rows = await invokeApi<PendingSignal[]>('signaling.pendingSignals', {
+        clientKey,
+        name: caller.name,
+        email: caller.email,
+      });
+      if (active && Array.isArray(rows)) onSignals(rows);
+    } catch (error) {
+      if (active) {
+        onError?.(error instanceof Error ? error : new Error('Could not load signals'));
+      }
     }
   };
 
-  const unsubscribe = watch.onUpdate(read);
-  read();
-  return unsubscribe;
+  const scheduleRead = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      void read();
+    }, 80);
+  };
+
+  void (async () => {
+    try {
+      const token = await getSupabaseAccessToken();
+      if (token) await supabase.realtime.setAuth(token);
+    } catch {
+      // best-effort
+    }
+    if (!active) return;
+    void read();
+    signalChannelCounter += 1;
+    channel = supabase
+      .channel(`wryxhub-signals-${clientKey}-${signalChannelCounter}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'call_signals' },
+        scheduleRead,
+      )
+      .subscribe();
+  })();
+
+  return () => {
+    active = false;
+    if (timer) clearTimeout(timer);
+    if (channel && supabase) void supabase.removeChannel(channel);
+  };
 }

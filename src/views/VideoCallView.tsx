@@ -403,7 +403,7 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
                   className="flex-1 min-h-0"
                 />
                 <span className="font-body text-body-sm text-dark-on-surface-variant px-gutter-sm">
-                  WebRTC is not available for this call. Connect Convex (VITE_CONVEX_URL)
+                  WebRTC is not available for this call. Connect Supabase (VITE_SUPABASE_URL)
                   and allow camera or microphone access to join with media.
                 </span>
               </div>

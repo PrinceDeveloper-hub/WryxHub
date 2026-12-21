@@ -44,7 +44,7 @@ export const PartyHubView: React.FC<PartyHubViewProps> = (props) => {
             Parties need a live backend
           </h1>
           <p className="font-body text-body-md text-dark-on-surface-variant">
-            Real-time parties run on Convex + native WebRTC. Set VITE_CONVEX_URL to
+            Real-time parties run on Supabase + native WebRTC. Set VITE_SUPABASE_URL to
             enable the party system.
           </p>
         </div>

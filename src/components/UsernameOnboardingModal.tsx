@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useQuery } from 'convex/react';
-import { api } from '../../convex/_generated/api';
+import { useApiQuery } from '../lib/supabase/live';
+import { supabaseConfigured } from '../lib/supabase/client';
 import { FriendActionResult } from '../types';
 import { Icon } from './Icon';
 import {
@@ -33,9 +33,10 @@ export const UsernameOnboardingModal: React.FC<UsernameOnboardingModalProps> = (
   const [error, setError] = useState<string | null>(null);
   const validationError = validateUsername(value);
   const lower = usernameLower(value);
-  const availability = useQuery(
-    api.users.checkUsernameAvailable,
-    validationError ? 'skip' : { username: lower, email: email || undefined, ownerKey: ownerKey || undefined }
+  const availability = useApiQuery<{ available: boolean; valid?: boolean; message: string }>(
+    supabaseConfigured && !validationError ? 'users.checkUsernameAvailable' : null,
+    { username: lower, email: email || undefined, ownerKey: ownerKey || undefined },
+    ['users'],
   );
 
   const submit = async (event: React.FormEvent) => {

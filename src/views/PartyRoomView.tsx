@@ -71,7 +71,7 @@ export const PartyRoomView: React.FC<PartyRoomViewProps> = (props) => {
             Party rooms need a live backend
           </h1>
           <p className="font-body text-body-md text-dark-on-surface-variant">
-            Set VITE_CONVEX_URL to join real-time parties.
+            Set VITE_SUPABASE_URL to join real-time parties.
           </p>
         </div>
       </MotionMain>

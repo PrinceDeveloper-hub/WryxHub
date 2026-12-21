@@ -3,42 +3,29 @@ import type {
   JamendoArtist,
   JamendoTrack,
 } from '../../shared/jamendo';
+import { edgeFunctionUrl, edgeHeaders } from '@/lib/supabase/api';
+import { supabaseConfigured } from '@/lib/supabase/client';
 
 /**
- * Browser client for the Jamendo routes in `convex/jamendo.ts`.
+ * Browser client for the Jamendo proxy Edge Function
+ * (`supabase/functions/jamendo`).
  *
  * Kept separate from `src/api/client.ts` so the Jamendo integration stays
- * isolated. Like the rest of the REST client it is active only when
- * `VITE_API_BASE_URL` points at the Convex `.convex.site` origin (or a domain
- * that proxies `/api/*` to it). No Jamendo credential ever reaches the browser.
+ * isolated. It uses `VITE_API_BASE_URL` when set (a domain proxying
+ * `/api/music/jamendo/*`), otherwise the deployed Supabase function. No
+ * Jamendo credential ever reaches the browser.
  */
 
 function cleanBase(value: string | undefined): string {
   return (value ?? '').trim().replace(/\/+$/, '');
 }
 
-function deriveConvexSite(convexUrl: string | undefined): string {
-  const raw = cleanBase(convexUrl);
-  if (!raw) return '';
-  try {
-    const url = new URL(raw);
-    if (!/\.convex\.cloud$/i.test(url.hostname)) return '';
-    return `${url.protocol}//${url.hostname.replace(/\.convex\.cloud$/i, '.convex.site')}`;
-  } catch {
-    return '';
-  }
-}
+const BASE = cleanBase(import.meta.env.VITE_API_BASE_URL);
+const SUPABASE_FUNCTION = supabaseConfigured ? edgeFunctionUrl('jamendo') : '';
+const ALLOW_RELATIVE_BASE = false;
 
-// Prefer an explicit base; otherwise fall back to the linked Convex site URL
-// (derived from VITE_CONVEX_URL when needed). In production the Vercel rewrite
-// `/api/music/jamendo/*` can also serve the same-origin relative path.
-const BASE =
-  cleanBase(import.meta.env.VITE_API_BASE_URL) ||
-  cleanBase(import.meta.env.VITE_CONVEX_SITE_URL) ||
-  deriveConvexSite(import.meta.env.VITE_CONVEX_URL);
-const ALLOW_RELATIVE_BASE = Boolean(import.meta.env.PROD);
-
-export const jamendoApiConfigured = BASE.length > 0 || ALLOW_RELATIVE_BASE;
+export const jamendoApiConfigured =
+  BASE.length > 0 || SUPABASE_FUNCTION.length > 0 || ALLOW_RELATIVE_BASE;
 
 export class JamendoApiError extends Error {
   status: number;
@@ -127,17 +114,23 @@ export interface JamendoDiscoverResponse {
 }
 
 async function request<T>(path: string): Promise<T> {
-  if (!BASE && !ALLOW_RELATIVE_BASE) {
+  if (!BASE && !SUPABASE_FUNCTION && !ALLOW_RELATIVE_BASE) {
     throw new JamendoApiError(
-      'Music discovery is not configured. Set VITE_API_BASE_URL to the Convex .convex.site origin (or a domain proxying /api to it).',
+      'Music discovery is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY (or VITE_API_BASE_URL for a proxy).',
       0,
       'not_configured',
     );
   }
 
+  const url = BASE
+    ? `${BASE}${path}`
+    : `${SUPABASE_FUNCTION}${path.replace(/^\/api\/music\/jamendo/, '')}`;
+
   let response: Response;
   try {
-    response = await fetch(`${BASE}${path}`, { headers: { Accept: 'application/json' } });
+    response = await fetch(url, {
+      headers: { Accept: 'application/json', ...(await edgeHeaders()) },
+    });
   } catch {
     throw new JamendoApiError('Could not reach the music API.', 0, 'network_error');
   }

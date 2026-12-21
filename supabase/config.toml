@@ -1,0 +1,15 @@
+# Supabase project configuration for WryxHub.
+# Apply migrations with `supabase db push` and deploy functions with
+# `supabase functions deploy`. JWT verification is done inside each function
+# (Clerk JWTs are verified against Clerk's JWKS), so verify_jwt is off.
+
+project_id = "wryxhub"
+
+[functions.api]
+verify_jwt = false
+
+[functions.jamendo]
+verify_jwt = false
+
+[functions.study-files]
+verify_jwt = false
