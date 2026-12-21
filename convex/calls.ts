@@ -9,8 +9,10 @@ import {
   assertThreadMember,
   assertZoneAccess,
   ensureUserExists,
+  getCallParticipants,
   notifyByEmailOrName,
   resolveCaller,
+  resolveParticipant,
   sameName,
   type SecureCtx,
 } from "./lib/callSecurity";
@@ -114,20 +116,8 @@ async function findParticipant(
   callId: Id<"callRooms">,
   identity: { name?: string; email?: string },
 ) {
-  const participants = await ctx.db
-    .query("callParticipants")
-    .withIndex("by_call", (q) => q.eq("callRoomId", callId))
-    .collect();
-  const email = identity.email?.trim().toLocaleLowerCase();
-  const localPart = email?.split("@")[0];
-  return (
-    participants.find(
-      (participant) =>
-        (email && participant.email?.toLocaleLowerCase() === email) ||
-        sameName(participant.name, identity.name) ||
-        sameName(participant.name, localPart),
-    ) ?? null
-  );
+  const participants = await getCallParticipants(ctx, callId);
+  return resolveParticipant(participants, identity);
 }
 
 async function appendThreadCallMessage(
@@ -274,8 +264,10 @@ export const getByClientKey = query({
     if (!call) return null;
     const caller = await resolveCaller(ctx, args);
     if (!caller) return null;
+    let selfParticipantId: string | null = null;
     try {
-      await assertCallParticipant(ctx, call._id, caller);
+      const { participant } = await assertCallParticipant(ctx, call._id, caller);
+      selfParticipantId = String(participant._id);
     } catch {
       return null;
     }
@@ -292,7 +284,7 @@ export const getByClientKey = query({
         .collect(),
     ]);
 
-    return { ...call, participants, messages };
+    return { ...call, participants, messages, selfParticipantId };
   },
 });
 

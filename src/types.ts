@@ -168,6 +168,8 @@ export interface WebRTCRoomConfig {
   callClientKey: string;
   maxParticipants: number;
   role: 'host' | 'guest';
+  /** Participant row id resolved on the server for this caller. */
+  selfParticipantId?: string | null;
   reason?: string | null;
   expiresAt?: number | null;
 }

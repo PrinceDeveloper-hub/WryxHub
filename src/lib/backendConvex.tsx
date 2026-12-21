@@ -449,13 +449,9 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const activeCall = useMemo<ActiveCallInfo | null | undefined>(() => {
     if (!callRow) return undefined;
-    const self = callRow.participants.find((person) => {
-      const personEmail = person.email?.toLocaleLowerCase();
-      return (
-        (callerEmail && personEmail === callerEmail.toLocaleLowerCase()) ||
-        person.name.toLocaleLowerCase() === callerName.toLocaleLowerCase()
-      );
-    });
+    const self = callRow.participants.find(
+      (person) => String(person._id) === String(callRow.selfParticipantId ?? '')
+    );
     return {
       clientKey: callRow.clientKey,
       title: callRow.title,
@@ -848,14 +844,10 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
           call.webrtcRoomName ??
           `wryxhub-${call.clientKey.toLowerCase().replace(/[^a-z0-9-]/g, '-')}`.slice(0, 64);
 
-        const self = call.participants.find((person) => {
-          const personEmail = person.email?.toLocaleLowerCase();
-          const callerEmail = caller.email?.toLocaleLowerCase();
-          return (
-            (callerEmail && personEmail === callerEmail) ||
-            person.name.toLocaleLowerCase() === caller.name.toLocaleLowerCase()
-          );
-        });
+        const selfParticipantId = call.selfParticipantId ?? null;
+        const self = call.participants.find(
+          (person) => String(person._id) === String(selfParticipantId ?? '')
+        );
 
         // TURN is optional: mint relay credentials server-side (env-driven) so
         // mobile/cross-NAT calls can fall back to a relay. Unconfigured
@@ -887,6 +879,7 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
           callClientKey: clientKey,
           maxParticipants: call.maxParticipants ?? 6,
           role: self?.role ?? (call.startedBy === caller.name ? 'host' : 'guest'),
+          selfParticipantId,
           reason: null,
           expiresAt: null,
         } satisfies WebRTCRoomConfig;

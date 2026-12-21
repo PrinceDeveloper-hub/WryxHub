@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPeerConnection } from '@/lib/webrtc/peerConnection';
+import { resolveParticipant } from '@/lib/participantResolver';
+import { audioDirectionsFromSdp } from '@/utils/callMedia';
 import {
   acknowledgeSignals,
   sendAnswer,
@@ -73,6 +75,8 @@ export interface UseWebRTCOptions {
   participants: WebRTCPeerInfo[];
   active: boolean;
   iceServers: RTCIceServer[];
+  /** Participant row id resolved by the server for this caller. */
+  selfId?: string | null;
   startWithAudioMuted?: boolean;
   startWithVideoMuted?: boolean;
   onError?: (message: string) => void;
@@ -129,25 +133,42 @@ interface PeerState {
   renegotiatePending: boolean;
 }
 
-const normalize = (value?: string | null) => (value ?? '').trim().toLocaleLowerCase();
-
-function sameName(a?: string | null, b?: string | null) {
-  return Boolean(a && b && normalize(a) === normalize(b));
+function describeTransceivers(pc: RTCPeerConnection) {
+  return pc.getTransceivers().map((transceiver) => {
+    const senderTrack = transceiver.sender.track;
+    const receiverTrack = transceiver.receiver.track;
+    return {
+      mid: transceiver.mid,
+      kind: receiverTrack?.kind ?? senderTrack?.kind ?? 'unknown',
+      direction: transceiver.direction,
+      currentDirection: transceiver.currentDirection,
+      senderTrack: senderTrack
+        ? {
+            readyState: senderTrack.readyState,
+            enabled: senderTrack.enabled,
+            muted: senderTrack.muted,
+          }
+        : null,
+      receiverTrack: receiverTrack
+        ? {
+            readyState: receiverTrack.readyState,
+            muted: receiverTrack.muted,
+          }
+        : null,
+    };
+  });
 }
 
-function findParticipant(
-  participants: WebRTCPeerInfo[],
-  self: CallerIdentity
-): WebRTCPeerInfo | null {
-  const email = normalize(self.email);
-  const localPart = email ? email.split('@')[0] : '';
-  return (
-    participants.find(
-      (person) =>
-        (email && normalize(person.email) === email) ||
-        sameName(person.name, self.name) ||
-        (localPart ? sameName(person.name, localPart) : false)
-    ) ?? null
+function logPeerTransceivers(
+  peerName: string,
+  stage: string,
+  pc: RTCPeerConnection
+) {
+  console.log(
+    '[webrtc] transceivers',
+    peerName,
+    stage,
+    JSON.stringify(describeTransceivers(pc))
   );
 }
 
@@ -210,12 +231,21 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
       }
     >
   >(new Map());
+  const selfIdRef = useRef<string | null>(null);
 
-  const selfParticipant = useMemo(
-    () => findParticipant(options.participants, options.self),
-    [options.participants, options.self]
-  );
-  const selfId = selfParticipant?.id ?? null;
+  // The server resolves selfId with the shared participant resolver. The same
+  // resolver is used here only as a fallback when no server id is supplied.
+  const selfParticipant = useMemo(() => {
+    if (options.selfId) {
+      const byId = options.participants.find(
+        (person) => person.id === options.selfId
+      );
+      if (byId) return byId;
+    }
+    return resolveParticipant(options.participants, options.self);
+  }, [options.participants, options.self, options.selfId]);
+  const selfId = options.selfId ?? selfParticipant?.id ?? null;
+  selfIdRef.current = selfId;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -332,6 +362,12 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
       try {
         const offer = await peer.pc.createOffer();
         await peer.pc.setLocalDescription(offer);
+        console.log(
+          '[webrtc] local offer audio directions',
+          peer.remoteName,
+          audioDirectionsFromSdp(peer.pc.localDescription?.sdp ?? offer.sdp)
+        );
+        logPeerTransceivers(peer.remoteName, 'after local offer', peer.pc);
         peer.offerSent = true;
         peer.hasNegotiated = true;
         await sendOffer(
@@ -417,10 +453,11 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
         existing.remoteName = remote.name;
         return existing;
       }
-      const self = findParticipant(
-        participantsRef.current,
-        optionsRef.current.self
-      );
+      const self = selfIdRef.current
+        ? participantsRef.current.find(
+            (person) => person.id === selfIdRef.current
+          ) ?? null
+        : null;
       if (!self) return null;
 
       const iceServers = optionsRef.current.iceServers;
@@ -555,6 +592,9 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
         // Diagnostic: must reach 'connected'; 'failed'/'disconnected' mean the
         // ICE path (NAT/TURN) did not complete.
         console.log('[webrtc] connectionState', peer.remoteName, '->', pc.connectionState);
+        if (pc.connectionState === 'connected') {
+          logPeerTransceivers(peer.remoteName, 'connected', pc);
+        }
         refreshAggregate();
         if (pc.connectionState === 'connected') {
           if (peer.reconnectTimer !== null) {
@@ -611,10 +651,10 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
 
   const reconcilePeers = useCallback(() => {
     if (!startedRef.current) return;
-    const self = findParticipant(participantsRef.current, optionsRef.current.self);
-    if (!self) return;
+    const selfIdValue = selfIdRef.current;
+    if (!selfIdValue) return;
     const joined = participantsRef.current.filter(
-      (person) => person.status === 'joined' && person.id !== self.id
+      (person) => person.status === 'joined' && person.id !== selfIdValue
     );
     const activeIds = new Set(joined.map((person) => person.id));
 
@@ -688,11 +728,23 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
         if (offerCollision) {
           await peer.pc.setLocalDescription({ type: 'rollback' });
         }
+        console.log(
+          '[webrtc] remote offer audio directions',
+          peer.remoteName,
+          audioDirectionsFromSdp(sdp)
+        );
         const firstNegotiation = !peer.hasNegotiated;
         await peer.pc.setRemoteDescription({ type: 'offer', sdp });
         await flushCandidates(peer);
+        logPeerTransceivers(peer.remoteName, 'after remote offer', peer.pc);
         const answer = await peer.pc.createAnswer();
         await peer.pc.setLocalDescription(answer);
+        console.log(
+          '[webrtc] local answer audio directions',
+          peer.remoteName,
+          audioDirectionsFromSdp(peer.pc.localDescription?.sdp ?? answer.sdp)
+        );
+        logPeerTransceivers(peer.remoteName, 'after local answer', peer.pc);
         await sendAnswer(
           clientKeyRef.current,
           peer.remoteId,
@@ -713,8 +765,14 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
         const sdp = typeof payload.sdp === 'string' ? payload.sdp : '';
         if (!sdp) return true;
         if (peer.pc.signalingState === 'stable') return true;
+        console.log(
+          '[webrtc] remote answer audio directions',
+          peer.remoteName,
+          audioDirectionsFromSdp(sdp)
+        );
         await peer.pc.setRemoteDescription({ type: 'answer', sdp });
         await flushCandidates(peer);
+        logPeerTransceivers(peer.remoteName, 'after remote answer', peer.pc);
         peer.offerSent = true;
         peer.hasNegotiated = true;
         if (peer.renegotiatePending) {
@@ -1437,6 +1495,7 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
           : null,
         localTracks,
         remoteTracks: peer.remoteStream.getTracks().map(describeTrack),
+        transceivers: describeTransceivers(peer.pc),
       };
 
       const audioReport: {

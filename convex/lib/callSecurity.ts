@@ -1,6 +1,14 @@
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 import { ConvexError } from "convex/values";
+import {
+  resolveParticipant,
+  type ParticipantIdentity,
+  type ResolvableParticipant,
+} from "../../src/lib/participantResolver";
+
+export { resolveParticipant };
+export type { ParticipantIdentity, ResolvableParticipant };
 
 /**
  * Shared authorization helpers for calls, voice channels and Watch Party.
@@ -207,22 +215,7 @@ export async function assertCallParticipant(
   caller: Caller,
 ) {
   const participants = await getCallParticipants(ctx, callRoomId);
-  const callerEmail = caller.email ? normalize(caller.email) : "";
-  const callerEmailLocal = caller.email?.split("@")[0];
-  // An exact email match always wins: two participants sharing a display name
-  // must not resolve each other's caller identity by row order.
-  const match =
-    (callerEmail
-      ? participants.find(
-          (participant) =>
-            participant.email && normalize(participant.email) === callerEmail,
-        )
-      : undefined) ??
-    participants.find(
-      (participant) =>
-        sameName(participant.name, caller.name) ||
-        sameName(participant.name, callerEmailLocal),
-    );
+  const match = resolveParticipant(participants, caller);
   if (!match)
     throw new ConvexError("You are not a participant in this call");
   return { participants, participant: match };

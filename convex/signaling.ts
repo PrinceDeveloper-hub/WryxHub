@@ -3,6 +3,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { v, ConvexError } from "convex/values";
 import { assertCallParticipant, resolveCaller } from "./lib/callSecurity";
+import { shouldDeleteSignal } from "./lib/signalRetention";
 
 const callerArgs = {
   name: v.optional(v.string()),
@@ -11,7 +12,6 @@ const callerArgs = {
 
 const MAX_SDP_LENGTH = 100_000;
 const MAX_SIGNALS_PER_SECOND = 100;
-const SIGNAL_TTL_MS = 2 * 60 * 1000;
 
 type ReadCtx = { db: QueryCtx["db"] };
 type WriteCtx = { db: MutationCtx["db"] };
@@ -83,6 +83,7 @@ function validatePayload(type: string, payload: unknown) {
 async function removeStaleSignals(
   ctx: WriteCtx,
   callId: Id<"callRooms">,
+  callStatus: string,
   now: number,
 ) {
   const signals = await ctx.db
@@ -91,7 +92,7 @@ async function removeStaleSignals(
     .order("asc")
     .collect();
   for (const signal of signals) {
-    if (signal.processedAt || now - signal.createdAt > SIGNAL_TTL_MS) {
+    if (shouldDeleteSignal(signal, callStatus, now)) {
       await ctx.db.delete(signal._id);
     }
   }
@@ -216,7 +217,7 @@ export const sendSignal = mutation({
     }
 
     if (Math.random() < 0.05) {
-      await removeStaleSignals(ctx, call._id, now);
+      await removeStaleSignals(ctx, call._id, call.status, now);
     }
 
     const signalId = await ctx.db.insert("callSignals", {

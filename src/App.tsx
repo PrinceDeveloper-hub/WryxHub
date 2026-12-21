@@ -67,7 +67,7 @@ import {
   type AccountSeed,
 } from './utils/workspaceStorage';
 import { ownDefaultZones } from './utils/freshWorkspace';
-import { nextWebRTCConfigRetryDelay } from './utils/callMedia';
+import { nextWebRTCConfigRetryDelay, primeCallAudio } from './utils/callMedia';
 import { isUserOnline } from './utils/username';
 import { useBackend } from './lib/backend';
 import { useAuth } from './lib/auth';
@@ -1243,6 +1243,7 @@ export function App() {
   };
 
   const acceptIncomingCall = (call: IncomingCall) => {
+    primeCallAudio();
     backend.actions.acceptCall(call.clientKey, callCaller);
     backend.actions.setActiveCall(call.clientKey);
     const nextScreen = call.scope === 'direct' ? 'direct-call' : 'video-call';
@@ -1268,6 +1269,7 @@ export function App() {
   };
 
   const handleStartFriendCall = (friend: FriendProfile, kind: 'voice' | 'video') => {
+    primeCallAudio();
     const initials = friend.name
       .split(/\s+/)
       .filter(Boolean)
@@ -1337,6 +1339,7 @@ export function App() {
       showToast('Voice channels need a live Convex backend.');
       return;
     }
+    primeCallAudio();
     const clientKey = `voice-${zone.id}`;
     backend.actions.joinVoiceChannel(zone.id, callCaller, clientKey, zone.name);
     backend.actions.setActiveCall(clientKey);
@@ -1813,6 +1816,7 @@ export function App() {
               if (backend.enabled) backend.actions.setInboxMuted(id, muted);
             }}
             onCall={(target, kind) => {
+              primeCallAudio();
               const directFriend = target.isGroup
                 ? undefined
                 : (backend.friendList ?? []).find(
