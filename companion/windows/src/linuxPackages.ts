@@ -10,7 +10,10 @@
 //! password supplied over the loopback bridge. Passwords are written to sudo's
 //! stdin only and are never logged or stored.
 
+import { AsyncLocalStorage } from 'async_hooks';
 import { isValidDistroName, runWslCommand } from './wsl';
+import { auditEvent } from './security';
+import { launchWslDesktopEntry } from './linuxGui';
 
 export type LinuxPackageAction =
   | 'system_info'
@@ -116,6 +119,10 @@ export interface LinuxPackageResponse {
   stderr?: string;
   error?: string;
   authRequired?: boolean;
+  code?: string;
+  cancelled?: boolean;
+  launchId?: string;
+  launch?: import('./types').WslGuiLaunchInfo;
   environment?: LinuxEnvironmentInfo;
   packages?: LinuxSearchPackage[];
   info?: LinuxPackageInfo;
@@ -174,8 +181,43 @@ function looksLikeSudoAuthRequired(text: string): boolean {
   );
 }
 
+const operationContext = new AsyncLocalStorage<{ requestId?: string; signal?: AbortSignal }>();
+const activeOperations = new Map<string, AbortController>();
+const activeChangesByDistro = new Map<string, string>();
+const PRIVILEGED_ACTIONS: LinuxPackageAction[] = ['install', 'remove', 'upgrade', 'update_index', 'clean_cache'];
+
+/** Cancel an in-flight APT/package operation (kills the underlying wsl.exe child). */
+export function cancelLinuxPackageOperation(operationRequestId: string): boolean {
+  const controller = activeOperations.get(operationRequestId);
+  if (!controller) return false;
+  controller.abort();
+  auditEvent('linux_pkg_cancel', 'allowed', { operationRequestId });
+  return true;
+}
+
+function classifyAptFailure(text: string): { code: string; error: string } | null {
+  if (/Could not get lock|Unable to acquire the dpkg frontend lock|is another process using it|Waiting for cache lock/i.test(text)) {
+    return {
+      code: 'lock_busy',
+      error: 'APT/dpkg is locked by another operation in this distribution; wait for it to finish and retry',
+    };
+  }
+  if (/dependency problems prevent configuration|Depends:.*but it is not going to be installed|held broken packages|unmet dependencies|broken packages/i.test(text)) {
+    return { code: 'dependency', error: 'APT dependency resolution failed' };
+  }
+  if (/Unable to locate package|has no installation candidate/i.test(text)) {
+    return { code: 'not_found', error: 'Package was not found in the configured APT repositories' };
+  }
+  if (/is not installed, so not removed|not installed/i.test(text)) {
+    return { code: 'not_installed', error: 'Package is not installed' };
+  }
+  return null;
+}
+
 function looksLikeSudoBadPassword(text: string): boolean {
-  return /sorry, try again|incorrect password|authentication failure|3 incorrect password attempts/i.test(text);
+  // Real sudo -S output on Ubuntu 26.04 (sudo-rs / classic sudo):
+  // "sudo: Authentication failed, try again." or "Sorry, try again."
+  return /sorry, try again|try again|incorrect password|authentication fail(?:ure|ed)|3 incorrect password attempts/i.test(text);
 }
 
 // `--exec` is required: `--` alone runs the command through the default
@@ -191,7 +233,7 @@ async function runInDistro(
   distro: string,
   argv: string[],
   options: { timeoutMs?: number; env?: Record<string, string>; password?: string; maxOutputBytes?: number } = {},
-): Promise<{ ok: boolean; stdout: string; stderr: string; exitCode: number | null; error?: string }> {
+): Promise<{ ok: boolean; stdout: string; stderr: string; exitCode: number | null; error?: string; cancelled?: boolean }> {
   if (!isValidDistroName(distro)) {
     return { ok: false, stdout: '', stderr: '', exitCode: null, error: 'Invalid distribution name' };
   }
@@ -199,10 +241,12 @@ async function runInDistro(
     ...(options.env ?? {}),
     ...(options.password !== undefined ? { DEBIAN_FRONTEND: 'noninteractive' } : {}),
   });
+  const signal = operationContext.getStore()?.signal;
   const result = await runWslCommand(args, {
     timeoutMs: options.timeoutMs ?? QUERY_TIMEOUT_MS,
     maxOutputBytes: options.maxOutputBytes ?? MAX_OUTPUT_BYTES,
     input: options.password !== undefined ? `${options.password}\n` : undefined,
+    signal,
   });
   return {
     ok: result.ok,
@@ -210,6 +254,7 @@ async function runInDistro(
     stderr: result.stderr,
     exitCode: result.exitCode,
     error: result.error,
+    cancelled: result.cancelled,
   };
 }
 
@@ -291,9 +336,18 @@ async function runPrivilegedApt(
   distro: string,
   aptArgs: string[],
   password: string | undefined,
-): Promise<{ ok: boolean; stdout: string; stderr: string; exitCode: number | null; error?: string; authRequired?: boolean }> {
+): Promise<{
+  ok: boolean;
+  stdout: string;
+  stderr: string;
+  exitCode: number | null;
+  error?: string;
+  authRequired?: boolean;
+  cancelled?: boolean;
+  code?: string;
+}> {
   if (password !== undefined && !isValidPassword(password)) {
-    return { ok: false, stdout: '', stderr: '', exitCode: null, error: 'Invalid password format' };
+    return { ok: false, stdout: '', stderr: '', exitCode: null, error: 'Invalid password format', code: 'auth_required' };
   }
 
   const sudoArgs = password !== undefined ? ['sudo', '-S', '-p', '', 'apt-get', ...aptArgs] : ['sudo', '-n', 'apt-get', ...aptArgs];
@@ -305,6 +359,17 @@ async function runPrivilegedApt(
   });
 
   if (!result.ok) {
+    if (result.cancelled || operationContext.getStore()?.signal?.aborted) {
+      return {
+        ok: false,
+        stdout: result.stdout,
+        stderr: result.stderr,
+        exitCode: result.exitCode,
+        cancelled: true,
+        code: 'cancelled',
+        error: 'APT operation cancelled',
+      };
+    }
     const text = `${result.stderr}\n${result.stdout}\n${result.error ?? ''}`;
     if (password === undefined && looksLikeSudoAuthRequired(text)) {
       return {
@@ -313,6 +378,7 @@ async function runPrivilegedApt(
         stderr: result.stderr,
         exitCode: result.exitCode,
         authRequired: true,
+        code: 'auth_required',
         error: 'Administrator password required to run apt-get in this Ubuntu distribution',
       };
     }
@@ -323,7 +389,19 @@ async function runPrivilegedApt(
         stderr: result.stderr,
         exitCode: result.exitCode,
         authRequired: true,
+        code: 'auth_required',
         error: 'Incorrect Ubuntu password; administrator authorization is required',
+      };
+    }
+    const classified = classifyAptFailure(text);
+    if (classified) {
+      return {
+        ok: false,
+        stdout: result.stdout,
+        stderr: result.stderr,
+        exitCode: result.exitCode,
+        error: classified.error,
+        code: classified.code,
       };
     }
     return {
@@ -332,6 +410,7 @@ async function runPrivilegedApt(
       stderr: result.stderr,
       exitCode: result.exitCode,
       error: combinedError(result, 'apt-get failed'),
+      code: 'failed',
     };
   }
 
@@ -417,7 +496,7 @@ async function handleCheckSudo(distro: string, password: string | undefined): Pr
   return { ...base, ok: false, error: combinedError(check, 'Unable to check sudo authorization') };
 }
 
-export async function handleLinuxPackageRequest(payload: LinuxPackageRequestPayload): Promise<LinuxPackageResponse> {
+async function handleLinuxPackageRequestInner(payload: LinuxPackageRequestPayload): Promise<LinuxPackageResponse> {
   const { distro, action } = payload;
   const base = { action, distro };
   if (!isValidDistroName(distro)) {
@@ -648,6 +727,8 @@ export async function handleLinuxPackageRequest(payload: LinuxPackageRequestPayl
             stderr: result.stderr.trim() ? result.stderr : undefined,
             error: result.error,
             authRequired: result.authRequired,
+            cancelled: result.cancelled,
+            code: result.code,
           };
         }
 
@@ -744,23 +825,33 @@ export async function handleLinuxPackageRequest(payload: LinuxPackageRequestPayl
         }
         const desktopId = resolved.resolved.desktopId;
         if (!DESKTOP_ID_PATTERN.test(desktopId)) {
-          return { ...base, ok: false, error: 'Desktop entry id failed validation' };
+          return { ...base, ok: false, error: 'Desktop entry id failed validation', code: 'invalid' };
         }
         if (!resolved.resolved.wslgAvailable) {
-          return { ...base, ok: false, error: 'WSLg is not available for this Ubuntu distribution' };
+          return { ...base, ok: false, error: 'WSLg is not available for this Ubuntu distribution', code: 'wslg_unavailable' };
         }
-        // The desktop id is passed as a positional argument to a fixed script;
-        // no browser-supplied text is interpolated into the shell script.
-        const launchScript =
-          'if ! command -v gtk-launch >/dev/null 2>&1; then echo "gtk-launch is not installed (install libgtk-3-bin)" >&2; exit 127; fi; ' +
-          'nohup gtk-launch "$1" >/dev/null 2>&1 &';
-        const launched = await runInDistro(distro, ['sh', '-lc', launchScript, 'sh', desktopId], {
-          timeoutMs: SUDO_TIMEOUT_MS,
-        });
-        if (!launched.ok) {
-          return { ...base, ok: false, exitCode: launched.exitCode, error: combinedError(launched, 'Failed to launch GUI application through WSLg') };
+        // Parse the desktop entry's Exec argv and spawn it directly through
+        // wsl.exe --exec so the companion can observe the read-only real
+        // process lifetime and exit status (see linuxGui.ts).
+        const launched = await launchWslDesktopEntry(distro, desktopId, { packageName });
+        if (!launched.ok || !launched.launch) {
+          return {
+            ...base,
+            ok: false,
+            desktopId,
+            launch: launched.launch,
+            error: launched.error ?? 'Failed to launch GUI application through WSLg',
+            code: launched.code ?? 'failed',
+          };
         }
-        return { ...base, ok: true, exitCode: 0, desktopId };
+        return {
+          ...base,
+          ok: true,
+          exitCode: 0,
+          desktopId,
+          launchId: launched.launch.launchId,
+          launch: launched.launch,
+        };
       }
 
       default:
@@ -772,6 +863,69 @@ export async function handleLinuxPackageRequest(payload: LinuxPackageRequestPayl
       ok: false,
       error: error instanceof Error ? error.message : String(error),
     };
+  }
+}
+
+export async function handleLinuxPackageRequest(
+  payload: LinuxPackageRequestPayload,
+  operationRequestId?: string,
+): Promise<LinuxPackageResponse> {
+  const controller = operationRequestId ? new AbortController() : undefined;
+  if (operationRequestId && controller) {
+    activeOperations.set(operationRequestId, controller);
+  }
+  const isPrivileged = PRIVILEGED_ACTIONS.includes(payload.action);
+  if (isPrivileged) {
+    // Keep backwards-compatible validation order: malformed distro/package or
+    // password input is rejected before requiring a request id.
+    if (!isValidDistroName(payload.distro)) {
+      return { action: payload.action, distro: payload.distro, ok: false, error: 'Invalid distribution name' };
+    }
+    if (payload.action !== 'update_index' && payload.action !== 'clean_cache') {
+      if (!isValidPackageName(payload.packageName)) {
+        return { action: payload.action, distro: payload.distro, ok: false, error: 'Invalid package name' };
+      }
+    }
+    if (payload.password !== undefined && !isValidPassword(payload.password)) {
+      return { action: payload.action, distro: payload.distro, ok: false, error: 'Invalid password format' };
+    }
+  }
+  if (isPrivileged && !controller) {
+    return {
+      action: payload.action,
+      distro: payload.distro,
+      ok: false,
+      code: 'invalid',
+      error: 'Package change requests must include a request id',
+    };
+  }
+  if (isPrivileged && activeChangesByDistro.has(payload.distro)) {
+    if (operationRequestId) activeOperations.delete(operationRequestId);
+    return {
+      action: payload.action,
+      distro: payload.distro,
+      ok: false,
+      code: 'lock_busy',
+      error: `Another APT operation is already running in ${payload.distro}; wait for it to finish`,
+    };
+  }
+  if (isPrivileged && operationRequestId) {
+    activeChangesByDistro.set(payload.distro, operationRequestId);
+  }
+  try {
+    const response = await operationContext.run(
+      { requestId: operationRequestId, signal: controller?.signal },
+      () => handleLinuxPackageRequestInner(payload),
+    );
+    if (controller?.signal.aborted && !response.ok) {
+      return { ...response, cancelled: true, code: response.code ?? 'cancelled' };
+    }
+    return response;
+  } finally {
+    if (operationRequestId) activeOperations.delete(operationRequestId);
+    if (isPrivileged && operationRequestId && activeChangesByDistro.get(payload.distro) === operationRequestId) {
+      activeChangesByDistro.delete(payload.distro);
+    }
   }
 }
 

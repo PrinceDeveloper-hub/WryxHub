@@ -9,12 +9,19 @@
 import {
   getStatus as getCompanionStatus,
   listWslDistros,
+  onStatusChange,
   probeWslDistro,
   sendLinuxFsRequest,
   sendLinuxSystemRequest,
   type LinuxFsAction,
   type LinuxFsBridgeEntry,
 } from './companion';
+import {
+  downloadLinuxFileStream,
+  uploadLinuxFileStream,
+  type DownloadFileOptions,
+  type UploadFileOptions,
+} from './fileTransfer';
 
 export type LinuxEnvironmentStatus =
   | 'connected'
@@ -52,6 +59,8 @@ export interface LinuxFsResult {
   stat?: LinuxFsEntry & { mode?: string; owner?: string; group?: string };
   content?: string;
   exists?: boolean;
+  size?: number;
+  cancelled?: boolean;
 }
 
 export interface LinuxSystemInfo {
@@ -278,6 +287,12 @@ export function resetLinuxEnvironmentCache(): void {
   envCache = null;
 }
 
+// Never serve stale Ubuntu identity/directory state after the companion
+// disconnects or the pairing session is revoked/expired.
+onStatusChange((status) => {
+  if (!status.connected || !status.paired) resetLinuxEnvironmentCache();
+});
+
 /* -------------------------------------------------------------------------- */
 /* Filesystem                                                                 */
 /* -------------------------------------------------------------------------- */
@@ -319,12 +334,90 @@ export function statLinuxPath(distro: string, path: string): Promise<LinuxFsResu
   return fsRequest(distro, 'stat', path);
 }
 
-export function readLinuxFile(distro: string, path: string): Promise<LinuxFsResult> {
-  return fsRequest(distro, 'read', path);
+/** Download a real Ubuntu file as bytes through the chunked, SHA-256 verified stream. */
+export async function downloadLinuxFile(
+  distro: string,
+  path: string,
+  options: DownloadFileOptions = {},
+): Promise<LinuxFsResult & { data?: Uint8Array; size?: number; sha256?: string; cancelled?: boolean }> {
+  const result = await downloadLinuxFileStream(distro, path, options);
+  if (!result.ok) {
+    return { ok: false, error: result.error, code: result.code, cancelled: result.cancelled };
+  }
+  return {
+    ok: true,
+    data: result.data,
+    size: result.size,
+    sha256: result.sha256,
+  };
 }
 
-export function writeLinuxFile(distro: string, path: string, content: string): Promise<LinuxFsResult> {
-  return fsRequest(distro, 'write', path, { content }, 30000);
+/** Upload bytes/Blob to a real Ubuntu file through the resumable staged stream. */
+export async function uploadLinuxFile(
+  distro: string,
+  path: string,
+  source: Blob | Uint8Array,
+  options: UploadFileOptions = {},
+): Promise<LinuxFsResult & { size?: number; sha256?: string; transferId?: string; cancelled?: boolean }> {
+  const result = await uploadLinuxFileStream(distro, path, source, options);
+  if (!result.ok) {
+    return {
+      ok: false,
+      error: result.error,
+      code: result.code,
+      cancelled: result.cancelled,
+      transferId: result.transferId,
+    };
+  }
+  return {
+    ok: true,
+    size: result.size,
+    sha256: result.sha256,
+    transferId: result.transferId,
+  };
+}
+
+export async function readLinuxFile(
+  distro: string,
+  path: string,
+  options: Omit<DownloadFileOptions, 'onChunk'> = {},
+): Promise<LinuxFsResult> {
+  const result = await downloadLinuxFileStream(distro, path, options);
+  if (!result.ok || !result.data) {
+    return { ok: false, error: result.error ?? 'Unable to read file', code: result.code };
+  }
+  try {
+    const content = new TextDecoder('utf-8', { fatal: false }).decode(result.data);
+    return { ok: true, content };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : String(error),
+      code: 'failed',
+    };
+  }
+}
+
+export async function writeLinuxFile(
+  distro: string,
+  path: string,
+  content: string,
+  options: UploadFileOptions = {},
+): Promise<LinuxFsResult> {
+  const bytes = new TextEncoder().encode(content);
+  const result = await uploadLinuxFileStream(distro, path, bytes, {
+    ...options,
+    timeoutMs: options.timeoutMs ?? 30000,
+  });
+  if (!result.ok) {
+    return {
+      ok: false,
+      error: result.error ?? 'Unable to write file',
+      code: result.code,
+      cancelled: result.cancelled,
+    };
+  }
+  return { ok: true, size: result.size };
 }
 
 export function createLinuxDirectory(distro: string, path: string): Promise<LinuxFsResult> {

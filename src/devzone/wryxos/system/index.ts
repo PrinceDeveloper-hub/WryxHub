@@ -18,6 +18,7 @@ export * from './runtime';
 export * from './packages';
 export * from './linuxPackages';
 export * from './linuxSystem';
+export * from './fileTransfer';
 export * from './wryxPkgService';
 export * from './companion';
 export * from './network';

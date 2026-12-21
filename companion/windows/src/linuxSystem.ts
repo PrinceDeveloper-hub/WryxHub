@@ -7,7 +7,6 @@
 //! arguments (`$1`, `$2`). File contents travel over stdin/stdout (base64 for
 //! reads) so no shell quoting is involved.
 
-import * as path from 'path';
 import { isValidDistroName, runWslCommand } from './wsl';
 
 export type WslFsAction =
@@ -137,14 +136,19 @@ const MAX_READ_BYTES = 1024 * 1024;
 const MAX_WRITE_CHARS = 1024 * 1024;
 const MAX_PROCESSES = 600;
 
-function normalizeLinuxPath(input: unknown): string | null {
+export function normalizeLinuxPath(input: unknown): string | null {
   if (typeof input !== 'string') return null;
   if (input.length === 0 || input.length > 4096) return null;
   if (!input.startsWith('/')) return null;
   if (/[\0\r\n]/.test(input)) return null;
-  const normalized = path.posix.normalize(input);
-  if (!normalized.startsWith('/')) return null;
-  return normalized.length > 1 ? normalized.replace(/\/+$/, '') : normalized;
+  if (/[\x00-\x1f\x7f]/.test(input)) return null;
+  const rawSegments = input.split('/');
+  // Reject traversal segments explicitly instead of silently resolving them.
+  if (rawSegments.some((segment) => segment === '..')) return null;
+  const segments = rawSegments.filter((segment) => segment !== '' && segment !== '.');
+  const normalized = `/${segments.join('/')}`;
+  if (normalized.length > 4096) return null;
+  return normalized;
 }
 
 function baseArgs(distro: string): string[] {

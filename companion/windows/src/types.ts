@@ -16,6 +16,20 @@ export interface CompanionConfig {
   /** Allow WSL discovery and shell sessions (Linux Integration). */
   wslEnabled?: boolean;
   maxPtySessions?: number;
+  /** Streaming transfer defaults (bytes per chunk, concurrent transfers, max file size). */
+  transferChunkSizeBytes?: number;
+  maxConcurrentTransfers?: number;
+  maxTransferBytes?: number;
+  /** Lifetime of a paired browser session. */
+  sessionTtlMs?: number;
+  /** Bind a non-loopback interface only when explicitly enabled together with TLS. */
+  allowRemote?: boolean;
+  /**
+   * Require a 6-digit approval code for every new browser pairing.
+   * Default false: allowed origins on a loopback bind are paired automatically.
+   * A non-loopback bind always requires the code regardless of this setting.
+   */
+  requirePairingCode?: boolean;
 }
 
 export interface ApprovedApplication {
@@ -44,6 +58,11 @@ export interface PairingRequest {
     userAgent: string;
     wryxosVersion: string;
   };
+  requestId?: string;
+  /** Optional second step: confirm a pending pairing with the displayed code. */
+  pairingId?: string;
+  code?: string;
+  deviceName?: string;
 }
 
 export interface PairingResponse {
@@ -51,21 +70,72 @@ export interface PairingResponse {
   requestId?: string;
   success: boolean;
   token?: string;
+  hmacKey?: string;
+  deviceId?: string;
+  deviceName?: string;
+  sessionId?: string;
   expiresAt?: number;
+  pending?: boolean;
+  requiresApproval?: boolean;
+  pairingId?: string;
   error?: string;
+}
+
+export interface PairingConfirmRequest {
+  type: 'pairing_confirm';
+  requestId?: string;
+  pairingId: string;
+  code: string;
+  origin: string;
+  clientInfo?: {
+    userAgent?: string;
+    wryxosVersion?: string;
+  };
+  deviceName?: string;
 }
 
 export interface ValidateTokenRequest {
   type: 'validate_token';
   token: string;
   requestId?: string;
+  timestamp?: number;
+  nonce?: string;
+  signature?: string;
 }
 
 export interface ValidateTokenResponse {
   type: 'validate_token_response';
   requestId?: string;
   success: boolean;
+  expiresAt?: number;
+  deviceId?: string;
+  sessionId?: string;
   error?: string;
+}
+
+export interface SessionRevokeRequest {
+  type: 'session_revoke';
+  token: string;
+  requestId: string;
+  timestamp?: number;
+  nonce?: string;
+  signature?: string;
+}
+
+export interface SessionRevokeResponse {
+  type: 'session_revoke_response';
+  requestId: string;
+  success: boolean;
+  error?: string;
+}
+
+/** Fields added to every authenticated request for signature + replay checks. */
+export interface AuthenticatedRequestFields {
+  token: string;
+  requestId: string;
+  timestamp?: number;
+  nonce?: string;
+  signature?: string;
 }
 
 export interface LaunchRequest {
@@ -175,25 +245,22 @@ export interface PtyOpenResponse {
   error?: string;
 }
 
-export interface PtyInputMessage {
+export interface PtyInputMessage extends AuthenticatedRequestFields {
   type: 'pty_input';
   sessionId: string;
   data: string;
-  requestId?: string;
 }
 
-export interface PtyResizeMessage {
+export interface PtyResizeMessage extends AuthenticatedRequestFields {
   type: 'pty_resize';
   sessionId: string;
   cols: number;
   rows: number;
-  requestId?: string;
 }
 
-export interface PtyCloseMessage {
+export interface PtyCloseMessage extends AuthenticatedRequestFields {
   type: 'pty_close';
   sessionId: string;
-  requestId?: string;
 }
 
 export interface PtyOutputNotification {
@@ -220,15 +287,267 @@ export interface WelcomeMessage {
   protocolVersion: string;
   serverTime: number;
   service: 'wryxbridge';
+  deviceId?: string;
+  deviceName?: string;
 }
 
 export interface PairingInfo {
-  token: string;
+  pairingId: string;
   origin: string;
   createdAt: number;
   expiresAt: number;
   attempts: number;
+  maxAttempts: number;
   confirmed: boolean;
+  codeHash: string;
+  clientName?: string;
+}
+
+/** Persisted paired session metadata (secrets live in DPAPI storage). */
+export interface CompanionSessionInfo {
+  sessionId: string;
+  tokenHash: string;
+  hmacKey: string;
+  deviceId: string;
+  deviceName: string;
+  origin: string;
+  clientName?: string;
+  createdAt: number;
+  expiresAt: number;
+  lastUsedAt: number;
+  revokedAt?: number;
+}
+
+export type FileTransferErrorCode =
+  | 'invalid'
+  | 'not_found'
+  | 'permission_denied'
+  | 'exists'
+  | 'too_large'
+  | 'no_space'
+  | 'busy'
+  | 'cancelled'
+  | 'integrity'
+  | 'not_directory'
+  | 'is_directory'
+  | 'not_connected'
+  | 'failed';
+
+export interface FtDownloadStartRequest extends AuthenticatedRequestFields {
+  type: 'ft_download_start';
+  distro: string;
+  path: string;
+  offset?: number;
+  chunkSize?: number;
+}
+
+export interface FtDownloadStartResponse {
+  type: 'ft_download_start_response';
+  requestId: string;
+  ok: boolean;
+  distro: string;
+  path: string;
+  transferId?: string;
+  size?: number;
+  chunkSize?: number;
+  offset?: number;
+  error?: string;
+  code?: FileTransferErrorCode;
+}
+
+export interface FtDownloadChunkMessage {
+  type: 'ft_download_chunk';
+  transferId: string;
+  index: number;
+  offset: number;
+  length: number;
+  /** Base64 encoded bytes for this chunk. */
+  data: string;
+}
+
+export interface FtDownloadAckMessage extends AuthenticatedRequestFields {
+  type: 'ft_download_ack';
+  transferId: string;
+  receivedBytes: number;
+}
+
+export interface FtDownloadCompleteMessage {
+  type: 'ft_download_complete';
+  transferId: string;
+  size: number;
+  sha256: string;
+}
+
+export interface FtDownloadCancelMessage extends AuthenticatedRequestFields {
+  type: 'ft_download_cancel';
+  transferId: string;
+}
+
+export interface FtDownloadCancelResponse {
+  type: 'ft_download_cancel_response';
+  requestId: string;
+  ok: boolean;
+  transferId?: string;
+  error?: string;
+}
+
+export interface FtDownloadErrorMessage {
+  type: 'ft_download_error';
+  transferId: string;
+  error: string;
+  code?: FileTransferErrorCode;
+}
+
+export interface FtUploadStartRequest extends AuthenticatedRequestFields {
+  type: 'ft_upload_start';
+  distro: string;
+  path: string;
+  size: number;
+  sha256: string;
+  transferId?: string;
+  offset?: number;
+}
+
+export interface FtUploadStartResponse {
+  type: 'ft_upload_start_response';
+  requestId: string;
+  ok: boolean;
+  distro: string;
+  path: string;
+  transferId?: string;
+  offset?: number;
+  /** True when the companion resumed an existing staged upload. */
+  resumed?: boolean;
+  error?: string;
+  code?: FileTransferErrorCode;
+}
+
+export interface FtUploadChunkRequest extends AuthenticatedRequestFields {
+  type: 'ft_upload_chunk';
+  transferId: string;
+  offset: number;
+  /** Base64 encoded bytes. */
+  data: string;
+}
+
+export interface FtUploadChunkResponse {
+  type: 'ft_upload_chunk_response';
+  requestId: string;
+  ok: boolean;
+  transferId?: string;
+  received?: number;
+  error?: string;
+  code?: FileTransferErrorCode;
+}
+
+export interface FtUploadFinishRequest extends AuthenticatedRequestFields {
+  type: 'ft_upload_finish';
+  transferId: string;
+}
+
+export interface FtUploadFinishResponse {
+  type: 'ft_upload_finish_response';
+  requestId: string;
+  ok: boolean;
+  distro: string;
+  path: string;
+  transferId?: string;
+  size?: number;
+  sha256?: string;
+  error?: string;
+  code?: FileTransferErrorCode;
+}
+
+export interface FtUploadCancelRequest extends AuthenticatedRequestFields {
+  type: 'ft_upload_cancel';
+  transferId: string;
+}
+
+export interface FtUploadCancelResponse {
+  type: 'ft_upload_cancel_response';
+  requestId: string;
+  ok: boolean;
+  transferId?: string;
+  error?: string;
+}
+
+export interface WslDesktopEntry {
+  desktopId: string;
+  name: string;
+  comment?: string;
+  icon?: string;
+  exec: string;
+  categories?: string[];
+  path?: string;
+  terminal: boolean;
+}
+
+export interface WslGuiEnvironmentStatus {
+  wslgAvailable: boolean;
+  display?: string;
+  waylandDisplay?: string;
+  gtkLaunchAvailable?: boolean;
+  missingDependencies: string[];
+}
+
+export interface WslGuiLaunchInfo {
+  launchId: string;
+  desktopId: string;
+  packageName?: string;
+  name: string;
+  status: 'launching' | 'running' | 'exited' | 'failed';
+  pid?: number;
+  linuxPid?: number;
+  exitCode?: number | null;
+  signal?: string | null;
+  startedAt: number;
+  endedAt?: number;
+  error?: string;
+  missingDependency?: string;
+}
+
+export type WslGuiAction = 'list' | 'launch' | 'status' | 'stop';
+
+export interface WslGuiRequest extends AuthenticatedRequestFields {
+  type: 'wsl_gui_request';
+  distro: string;
+  action: WslGuiAction;
+  desktopId?: string;
+  packageName?: string;
+  launchId?: string;
+}
+
+export interface WslGuiResponse {
+  type: 'wsl_gui_response';
+  requestId: string;
+  ok: boolean;
+  action: WslGuiAction;
+  distro: string;
+  entries?: WslDesktopEntry[];
+  launch?: WslGuiLaunchInfo;
+  launches?: WslGuiLaunchInfo[];
+  wslg?: WslGuiEnvironmentStatus;
+  desktopId?: string;
+  launchId?: string;
+  error?: string;
+  code?: string;
+  missingDependency?: string;
+}
+
+export interface LinuxPkgCancelRequest extends AuthenticatedRequestFields {
+  type: 'linux_pkg_cancel';
+  distro: string;
+  /** requestId of the in-flight linux_pkg_request to cancel. */
+  operationRequestId: string;
+}
+
+export interface LinuxPkgCancelResponse {
+  type: 'linux_pkg_cancel_response';
+  requestId: string;
+  ok: boolean;
+  cancelled: boolean;
+  operationRequestId?: string;
+  error?: string;
 }
 
 export type WslFsAction =
@@ -323,10 +642,33 @@ export type CompanionMessage =
   | PtyExitNotification
   | LinuxPkgRequest
   | LinuxPkgResponse
+  | LinuxPkgCancelRequest
+  | LinuxPkgCancelResponse
   | WslFsRequest
   | WslFsResponse
   | WslSystemRequest
   | WslSystemResponse
+  | PairingConfirmRequest
+  | SessionRevokeRequest
+  | SessionRevokeResponse
+  | FtDownloadStartRequest
+  | FtDownloadStartResponse
+  | FtDownloadChunkMessage
+  | FtDownloadAckMessage
+  | FtDownloadCompleteMessage
+  | FtDownloadCancelMessage
+  | FtDownloadCancelResponse
+  | FtDownloadErrorMessage
+  | FtUploadStartRequest
+  | FtUploadStartResponse
+  | FtUploadChunkRequest
+  | FtUploadChunkResponse
+  | FtUploadFinishRequest
+  | FtUploadFinishResponse
+  | FtUploadCancelRequest
+  | FtUploadCancelResponse
+  | WslGuiRequest
+  | WslGuiResponse
   | ErrorResponse
   | WelcomeMessage;
 
@@ -378,6 +720,10 @@ export interface LinuxPkgResponse {
   stderr?: string;
   error?: string;
   authRequired?: boolean;
+  code?: string;
+  cancelled?: boolean;
+  launchId?: string;
+  launch?: WslGuiLaunchInfo;
   environment?: {
     distro: string;
     id: string;

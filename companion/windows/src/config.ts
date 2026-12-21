@@ -13,6 +13,9 @@ const DEFAULT_CONFIG: CompanionConfig = {
   allowedOrigins: [
     'http://localhost:3000',
     'http://localhost:5173',
+    'http://127.0.0.1:3000',
+    'http://127.0.0.1:5173',
+    'http://localhost:4173',
     'https://wryxhub.dev',
     'https://*.wryxhub.dev',
   ],
@@ -22,6 +25,12 @@ const DEFAULT_CONFIG: CompanionConfig = {
   logLevel: 'info',
   wslEnabled: true,
   maxPtySessions: 8,
+  transferChunkSizeBytes: 2 * 1024 * 1024,
+  maxConcurrentTransfers: 6,
+  maxTransferBytes: 4 * 1024 * 1024 * 1024,
+  sessionTtlMs: 24 * 60 * 60 * 1000,
+  allowRemote: false,
+  requirePairingCode: false,
 };
 
 let configCache: CompanionConfig | null = null;
@@ -66,6 +75,41 @@ export function getConfig(): CompanionConfig {
   if (process.env.WRYXOS_COMPANION_MAX_PTY) {
     const parsed = parseInt(process.env.WRYXOS_COMPANION_MAX_PTY, 10);
     if (Number.isFinite(parsed) && parsed > 0) config.maxPtySessions = Math.min(32, parsed);
+  }
+  if (process.env.WRYXOS_COMPANION_CHUNK_BYTES) {
+    const parsed = parseInt(process.env.WRYXOS_COMPANION_CHUNK_BYTES, 10);
+    if (Number.isFinite(parsed) && parsed >= 64 * 1024 && parsed <= 16 * 1024 * 1024) {
+      config.transferChunkSizeBytes = parsed;
+    }
+  }
+  if (process.env.WRYXOS_COMPANION_MAX_TRANSFERS) {
+    const parsed = parseInt(process.env.WRYXOS_COMPANION_MAX_TRANSFERS, 10);
+    if (Number.isFinite(parsed) && parsed > 0) config.maxConcurrentTransfers = Math.min(32, parsed);
+  }
+  if (process.env.WRYXOS_COMPANION_SESSION_TTL_MS) {
+    const parsed = parseInt(process.env.WRYXOS_COMPANION_SESSION_TTL_MS, 10);
+    if (Number.isFinite(parsed) && parsed >= 60_000) config.sessionTtlMs = parsed;
+  }
+  if (process.env.WRYXOS_COMPANION_ALLOW_REMOTE) {
+    config.allowRemote = ['1', 'true', 'yes'].includes(process.env.WRYXOS_COMPANION_ALLOW_REMOTE.toLowerCase());
+  }
+  if (process.env.WRYXOS_COMPANION_REQUIRE_PAIRING_CODE) {
+    config.requirePairingCode = ['1', 'true', 'yes'].includes(
+      process.env.WRYXOS_COMPANION_REQUIRE_PAIRING_CODE.toLowerCase(),
+    );
+  }
+
+  // Production hardening: only loopback is accepted by default. Remote binding
+  // requires explicit allowRemote AND TLS; otherwise force loopback.
+  const loopbackHosts = new Set(['127.0.0.1', 'localhost', '::1']);
+  if (!loopbackHosts.has(String(config.host).toLowerCase())) {
+    const hasTls = Boolean(config.tlsCertPath && config.tlsKeyPath);
+    if (!(config.allowRemote === true && hasTls)) {
+      console.warn(
+        `[Security] Refusing non-loopback bind host "${config.host}" without allowRemote + TLS; using 127.0.0.1`,
+      );
+      config.host = '127.0.0.1';
+    }
   }
 
   configCache = config;
@@ -152,8 +196,6 @@ export function removeApprovedApp(appId: string): boolean {
 }
 
 export function getDefaultApprovedApps(): ApprovedApplication[] {
-  const programFiles = process.env['ProgramFiles'] || 'C:\\Program Files';
-  const programFilesX86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
   const system32 = path.join(process.env['SystemRoot'] || 'C:\\Windows', 'System32');
 
   return [
@@ -245,13 +287,21 @@ export function getDefaultApprovedApps(): ApprovedApplication[] {
 }
 
 export function validateOrigin(origin: string, allowedOrigins: string[]): boolean {
+  let hostname = '';
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    hostname = parsed.hostname.toLowerCase();
+  } catch {
+    return false;
+  }
   for (const allowed of allowedOrigins) {
     if (allowed === '*') return true;
     if (allowed === origin) return true;
-    // Wildcard subdomain matching
     if (allowed.startsWith('*.')) {
-      const domain = allowed.slice(2);
-      if (origin.endsWith(domain)) return true;
+      const domain = allowed.slice(2).toLowerCase();
+      // Wildcard subdomains only match real subdomains, never lookalikes.
+      if (domain && hostname !== domain && hostname.endsWith(`.${domain}`)) return true;
     }
   }
   return false;

@@ -8,8 +8,10 @@ import {
   onStatusChange,
   discoverLinuxEnvironment,
   listLinuxDirectory,
+  statLinuxPath,
   readLinuxFile,
-  writeLinuxFile,
+  uploadLinuxFile,
+  formatTransferProgress,
   createLinuxDirectory,
   deleteLinuxPath,
   renameLinuxPath,
@@ -431,11 +433,30 @@ export const FileManagerApp: React.FC<FileManagerAppProps> = ({
     if (source === 'linux') {
       const distro = requireLinuxDistro();
       if (!distro) return;
-      const res = await readLinuxFile(distro, entry.path);
+      const stat = await statLinuxPath(distro, entry.path);
+      if (stat.ok && stat.stat && stat.stat.size > 2 * 1024 * 1024) {
+        setNotice({
+          kind: 'info',
+          text: `Ubuntu (${distro}): ${entry.name} is larger than 2 MB; preview is limited to text files below that size`,
+        });
+        return;
+      }
+      const res = await readLinuxFile(distro, entry.path, {
+        onProgress: (progress) => {
+          if (progress.phase === 'transferring' || progress.phase === 'starting' || progress.phase === 'verifying') {
+            setNotice({ kind: 'info', text: formatTransferProgress(progress) });
+          }
+        },
+      });
       if (!res.ok || res.content === undefined) {
         setNotice({ kind: 'error', text: `Open failed in Ubuntu (${distro}): ${res.error ?? 'Unable to read file'}` });
         return;
       }
+      if (res.content.includes('\u0000')) {
+        setNotice({ kind: 'error', text: `Open failed in Ubuntu (${distro}): binary files are not supported by the text preview` });
+        return;
+      }
+      setNotice(null);
       setPreview({ path: entry.path, content: res.content, metadata: entry });
       return;
     }
@@ -459,8 +480,13 @@ export const FileManagerApp: React.FC<FileManagerAppProps> = ({
       for (const file of Array.from(files)) {
         const destPath = displayPath === '/' ? `/${file.name}` : `${displayPath}/${file.name}`;
         try {
-          const content = await file.text();
-          const res = await writeLinuxFile(distro, destPath, content);
+          // Stream through the staged resumable transfer (SHA-256 verified,
+          // existing destinations are refused instead of overwritten).
+          const res = await uploadLinuxFile(distro, destPath, file, {
+            onProgress: (progress) => {
+              setNotice({ kind: 'info', text: formatTransferProgress(progress) });
+            },
+          });
           if (!res.ok) failures.push(`${file.name}: ${res.error ?? 'failed'}`);
         } catch (error) {
           failures.push(`${file.name}: ${error instanceof Error ? error.message : String(error)}`);

@@ -23,6 +23,7 @@ export interface WslCommandResult {
   stdout: string;
   stderr: string;
   error?: string;
+  cancelled?: boolean;
 }
 
 export interface WslListResult {
@@ -128,6 +129,10 @@ export interface WslCommandOptions {
   maxOutputBytes?: number;
   /** Optional stdin payload (used for sudo -S prompts; never logged by callers). */
   input?: string;
+  /** Abort signal used to cancel long-running commands (APT changes, transfers). */
+  signal?: AbortSignal;
+  /** Invoked once with the spawned child process, allowing tracked cancellation. */
+  onSpawn?: (child: ChildProcess) => void;
 }
 
 /**
@@ -141,14 +146,37 @@ export function runWslCommand(args: string[], options: WslCommandOptions = {}): 
     let stdout = Buffer.alloc(0);
     let stderr = Buffer.alloc(0);
     let settled = false;
+    let cancelled = false;
     let child: ChildProcess;
 
     const finish = (result: WslCommandResult & { exitCode: number | null }): void => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      if (options.signal) options.signal.removeEventListener('abort', onAbort);
       resolve(result);
     };
+
+    const onAbort = (): void => {
+      cancelled = true;
+      try {
+        child?.kill();
+      } catch {
+        // Ignore kill failures.
+      }
+      finish({
+        ok: false,
+        stdout: decodeWslOutput(stdout),
+        stderr: decodeWslOutput(stderr),
+        exitCode: null,
+        error: 'Operation cancelled',
+        cancelled: true,
+      });
+    };
+    if (options.signal?.aborted) {
+      resolve({ ok: false, stdout: '', stderr: '', exitCode: null, error: 'Operation cancelled', cancelled: true });
+      return;
+    }
 
     try {
       child = spawn(WSL_EXECUTABLE, args, {
@@ -166,6 +194,12 @@ export function runWslCommand(args: string[], options: WslCommandOptions = {}): 
       return;
     }
 
+    if (options.signal) options.signal.addEventListener('abort', onAbort, { once: true });
+    try {
+      options.onSpawn?.(child);
+    } catch {
+      // Observer callbacks must never break the command.
+    }
     if (options.input !== undefined) {
       try {
         child.stdin?.end(options.input);
@@ -209,7 +243,8 @@ export function runWslCommand(args: string[], options: WslCommandOptions = {}): 
       });
     });
 
-    child.on('close', (code) => {
+    child.on('close', (code, signal) => {
+      if (cancelled) return;
       const out = decodeWslOutput(stdout);
       const err = decodeWslOutput(stderr);
       if (code === 0) {
@@ -220,7 +255,7 @@ export function runWslCommand(args: string[], options: WslCommandOptions = {}): 
           stdout: out,
           stderr: err,
           exitCode: code,
-          error: err.trim() || out.trim() || `wsl.exe exited with code ${code}`,
+          error: err.trim() || out.trim() || `wsl.exe exited with code ${code}${signal ? ` (${signal})` : ''}`,
         });
       }
     });
