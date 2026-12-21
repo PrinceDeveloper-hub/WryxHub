@@ -1238,6 +1238,38 @@ export default defineSchema({
     .index("by_playlist_position", ["playlistId", "position"])
     .index("by_owner", ["ownerKey"]),
 
+  // Recently played tracks (per‑owner, capped at 50 entries)
+  musicRecentlyPlayed: defineTable({
+    ownerKey: v.string(),
+    trackId: v.string(),
+    playedAt: v.number(),
+  }).index("by_owner", ["ownerKey"]),
+
+  // Followed artists (per‑owner)
+  musicFollowedArtists: defineTable({
+    ownerKey: v.string(),
+    artistId: v.string(),
+    artistName: v.string(),
+    updatedAt: v.number(),
+  }).index("by_owner", ["ownerKey"]).index("by_artist", ["artistId"]),
+
+  // Saved albums (per‑owner)
+  musicSavedAlbums: defineTable({
+    ownerKey: v.string(),
+    albumId: v.string(),
+    albumName: v.string(),
+    artistName: v.string(),
+    updatedAt: v.number(),
+  }).index("by_owner", ["ownerKey"]).index("by_album", ["albumId"]),
+
+  // Playback position sync (per‑owner, used by Party Listen Together).
+  musicPlaybackState: defineTable({
+    ownerKey: v.string(),
+    currentTrackId: v.string(),
+    currentTimeSec: v.number(),
+    updatedAt: v.number(),
+  }).index("by_owner", ["ownerKey"]),
+
   // Cached Jamendo discovery feed (public catalogue data, not user-owned).
   musicDiscoveryCache: defineTable({
     key: v.string(),

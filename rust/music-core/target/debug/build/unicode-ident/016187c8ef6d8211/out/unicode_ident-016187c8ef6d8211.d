@@ -1,0 +1,8 @@
+C:\Users\sk629\Desktop\WryxHub\rust\music-core\target\debug\build\unicode-ident/016187c8ef6d8211\out\unicode_ident-016187c8ef6d8211.d: C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\unicode-ident-1.0.27\src\lib.rs C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\unicode-ident-1.0.27\src\tables.rs
+
+C:\Users\sk629\Desktop\WryxHub\rust\music-core\target\debug\build\unicode-ident/016187c8ef6d8211\out\libunicode_ident-016187c8ef6d8211.rlib: C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\unicode-ident-1.0.27\src\lib.rs C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\unicode-ident-1.0.27\src\tables.rs
+
+C:\Users\sk629\Desktop\WryxHub\rust\music-core\target\debug\build\unicode-ident/016187c8ef6d8211\out\libunicode_ident-016187c8ef6d8211.rmeta: C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\unicode-ident-1.0.27\src\lib.rs C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\unicode-ident-1.0.27\src\tables.rs
+
+C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\unicode-ident-1.0.27\src\lib.rs:
+C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\unicode-ident-1.0.27\src\tables.rs:

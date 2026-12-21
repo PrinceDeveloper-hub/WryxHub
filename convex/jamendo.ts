@@ -620,6 +620,59 @@ export async function handleJamendoRequest(
 }
 
 /**
+ * Read the current playback position for the given owner key.
+ */
+export const readPlaybackPosition = internalQuery({
+  args: {
+    ownerKey: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const ownerKey = args.ownerKey ?? "";
+    const row = await ctx.db
+      .query("musicPlaybackState")
+      .withIndex("by_owner", (q) => q.eq("ownerKey", ownerKey))
+      .unique();
+    if (!row) return { currentTrackId: null, currentTimeSec: 0, updatedAt: 0 };
+    return { currentTrackId: row.currentTrackId, currentTimeSec: row.currentTimeSec, updatedAt: row.updatedAt };
+  },
+});
+
+/**
+ * Write the current playback position for the given owner key.
+ */
+export const writePlaybackPosition = internalMutation({
+  args: {
+    ownerKey: v.optional(v.string()),
+    currentTrackId: v.optional(v.string()),
+    currentTimeSec: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const ownerKey = args.ownerKey ?? "";
+    if (!ownerKey) throw new Error("Owner key required to update playback position");
+    const now = Date.now();
+    const existing = await ctx.db
+      .query("musicPlaybackState")
+      .withIndex("by_owner", (q) => q.eq("ownerKey", ownerKey))
+      .unique();
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        currentTrackId: args.currentTrackId ?? existing.currentTrackId,
+        currentTimeSec: args.currentTimeSec ?? existing.currentTimeSec,
+        updatedAt: now,
+      });
+    } else {
+      await ctx.db.insert("musicPlaybackState", {
+        ownerKey,
+        currentTrackId: args.currentTrackId ?? "",
+        currentTimeSec: args.currentTimeSec ?? 0,
+        updatedAt: now,
+      });
+    }
+    return { ok: true };
+  },
+});
+
+/**
  * Convex HTTP action wrapper. `handleJamendoRequest` is exported separately so
  * the routing + upstream logic can be exercised locally without deploying.
  */

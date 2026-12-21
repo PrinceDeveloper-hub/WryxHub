@@ -1,0 +1,14 @@
+C:\Users\sk629\Desktop\WryxHub\rust\music-core\target\debug\build\serde/7635781e1f6aa7ef\out\serde-7635781e1f6aa7ef.d: C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\lib.rs C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\integer128.rs C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\mod.rs C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\de.rs C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\ser.rs C:\Users\sk629\Desktop\WryxHub\rust\music-core\target\debug\build\serde/7231528373aa802b\out/private.rs
+
+C:\Users\sk629\Desktop\WryxHub\rust\music-core\target\debug\build\serde/7635781e1f6aa7ef\out\libserde-7635781e1f6aa7ef.rlib: C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\lib.rs C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\integer128.rs C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\mod.rs C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\de.rs C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\ser.rs C:\Users\sk629\Desktop\WryxHub\rust\music-core\target\debug\build\serde/7231528373aa802b\out/private.rs
+
+C:\Users\sk629\Desktop\WryxHub\rust\music-core\target\debug\build\serde/7635781e1f6aa7ef\out\libserde-7635781e1f6aa7ef.rmeta: C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\lib.rs C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\integer128.rs C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\mod.rs C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\de.rs C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\ser.rs C:\Users\sk629\Desktop\WryxHub\rust\music-core\target\debug\build\serde/7231528373aa802b\out/private.rs
+
+C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\lib.rs:
+C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\integer128.rs:
+C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\mod.rs:
+C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\de.rs:
+C:\Users\sk629\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\ser.rs:
+C:\Users\sk629\Desktop\WryxHub\rust\music-core\target\debug\build\serde/7231528373aa802b\out/private.rs:
+
+# env-dep:OUT_DIR=C:\\Users\\sk629\\Desktop\\WryxHub\\rust\\music-core\\target\\debug\\build\\serde/7231528373aa802b\\out

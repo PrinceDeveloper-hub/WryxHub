@@ -261,3 +261,149 @@ export const removePlaylistTrack = mutation({
     return { removed: true };
   },
 });
+
+/** Track a track as recently played (insert or update timestamp). */
+export const setRecentlyPlayed = mutation({
+  args: {
+    ownerKey: v.optional(v.string()),
+    trackId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const ownerKey = await requireOwner(ctx, args.ownerKey);
+    const now = Date.now();
+    // Insert or update the playedAt timestamp
+    const existing = await ctx.db
+      .query("musicRecentlyPlayed")
+      .withIndex("by_owner", (q) => q.eq("ownerKey", ownerKey))
+      .first();
+    // Check if the existing record is for this trackId; if not, delete and re-insert
+    if (existing && existing.trackId === args.trackId) {
+      await ctx.db.patch(existing._id, { playedAt: now });
+    } else if (existing) {
+      await ctx.db.delete(existing._id);
+      await ctx.db.insert("musicRecentlyPlayed", {
+        ownerKey,
+        trackId: args.trackId,
+        playedAt: now,
+      });
+    } else {
+      await ctx.db.insert("musicRecentlyPlayed", {
+        ownerKey,
+        trackId: args.trackId,
+        playedAt: now,
+      });
+    }
+    return { ok: true };
+  },
+});
+
+/** Get recently played tracks for the owner, ordered by most recent. */
+export const getRecentlyPlayed = query({
+  args: {
+    ownerKey: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+    if (!ownerKey) return { tracks: [] };
+    const tracks = await ctx.db
+      .query("musicRecentlyPlayed")
+      .withIndex("by_owner", (q) => q.eq("ownerKey", ownerKey))
+      .order("desc")
+      .collect();
+    // Return up to 50 most recent
+    const limited = tracks.slice(0, 50);
+    return { tracks: limited };
+  },
+});
+
+/** Toggle an artist as followed (insert if not followed, remove if already followed). */
+export const toggleFollowedArtist = mutation({
+  args: {
+    ownerKey: v.optional(v.string()),
+    artistId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const ownerKey = await requireOwner(ctx, args.ownerKey);
+    const now = Date.now();
+    const existing = await ctx.db
+      .query("musicFollowedArtists")
+      .withIndex("by_artist", (q) => q.eq("artistId", args.artistId))
+      .first();
+    if (existing) {
+      // Check it's owned by this user
+      if (existing.ownerKey === ownerKey) {
+        await ctx.db.delete(existing._id);
+      }
+      return { followed: false };
+    }
+    await ctx.db.insert("musicFollowedArtists", {
+      ownerKey,
+      artistId: args.artistId,
+      artistName: "", // will be filled in by caller if needed
+      updatedAt: now,
+    });
+    return { followed: true };
+  },
+});
+
+/** Get followed artists for the owner. */
+export const getFollowedArtists = query({
+  args: {
+    ownerKey: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+    if (!ownerKey) return { artists: [] };
+    const artists = await ctx.db
+      .query("musicFollowedArtists")
+      .withIndex("by_owner", (q) => q.eq("ownerKey", ownerKey))
+      .collect();
+    return { artists };
+  },
+});
+
+/** Save an album (insert if not saved, remove if already saved). */
+export const toggleSavedAlbum = mutation({
+  args: {
+    ownerKey: v.optional(v.string()),
+    albumId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const ownerKey = await requireOwner(ctx, args.ownerKey);
+    const now = Date.now();
+    const existing = await ctx.db
+      .query("musicSavedAlbums")
+      .withIndex("by_album", (q) => q.eq("albumId", args.albumId))
+      .first();
+    if (existing) {
+      if (existing.ownerKey === ownerKey) {
+        await ctx.db.delete(existing._id);
+      }
+      return { saved: false };
+    }
+    await ctx.db.insert("musicSavedAlbums", {
+      ownerKey,
+      albumId: args.albumId,
+      albumName: "",
+      artistName: "",
+      updatedAt: now,
+    });
+    return { saved: true };
+  },
+});
+
+/** Get saved albums for the owner. */
+export const getSavedAlbums = query({
+  args: {
+    ownerKey: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+    if (!ownerKey) return { albums: [] };
+    const albums = await ctx.db
+      .query("musicSavedAlbums")
+      .withIndex("by_owner", (q) => q.eq("ownerKey", ownerKey))
+      .collect();
+    return { albums };
+  },
+});
