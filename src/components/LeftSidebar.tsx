@@ -48,6 +48,12 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
   const isZoneView = activeScreen === 'dashboard';
+  const isMusicSection =
+    activeScreen === 'music' ||
+    activeScreen === 'music-discover' ||
+    activeScreen === 'music-artist' ||
+    activeScreen === 'music-album' ||
+    activeScreen === 'music-library';
   const activeZone = zones.find((z) => z.id === activeZoneId) || zones[0];
 
   // Dev is the WryxOS launcher, not a chat zone. Keep it out of the chat list
@@ -368,7 +374,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               <Icon
                 name="music_note"
                 size={20}
-                className={activeScreen === 'music' || isMusicPlaying ? 'text-dark-secondary' : ''}
+                className={isMusicSection || isMusicPlaying ? 'text-dark-secondary' : ''}
               />
               <span className="font-label text-label-lg">Music</span>
             </span>
@@ -379,6 +385,53 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               </span>
             )}
           </motion.button>
+
+          <div className="flex flex-col gap-1 pl-4 ml-2 border-l border-dark-outline-variant/40">
+            <motion.button
+              type="button"
+              whileHover={{ x: 2 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={() => onSelectScreen('music-discover')}
+              className={`flex items-center gap-2 px-gutter-md py-1 rounded-lg text-left transition-colors duration-150 ${
+                activeScreen === 'music-discover' ||
+                activeScreen === 'music-artist' ||
+                activeScreen === 'music-album'
+                  ? 'bg-dark-surface-container text-dark-on-surface clay-pill'
+                  : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
+              }`}
+            >
+              <Icon
+                name="travel_explore"
+                size={16}
+                className={
+                  activeScreen === 'music-discover' ||
+                  activeScreen === 'music-artist' ||
+                  activeScreen === 'music-album'
+                    ? 'text-dark-secondary'
+                    : ''
+                }
+              />
+              <span className="font-label text-label-sm">Discover Music</span>
+            </motion.button>
+            <motion.button
+              type="button"
+              whileHover={{ x: 2 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={() => onSelectScreen('music-library')}
+              className={`flex items-center gap-2 px-gutter-md py-1 rounded-lg text-left transition-colors duration-150 ${
+                activeScreen === 'music-library'
+                  ? 'bg-dark-surface-container text-dark-on-surface clay-pill'
+                  : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
+              }`}
+            >
+              <Icon
+                name="library_music"
+                size={16}
+                className={activeScreen === 'music-library' ? 'text-dark-secondary' : ''}
+              />
+              <span className="font-label text-label-sm">Liked &amp; Playlists</span>
+            </motion.button>
+          </div>
 
           <motion.button
             type="button"

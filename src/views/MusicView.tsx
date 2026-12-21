@@ -5,6 +5,7 @@ import {
   MusicEqPreset,
   MusicRepeatMode,
   MusicTrack,
+  MusicTrackAddPayload,
   MusicVibe,
   UserSettings,
   WorkspaceScreen,
@@ -17,6 +18,8 @@ import {
   isValidAudioUrl,
 } from '../utils/musicLogic';
 import { ChangeableImage } from '../components/ChangeableImage';
+import { JamendoSearchPanel } from '../components/music/JamendoSearchPanel';
+import type { JamendoTrack } from '../../shared/jamendo';
 import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
 import { SafeImage } from '../components/SafeImage';
@@ -54,13 +57,18 @@ interface MusicViewProps {
   onToggleLike: (trackId: string) => void;
   onToggleQueue: (trackId: string) => void;
   onClearQueue: () => void;
-  onAddTrack: (payload: {
-    title: string;
-    artist: string;
-    vibe: MusicVibe;
-    audioUrl?: string;
-    durationSec?: number;
-  }) => void;
+  onAddTrack: (payload: MusicTrackAddPayload) => void;
+  /** Up Next queue management (play next, remove, reorder). */
+  onPlayNextTrack: (trackId: string) => void;
+  onRemoveFromQueue: (trackId: string) => void;
+  onMoveQueue: (trackId: string, delta: -1 | 1) => void;
+  onOpenDiscover: () => void;
+  onOpenLibrary: () => void;
+  isLibraryTrackLiked: (trackId: string) => boolean;
+  onToggleJamendoLike: (track: JamendoTrack) => void;
+  onAddJamendoToPlaylist: (track: JamendoTrack) => void;
+  onOpenMusicArtist: (artistId: string) => void;
+  onOpenMusicAlbum: (albumId: string) => void;
   onChangeTrackCover: (trackId: string) => void;
   onShareTrackToZone: (track: MusicTrack) => void;
   onStartMeeting: () => void;
@@ -132,6 +140,16 @@ export const MusicView: React.FC<MusicViewProps> = ({
   onToggleQueue,
   onClearQueue,
   onAddTrack,
+  onPlayNextTrack,
+  onRemoveFromQueue,
+  onMoveQueue,
+  onOpenDiscover,
+  onOpenLibrary,
+  isLibraryTrackLiked,
+  onToggleJamendoLike,
+  onAddJamendoToPlaylist,
+  onOpenMusicArtist,
+  onOpenMusicAlbum,
   onChangeTrackCover,
   onShareTrackToZone,
   onStartMeeting,
@@ -139,6 +157,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
 }) => {
   const [filter, setFilter] = useState<MusicFilterTab>('all');
   const [addFormOpen, setAddFormOpen] = useState(false);
+  const [jamendoOpen, setJamendoOpen] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newArtist, setNewArtist] = useState('');
   const [newVibe, setNewVibe] = useState<MusicVibe>('lofi');
@@ -265,16 +284,49 @@ export const MusicView: React.FC<MusicViewProps> = ({
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setAddFormOpen((prev) => !prev)}
-            className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-lg bg-dark-secondary-container text-dark-on-secondary-container clay-pill hover:opacity-90 transition-opacity shrink-0 whitespace-nowrap"
-          >
-            <Icon name={addFormOpen ? 'close' : 'add_circle'} size={14} />
-            <span className="font-label text-label-sm">
-              {addFormOpen ? 'Close Form' : 'Add Track'}
-            </span>
-          </button>
+          <div className="flex items-center gap-gutter-xs shrink-0">
+            <button
+              type="button"
+              onClick={onOpenDiscover}
+              className="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-lg bg-dark-surface-container-high clay-pill text-dark-on-surface hover:bg-dark-surface-container-highest transition-colors shrink-0 whitespace-nowrap"
+            >
+              <Icon name="travel_explore" size={14} />
+              <span className="font-label text-label-sm">Discover</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenLibrary}
+              className="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-lg bg-dark-surface-container-high clay-pill text-dark-on-surface hover:bg-dark-surface-container-highest transition-colors shrink-0 whitespace-nowrap"
+            >
+              <Icon name="library_music" size={14} />
+              <span className="font-label text-label-sm">Library</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setJamendoOpen((prev) => !prev)}
+              aria-pressed={jamendoOpen}
+              className={`inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-lg clay-pill hover:opacity-90 transition-opacity shrink-0 whitespace-nowrap ${
+                jamendoOpen
+                  ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
+                  : 'bg-dark-surface-container-high text-dark-on-surface'
+              }`}
+            >
+              <Icon name={jamendoOpen ? 'close' : 'travel_explore'} size={14} />
+              <span className="font-label text-label-sm">
+                {jamendoOpen ? 'Close Jamendo' : 'Jamendo'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setAddFormOpen((prev) => !prev)}
+              className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-lg bg-dark-secondary-container text-dark-on-secondary-container clay-pill hover:opacity-90 transition-opacity shrink-0 whitespace-nowrap"
+            >
+              <Icon name={addFormOpen ? 'close' : 'add_circle'} size={14} />
+              <span className="font-label text-label-sm">
+                {addFormOpen ? 'Close Form' : 'Add Track'}
+              </span>
+            </button>
+          </div>
         </div>
 
         {/* Main Music Lounge Panel - tighter */}
@@ -424,6 +476,17 @@ export const MusicView: React.FC<MusicViewProps> = ({
               </motion.form>
             )}
           </AnimatePresence>
+
+          {jamendoOpen && (
+            <JamendoSearchPanel
+              onAddTrack={onAddTrack}
+              isTrackLiked={isLibraryTrackLiked}
+              onToggleLike={onToggleJamendoLike}
+              onAddToPlaylist={onAddJamendoToPlaylist}
+              onOpenArtist={(artist) => onOpenMusicArtist(artist.id)}
+              onOpenAlbum={(album) => onOpenMusicAlbum(album.id)}
+            />
+          )}
 
           {/* Now Playing 3D Stage - tighter */}
           <article className="rounded-xl bg-gradient-to-r from-sky-pastel via-lavender-glow to-lilac-pastel clay-card p-3.5 flex flex-col gap-gutter-sm">
@@ -751,11 +814,15 @@ export const MusicView: React.FC<MusicViewProps> = ({
                           <h3 className="font-title text-title-sm text-dark-on-surface truncate">
                             {track.title}
                           </h3>
-                          {track.isCustom && (
+                          {track.source === 'jamendo' ? (
+                            <span className="px-1.5 py-0.5 rounded-md bg-dark-tertiary-container text-dark-on-tertiary-container font-label text-label-sm shrink-0">
+                              Jamendo
+                            </span>
+                          ) : track.isCustom ? (
                             <span className="px-1.5 py-0.5 rounded-md bg-dark-secondary-container text-dark-on-secondary-container font-label text-label-sm shrink-0">
                               Custom
                             </span>
-                          )}
+                          ) : null}
                         </div>
                         <span className="font-body text-body-sm text-dark-on-surface-variant truncate">
                           {track.artist} · {vibeMeta.label} · Added by {track.addedBy}
@@ -767,6 +834,18 @@ export const MusicView: React.FC<MusicViewProps> = ({
                       <span className="hidden sm:inline font-mono text-mono-sm text-dark-on-surface-variant tabular-nums mr-1">
                         {formatTrackDuration(track.durationSec)}
                       </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onPlayNextTrack(track.id);
+                        }}
+                        aria-label={`Play ${track.title} next`}
+                        title="Play next"
+                        className="w-7 h-7 rounded-lg flex items-center justify-center bg-dark-surface-container-high clay-pill text-dark-on-surface-variant hover:text-dark-secondary transition-colors"
+                      >
+                        <Icon name="vertical_align_top" size={15} />
+                      </button>
                       <button
                         type="button"
                         onClick={(e) => {
@@ -952,10 +1031,10 @@ export const MusicView: React.FC<MusicViewProps> = ({
               </div>
             ) : (
               <ul className="flex flex-col gap-1 max-h-48 overflow-y-auto pr-1">
-                {queuedTracks.map((qt) => (
+                {queuedTracks.map((qt, index) => (
                   <li
                     key={qt.id}
-                    className="p-2 rounded-lg bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm"
+                    className="p-2 rounded-lg bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-xs"
                   >
                     <button
                       type="button"
@@ -977,14 +1056,46 @@ export const MusicView: React.FC<MusicViewProps> = ({
                         </span>
                       </div>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => onToggleQueue(qt.id)}
-                      aria-label={`Remove ${qt.title} from queue`}
-                      className="w-6 h-6 rounded hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-error flex items-center justify-center shrink-0"
-                    >
-                      <Icon name="close" size={13} />
-                    </button>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onPlayNextTrack(qt.id)}
+                        aria-label={`Play ${qt.title} next`}
+                        title="Play next"
+                        className="w-6 h-6 rounded hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-secondary flex items-center justify-center"
+                      >
+                        <Icon name="vertical_align_top" size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={index === 0}
+                        onClick={() => onMoveQueue(qt.id, -1)}
+                        aria-label={`Move ${qt.title} up in queue`}
+                        title="Move up"
+                        className="w-6 h-6 rounded hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-on-surface disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center"
+                      >
+                        <Icon name="keyboard_arrow_up" size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={index === queuedTracks.length - 1}
+                        onClick={() => onMoveQueue(qt.id, 1)}
+                        aria-label={`Move ${qt.title} down in queue`}
+                        title="Move down"
+                        className="w-6 h-6 rounded hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-on-surface disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center"
+                      >
+                        <Icon name="keyboard_arrow_down" size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onRemoveFromQueue(qt.id)}
+                        aria-label={`Remove ${qt.title} from queue`}
+                        title="Remove from queue"
+                        className="w-6 h-6 rounded hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-error flex items-center justify-center"
+                      >
+                        <Icon name="close" size={13} />
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>

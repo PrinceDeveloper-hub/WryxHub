@@ -28,6 +28,7 @@ import {
   MusicEqPreset,
   MusicRepeatMode,
   MusicTrack,
+  MusicTrackAddPayload,
   MusicVibe,
   ReplayClip,
   SafetyQueueItem,
@@ -55,9 +56,23 @@ import {
   cycleRepeatMode,
   getNextTrackId,
   getPreviousTrackAction,
+  musicTrackFromSnapshot,
+  moveQueueTrack,
+  playNextTrack,
+  removeQueueTrack,
+  snapshotMusicTrack,
   toggleQueueTrack,
 } from './utils/musicLogic';
 import { wryxMusicEngine } from './utils/musicEngine';
+import {
+  displayFromJamendo,
+  displayFromSnapshot,
+  snapshotFromDisplay,
+  type DisplayMusicTrack,
+} from './components/music/DiscoveryTrackList';
+import { PlaylistPickerModal } from './components/music/PlaylistPickerModal';
+import type { JamendoTrack, JamendoTrackSnapshot } from '../shared/jamendo';
+import { jamendoApi } from './api/jamendo';
 import {
   UNKNOWN_ACCOUNT,
   accountHandle,
@@ -70,7 +85,7 @@ import { nextWebRTCConfigRetryDelay, primeCallAudio } from './utils/callMedia';
 import { getCrewPresenceSessionId } from './utils/crewPresence';
 import { CREW_PRESENCE_HEARTBEAT_MS } from '../shared/crewRules';
 import { isUserOnline } from './utils/username';
-import { useBackend } from './lib/backend';
+import { useBackend, type MusicLikedTrack, type MusicUserPlaylist } from './lib/backend';
 import { useAuth } from './lib/auth';
 import {
   CreatePartyModal,
@@ -125,6 +140,9 @@ const AdminViews = lazy(() =>
   import('./views/AdminViews').then((m) => ({ default: m.AdminViews }))
 );
 const MusicView = lazy(() => import('./views/MusicView').then((m) => ({ default: m.MusicView })));
+const MusicDiscoveryView = lazy(() =>
+  import('./views/MusicDiscoveryView').then((m) => ({ default: m.MusicDiscoveryView }))
+);
 const DevZoneView = lazy(() =>
   import('./views/DevZoneView').then((m) => ({ default: m.DevZoneView }))
 );
@@ -149,6 +167,12 @@ const VIBE_DEFAULT_COVERS: Record<MusicVibe, string> = {
   raid: IMAGES.musicCoverRaid,
   ambient: IMAGES.musicCoverAmbient,
 };
+
+function mergeTracksById(tracks: MusicTrack[], incoming: MusicTrack): MusicTrack[] {
+  return tracks.some((track) => track.id === incoming.id)
+    ? tracks.map((track) => (track.id === incoming.id ? incoming : track))
+    : [incoming, ...tracks];
+}
 
 const DEFAULT_CUSTOM_IMAGES: CustomImageSlots = {
   partyCard: IMAGES.parties3d,
@@ -187,6 +211,9 @@ interface PersistedState {
   musicVolume: number;
   musicEq: MusicEqPreset;
   musicSquadSync: boolean;
+  /** Local fallback library, used when Convex is not configured. */
+  musicLibraryLikes: MusicLikedTrack[];
+  musicLibraryPlaylists: MusicUserPlaylist[];
 }
 
 function sanitizePersistedTracks(tracks?: MusicTrack[]): MusicTrack[] {
@@ -248,6 +275,8 @@ function createFreshState(account: AccountSeed): PersistedState {
     musicVolume: 0.72,
     musicEq: 'flat',
     musicSquadSync: true,
+    musicLibraryLikes: [],
+    musicLibraryPlaylists: [],
   };
 }
 
@@ -310,6 +339,12 @@ function loadInitialState(account: AccountSeed = UNKNOWN_ACCOUNT): PersistedStat
             ? parsed.musicEq
             : 'flat',
         musicSquadSync: parsed.musicSquadSync !== false,
+        musicLibraryLikes: Array.isArray(parsed.musicLibraryLikes)
+          ? parsed.musicLibraryLikes
+          : [],
+        musicLibraryPlaylists: Array.isArray(parsed.musicLibraryPlaylists)
+          ? parsed.musicLibraryPlaylists
+          : [],
       };
     }
   } catch {
@@ -347,6 +382,10 @@ export function App() {
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
   const [musicTimeSec, setMusicTimeSec] = useState(0);
   const [musicMuted, setMusicMuted] = useState(false);
+  const [activeArtistId, setActiveArtistId] = useState<string | undefined>(undefined);
+  const [activeAlbumId, setActiveAlbumId] = useState<string | undefined>(undefined);
+  const [playlistPickerTrack, setPlaylistPickerTrack] =
+    useState<JamendoTrackSnapshot | null>(null);
 
   // Live Convex bridge (disabled when VITE_CONVEX_URL is not configured).
   const backend = useBackend();
@@ -567,6 +606,8 @@ export function App() {
     const applied = appliedRouteRef.current;
     if (applied.pathname === pathname && applied.zones === state.zones) return;
     appliedRouteRef.current = { pathname, zones: state.zones };
+    setActiveArtistId(target.artistId);
+    setActiveAlbumId(target.albumId);
     setState((prev) => {
       const nextZoneId = target.zoneId ?? prev.activeZoneId;
       const nextReplayId = target.replayId ?? prev.activeReplayId;
@@ -683,6 +724,15 @@ export function App() {
     state.replays.find((r) => r.id === state.activeReplayId) || state.replays[0];
   const activeTrack =
     state.musicTracks.find((t) => t.id === state.activeTrackId) || state.musicTracks[0];
+  // Convex-backed likes and personal playlists; local persisted state is the
+  // fallback when the live backend is not configured.
+  const musicLikesLive: MusicLikedTrack[] = backend.musicLikes ?? state.musicLibraryLikes;
+  const musicPlaylistsLive: MusicUserPlaylist[] =
+    backend.musicPlaylists ?? state.musicLibraryPlaylists;
+  const musicLikedIdSignature = musicLikesLive
+    .map((track) => track.id)
+    .sort()
+    .join('|');
   const unreadInboxCount = countUnreadInbox(backendInbox ?? state.inbox);
   const userAvatar = resolveCustomImage(state.settings.avatarUrl, IMAGES.avatarDefault);
   const currentUserId = backend.viewerProfile?.userId;
@@ -738,6 +788,24 @@ export function App() {
   useEffect(() => {
     wryxMusicEngine.setEqPreset(state.musicEq);
   }, [state.musicEq]);
+
+  // Keep the player's heart icon in step with the saved Liked Songs library.
+  useEffect(() => {
+    const likedIds = new Set(
+      musicLikedIdSignature ? musicLikedIdSignature.split('|') : []
+    );
+    setState((prev) => {
+      let changed = false;
+      const musicTracks = prev.musicTracks.map((track) => {
+        if (track.source !== 'jamendo') return track;
+        const shouldBeLiked = likedIds.has(track.id);
+        if (track.liked === shouldBeLiked) return track;
+        changed = true;
+        return { ...track, liked: shouldBeLiked };
+      });
+      return changed ? { ...prev, musicTracks } : prev;
+    });
+  }, [musicLikedIdSignature]);
 
   useEffect(() => {
     return () => {
@@ -864,21 +932,86 @@ export function App() {
     wryxMusicEngine.seekHtmlAudio(clamped);
   };
 
+  const handleSetMusicLike = async (
+    snapshot: JamendoTrackSnapshot,
+    liked: boolean
+  ): Promise<boolean> => {
+    setState((prev) => {
+      const musicTracks = prev.musicTracks.some((track) => track.id === snapshot.id)
+        ? prev.musicTracks.map((track) =>
+            track.id === snapshot.id ? { ...track, liked } : track
+          )
+        : prev.musicTracks;
+      if (backend.enabled) return { ...prev, musicTracks };
+      const musicLibraryLikes = liked
+        ? [
+            { ...snapshot, createdAt: Date.now() },
+            ...prev.musicLibraryLikes.filter((row) => row.id !== snapshot.id),
+          ]
+        : prev.musicLibraryLikes.filter((row) => row.id !== snapshot.id);
+      return { ...prev, musicTracks, musicLibraryLikes };
+    });
+    if (!backend.enabled) return true;
+    const ok = await backend.actions.setMusicLike(snapshot, liked);
+    if (!ok) showToast('Could not update Liked Songs. Please try again.');
+    return ok;
+  };
+
+  const handleToggleDisplayLike = (track: DisplayMusicTrack) => {
+    const liked = !musicLikesLive.some((row) => row.id === track.id);
+    showToast(
+      liked
+        ? `Saved "${track.title}" to Liked Songs`
+        : `Removed "${track.title}" from Liked Songs`
+    );
+    void handleSetMusicLike(snapshotFromDisplay(track), liked);
+  };
+
+  const handleToggleJamendoTrackLike = (track: JamendoTrack) => {
+    const snapshot = snapshotFromDisplay(displayFromJamendo(track));
+    const liked = !musicLikesLive.some((row) => row.id === snapshot.id);
+    showToast(
+      liked
+        ? `Saved "${track.title}" to Liked Songs`
+        : `Removed "${track.title}" from Liked Songs`
+    );
+    void handleSetMusicLike(snapshot, liked);
+  };
+
   const handleToggleTrackLike = (trackId: string) => {
     const target = state.musicTracks.find((t) => t.id === trackId);
+    if (!target) return;
+    if (target.source === 'jamendo') {
+      const existingLike = musicLikesLive.find((row) => row.id === trackId);
+      const liked = !(existingLike || target.liked);
+      const snapshot = existingLike
+        ? snapshotFromDisplay(displayFromSnapshot(existingLike))
+        : snapshotMusicTrack(target);
+      setState((prev) => ({
+        ...prev,
+        musicTracks: prev.musicTracks.map((t) =>
+          t.id === trackId ? { ...t, liked } : t
+        ),
+      }));
+      showToast(
+        liked
+          ? `Saved "${target.title}" to Liked Songs`
+          : `Removed "${target.title}" from Liked Songs`
+      );
+      void handleSetMusicLike(snapshot, liked);
+      return;
+    }
     setState((prev) => ({
       ...prev,
       musicTracks: prev.musicTracks.map((t) =>
         t.id === trackId ? { ...t, liked: !t.liked } : t
       ),
     }));
-    if (target) {
-      showToast(
-        target.liked
-          ? `Removed "${target.title}" from Favorites`
-          : `Saved "${target.title}" to Favorites`
-      );
-    }
+    showToast(
+      target.liked
+        ? `Removed "${target.title}" from Favorites`
+        : `Saved "${target.title}" to Favorites`
+    );
   };
 
   const handleToggleTrackQueue = (trackId: string) => {
@@ -893,32 +1026,403 @@ export function App() {
     }
   };
 
-  const handleAddMusicTrack = (payload: {
-    title: string;
-    artist: string;
-    vibe: MusicVibe;
-    audioUrl?: string;
-    durationSec?: number;
-  }) => {
-    const created = createCustomTrack({
-      id: `trk-${Date.now()}`,
-      title: payload.title,
-      artist: payload.artist,
-      vibe: payload.vibe,
-      coverImage: VIBE_DEFAULT_COVERS[payload.vibe],
-      addedBy: state.settings.displayName,
-      audioUrl: payload.audioUrl,
-      durationSec: payload.durationSec,
-    });
+  const handlePlayNextQueueTrack = (trackId: string) => {
+    const target = state.musicTracks.find((t) => t.id === trackId);
     setState((prev) => ({
       ...prev,
-      musicTracks: [created, ...prev.musicTracks],
+      musicQueueIds: playNextTrack(prev.musicQueueIds, trackId),
+    }));
+    if (target) showToast(`"${target.title}" will play next`);
+  };
+
+  const handleRemoveQueueTrack = (trackId: string) => {
+    const target = state.musicTracks.find((t) => t.id === trackId);
+    setState((prev) => ({
+      ...prev,
+      musicQueueIds: removeQueueTrack(prev.musicQueueIds, trackId),
+    }));
+    if (target) showToast(`Removed "${target.title}" from queue`);
+  };
+
+  const handleMoveQueueTrack = (trackId: string, delta: -1 | 1) => {
+    setState((prev) => {
+      const index = prev.musicQueueIds.indexOf(trackId);
+      if (index < 0) return prev;
+      const musicQueueIds = moveQueueTrack(prev.musicQueueIds, index, delta);
+      return musicQueueIds === prev.musicQueueIds ? prev : { ...prev, musicQueueIds };
+    });
+  };
+
+  const handleAddMusicTrack = (payload: MusicTrackAddPayload) => {
+    const fallbackCover = VIBE_DEFAULT_COVERS[payload.vibe];
+    const existing = payload.id
+      ? state.musicTracks.find((track) => track.id === payload.id)
+      : undefined;
+    const id = payload.id ?? `trk-${Date.now()}`;
+    const created: MusicTrack = existing
+      ? {
+          ...existing,
+          title: payload.title.trim() || existing.title,
+          artist: payload.artist.trim() || existing.artist,
+          vibe: payload.vibe,
+          album: payload.album?.trim() || existing.album,
+          coverImage: payload.coverImage?.trim() || existing.coverImage,
+          audioUrl: payload.audioUrl?.trim() || existing.audioUrl,
+          durationSec: payload.durationSec || existing.durationSec,
+          source: payload.source ?? existing.source,
+          nonCommercial: payload.nonCommercial ?? existing.nonCommercial,
+          artistId: payload.artistId ?? existing.artistId ?? null,
+          albumId: payload.albumId ?? existing.albumId ?? null,
+          licenseCcurl: payload.licenseCcurl ?? existing.licenseCcurl ?? null,
+          isCustom: true,
+          liked:
+            payload.source === 'jamendo'
+              ? musicLikesLive.some((row) => row.id === existing.id)
+              : existing.liked,
+        }
+      : {
+          ...createCustomTrack({
+            id,
+            title: payload.title,
+            artist: payload.artist,
+            vibe: payload.vibe,
+            coverImage: payload.coverImage?.trim() || fallbackCover,
+            addedBy: state.settings.displayName,
+            audioUrl: payload.audioUrl,
+            durationSec: payload.durationSec,
+            album: payload.album,
+            source: payload.source,
+            nonCommercial: payload.nonCommercial,
+            artistId: payload.artistId,
+            albumId: payload.albumId,
+            licenseCcurl: payload.licenseCcurl,
+          }),
+          liked:
+            payload.source === 'jamendo'
+              ? musicLikesLive.some((row) => row.id === id)
+              : false,
+        };
+    setState((prev) => ({
+      ...prev,
+      musicTracks: mergeTracksById(prev.musicTracks, created),
       activeTrackId: created.id,
+      musicQueueIds: prev.musicQueueIds.filter((queueId) => queueId !== created.id),
     }));
     setMusicTimeSec(0);
     setIsMusicPlaying(true);
     wryxMusicEngine.playTrack(created, 0);
     showToast(`Now playing "${created.title}"!`);
+  };
+
+  /** Saved Jamendo snapshots may predate a fresh stream token; refresh on demand. */
+  const resolvePlayableSnapshot = async (
+    snapshot: JamendoTrackSnapshot
+  ): Promise<JamendoTrackSnapshot | null> => {
+    if (snapshot.streamUrl || !snapshot.id.startsWith('jamendo-')) return snapshot;
+    try {
+      const { track: fresh } = await jamendoApi.track(snapshot.id.slice('jamendo-'.length));
+      if (!fresh.streamAllowed || !fresh.streamUrl) return null;
+      return snapshotFromDisplay(displayFromJamendo(fresh));
+    } catch {
+      return null;
+    }
+  };
+
+  const buildPlayableTrack = (snapshot: JamendoTrackSnapshot): MusicTrack => {
+    const existing = state.musicTracks.find((track) => track.id === snapshot.id);
+    const liked = musicLikesLive.some((row) => row.id === snapshot.id);
+    if (existing) {
+      return {
+        ...existing,
+        title: snapshot.title || existing.title,
+        artist: snapshot.artist || existing.artist,
+        album: snapshot.album ?? existing.album,
+        coverImage: snapshot.coverImage ?? existing.coverImage,
+        durationSec: snapshot.durationSec || existing.durationSec,
+        audioUrl: snapshot.streamUrl ?? existing.audioUrl,
+        vibe: snapshot.vibe,
+        nonCommercial: snapshot.nonCommercial,
+        liked,
+        artistId: snapshot.artistId,
+        albumId: snapshot.albumId,
+        licenseCcurl: snapshot.licenseCcurl,
+      };
+    }
+    return {
+      ...musicTrackFromSnapshot(
+        snapshot,
+        state.settings.displayName,
+        VIBE_DEFAULT_COVERS[snapshot.vibe]
+      ),
+      liked,
+    };
+  };
+
+  const handlePlayLibrarySnapshot = async (snapshot: JamendoTrackSnapshot) => {
+    const resolved = await resolvePlayableSnapshot(snapshot);
+    if (!resolved) {
+      showToast('Jamendo did not return a licensed stream for that track.');
+      return;
+    }
+    const target = buildPlayableTrack(resolved);
+    setState((prev) => ({
+      ...prev,
+      musicTracks: mergeTracksById(prev.musicTracks, target),
+      activeTrackId: target.id,
+      musicQueueIds: prev.musicQueueIds.filter((queueId) => queueId !== target.id),
+    }));
+    setMusicTimeSec(0);
+    setIsMusicPlaying(true);
+    wryxMusicEngine.playTrack(target, 0);
+  };
+
+  const handlePlayDisplayTrack = (track: DisplayMusicTrack) => {
+    void handlePlayLibrarySnapshot(snapshotFromDisplay(track));
+  };
+
+  const handlePlayNextLibrarySnapshot = async (snapshot: JamendoTrackSnapshot) => {
+    if (activeTrack?.id === snapshot.id) {
+      showToast(`"${snapshot.title}" is already playing`);
+      return;
+    }
+    const resolved = await resolvePlayableSnapshot(snapshot);
+    if (!resolved) {
+      showToast('Jamendo did not return a licensed stream for that track.');
+      return;
+    }
+    const target = buildPlayableTrack(resolved);
+    setState((prev) => ({
+      ...prev,
+      musicTracks: mergeTracksById(prev.musicTracks, target),
+      musicQueueIds: playNextTrack(prev.musicQueueIds, target.id),
+    }));
+    showToast(`"${target.title}" will play next`);
+  };
+
+  const handlePlayNextDisplayTrack = (track: DisplayMusicTrack) => {
+    void handlePlayNextLibrarySnapshot(snapshotFromDisplay(track));
+  };
+
+  const handleCreateMusicPlaylist = async (
+    name: string,
+    description?: string
+  ): Promise<boolean> => {
+    const trimmed = name.trim().slice(0, 80);
+    if (!trimmed) return false;
+    const cleanDesc = description?.trim().slice(0, 240) || undefined;
+    if (backend.enabled) {
+      const id = await backend.actions.createMusicPlaylist({
+        name: trimmed,
+        description: cleanDesc,
+      });
+      if (!id) {
+        showToast('Could not create the playlist. Please try again.');
+        return false;
+      }
+      showToast(`Created playlist "${trimmed}"`);
+      return true;
+    }
+    const now = Date.now();
+    const playlist: MusicUserPlaylist = {
+      id: `pl-local-${now}-${Math.random().toString(36).slice(2, 7)}`,
+      name: trimmed,
+      description: cleanDesc,
+      createdAt: now,
+      updatedAt: now,
+      tracks: [],
+    };
+    setState((prev) => ({
+      ...prev,
+      musicLibraryPlaylists: [playlist, ...prev.musicLibraryPlaylists],
+    }));
+    showToast(`Created playlist "${playlist.name}"`);
+    return true;
+  };
+
+  const handleUpdateMusicPlaylist = async (
+    playlistId: string,
+    patch: { name?: string; description?: string }
+  ): Promise<boolean> => {
+    const cleanName =
+      patch.name !== undefined ? patch.name.trim().slice(0, 80) : undefined;
+    if (patch.name !== undefined && !cleanName) return false;
+    const cleanDesc =
+      patch.description !== undefined
+        ? patch.description.trim().slice(0, 240)
+        : undefined;
+    if (backend.enabled) {
+      const ok = await backend.actions.updateMusicPlaylist(playlistId, {
+        name: cleanName,
+        description: cleanDesc,
+      });
+      if (!ok) {
+        showToast('Could not update the playlist. Please try again.');
+        return false;
+      }
+      showToast('Playlist updated.');
+      return true;
+    }
+    setState((prev) => ({
+      ...prev,
+      musicLibraryPlaylists: prev.musicLibraryPlaylists.map((playlist) =>
+        playlist.id === playlistId
+          ? {
+              ...playlist,
+              name: cleanName ?? playlist.name,
+              description:
+                patch.description !== undefined ? cleanDesc : playlist.description,
+              updatedAt: Date.now(),
+            }
+          : playlist
+      ),
+    }));
+    showToast('Playlist updated.');
+    return true;
+  };
+
+  const handleDeleteMusicPlaylist = async (playlistId: string): Promise<boolean> => {
+    if (backend.enabled) {
+      const ok = await backend.actions.deleteMusicPlaylist(playlistId);
+      if (!ok) {
+        showToast('Could not delete the playlist. Please try again.');
+        return false;
+      }
+      showToast('Playlist deleted.');
+      return true;
+    }
+    setState((prev) => ({
+      ...prev,
+      musicLibraryPlaylists: prev.musicLibraryPlaylists.filter(
+        (playlist) => playlist.id !== playlistId
+      ),
+    }));
+    showToast('Playlist deleted.');
+    return true;
+  };
+
+  const handleAddMusicPlaylistTrack = async (
+    playlistId: string,
+    snapshot: JamendoTrackSnapshot
+  ): Promise<boolean> => {
+    if (backend.enabled) {
+      return backend.actions.addMusicPlaylistTrack(playlistId, snapshot);
+    }
+    const playlist = state.musicLibraryPlaylists.find((row) => row.id === playlistId);
+    if (!playlist) return false;
+    if (playlist.tracks.some((track) => track.id === snapshot.id)) return true;
+    const now = Date.now();
+    setState((prev) => ({
+      ...prev,
+      musicLibraryPlaylists: prev.musicLibraryPlaylists.map((row) =>
+        row.id === playlistId
+          ? {
+              ...row,
+              updatedAt: now,
+              tracks: [
+                ...row.tracks,
+                { ...snapshot, position: row.tracks.length, addedAt: now },
+              ],
+            }
+          : row
+      ),
+    }));
+    return true;
+  };
+
+  const handleRemoveMusicPlaylistTrack = async (
+    playlistId: string,
+    trackId: string
+  ): Promise<boolean> => {
+    if (backend.enabled) {
+      const ok = await backend.actions.removeMusicPlaylistTrack(playlistId, trackId);
+      if (!ok) showToast('Could not remove the track. Please try again.');
+      return ok;
+    }
+    const playlist = state.musicLibraryPlaylists.find((row) => row.id === playlistId);
+    if (!playlist) return false;
+    setState((prev) => ({
+      ...prev,
+      musicLibraryPlaylists: prev.musicLibraryPlaylists.map((row) =>
+        row.id === playlistId
+          ? {
+              ...row,
+              updatedAt: Date.now(),
+              tracks: row.tracks
+                .filter((track) => track.id !== trackId)
+                .map((track, index) => ({ ...track, position: index })),
+            }
+          : row
+      ),
+    }));
+    return true;
+  };
+
+  const handleCreateAndAddToMusicPlaylist = async (
+    name: string,
+    snapshot: JamendoTrackSnapshot
+  ): Promise<boolean> => {
+    const trimmed = name.trim().slice(0, 80);
+    if (!trimmed) return false;
+    if (backend.enabled) {
+      const id = await backend.actions.createMusicPlaylist({ name: trimmed });
+      if (!id) {
+        showToast('Could not create the playlist. Please try again.');
+        return false;
+      }
+      const ok = await backend.actions.addMusicPlaylistTrack(id, snapshot);
+      if (!ok) {
+        showToast('Playlist created, but the track could not be added.');
+        return false;
+      }
+      showToast(`Created "${trimmed}" and added "${snapshot.title}"`);
+      return true;
+    }
+    const now = Date.now();
+    const playlist: MusicUserPlaylist = {
+      id: `pl-local-${now}-${Math.random().toString(36).slice(2, 7)}`,
+      name: trimmed,
+      createdAt: now,
+      updatedAt: now,
+      tracks: [{ ...snapshot, position: 0, addedAt: now }],
+    };
+    setState((prev) => ({
+      ...prev,
+      musicLibraryPlaylists: [playlist, ...prev.musicLibraryPlaylists],
+    }));
+    showToast(`Created "${trimmed}" and added "${snapshot.title}"`);
+    return true;
+  };
+
+  const handleAddToPlaylistRequest = (snapshot: JamendoTrackSnapshot) => {
+    setPlaylistPickerTrack(snapshot);
+  };
+
+  const handlePickerAdd = async (
+    playlistId: string,
+    snapshot: JamendoTrackSnapshot
+  ): Promise<boolean> => {
+    const ok = await handleAddMusicPlaylistTrack(playlistId, snapshot);
+    if (ok) {
+      const playlist = musicPlaylistsLive.find((row) => row.id === playlistId);
+      showToast(`Added "${snapshot.title}" to "${playlist?.name ?? 'playlist'}"`);
+    } else {
+      showToast('Could not add the track to the playlist. Please try again.');
+    }
+    return ok;
+  };
+
+  const openMusicArtist = (artistId: string) => {
+    setActiveArtistId(artistId);
+    setActiveAlbumId(undefined);
+    const nextPath = `/music/artists/${artistId}`;
+    if (pathname !== nextPath) navigateUrl(nextPath);
+  };
+
+  const openMusicAlbum = (albumId: string) => {
+    setActiveAlbumId(albumId);
+    setActiveArtistId(undefined);
+    const nextPath = `/music/albums/${albumId}`;
+    if (pathname !== nextPath) navigateUrl(nextPath);
   };
 
   const handleSendMessage = (channelId: string, text: string, attachmentImage?: string) => {
@@ -2179,10 +2683,68 @@ export function App() {
               showToast('Cleared Up Next queue.');
             }}
             onAddTrack={handleAddMusicTrack}
+            onPlayNextTrack={handlePlayNextQueueTrack}
+            onRemoveFromQueue={handleRemoveQueueTrack}
+            onMoveQueue={handleMoveQueueTrack}
+            onOpenDiscover={() => navigate('music-discover')}
+            onOpenLibrary={() => navigate('music-library')}
+            isLibraryTrackLiked={(id) => musicLikesLive.some((row) => row.id === id)}
+            onToggleJamendoLike={handleToggleJamendoTrackLike}
+            onAddJamendoToPlaylist={(track) =>
+              handleAddToPlaylistRequest(snapshotFromDisplay(displayFromJamendo(track)))
+            }
+            onOpenMusicArtist={openMusicArtist}
+            onOpenMusicAlbum={openMusicAlbum}
             onChangeTrackCover={openTrackCoverPicker}
             onShareTrackToZone={handleShareTrackToZone}
             onStartMeeting={() => handleStartCall('Music Lounge · Listening Party')}
             onNavigate={navigate}
+          />
+        )}
+
+        {(state.activeScreen === 'music-discover' ||
+          state.activeScreen === 'music-artist' ||
+          state.activeScreen === 'music-album' ||
+          state.activeScreen === 'music-library') && (
+          <MusicDiscoveryView
+            mode={
+              state.activeScreen === 'music-artist'
+                ? 'artist'
+                : state.activeScreen === 'music-album'
+                ? 'album'
+                : state.activeScreen === 'music-library'
+                ? 'library'
+                : 'discover'
+            }
+            artistId={activeArtistId}
+            albumId={activeAlbumId}
+            likedTracks={musicLikesLive}
+            playlists={musicPlaylistsLive}
+            libraryBackedByConvex={backend.enabled}
+            activeTrackId={activeTrack?.id}
+            isPlaying={isMusicPlaying}
+            userSettings={state.settings}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            notificationCount={state.notificationCount}
+            onClearNotifications={() => {
+              setState((prev) => ({ ...prev, notificationCount: 0 }));
+              showToast('Notifications cleared.');
+            }}
+            onStartMeeting={() => handleStartCall('Music Discovery · Listening Party')}
+            onNavigate={navigate}
+            onOpenDiscover={() => navigate('music-discover')}
+            onOpenLibrary={() => navigate('music-library')}
+            onOpenArtist={openMusicArtist}
+            onOpenAlbum={openMusicAlbum}
+            onPlayTrack={handlePlayDisplayTrack}
+            onPlayNext={handlePlayNextDisplayTrack}
+            onToggleLike={handleToggleDisplayLike}
+            onAddToPlaylist={handleAddToPlaylistRequest}
+            onCreatePlaylist={handleCreateMusicPlaylist}
+            onUpdatePlaylist={handleUpdateMusicPlaylist}
+            onDeletePlaylist={handleDeleteMusicPlaylist}
+            onRemoveFromPlaylist={handleRemoveMusicPlaylistTrack}
           />
         )}
 
@@ -2704,6 +3266,20 @@ export function App() {
             />
           )}
         </AnimatePresence>
+
+        {/* PLAYLIST PICKER MODAL */}
+        <PlaylistPickerModal
+          track={playlistPickerTrack}
+          playlists={musicPlaylistsLive}
+          storageNote={
+            backend.enabled
+              ? 'Liked songs and personal playlists are saved to your WryxHub account in the Convex database.'
+              : 'Local mode: liked songs and personal playlists are kept in this browser until a Convex backend is connected.'
+          }
+          onClose={() => setPlaylistPickerTrack(null)}
+          onAdd={handlePickerAdd}
+          onCreateAndAdd={handleCreateAndAddToMusicPlaylist}
+        />
 
         {/* TOAST BANNER */}
         <AnimatePresence>

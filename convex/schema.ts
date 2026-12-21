@@ -1079,4 +1079,76 @@ export default defineSchema({
     .index("by_workspace", ["workspaceId"])
     .index("by_code", ["code"])
     .index("by_email", ["email"]),
+
+  // ============ Music library (convex/music.ts) ============
+  // Liked songs and personal playlists live in WryxHub's own database.
+  // Track metadata comes from Jamendo and is stored as a snapshot, never
+  // fabricated; audio itself is only ever streamed from Jamendo's host.
+
+  musicLikes: defineTable({
+    ownerKey: v.string(),
+    id: v.string(),
+    title: v.string(),
+    artist: v.string(),
+    artistId: v.union(v.string(), v.null()),
+    album: v.union(v.string(), v.null()),
+    albumId: v.union(v.string(), v.null()),
+    coverImage: v.union(v.string(), v.null()),
+    durationSec: v.number(),
+    vibe: v.union(
+      v.literal("lofi"),
+      v.literal("synthwave"),
+      v.literal("raid"),
+      v.literal("ambient"),
+    ),
+    streamUrl: v.union(v.string(), v.null()),
+    nonCommercial: v.boolean(),
+    licenseCcurl: v.union(v.string(), v.null()),
+    createdAt: v.number(),
+  })
+    .index("by_owner", ["ownerKey"])
+    .index("by_owner_track", ["ownerKey", "id"]),
+
+  musicPlaylists: defineTable({
+    ownerKey: v.string(),
+    name: v.string(),
+    description: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_owner", ["ownerKey"]),
+
+  musicPlaylistTracks: defineTable({
+    ownerKey: v.string(),
+    playlistId: v.id("musicPlaylists"),
+    id: v.string(),
+    title: v.string(),
+    artist: v.string(),
+    artistId: v.union(v.string(), v.null()),
+    album: v.union(v.string(), v.null()),
+    albumId: v.union(v.string(), v.null()),
+    coverImage: v.union(v.string(), v.null()),
+    durationSec: v.number(),
+    vibe: v.union(
+      v.literal("lofi"),
+      v.literal("synthwave"),
+      v.literal("raid"),
+      v.literal("ambient"),
+    ),
+    streamUrl: v.union(v.string(), v.null()),
+    nonCommercial: v.boolean(),
+    licenseCcurl: v.union(v.string(), v.null()),
+    position: v.number(),
+    addedAt: v.number(),
+  })
+    .index("by_playlist", ["playlistId"])
+    .index("by_playlist_position", ["playlistId", "position"])
+    .index("by_owner", ["ownerKey"]),
+
+  // Cached Jamendo discovery feed (public catalogue data, not user-owned).
+  musicDiscoveryCache: defineTable({
+    key: v.string(),
+    payload: v.string(),
+    generatedAt: v.number(),
+    expiresAt: v.number(),
+  }).index("by_key", ["key"]),
 });

@@ -1,6 +1,7 @@
 import { httpRouter } from "convex/server";
 import { httpAction } from "./_generated/server";
 import { api } from "./_generated/api";
+import { jamendoGet } from "./jamendo";
 
 /**
  * REST surface for the separated pages. Every zone and every page has its own
@@ -114,6 +115,14 @@ http.route({
   path: "/api/music",
   method: "GET",
   handler: httpAction(async () => json({ tracks: [] })),
+});
+
+// Jamendo music integration. All logic lives in convex/jamendo.ts; this is the
+// only hook into the existing router.
+http.route({
+  pathPrefix: "/api/music/jamendo/",
+  method: "GET",
+  handler: jamendoGet,
 });
 
 http.route({
