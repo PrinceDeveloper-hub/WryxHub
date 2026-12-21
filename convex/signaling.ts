@@ -3,7 +3,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { v, ConvexError } from "convex/values";
 import { assertCallParticipant, resolveCaller } from "./lib/callSecurity";
-import { shouldDeleteSignal } from "./lib/signalRetention";
+import { shouldDeleteSignal } from "../shared/signalRetention";
 
 const callerArgs = {
   name: v.optional(v.string()),

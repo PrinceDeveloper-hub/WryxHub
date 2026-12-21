@@ -12,11 +12,11 @@ import {
   getCallParticipants,
   notifyByEmailOrName,
   resolveCaller,
-  resolveParticipant,
   sameName,
   type SecureCtx,
 } from "./lib/callSecurity";
 import { areUsersFriends } from "./lib/userHelpers";
+import { resolveParticipant } from "../shared/participantResolver";
 
 // Call sessions shared by the inbox (1:1 + clan calls), zone voice channels and
 // party rooms. Convex holds metadata/invitations/presence and relays native

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveParticipant } from '../lib/participantResolver';
-import { shouldDeleteSignal, SIGNAL_PROCESSED_GRACE_MS } from '../lib/signalRetention';
+import { resolveParticipant } from '../../shared/participantResolver';
+import { shouldDeleteSignal, SIGNAL_PROCESSED_GRACE_MS } from '../../shared/signalRetention';
 import {
   AUDIO_PLAY_TIMEOUT_MS,
   audioDirectionsFromSdp,

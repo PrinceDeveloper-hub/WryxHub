@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPeerConnection } from '@/lib/webrtc/peerConnection';
-import { resolveParticipant } from '@/lib/participantResolver';
+import { resolveParticipant } from '../../shared/participantResolver';
 import { audioDirectionsFromSdp } from '@/utils/callMedia';
 import {
   acknowledgeSignals,

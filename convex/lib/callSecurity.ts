@@ -5,7 +5,7 @@ import {
   resolveParticipant,
   type ParticipantIdentity,
   type ResolvableParticipant,
-} from "../../src/lib/participantResolver";
+} from "../../shared/participantResolver";
 
 export { resolveParticipant };
 export type { ParticipantIdentity, ResolvableParticipant };
