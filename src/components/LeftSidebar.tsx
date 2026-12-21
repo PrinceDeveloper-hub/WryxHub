@@ -5,6 +5,7 @@ import { IMAGES } from '../data/mockData';
 import { resolveCustomImage } from '../utils/imageLogic';
 import { Icon } from './Icon';
 import { SafeImage } from './SafeImage';
+import { UserAvatar } from './UserAvatar';
 
 interface LeftSidebarProps {
   zones: ZoneItem[];
@@ -13,6 +14,8 @@ interface LeftSidebarProps {
   unreadInboxCount: number;
   friendRequestCount?: number;
   userSettings: UserSettings;
+  /** Convex `users` id of the signed-in viewer, for synced profile pictures. */
+  viewerUserId?: string;
   activeTrack?: MusicTrack;
   isMusicPlaying?: boolean;
   onToggleMusicPlay?: () => void;
@@ -33,6 +36,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   unreadInboxCount,
   friendRequestCount = 0,
   userSettings,
+  viewerUserId,
   activeTrack,
   isMusicPlaying = false,
   onToggleMusicPlay,
@@ -578,12 +582,24 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             className="flex items-center gap-gutter-sm min-w-0 text-left focus-visible:outline-none"
           >
             <div className="relative shrink-0">
-              <SafeImage
-                src={resolveCustomImage(userSettings.avatarUrl, IMAGES.avatarDefault)}
-                alt={userSettings.displayName}
-                fallbackText="TK"
-                className="w-10 h-10 rounded-full object-cover ring-2 ring-dark-primary/60"
-              />
+              {viewerUserId ? (
+                // Shared avatar component: live Convex profile picture with a
+                // styled-initials fallback, same renderer as friends/chat.
+                <UserAvatar
+                  userId={viewerUserId}
+                  name={userSettings.displayName}
+                  avatarUrl={userSettings.avatarUrl}
+                  className="w-10 h-10 rounded-full object-cover ring-2 ring-dark-primary/60"
+                  fallbackClassName="w-10 h-10 rounded-full ring-2 ring-dark-primary/60 bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center font-headline"
+                />
+              ) : (
+                <SafeImage
+                  src={resolveCustomImage(userSettings.avatarUrl, IMAGES.avatarDefault)}
+                  alt={userSettings.displayName}
+                  fallbackText="TK"
+                  className="w-10 h-10 rounded-full object-cover ring-2 ring-dark-primary/60"
+                />
+              )}
               <span
                 className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-dark-surface-container ${
                   userSettings.status.startsWith('Do Not')

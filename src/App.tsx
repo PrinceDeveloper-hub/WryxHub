@@ -2419,6 +2419,7 @@ export function App() {
         isMusicPlaying={isMusicPlaying}
         unreadInboxCount={unreadInboxCount}
         friendRequestCount={backend.friendRequestsLive?.incoming.length ?? 0}
+        viewerUserId={backend.viewerProfile?.userId}
         isAdminScreen={isAdminScreen}
         openModCount={openModCount}
         mobileNavOpen={mobileNavOpen}

@@ -100,6 +100,9 @@ const PartyRoomContent: React.FC<PartyRoomViewProps> = ({
 
   const [rightTab, setRightTab] = useState<'chat' | 'members'>('chat');
   const [panelOpen, setPanelOpen] = useState(false);
+  // Theater mode collapses the sidebar so the stage (esp. screen shares)
+  // expands across the full width.
+  const [theater, setTheater] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -278,6 +281,36 @@ const PartyRoomContent: React.FC<PartyRoomViewProps> = ({
   });
   const stageReady = Boolean(webRTCConfig?.configured) && mediaJoined;
 
+  // Header connection pill (the stage no longer renders it in party rooms).
+  const connectionLabel =
+    callEngine.connectionState === 'connected'
+      ? 'Connected · P2P mesh'
+      : callEngine.connectionState === 'failed'
+        ? 'Connection failed'
+        : callEngine.connectionState === 'disconnected'
+          ? 'Reconnecting…'
+          : 'Connecting…';
+  const connectionDotClass =
+    callEngine.connectionState === 'connected'
+      ? 'bg-online'
+      : callEngine.connectionState === 'failed'
+        ? 'bg-dark-error'
+        : 'bg-amber-400';
+
+  // Enrich the call roster with Convex user ids so every tile avatar resolves
+  // through the shared avatar directory (synced profile pictures everywhere).
+  const stageParticipants = useMemo(() => {
+    const members = details?.members ?? [];
+    return participants.map((person) => {
+      const email = person.email?.trim().toLowerCase();
+      const name = person.name.trim().toLowerCase();
+      const member =
+        members.find((row) => email && row.email?.trim().toLowerCase() === email) ??
+        members.find((row) => row.name.trim().toLowerCase() === name);
+      return member?.userId ? { ...person, userId: member.userId } : person;
+    });
+  }, [participants, details?.members]);
+
   const sidePanel = (
     <SidePanel
       rightTab={rightTab}
@@ -324,9 +357,9 @@ const PartyRoomContent: React.FC<PartyRoomViewProps> = ({
 
   return (
     <>
-      <MotionMain className="h-full flex flex-col min-w-0 overflow-hidden gap-gutter-md">
-        {/* Header */}
-        <header className="shrink-0 rounded-2xl bg-dark-surface-container-low clay-panel px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+      <MotionMain className="lg:col-span-2 h-full w-full min-w-0 flex flex-col overflow-hidden">
+        {/* Header: flush bar — no nested card — with the connection pill beside LIVE */}
+        <header className="shrink-0 border-b border-dark-outline-variant/40 bg-dark-surface-container-low/50 px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
           <div className="flex items-center gap-gutter-md min-w-0">
             <button
               type="button"
@@ -345,6 +378,17 @@ const PartyRoomContent: React.FC<PartyRoomViewProps> = ({
                   <span className="w-1.5 h-1.5 rounded-full bg-online animate-pulse" aria-hidden="true" />
                   <span className="font-label text-label-xs">LIVE</span>
                 </span>
+                {stageReady && (
+                  <span className="inline-flex items-center gap-1.5 px-gutter-sm py-0.5 rounded-full bg-dark-surface-container clay-pill shrink-0">
+                    <span
+                      className={`w-2 h-2 rounded-full ${connectionDotClass}`}
+                      aria-hidden="true"
+                    />
+                    <span className="font-label text-label-xs text-dark-on-surface">
+                      {connectionLabel}
+                    </span>
+                  </span>
+                )}
               </div>
               <p className="font-body text-body-xs text-dark-on-surface-variant truncate">
                 {summary} · Hosted by {details.hostName}
@@ -377,6 +421,15 @@ const PartyRoomContent: React.FC<PartyRoomViewProps> = ({
             )}
             <button
               type="button"
+              onClick={() => setTheater((prev) => !prev)}
+              aria-label={theater ? 'Show sidebar' : 'Hide sidebar (theater mode)'}
+              title={theater ? 'Show sidebar' : 'Theater mode'}
+              className="hidden lg:flex w-9 h-9 rounded-lg bg-dark-surface-container clay-pill items-center justify-center text-dark-on-surface-variant hover:text-dark-secondary shrink-0"
+            >
+              <Icon name={theater ? 'panel_right_open' : 'panel_right_close'} size={18} />
+            </button>
+            <button
+              type="button"
               onClick={() => setPanelOpen(true)}
               aria-label="Open party panel"
               className="w-9 h-9 rounded-lg bg-dark-surface-container clay-pill flex items-center justify-center text-dark-on-surface-variant hover:text-dark-secondary lg:hidden shrink-0"
@@ -386,22 +439,26 @@ const PartyRoomContent: React.FC<PartyRoomViewProps> = ({
           </div>
         </header>
 
-        {/* Body: stage + side panel */}
-        <div className="flex-1 min-h-0 flex gap-gutter-md px-gutter-lg pb-gutter-lg">
+        {/* Body: full-bleed stage + flush sidebar (no nested cards) */}
+        <div className="flex-1 min-h-0 flex">
           <section
             aria-label="Party media"
-            className="flex-1 min-w-0 flex flex-col gap-gutter-md rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
+            className="relative flex-1 min-w-0 min-h-0 overflow-hidden bg-dark-surface-container-lowest"
           >
-            <div className="relative flex-1 min-h-[240px] rounded-xl overflow-hidden bg-dark-surface-container-lowest">
-              {stageReady && webRTCConfig ? (
-                <WebRTCStage
-                  config={webRTCConfig}
-                  caller={caller}
-                  participants={participants}
-                  actionsRef={stageActionsRef}
-                  onError={(message) => onShowToast(message)}
-                />
-              ) : (
+            {stageReady && webRTCConfig ? (
+              <WebRTCStage
+                config={webRTCConfig}
+                caller={caller}
+                participants={stageParticipants}
+                actionsRef={stageActionsRef}
+                showConnectionPill={false}
+                speakingPeerIds={speaking}
+                selfSpeaking={speaking.has('self')}
+                theater={theater}
+                onToggleTheater={() => setTheater((prev) => !prev)}
+                onError={(message) => onShowToast(message)}
+              />
+            ) : (
                 <div className="h-full flex flex-col items-center justify-center gap-gutter-md text-center p-gutter-lg">
                   {details.joined ? (
                     <>
@@ -451,40 +508,32 @@ const PartyRoomContent: React.FC<PartyRoomViewProps> = ({
                   )}
                 </div>
               )}
-            </div>
 
-            {/* Bottom controls */}
-            <div className="shrink-0 flex items-center justify-between gap-gutter-sm flex-wrap">
-              <span className="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums hidden sm:inline">
-                {stageReady ? callEngine.elapsedLabel : '--:--'}
-              </span>
-              <div className="flex items-center gap-gutter-sm mx-auto">
+            {/* Floating control dock: centered at the bottom of the stage. */}
+            {stageReady && (
+              <div className="absolute bottom-4 left-1/2 z-20 -translate-x-1/2 flex items-center gap-gutter-xs rounded-2xl border border-dark-secondary/30 bg-dark-surface-container-lowest/90 clay-panel px-gutter-sm py-gutter-xs backdrop-blur-sm">
                 <ControlButton
                   label={callEngine.trackState.audioEnabled ? 'Mute microphone' : 'Unmute microphone'}
                   icon={callEngine.trackState.audioEnabled ? 'mic' : 'mic_off'}
                   active={callEngine.trackState.audioEnabled}
-                  disabled={!stageReady}
                   onClick={() => void callEngine.toggleAudio()}
                 />
                 <ControlButton
                   label={callEngine.deafened ? 'Undeafen' : 'Deafen'}
                   icon={callEngine.deafened ? 'headphones_off' : 'headphones'}
                   active={!callEngine.deafened}
-                  disabled={!stageReady}
                   onClick={() => callEngine.setDeafened(!callEngine.deafened)}
                 />
                 <ControlButton
                   label={callEngine.trackState.videoEnabled ? 'Turn camera off' : 'Turn camera on'}
                   icon={callEngine.trackState.videoEnabled ? 'videocam' : 'videocam_off'}
                   active={callEngine.trackState.videoEnabled}
-                  disabled={!stageReady}
                   onClick={() => void callEngine.toggleVideo()}
                 />
                 <ControlButton
                   label={callEngine.trackState.screenSharing ? 'Stop sharing' : 'Share screen'}
                   icon="present_to_all"
                   active={callEngine.trackState.screenSharing}
-                  disabled={!stageReady}
                   onClick={() => {
                     if (callEngine.trackState.screenSharing) {
                       void callEngine.stopScreenShare();
@@ -493,6 +542,7 @@ const PartyRoomContent: React.FC<PartyRoomViewProps> = ({
                     }
                   }}
                 />
+                <span className="mx-gutter-sm h-7 w-px bg-dark-outline-variant/60" aria-hidden="true" />
                 <button
                   type="button"
                   onClick={onLeave}
@@ -503,26 +553,32 @@ const PartyRoomContent: React.FC<PartyRoomViewProps> = ({
                   <span className="hidden sm:inline">Leave</span>
                 </button>
                 {details.canEnd && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (window.confirm('End this party for everyone?')) onEndParty();
-                    }}
-                    className="inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-xl bg-dark-surface-container clay-pill font-label text-label-md text-dark-error hover:brightness-110 transition-colors min-h-[44px]"
-                  >
-                    <Icon name="block" size={16} />
-                    <span className="hidden md:inline">End Party</span>
-                  </button>
+                  <>
+                    <span className="mx-gutter-sm h-7 w-px bg-dark-outline-variant/60" aria-hidden="true" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm('End this party for everyone?')) onEndParty();
+                      }}
+                      className="inline-flex items-center gap-gutter-xs px-gutter-lg py-2 rounded-xl bg-dark-surface-container clay-pill font-label text-label-md text-dark-error hover:brightness-110 transition-colors min-h-[44px]"
+                    >
+                      <Icon name="block" size={16} />
+                      <span className="hidden md:inline">End Party</span>
+                    </button>
+                  </>
                 )}
               </div>
-              <span className="font-label text-label-sm text-dark-on-surface-variant hidden sm:inline tabular-nums">
-                {activeMembers.length}/{details.maxParticipants}
-              </span>
-            </div>
+            )}
           </section>
 
-          {/* Desktop side panel */}
-          <aside className="hidden lg:flex w-[340px] shrink-0 flex-col min-h-0">{sidePanel}</aside>
+          {/* Desktop side panel: fixed 340-360px, full height, flush border. */}
+          <aside
+            className={`w-[340px] xl:w-[360px] shrink-0 flex-col min-h-0 border-l border-dark-outline-variant/40 ${
+              theater ? 'hidden' : 'hidden lg:flex'
+            }`}
+          >
+            {sidePanel}
+          </aside>
         </div>
       </MotionMain>
 
@@ -688,9 +744,9 @@ const SidePanel: React.FC<SidePanelProps> = ({
 }) => {
   const activeMembers = details.members.filter((member) => member.status === 'active');
   return (
-    <div className="h-full flex flex-col min-h-0 rounded-2xl bg-dark-surface-container-low clay-panel overflow-hidden">
+    <div className="h-full flex flex-col min-h-0 overflow-hidden bg-dark-surface-container-low/40">
       <div
-        className="shrink-0 grid grid-cols-2 gap-1 p-1 m-gutter-sm rounded-xl bg-dark-surface-container"
+        className="shrink-0 grid grid-cols-2 gap-1 p-gutter-sm border-b border-dark-outline-variant/40"
         role="tablist"
         aria-label="Party panel tabs"
       >
@@ -861,7 +917,7 @@ const SidePanel: React.FC<SidePanelProps> = ({
                     />
                   </span>
                   <span
-                    className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-dark-surface-container ${
+                    className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-dark-surface-container-low ${
                       member.online ? 'bg-online' : 'bg-dark-outline'
                     }`}
                     aria-label={member.online ? 'Online' : 'Offline'}

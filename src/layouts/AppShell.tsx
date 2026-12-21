@@ -14,6 +14,8 @@ interface AppShellProps {
   isMusicPlaying: boolean;
   unreadInboxCount: number;
   friendRequestCount?: number;
+  /** Convex `users` id of the viewer for the sidebar profile dock avatar. */
+  viewerUserId?: string;
   isAdminScreen: boolean;
   openModCount: number;
   mobileNavOpen: boolean;
@@ -46,6 +48,7 @@ export function AppShell({
   isMusicPlaying,
   unreadInboxCount,
   friendRequestCount = 0,
+  viewerUserId,
   isAdminScreen,
   openModCount,
   mobileNavOpen,
@@ -189,6 +192,7 @@ export function AppShell({
             activeScreen={activeScreen}
             unreadInboxCount={unreadInboxCount}
             friendRequestCount={friendRequestCount}
+            viewerUserId={viewerUserId}
             userSettings={settings}
             activeTrack={activeTrack}
             isMusicPlaying={isMusicPlaying}

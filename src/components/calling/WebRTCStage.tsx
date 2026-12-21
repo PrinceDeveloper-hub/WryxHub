@@ -3,6 +3,7 @@ import type { CallParticipant, WebRTCRoomConfig } from '@/types';
 import { useCallEngine } from './CallEngineProvider';
 import { classifyAudioPlayError, connectionFailureMessage, selectRemoteAudioEntries } from '@/utils/callMedia';
 import { Icon } from '../Icon';
+import { UserAvatar } from '../UserAvatar';
 
 /**
  * Media UI for a native WebRTC call.
@@ -27,6 +28,16 @@ interface WebRTCStageProps {
   caller: { name: string; email?: string };
   participants?: CallParticipant[];
   actionsRef?: React.MutableRefObject<WebRTCStageActions | null>;
+  /** Hide the internal "Connected · P2P mesh" pill (the party header shows it). */
+  showConnectionPill?: boolean;
+  /** Participant row ids currently speaking (active-speaker rings). */
+  speakingPeerIds?: ReadonlySet<string>;
+  /** True while the local user's microphone is picking up voice. */
+  selfSpeaking?: boolean;
+  /** Theater mode: the host view hides its sidebar so the stage expands. */
+  theater?: boolean;
+  /** Toggled from the screen-share overlay; collapses the side panel. */
+  onToggleTheater?: () => void;
   onJoined?: () => void;
   onLeft?: () => void;
   onAudioChanged?: (muted: boolean) => void;
@@ -50,11 +61,16 @@ interface MediaTileProps {
   name: string;
   initials: string;
   avatar?: string;
+  /** Convex users id for live avatar-directory sync; falls back to `avatar`. */
+  userId?: string;
   stream: MediaStream | null;
   showVideo: boolean;
   muted?: boolean;
   screenSharing?: boolean;
   isSelf?: boolean;
+  /** Only the local camera feed is mirrored; remote video never is. */
+  isLocal?: boolean;
+  speaking?: boolean;
 }
 
 /** One participant: muted video for the picture; audio lives in CallAudioHost. */
@@ -62,11 +78,14 @@ function MediaTile({
   name,
   initials,
   avatar,
+  userId,
   stream,
   showVideo,
   muted = false,
   screenSharing = false,
   isSelf = false,
+  isLocal = false,
+  speaking = false,
 }: MediaTileProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -101,38 +120,57 @@ function MediaTile({
   }, [showVideo, stream]);
 
   return (
-    <article className="relative flex h-full min-h-[110px] items-center justify-center overflow-hidden rounded-xl bg-dark-surface-container clay-card">
+    <article
+      className={`relative flex h-full min-h-[110px] items-center justify-center overflow-hidden rounded-xl bg-dark-surface-container clay-card transition-shadow ${
+        speaking ? 'ring-2 ring-purple-500/70' : ''
+      }`}
+    >
       {showVideo && stream ? (
         <video
           ref={videoRef}
           autoPlay
           playsInline
           muted
+          // Mirror ONLY the local user's own camera preview. Remote streams
+          // and screen shares must never be flipped.
+          style={isLocal ? { transform: 'scaleX(-1)' } : undefined}
           className="h-full w-full object-cover"
         />
       ) : (
-        <div className="flex flex-col items-center justify-center gap-gutter-xs p-gutter-sm text-center">
-          {avatar ? (
-            <img
-              src={avatar}
-              alt={name}
-              className="h-14 w-14 rounded-full object-cover ring-2 ring-dark-secondary/50"
+        // Camera off / inactive: centered circular profile picture with the
+        // active-speaker pulse ring instead of a black box.
+        <div className="relative flex flex-col items-center justify-center p-gutter-sm">
+          <span className="relative block">
+            <UserAvatar
+              userId={userId}
+              name={name}
+              avatarUrl={avatar}
+              initials={initials}
+              className="w-20 h-20 rounded-full object-cover"
             />
-          ) : (
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-dark-secondary-container font-headline text-headline-md text-dark-on-secondary-container clay-pill">
-              {initials || '?'}
-            </span>
-          )}
-          <span className="max-w-[10rem] truncate font-label text-label-sm text-dark-on-surface-variant">
-            {name}
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 rounded-full ring-2 ${
+                speaking ? 'ring-purple-500 animate-pulse' : 'ring-purple-500/50'
+              }`}
+            />
           </span>
         </div>
       )}
 
       <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-gutter-xs bg-dark-surface-container-lowest/80 px-gutter-sm py-1">
-        <span className="truncate font-label text-label-sm text-dark-on-surface">
-          {name}
-          {isSelf ? ' (You)' : ''}
+        <span className="flex min-w-0 items-center gap-1.5">
+          <UserAvatar
+            userId={userId}
+            name={name}
+            avatarUrl={avatar}
+            initials={initials}
+            className="w-6 h-6 rounded-full object-cover shrink-0"
+          />
+          <span className="truncate font-label text-label-sm text-dark-on-surface">
+            {name}
+            {isSelf ? ' (You)' : ''}
+          </span>
         </span>
         <span className="flex shrink-0 items-center gap-1">
           {screenSharing && (
@@ -150,6 +188,11 @@ export function WebRTCStage({
   caller,
   participants = [],
   actionsRef,
+  showConnectionPill = true,
+  speakingPeerIds,
+  selfSpeaking = false,
+  theater = false,
+  onToggleTheater,
   onJoined,
   onLeft,
   onAudioChanged,
@@ -162,8 +205,10 @@ export function WebRTCStage({
     config.configured ? null : 'WebRTC is not configured for this call.'
   );
   const [retrying, setRetrying] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const joinedNotifiedRef = useRef(false);
   const failureNotifiedRef = useRef(false);
+  const shareWrapRef = useRef<HTMLDivElement>(null);
 
   // Presentation-only view of the global engine. No RTCPeerConnection,
   // getUserMedia call or media track is owned by this component, so unmounting
@@ -301,6 +346,22 @@ export function WebRTCStage({
     if (!ok) onError?.('Picture-in-Picture is not available in this browser.');
   }, [onError, rtc.openPip]);
 
+  // Full-screen the screen-share spotlight (share stage + filmstrip).
+  useEffect(() => {
+    const onChange = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+
+  const handleToggleFullscreen = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await shareWrapRef.current?.requestFullscreen();
+    } catch (error) {
+      console.warn('[webrtc] fullscreen request failed', error);
+    }
+  }, []);
+
   const connectionLabel =
     rtc.connectionState === 'connected'
       ? 'Connected · P2P mesh'
@@ -309,6 +370,12 @@ export function WebRTCStage({
         : rtc.connectionState === 'disconnected'
           ? 'Reconnecting…'
           : 'Connecting…';
+  const connectionDotClass =
+    rtc.connectionState === 'connected'
+      ? 'bg-online'
+      : rtc.connectionState === 'failed'
+        ? 'bg-dark-error'
+        : 'bg-amber-400';
 
   if (!config.configured) {
     return (
@@ -321,77 +388,141 @@ export function WebRTCStage({
     );
   }
 
+  // Tile descriptors shared by the grid and the screen-share filmstrip.
+  const selfTileProps = {
+    name: selfParticipant?.name ?? caller.name,
+    initials: initialsFor(selfParticipant?.name ?? caller.name, selfParticipant?.initials),
+    avatar: selfParticipant?.avatar,
+    userId: selfParticipant?.userId,
+    stream: localStream,
+    showVideo: trackState.videoEnabled && Boolean(localStream),
+    muted: !trackState.audioEnabled,
+    isSelf: true,
+    // Only the local camera feed is ever mirrored.
+    isLocal: true,
+    speaking: Boolean(selfSpeaking),
+  };
+  const renderRemoteTile = (person: CallParticipant, wrapperClass?: string) => {
+    const tile = (
+      <MediaTile
+        name={person.name}
+        initials={initialsFor(person.name, person.initials)}
+        avatar={person.avatar}
+        userId={person.userId}
+        stream={rtc.remoteStreams.get(person.id) ?? null}
+        showVideo={Boolean(person.isCameraOn)}
+        muted={Boolean(person.isMuted)}
+        screenSharing={Boolean(person.isScreenSharing)}
+        speaking={speakingPeerIds?.has(person.id) ?? false}
+      />
+    );
+    return wrapperClass ? (
+      <div key={person.id} className={wrapperClass}>
+        {tile}
+      </div>
+    ) : (
+      tile
+    );
+  };
+
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden rounded-xl bg-dark-surface-container-lowest">
       <div className="relative flex-1 overflow-hidden">
         {showingShare && shareStream ? (
-          <div className="absolute inset-0 flex items-center justify-center bg-black">
-            <VideoSurface stream={shareStream} className="h-full w-full object-contain" />
-            <div className="absolute left-3 top-3 flex items-center gap-gutter-xs rounded-full bg-dark-surface-container-lowest/90 px-gutter-md py-1.5 clay-pill">
-              <span className="font-label text-label-sm text-dark-on-surface">{shareLabel}</span>
-              {localShareStream && (
+          // Spotlight mode: the share owns a large 16:9 contain stage and all
+          // camera/avatar tiles move into a compact filmstrip below it.
+          <div ref={shareWrapRef} className="absolute inset-0 flex flex-col bg-black">
+            <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+              {/* object-contain only: a shared desktop/window is never cropped. */}
+              <VideoSurface stream={shareStream} className="h-full w-full object-contain" />
+              <div className="absolute left-3 top-3 flex items-center gap-gutter-xs rounded-full bg-dark-surface-container-lowest/90 px-gutter-md py-1.5 clay-pill">
+                <span className="font-label text-label-sm text-dark-on-surface">{shareLabel}</span>
+                {localShareStream && (
+                  <button
+                    type="button"
+                    onClick={() => void handleStopShare()}
+                    className="rounded-full bg-dark-error-container px-gutter-sm py-0.5 font-label text-label-sm text-dark-on-error-container"
+                  >
+                    Stop
+                  </button>
+                )}
+              </div>
+              <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-dark-surface-container-lowest/90 px-gutter-sm py-1 clay-pill">
+                {onToggleTheater && (
+                  <button
+                    type="button"
+                    onClick={onToggleTheater}
+                    title={theater ? 'Show sidebar' : 'Hide sidebar (theater mode)'}
+                    aria-label={theater ? 'Show sidebar' : 'Hide sidebar (theater mode)'}
+                    className="flex h-6 w-6 items-center justify-center rounded-full text-dark-on-surface-variant transition-colors hover:bg-dark-surface-container-high hover:text-dark-primary"
+                  >
+                    <Icon name={theater ? 'panel_right_open' : 'panel_right_close'} size={14} />
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => void handleStopShare()}
-                  className="rounded-full bg-dark-error-container px-gutter-sm py-0.5 font-label text-label-sm text-dark-on-error-container"
+                  onClick={() => void handleToggleFullscreen()}
+                  title={fullscreen ? 'Exit full-screen' : 'Full-screen'}
+                  aria-label={fullscreen ? 'Exit full-screen' : 'Full-screen'}
+                  className="flex h-6 w-6 items-center justify-center rounded-full text-dark-on-surface-variant transition-colors hover:bg-dark-surface-container-high hover:text-dark-primary"
                 >
-                  Stop
+                  <Icon name={fullscreen ? 'fullscreen_exit' : 'fullscreen'} size={14} />
                 </button>
+                <button
+                  type="button"
+                  onClick={() => void handleOpenPip()}
+                  disabled={rtc.pipOpen}
+                  title="Picture-in-Picture"
+                  aria-label="Open picture-in-picture"
+                  className="flex h-6 w-6 items-center justify-center rounded-full text-dark-on-surface-variant transition-colors hover:bg-dark-surface-container-high hover:text-dark-primary disabled:opacity-50"
+                >
+                  <Icon name="picture_in_picture_alt" size={14} />
+                </button>
+              </div>
+            </div>
+            <div className="flex h-32 shrink-0 items-stretch gap-gutter-sm overflow-x-auto border-t border-dark-outline-variant/30 bg-dark-surface-container-lowest/95 p-gutter-sm">
+              <div className="h-full aspect-video shrink-0">
+                <MediaTile {...selfTileProps} />
+              </div>
+              {remoteParticipants.map((person) =>
+                renderRemoteTile(person, 'h-full aspect-video shrink-0')
               )}
             </div>
           </div>
         ) : (
-          <div className="grid h-full auto-rows-fr grid-cols-1 gap-gutter-sm p-gutter-sm sm:grid-cols-2">
-            <MediaTile
-              name={selfParticipant?.name ?? caller.name}
-              initials={initialsFor(selfParticipant?.name ?? caller.name, selfParticipant?.initials)}
-              avatar={selfParticipant?.avatar}
-              stream={localStream}
-              showVideo={trackState.videoEnabled && Boolean(localStream)}
-              muted={!trackState.audioEnabled}
-              isSelf
-            />
-            {remoteParticipants.map((person) => (
-              <MediaTile
-                key={person.id}
-                name={person.name}
-                initials={initialsFor(person.name, person.initials)}
-                avatar={person.avatar}
-                stream={rtc.remoteStreams.get(person.id) ?? null}
-                showVideo={Boolean(person.isCameraOn)}
-                muted={Boolean(person.isMuted)}
-                screenSharing={Boolean(person.isScreenSharing)}
-              />
-            ))}
-          </div>
-        )}
-
-        {showingShare && (
-          <div className="absolute inset-x-0 bottom-0 flex gap-gutter-sm overflow-x-auto bg-dark-surface-container-lowest/90 p-gutter-sm">
-            <div className="h-20 w-28 shrink-0">
-              <MediaTile
-                name={selfParticipant?.name ?? caller.name}
-                initials={initialsFor(selfParticipant?.name ?? caller.name, selfParticipant?.initials)}
-                avatar={selfParticipant?.avatar}
-                stream={localStream}
-                showVideo={trackState.videoEnabled && Boolean(localStream)}
-                muted={!trackState.audioEnabled}
-                isSelf
-              />
+          <>
+            {/* Responsive auto-fit grid: 2-6+ participants scale cleanly. */}
+            <div
+              className="grid h-full gap-gutter-sm overflow-y-auto p-gutter-sm"
+              style={{
+                gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+                gridAutoRows: 'minmax(180px, 1fr)',
+              }}
+            >
+              <MediaTile key="self" {...selfTileProps} />
+              {remoteParticipants.map((person) => renderRemoteTile(person))}
             </div>
-            {remoteParticipants.map((person) => (
-              <div key={person.id} className="h-20 w-28 shrink-0">
-                <MediaTile
-                  name={person.name}
-                  initials={initialsFor(person.name, person.initials)}
-                  avatar={person.avatar}
-                  stream={rtc.remoteStreams.get(person.id) ?? null}
-                  showVideo={Boolean(person.isCameraOn)}
-                  muted={Boolean(person.isMuted)}
-                />
-              </div>
-            ))}
-          </div>
+            <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-dark-surface-container-lowest/90 px-gutter-sm py-1 clay-pill">
+              <button
+                type="button"
+                onClick={() => void handleOpenPip()}
+                disabled={rtc.pipOpen}
+                title="Picture-in-Picture"
+                aria-label="Open picture-in-picture"
+                className="flex h-6 w-6 items-center justify-center rounded-full text-dark-on-surface-variant transition-colors hover:bg-dark-surface-container-high hover:text-dark-primary disabled:opacity-50"
+              >
+                <Icon name="picture_in_picture_alt" size={14} />
+              </button>
+              {showConnectionPill && (
+                <>
+                  <span className={`h-2 w-2 rounded-full ${connectionDotClass}`} />
+                  <span className="font-label text-label-sm text-dark-on-surface">
+                    {connectionLabel}
+                  </span>
+                </>
+              )}
+            </div>
+          </>
         )}
 
         {!rtc.isMediaReady && rtc.connectionState !== 'failed' && (
@@ -440,28 +571,6 @@ export function WebRTCStage({
           </div>
         )}
 
-        <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-dark-surface-container-lowest/90 px-gutter-sm py-1 clay-pill">
-          <button
-            type="button"
-            onClick={() => void handleOpenPip()}
-            disabled={rtc.pipOpen}
-            title="Picture-in-Picture"
-            aria-label="Open picture-in-picture"
-            className="flex h-6 w-6 items-center justify-center rounded-full text-dark-on-surface-variant transition-colors hover:bg-dark-surface-container-high hover:text-dark-primary disabled:opacity-50"
-          >
-            <Icon name="picture_in_picture_alt" size={14} />
-          </button>
-          <span
-            className={`h-2 w-2 rounded-full ${
-              rtc.connectionState === 'connected'
-                ? 'bg-online'
-                : rtc.connectionState === 'failed'
-                  ? 'bg-dark-error'
-                  : 'bg-amber-400'
-            }`}
-          />
-          <span className="font-label text-label-sm text-dark-on-surface">{connectionLabel}</span>
-        </div>
       </div>
 
       {lastError && rtc.connectionState !== 'failed' && (

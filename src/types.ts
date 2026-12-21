@@ -114,6 +114,8 @@ export interface CallParticipant {
   email?: string;
   avatar?: string;
   initials?: string;
+  /** Convex `users` id when known, for live avatar-directory sync. */
+  userId?: string;
   status?: 'invited' | 'joined' | 'left' | 'declined';
   isMuted?: boolean;
   isCameraOn?: boolean;

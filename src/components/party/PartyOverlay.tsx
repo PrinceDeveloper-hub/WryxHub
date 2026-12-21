@@ -152,7 +152,7 @@ export const PartyOverlay: React.FC<PartyOverlayProps> = ({
                       />
                     </span>
                     <span
-                      className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-dark-surface-container-low flex items-center justify-center ${
+                      className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-dark-surface-container-low ${
                         member.online ? 'bg-online' : 'bg-dark-outline'
                       }`}
                       aria-label={member.online ? 'Online' : 'Offline'}
