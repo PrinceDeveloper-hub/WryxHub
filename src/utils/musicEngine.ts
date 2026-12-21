@@ -106,10 +106,14 @@ const SYNTH_PROFILES: Record<MusicTrack['synthProfile'], SynthPresetConfig> = {
 export class WryxMusicEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  /** Synth bus is mixed quieter than full-scale streamed audio. */
+  private synthGain: GainNode | null = null;
+  private mediaGain: GainNode | null = null;
   private lowShelf: BiquadFilterNode | null = null;
   private midPeak: BiquadFilterNode | null = null;
   private highShelf: BiquadFilterNode | null = null;
   private synthFilter: BiquadFilterNode | null = null;
+  private mediaSource: MediaElementAudioSourceNode | null = null;
 
   private stepTimer: number | null = null;
   private stepIndex = 0;
@@ -118,8 +122,19 @@ export class WryxMusicEngine {
   private eqPreset: MusicEqPreset = 'flat';
   private isPlaying = false;
 
+  /** Reusable element for streams routed through the Web Audio EQ graph. */
+  private baseStreamAudio: HTMLAudioElement | null = null;
+  /**
+   * Playback element that bypasses Web Audio. Used when the audio host does
+   * not send CORS headers (a MediaElementSource on a tainted stream outputs
+   * silence), and whenever Web Audio is unavailable.
+   */
+  private plainAudio: HTMLAudioElement | null = null;
   private htmlAudio: HTMLAudioElement | null = null;
+  private streamRouted = false;
   private currentAudioUrl: string | null = null;
+  private streamCleanup: (() => void) | null = null;
+  private streamPlayToken = 0;
   private onAudioEnded: (() => void) | null = null;
   private onAudioTimeUpdate: ((currentSec: number, durationSec?: number) => void) | null = null;
 
@@ -133,6 +148,12 @@ export class WryxMusicEngine {
     if (!this.ctx) {
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = 1;
+      this.synthGain = this.ctx.createGain();
+      this.synthGain.gain.value = 0.28;
+      this.mediaGain = this.ctx.createGain();
+      this.mediaGain.gain.value = 1;
+
       this.lowShelf = this.ctx.createBiquadFilter();
       this.lowShelf.type = 'lowshelf';
       this.lowShelf.frequency.value = 180;
@@ -150,7 +171,10 @@ export class WryxMusicEngine {
       this.synthFilter.type = 'lowpass';
       this.synthFilter.frequency.value = 1600;
 
-      this.synthFilter.connect(this.lowShelf);
+      // Both buses share the EQ chain and the master volume stage.
+      this.synthFilter.connect(this.synthGain);
+      this.synthGain.connect(this.lowShelf);
+      this.mediaGain.connect(this.lowShelf);
       this.lowShelf.connect(this.midPeak);
       this.midPeak.connect(this.highShelf);
       this.highShelf.connect(this.masterGain);
@@ -187,12 +211,20 @@ export class WryxMusicEngine {
 
   private applyVolume() {
     const effective = this.muted ? 0 : this.volume;
-    if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(effective * 0.28, this.ctx.currentTime, 0.03);
+    if (this.ctx) {
+      const now = this.ctx.currentTime;
+      if (this.masterGain) this.masterGain.gain.setTargetAtTime(effective, now, 0.03);
+      if (this.synthGain) this.synthGain.gain.setTargetAtTime(0.28, now, 0.03);
     }
     if (this.htmlAudio) {
-      this.htmlAudio.volume = effective;
-      this.htmlAudio.muted = this.muted;
+      if (this.streamRouted) {
+        // Volume lives on the shared master gain; keep the element at unity.
+        this.htmlAudio.volume = 1;
+        this.htmlAudio.muted = false;
+      } else {
+        this.htmlAudio.volume = effective;
+        this.htmlAudio.muted = this.muted;
+      }
     }
   }
 
@@ -216,34 +248,196 @@ export class WryxMusicEngine {
     this.isPlaying = true;
 
     if (track.audioUrl) {
-      this.currentAudioUrl = track.audioUrl;
-      const audio = new Audio(track.audioUrl);
-      audio.crossOrigin = 'anonymous';
-      audio.volume = this.muted ? 0 : this.volume;
-      audio.muted = this.muted;
-      audio.currentTime = Math.max(0, startAtSec);
-      audio.addEventListener('timeupdate', () => {
-        if (this.onAudioTimeUpdate) {
-          this.onAudioTimeUpdate(
-            audio.currentTime,
-            Number.isFinite(audio.duration) ? audio.duration : undefined
-          );
-        }
-      });
-      audio.addEventListener('ended', () => {
-        this.isPlaying = false;
-        this.onAudioEnded?.();
-      });
-      this.htmlAudio = audio;
-      void audio.play().catch(() => {
-        // Fallback silently to synth engine if external URL blocks autoplay/CORS
-        this.htmlAudio = null;
-        this.currentAudioUrl = null;
-        this.startSynthLoop(track.synthProfile);
-      });
+      this.startStreamPlayback(track, startAtSec);
       return;
     }
 
+    this.startSynthLoop(track.synthProfile);
+  }
+
+  private ensureBaseStreamAudio(): HTMLAudioElement {
+    if (!this.baseStreamAudio) {
+      const audio = new Audio();
+      audio.preload = 'auto';
+      audio.crossOrigin = 'anonymous';
+      this.baseStreamAudio = audio;
+    }
+    return this.baseStreamAudio;
+  }
+
+  private attachStreamListeners(audio: HTMLAudioElement, token: number): () => void {
+    const onTime = () => {
+      if (token !== this.streamPlayToken) return;
+      this.onAudioTimeUpdate?.(
+        audio.currentTime,
+        Number.isFinite(audio.duration) ? audio.duration : undefined
+      );
+    };
+    const onEnded = () => {
+      if (token !== this.streamPlayToken) return;
+      this.isPlaying = false;
+      this.onAudioEnded?.();
+    };
+    audio.addEventListener('timeupdate', onTime);
+    audio.addEventListener('ended', onEnded);
+    return () => {
+      audio.removeEventListener('timeupdate', onTime);
+      audio.removeEventListener('ended', onEnded);
+    };
+  }
+
+  private safeSetCurrentTime(audio: HTMLAudioElement, sec: number) {
+    const target = Math.max(0, Number.isFinite(sec) ? sec : 0);
+    if (target <= 0) return;
+    const assign = () => {
+      try {
+        audio.currentTime = target;
+      } catch {
+        // Ignore seek attempts before metadata is available.
+      }
+    };
+    if (audio.readyState >= 1) assign();
+    else audio.addEventListener('loadedmetadata', assign, { once: true });
+  }
+
+  /**
+   * Streamed audio goes through `MediaElementSource -> mediaGain -> EQ ->
+   * masterGain`, so EQ presets and the volume slider apply to Jamendo and
+   * uploaded streams exactly like the synth engine. If the host blocks CORS
+   * (or Web Audio is missing) playback falls back to a plain audio element so
+   * the track still plays, just without EQ shaping.
+   */
+  private startStreamPlayback(track: MusicTrack, startAtSec: number) {
+    const url = track.audioUrl;
+    if (!url) {
+      this.startSynthLoop(track.synthProfile);
+      return;
+    }
+
+    this.streamPlayToken += 1;
+    const token = this.streamPlayToken;
+    this.streamCleanup?.();
+    this.streamCleanup = null;
+
+    if (this.plainAudio) {
+      this.plainAudio.pause();
+      this.plainAudio.src = '';
+      this.plainAudio = null;
+    }
+
+    const ctx = this.ensureContext();
+    const base = this.ensureBaseStreamAudio();
+    let routed = false;
+    if (ctx && this.mediaGain) {
+      if (!this.mediaSource) {
+        try {
+          this.mediaSource = ctx.createMediaElementSource(base);
+          this.mediaSource.connect(this.mediaGain);
+        } catch {
+          this.mediaSource = null;
+        }
+      }
+      routed = Boolean(this.mediaSource);
+    }
+
+    const audio = routed ? base : new Audio();
+    if (!routed) audio.preload = 'auto';
+    this.streamRouted = routed;
+    this.htmlAudio = audio;
+    this.currentAudioUrl = url;
+    audio.pause();
+    if (routed) {
+      audio.crossOrigin = 'anonymous';
+      audio.volume = 1;
+      audio.muted = false;
+    } else {
+      audio.volume = this.muted ? 0 : this.volume;
+      audio.muted = this.muted;
+    }
+    audio.src = url;
+    audio.load();
+
+    const detach = this.attachStreamListeners(audio, token);
+    let usingPlainFallback = false;
+
+    const fallbackToPlain = () => {
+      if (token !== this.streamPlayToken || usingPlainFallback) return;
+      usingPlainFallback = true;
+      detach();
+      audio.removeEventListener('error', onError);
+      audio.pause();
+      try {
+        audio.src = '';
+      } catch {
+        // Ignore element reset errors.
+      }
+
+      if (!this.plainAudio) {
+        const plain = new Audio();
+        plain.preload = 'auto';
+        this.plainAudio = plain;
+      }
+      const plain = this.plainAudio;
+      const detachPlain = this.attachStreamListeners(plain, token);
+      const onPlainError = () => {
+        if (token !== this.streamPlayToken) return;
+        this.handleStreamFailure(track, token);
+      };
+      plain.addEventListener('error', onPlainError);
+      this.htmlAudio = plain;
+      this.streamRouted = false;
+      this.currentAudioUrl = url;
+      plain.volume = this.muted ? 0 : this.volume;
+      plain.muted = this.muted;
+      plain.src = url;
+      plain.load();
+      this.safeSetCurrentTime(plain, startAtSec);
+      this.streamCleanup = () => {
+        detachPlain();
+        plain.removeEventListener('error', onPlainError);
+      };
+      void plain.play().catch(() => {
+        if (token !== this.streamPlayToken) return;
+        this.handleStreamFailure(track, token);
+      });
+    };
+
+    const onError = () => {
+      if (token !== this.streamPlayToken) return;
+      if (routed) fallbackToPlain();
+      else this.handleStreamFailure(track, token);
+    };
+
+    audio.addEventListener('error', onError);
+    this.streamCleanup = () => {
+      detach();
+      audio.removeEventListener('error', onError);
+    };
+    this.safeSetCurrentTime(audio, startAtSec);
+    void audio.play().catch(() => {
+      if (token !== this.streamPlayToken) return;
+      if (routed) fallbackToPlain();
+      else this.handleStreamFailure(track, token);
+    });
+  }
+
+  private handleStreamFailure(track: MusicTrack, token: number) {
+    if (token !== this.streamPlayToken) return;
+    this.streamCleanup?.();
+    this.streamCleanup = null;
+    if (this.htmlAudio) {
+      this.htmlAudio.pause();
+      this.htmlAudio = null;
+    }
+    if (this.plainAudio) {
+      this.plainAudio.pause();
+      this.plainAudio.src = '';
+      this.plainAudio = null;
+    }
+    this.streamRouted = false;
+    this.currentAudioUrl = null;
+    // Preserve previous behavior: if the stream cannot play at all, fall back
+    // to the synth engine rather than leaving the room silent.
     this.startSynthLoop(track.synthProfile);
   }
 
@@ -264,7 +458,7 @@ export class WryxMusicEngine {
   public resume(track: MusicTrack, currentSec: number) {
     if (track.audioUrl && this.htmlAudio && this.currentAudioUrl === track.audioUrl) {
       this.isPlaying = true;
-      this.htmlAudio.currentTime = Math.max(0, currentSec);
+      this.safeSetCurrentTime(this.htmlAudio, currentSec);
       void this.htmlAudio.play().catch(() => {});
       return;
     }
@@ -274,12 +468,35 @@ export class WryxMusicEngine {
   public stopAll() {
     this.isPlaying = false;
     this.stopSynthLoop();
+    this.streamPlayToken += 1;
+    this.streamCleanup?.();
+    this.streamCleanup = null;
+
     if (this.htmlAudio) {
       this.htmlAudio.pause();
-      this.htmlAudio.src = '';
+      if (this.htmlAudio !== this.baseStreamAudio) {
+        try {
+          this.htmlAudio.src = '';
+        } catch {
+          // Ignore element reset errors.
+        }
+      }
       this.htmlAudio = null;
-      this.currentAudioUrl = null;
     }
+    if (this.baseStreamAudio) {
+      try {
+        this.baseStreamAudio.src = '';
+      } catch {
+        // Ignore element reset errors.
+      }
+    }
+    if (this.plainAudio) {
+      this.plainAudio.pause();
+      this.plainAudio.src = '';
+      this.plainAudio = null;
+    }
+    this.streamRouted = false;
+    this.currentAudioUrl = null;
   }
 
   private stopSynthLoop() {

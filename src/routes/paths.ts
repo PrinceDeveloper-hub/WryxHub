@@ -15,6 +15,8 @@ export const PAGE_PATHS = {
   party: '/party',
   streams: '/streams',
   music: '/music',
+  musicDiscover: '/music/discover',
+  musicLibrary: '/music/library',
   devZone: '/dev-zone',
   designZone: '/design-zone',
   videoCall: '/call',
@@ -36,8 +38,15 @@ export interface PathContext {
   zoneSlug?: string;
   /** Replay clip to open on the replay player. */
   replayId?: string;
+<<<<<<< HEAD
   /** Party room to open on the party room screen. */
   partyId?: string;
+=======
+  /** Jamendo artist id for the music artist page. */
+  artistId?: string;
+  /** Jamendo album id for the music album page. */
+  albumId?: string;
+>>>>>>> e3e4e4885e329167d98a83da1aa1e269bfd8e5f7
 }
 
 /** The URL for a screen. `dashboard` and `replay-player` need a context. */
@@ -65,6 +74,14 @@ export function screenPath(screen: WorkspaceScreen, ctx: PathContext = {}): stri
       return PAGE_PATHS.signup;
     case 'friends':
       return PAGE_PATHS.friends;
+    case 'music-discover':
+      return PAGE_PATHS.musicDiscover;
+    case 'music-library':
+      return PAGE_PATHS.musicLibrary;
+    case 'music-artist':
+      return ctx.artistId ? `/music/artists/${ctx.artistId}` : PAGE_PATHS.music;
+    case 'music-album':
+      return ctx.albumId ? `/music/albums/${ctx.albumId}` : PAGE_PATHS.music;
     case 'admin-overview':
       return '/admin';
     case 'admin-users':
@@ -87,8 +104,13 @@ export interface RouteTarget {
   /** Zone id resolved from the URL slug, when the URL names a zone. */
   zoneId?: string;
   replayId?: string;
+<<<<<<< HEAD
   /** Party external id resolved from /party/<id>, when the URL names one. */
   partyId?: string;
+=======
+  artistId?: string;
+  albumId?: string;
+>>>>>>> e3e4e4885e329167d98a83da1aa1e269bfd8e5f7
 }
 
 const PATH_TO_SCREEN: Record<string, WorkspaceScreen> = {
@@ -99,6 +121,8 @@ const PATH_TO_SCREEN: Record<string, WorkspaceScreen> = {
   [PAGE_PATHS.party]: 'party',
   [PAGE_PATHS.streams]: 'streams',
   [PAGE_PATHS.music]: 'music',
+  [PAGE_PATHS.musicDiscover]: 'music-discover',
+  [PAGE_PATHS.musicLibrary]: 'music-library',
   [PAGE_PATHS.devZone]: 'dev-zone',
   [PAGE_PATHS.designZone]: 'design-zone',
   [PAGE_PATHS.videoCall]: 'video-call',
@@ -118,6 +142,16 @@ export function resolveRoute(
 
   if (ADMIN_PATHS[path]) return { screen: ADMIN_PATHS[path] };
   if (PATH_TO_SCREEN[path]) return { screen: PATH_TO_SCREEN[path] };
+
+  // /music/artists/<id>
+  const musicArtistMatch = /^\/music\/artists\/(\d+)$/.exec(path);
+  if (musicArtistMatch) {
+    return { screen: 'music-artist', artistId: musicArtistMatch[1] };
+  }
+  const musicAlbumMatch = /^\/music\/albums\/(\d+)$/.exec(path);
+  if (musicAlbumMatch) {
+    return { screen: 'music-album', albumId: musicAlbumMatch[1] };
+  }
 
   // /streams/<replayId> opens that replay.
   const replayMatch = /^\/streams\/([^/]+)$/.exec(path);

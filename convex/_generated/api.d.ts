@@ -16,12 +16,17 @@ import type * as files from "../files.js";
 import type * as friends from "../friends.js";
 import type * as http from "../http.js";
 import type * as inbox from "../inbox.js";
+import type * as jamendo from "../jamendo.js";
 import type * as lib_callSecurity from "../lib/callSecurity.js";
 import type * as lib_crews from "../lib/crews.js";
 import type * as lib_ownerKey from "../lib/ownerKey.js";
 import type * as lib_signalRetention from "../lib/signalRetention.js";
 import type * as lib_userHelpers from "../lib/userHelpers.js";
+<<<<<<< HEAD
 import type * as parties from "../parties.js";
+=======
+import type * as music from "../music.js";
+>>>>>>> e3e4e4885e329167d98a83da1aa1e269bfd8e5f7
 import type * as resend_send from "../resend/send.js";
 import type * as signaling from "../signaling.js";
 import type * as study from "../study.js";
@@ -45,12 +50,17 @@ declare const fullApi: ApiFromModules<{
   friends: typeof friends;
   http: typeof http;
   inbox: typeof inbox;
+  jamendo: typeof jamendo;
   "lib/callSecurity": typeof lib_callSecurity;
   "lib/crews": typeof lib_crews;
   "lib/ownerKey": typeof lib_ownerKey;
   "lib/signalRetention": typeof lib_signalRetention;
   "lib/userHelpers": typeof lib_userHelpers;
+<<<<<<< HEAD
   parties: typeof parties;
+=======
+  music: typeof music;
+>>>>>>> e3e4e4885e329167d98a83da1aa1e269bfd8e5f7
   "resend/send": typeof resend_send;
   signaling: typeof signaling;
   study: typeof study;

@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { JamendoTrackSnapshot } from '../../shared/jamendo';
 import type {
   ActiveCallInfo,
   CallParticipant,
@@ -55,6 +56,27 @@ export interface CallStartInput {
   threadId?: string;
   zoneId?: string;
   participants: { name: string; email?: string; avatar?: string; initials?: string }[];
+}
+
+/** A liked song stored in WryxHub's own database (owner-scoped). */
+export interface MusicLikedTrack extends JamendoTrackSnapshot {
+  createdAt: number;
+}
+
+/** A track inside a personal playlist, in playlist order. */
+export interface MusicUserPlaylistTrack extends JamendoTrackSnapshot {
+  position: number;
+  addedAt: number;
+}
+
+/** A user-created playlist stored in WryxHub's own database. */
+export interface MusicUserPlaylist {
+  id: string;
+  name: string;
+  description?: string;
+  createdAt: number;
+  updatedAt: number;
+  tracks: MusicUserPlaylistTrack[];
 }
 
 export interface BackendActions {
@@ -222,6 +244,23 @@ export interface BackendActions {
     caller: CallIdentity
   ) => Promise<boolean>;
   endWatchParty: (clientKey: string, caller: CallIdentity) => Promise<boolean>;
+
+  /** WryxHub music library (liked songs + personal playlists). */
+  setMusicLike: (track: JamendoTrackSnapshot, liked: boolean) => Promise<boolean>;
+  createMusicPlaylist: (input: {
+    name: string;
+    description?: string;
+  }) => Promise<string | null>;
+  updateMusicPlaylist: (
+    playlistId: string,
+    patch: { name?: string; description?: string }
+  ) => Promise<boolean>;
+  deleteMusicPlaylist: (playlistId: string) => Promise<boolean>;
+  addMusicPlaylistTrack: (
+    playlistId: string,
+    track: JamendoTrackSnapshot
+  ) => Promise<boolean>;
+  removeMusicPlaylistTrack: (playlistId: string, trackId: string) => Promise<boolean>;
 }
 
 export interface BackendBridge {
@@ -264,6 +303,10 @@ export interface BackendBridge {
   voicePresence?: VoiceChannelPresence[];
   /** Watch Party state for the active call. */
   watchParty?: WatchPartyState | null;
+  /** Live liked songs for the signed-in account (Convex-backed). */
+  musicLikes?: MusicLikedTrack[];
+  /** Live personal playlists for the signed-in account (Convex-backed). */
+  musicPlaylists?: MusicUserPlaylist[];
   actions: BackendActions;
 }
 
@@ -281,6 +324,8 @@ const crewActionNoop = async () => ({
   ok: false,
   message: 'Crews need a live Convex backend.',
 });
+const musicActionNoop = async () => false;
+const musicCreatePlaylistNoop = async () => null;
 
 export const NOOP_BACKEND_ACTIONS: BackendActions = {
   ensureUser: noop,
@@ -337,6 +382,12 @@ export const NOOP_BACKEND_ACTIONS: BackendActions = {
   createWatchParty: noopResult,
   controlWatchParty: noopResult,
   endWatchParty: noopResult,
+  setMusicLike: musicActionNoop,
+  createMusicPlaylist: musicCreatePlaylistNoop,
+  updateMusicPlaylist: musicActionNoop,
+  deleteMusicPlaylist: musicActionNoop,
+  addMusicPlaylistTrack: musicActionNoop,
+  removeMusicPlaylistTrack: musicActionNoop,
 };
 
 export const BackendContext = createContext<BackendBridge>({

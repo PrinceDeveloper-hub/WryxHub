@@ -31,7 +31,10 @@ import {
   clockLabel,
   type BackendActions,
   type BackendBridge,
+  type MusicLikedTrack,
+  type MusicUserPlaylist,
 } from './backend';
+import type { JamendoTrackSnapshot } from '../../shared/jamendo';
 import { slugifyZoneName } from '../utils/zoneLogic';
 import { DEFAULT_ICE_SERVERS } from './webrtc/iceServers';
 
@@ -162,6 +165,10 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
       ? { clientKey: activeCallKey, name: callerName, email: callerEmail }
       : 'skip',
   );
+  const musicLibraryRow = useQuery(
+    api.music.getLibrary,
+    ownerKey ? { ownerKey } : 'skip',
+  );
 
   const ensureUserMutation = useMutation(api.users.ensureUser);
   const updatePresenceMutation = useMutation(api.users.updatePresence);
@@ -219,6 +226,13 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
   const createPartyMutation = useMutation(api.watchParty.create);
   const controlPartyMutation = useMutation(api.watchParty.control);
   const endPartyMutation = useMutation(api.watchParty.end);
+
+  const setMusicLikeMutation = useMutation(api.music.setTrackLike);
+  const createMusicPlaylistMutation = useMutation(api.music.createPlaylist);
+  const updateMusicPlaylistMutation = useMutation(api.music.updatePlaylist);
+  const deleteMusicPlaylistMutation = useMutation(api.music.deletePlaylist);
+  const addMusicPlaylistTrackMutation = useMutation(api.music.addPlaylistTrack);
+  const removeMusicPlaylistTrackMutation = useMutation(api.music.removePlaylistTrack);
 
   // Merge legacy per-owner DM copies into one shared thread per pair, once per
   // browser session. The mutation is idempotent; mark it done only after it
@@ -1165,7 +1179,152 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
         return false;
       }
     },
+
+    setMusicLike: async (track: JamendoTrackSnapshot, liked) => {
+      if (!ownerKey) return false;
+      try {
+        const result = await withTimeout(
+          setMusicLikeMutation({ ownerKey, track, liked }),
+          8000,
+        );
+        return Boolean(result?.liked);
+      } catch (error) {
+        console.warn('[wryxhub music] like failed', error);
+        return false;
+      }
+    },
+    createMusicPlaylist: async (input) => {
+      if (!ownerKey) return null;
+      try {
+        const result = await withTimeout(
+          createMusicPlaylistMutation({
+            ownerKey,
+            name: input.name,
+            description: input.description,
+          }),
+          8000,
+        );
+        return result?.id ? String(result.id) : null;
+      } catch (error) {
+        console.warn('[wryxhub music] create playlist failed', error);
+        return null;
+      }
+    },
+    updateMusicPlaylist: async (playlistId, patch) => {
+      if (!ownerKey) return false;
+      try {
+        await withTimeout(
+          updateMusicPlaylistMutation({
+            ownerKey,
+            playlistId: playlistId as never,
+            name: patch.name,
+            description: patch.description,
+          }),
+          8000,
+        );
+        return true;
+      } catch (error) {
+        console.warn('[wryxhub music] update playlist failed', error);
+        return false;
+      }
+    },
+    deleteMusicPlaylist: async (playlistId) => {
+      if (!ownerKey) return false;
+      try {
+        await withTimeout(
+          deleteMusicPlaylistMutation({
+            ownerKey,
+            playlistId: playlistId as never,
+          }),
+          8000,
+        );
+        return true;
+      } catch (error) {
+        console.warn('[wryxhub music] delete playlist failed', error);
+        return false;
+      }
+    },
+    addMusicPlaylistTrack: async (playlistId, track) => {
+      if (!ownerKey) return false;
+      try {
+        const result = await withTimeout(
+          addMusicPlaylistTrackMutation({
+            ownerKey,
+            playlistId: playlistId as never,
+            track,
+          }),
+          8000,
+        );
+        return Boolean(result);
+      } catch (error) {
+        console.warn('[wryxhub music] add track to playlist failed', error);
+        return false;
+      }
+    },
+    removeMusicPlaylistTrack: async (playlistId, trackId) => {
+      if (!ownerKey) return false;
+      try {
+        const result = await withTimeout(
+          removeMusicPlaylistTrackMutation({
+            ownerKey,
+            playlistId: playlistId as never,
+            trackId,
+          }),
+          8000,
+        );
+        return Boolean(result?.removed);
+      } catch (error) {
+        console.warn('[wryxhub music] remove track from playlist failed', error);
+        return false;
+      }
+    },
   };
+
+  const musicLikes = useMemo<MusicLikedTrack[] | undefined>(() => {
+    if (!musicLibraryRow) return undefined;
+    return musicLibraryRow.likes.map((row) => ({
+      id: row.id,
+      title: row.title,
+      artist: row.artist,
+      artistId: row.artistId,
+      album: row.album,
+      albumId: row.albumId,
+      coverImage: row.coverImage,
+      durationSec: row.durationSec,
+      vibe: row.vibe,
+      streamUrl: row.streamUrl,
+      nonCommercial: row.nonCommercial,
+      licenseCcurl: row.licenseCcurl,
+      createdAt: row.createdAt,
+    }));
+  }, [musicLibraryRow]);
+
+  const musicPlaylists = useMemo<MusicUserPlaylist[] | undefined>(() => {
+    if (!musicLibraryRow) return undefined;
+    return musicLibraryRow.playlists.map((playlist) => ({
+      id: String(playlist._id),
+      name: playlist.name,
+      description: playlist.description,
+      createdAt: playlist.createdAt,
+      updatedAt: playlist.updatedAt,
+      tracks: playlist.tracks.map((track) => ({
+        id: track.id,
+        title: track.title,
+        artist: track.artist,
+        artistId: track.artistId,
+        album: track.album,
+        albumId: track.albumId,
+        coverImage: track.coverImage,
+        durationSec: track.durationSec,
+        vibe: track.vibe,
+        streamUrl: track.streamUrl,
+        nonCommercial: track.nonCommercial,
+        licenseCcurl: track.licenseCcurl,
+        position: track.position,
+        addedAt: track.addedAt,
+      })),
+    }));
+  }, [musicLibraryRow]);
 
   const value: BackendBridge = {
     enabled: true,
@@ -1189,6 +1348,8 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
     incomingCalls,
     voicePresence,
     watchParty,
+    musicLikes,
+    musicPlaylists,
     actions,
   };
 

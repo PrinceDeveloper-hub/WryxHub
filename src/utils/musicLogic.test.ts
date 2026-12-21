@@ -9,8 +9,16 @@ import {
   getNextTrackId,
   getPreviousTrackAction,
   isValidAudioUrl,
+  moveQueueTrack,
+  musicTrackFromJamendo,
+  musicTrackFromSnapshot,
+  playNextTrack,
+  removeQueueTrack,
+  reorderQueueTrack,
+  snapshotMusicTrack,
   toggleQueueTrack,
 } from './musicLogic';
+import type { JamendoTrack } from '../../shared/jamendo';
 
 const SAMPLE_TRACKS: MusicTrack[] = [
   {
@@ -147,4 +155,85 @@ test('createCustomTrack sets sensible defaults for vibe BPM and metadata', () =>
   assert.equal(custom.artist, 'Squad Upload');
   assert.equal(custom.bpm, 132);
   assert.equal(custom.isCustom, true);
+});
+
+test('queue helpers play next, remove, reorder and move without mutating input', () => {
+  const queue = ['t2', 't3'];
+  assert.deepEqual(playNextTrack(queue, 't3'), ['t3', 't2']);
+  assert.deepEqual(playNextTrack(queue, 't1'), ['t1', 't2', 't3']);
+  assert.deepEqual(removeQueueTrack(queue, 't2'), ['t3']);
+  const reordered = reorderQueueTrack(['a', 'b', 'c'], 0, 2);
+  assert.deepEqual(reordered, ['b', 'c', 'a']);
+  assert.deepEqual(queue, ['t2', 't3']);
+  assert.deepEqual(moveQueueTrack(['a', 'b', 'c'], 1, -1), ['b', 'a', 'c']);
+  assert.deepEqual(moveQueueTrack(['a', 'b', 'c'], 2, 1), ['a', 'b', 'c']);
+  assert.deepEqual(reorderQueueTrack(['a', 'b'], -1, 0), ['a', 'b']);
+});
+
+test('musicTrackFromJamendo maps library ids, permissions and licence metadata', () => {
+  const raw: JamendoTrack = {
+    id: 'jamendo-1545361',
+    title: 'Master Beat inside Lofi',
+    artist: 'Lysergic Tempo',
+    artistId: '508810',
+    album: 'Master Beat inside Lofi',
+    albumId: '333509',
+    durationSec: 264,
+    coverImage: 'https://usercontent.jamendo.com?type=album&id=333509',
+    releasedate: '2018-05-10',
+    genres: ['lofi'],
+    vibe: 'lofi',
+    streamAllowed: true,
+    streamUrl: 'https://prod-1.storage.jamendo.com/?trackid=1545361&format=mp32',
+    downloadAllowed: false,
+    downloadUrl: null,
+    licenseCcurl: 'http://creativecommons.org/licenses/by-nc-nd/3.0/',
+    nonCommercial: true,
+    noDerivatives: true,
+    shareAlike: false,
+    shareUrl: null,
+  };
+  const track = musicTrackFromJamendo(raw, 'Tester', '/fallback.jpg');
+  assert.equal(track.id, 'jamendo-1545361');
+  assert.equal(track.source, 'jamendo');
+  assert.equal(track.audioUrl, raw.streamUrl ?? undefined);
+  assert.equal(track.nonCommercial, true);
+  assert.equal(track.artistId, '508810');
+  assert.equal(track.albumId, '333509');
+  assert.equal(track.coverImage, raw.coverImage);
+
+  const blocked = musicTrackFromJamendo(
+    { ...raw, streamAllowed: false, streamUrl: null },
+    'Tester',
+    '/fallback.jpg'
+  );
+  assert.equal(blocked.audioUrl, undefined);
+});
+
+test('snapshotMusicTrack round-trips Jamendo tracks and drops unsafe streams', () => {
+  const track: MusicTrack = {
+    ...SAMPLE_TRACKS[2],
+    id: 'jamendo-42',
+    source: 'jamendo',
+    artistId: '7',
+    albumId: '9',
+    nonCommercial: true,
+    licenseCcurl: 'http://creativecommons.org/licenses/by-nc/4.0/',
+    audioUrl: 'https://prod-1.storage.jamendo.com/?trackid=42&format=mp32',
+  };
+  const snapshot = snapshotMusicTrack(track);
+  assert.equal(snapshot.id, 'jamendo-42');
+  assert.equal(snapshot.streamUrl, track.audioUrl);
+  assert.equal(snapshot.artistId, '7');
+  assert.equal(snapshot.albumId, '9');
+  const restored = musicTrackFromSnapshot(snapshot, 'Tester', '/fallback.jpg');
+  assert.equal(restored.id, 'jamendo-42');
+  assert.equal(restored.source, 'jamendo');
+  assert.equal(restored.audioUrl, track.audioUrl);
+  assert.equal(restored.nonCommercial, true);
+  assert.equal(restored.coverImage, '/fallback.jpg');
+
+  const unsafe = snapshotMusicTrack({ ...track, audioUrl: 'https://evil.example/?trackid=42' });
+  assert.equal(unsafe.streamUrl, null);
+  assert.equal(musicTrackFromSnapshot(unsafe, 'Tester', '/fallback.jpg').audioUrl, undefined);
 });

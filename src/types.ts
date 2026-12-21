@@ -9,6 +9,10 @@ export type WorkspaceScreen =
   | 'streams'
   | 'replay-player'
   | 'music'
+  | 'music-discover'
+  | 'music-artist'
+  | 'music-album'
+  | 'music-library'
   | 'dev-zone'
   | 'design-zone'
   | 'video-call'
@@ -595,6 +599,33 @@ export interface MusicTrack {
   synthProfile: 'midnight-lofi' | 'neon-synth' | 'raid-pulse' | 'orbital-chill' | 'cyber-drift' | 'starlight-study';
   audioUrl?: string;
   isCustom?: boolean;
+  /** Where the track came from; Jamendo tracks stream from Jamendo's host. */
+  source?: 'builtin' | 'custom' | 'jamendo';
+  /** Creative Commons Non-Commercial flag for Jamendo tracks. */
+  nonCommercial?: boolean;
+  /** Jamendo artist / album ids so likes + playlists can link back to pages. */
+  artistId?: string | null;
+  albumId?: string | null;
+  /** Creative Commons licence URL reported by Jamendo. */
+  licenseCcurl?: string | null;
+}
+
+/** Payload accepted by the Music view's "add track" flow (upload, URL, Jamendo). */
+export interface MusicTrackAddPayload {
+  /** Stable id to reuse when the same catalogue track is added again. */
+  id?: string;
+  title: string;
+  artist: string;
+  vibe: MusicVibe;
+  audioUrl?: string;
+  durationSec?: number;
+  album?: string;
+  coverImage?: string;
+  source?: 'custom' | 'jamendo';
+  nonCommercial?: boolean;
+  artistId?: string | null;
+  albumId?: string | null;
+  licenseCcurl?: string | null;
 }
 
 export interface MusicListener {
