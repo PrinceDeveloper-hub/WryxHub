@@ -17,6 +17,7 @@ import type * as friends from "../friends.js";
 import type * as http from "../http.js";
 import type * as inbox from "../inbox.js";
 import type * as lib_callSecurity from "../lib/callSecurity.js";
+import type * as lib_crews from "../lib/crews.js";
 import type * as lib_ownerKey from "../lib/ownerKey.js";
 import type * as lib_signalRetention from "../lib/signalRetention.js";
 import type * as lib_userHelpers from "../lib/userHelpers.js";
@@ -44,6 +45,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   inbox: typeof inbox;
   "lib/callSecurity": typeof lib_callSecurity;
+  "lib/crews": typeof lib_crews;
   "lib/ownerKey": typeof lib_ownerKey;
   "lib/signalRetention": typeof lib_signalRetention;
   "lib/userHelpers": typeof lib_userHelpers;
