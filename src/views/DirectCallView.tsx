@@ -9,9 +9,9 @@ import type {
 } from '../types';
 import { resolvePresence } from '../utils/username';
 import type { CallIdentity } from '../lib/backend';
-import { formatCallTimer } from '../utils/workspaceLogic';
 import { resolveCustomImage } from '../utils/imageLogic';
 import { Icon } from '../components/Icon';
+import { useCallEngine } from '../components/calling/CallEngineProvider';
 import { WebRTCStage } from '../components/calling/WebRTCStage';
 import type { WebRTCStageActions } from '../components/calling/WebRTCStage';
 import { MotionMain } from '../components/MotionShell';
@@ -97,7 +97,7 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
   const remoteParticipants = participants.filter(
     (person) => person.status !== 'left' && !selfMatches(person)
   );
-  const [elapsedSec, setElapsedSec] = useState(0);
+  const callEngine = useCallEngine();
   const [micOn, setMicOn] = useState(!webRTCConfig?.startWithAudioMuted);
   const [camOn, setCamOn] = useState(isVideoCall && !webRTCConfig?.startWithVideoMuted);
   const [sharing, setSharing] = useState(false);
@@ -116,16 +116,8 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
   const useWebRTC = Boolean(webRTCConfig?.configured && webRTCConfig?.roomName);
   const stageMounted = useWebRTC && answered;
 
-  // The duration counts connected time only. While the call is ringing the
-  // clock stays at 00:00 and the UI shows "Ringing…".
-  useEffect(() => {
-    if (!answered) {
-      setElapsedSec(0);
-      return;
-    }
-    const timer = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
-    return () => window.clearInterval(timer);
-  }, [answered]);
+  // The global engine owns the wall-clock timer so this view and PiP always
+  // show the same duration, even after a remount or a background tab.
 
   useEffect(() => {
     if (!webRTCConfig?.roomName) return;
@@ -278,7 +270,7 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
           onOpenMembers={() => setRightDrawer('chat')}
           onStartMeeting={() => onNavigate('dashboard')}
           inCall
-          callTimer={answered ? formatCallTimer(elapsedSec) : 'Ringing…'}
+          callTimer={answered ? callEngine.elapsedLabel : 'Ringing…'}
           onEndCall={onEndCall}
         />
 

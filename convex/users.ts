@@ -1,6 +1,7 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
+import { ensureDefaultCrewForUser } from "./lib/crews";
 import {
   assertUsernameAvailable,
   cleanUsernameInput,
@@ -213,6 +214,8 @@ export const ensureUser = mutation({
   },
   handler: async (ctx, args) => {
     const user = await ensureActorUser(ctx, args as ActorInput);
+    // Every signed-in user gets persistent membership in the single default crew.
+    await ensureDefaultCrewForUser(ctx, user);
     return {
       userId: user._id,
       username: user.username ?? "",

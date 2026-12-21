@@ -4,7 +4,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import {
   IMAGES,
   INITIAL_CREATORS,
-  INITIAL_CREWS,
   INITIAL_MUSIC_TRACKS,
   INITIAL_RELAYS,
   INITIAL_REPLAYS,
@@ -68,6 +67,8 @@ import {
 } from './utils/workspaceStorage';
 import { ownDefaultZones } from './utils/freshWorkspace';
 import { nextWebRTCConfigRetryDelay, primeCallAudio } from './utils/callMedia';
+import { getCrewPresenceSessionId } from './utils/crewPresence';
+import { CREW_PRESENCE_HEARTBEAT_MS } from '../shared/crewRules';
 import { isUserOnline } from './utils/username';
 import { useBackend } from './lib/backend';
 import { useAuth } from './lib/auth';
@@ -78,12 +79,14 @@ import {
   InfoActionModal,
   ManageZonesModal,
 } from './components/Modals';
+import { CreateCrewModal } from './components/CrewModals';
 import { ImagePickerModal, ImagePickerRequest } from './components/ImagePickerModal';
 import { Icon } from './components/Icon';
 import { AvatarDirectoryProvider } from './components/UserAvatar';
 import { AppShell } from './layouts/AppShell';
 import { ScreenErrorBoundary } from './components/ScreenErrorBoundary';
 import { IncomingCallPopup } from './components/calling/IncomingCallPopup';
+import { useCallEngine } from './components/calling/CallEngineProvider';
 import { UsernameOnboardingModal } from './components/UsernameOnboardingModal';
 import { resolveRoute, screenPath, zonePath } from './routes/paths';
 
@@ -220,7 +223,7 @@ function createFreshState(account: AccountSeed): PersistedState {
     zones,
     messages: [],
     inbox: [],
-    crews: INITIAL_CREWS.map((crew) => ({ ...crew, joined: false })),
+    crews: [],
     creators: INITIAL_CREATORS,
     replays: INITIAL_REPLAYS,
     adminUsers: [],
@@ -272,7 +275,9 @@ function loadInitialState(account: AccountSeed = UNKNOWN_ACCOUNT): PersistedStat
         messages: Array.isArray(parsed.messages) ? parsed.messages : [],
         // Empty is a valid saved value: a fresh account has no conversations yet.
         inbox: Array.isArray(parsed.inbox) ? parsed.inbox : [],
-        crews: Array.isArray(parsed.crews) ? parsed.crews : INITIAL_CREWS,
+        // Crews are always read live from Convex; localStorage is never the
+        // source of truth for membership, ownership, settings or presence.
+        crews: [],
         creators: Array.isArray(parsed.creators) ? parsed.creators : INITIAL_CREATORS,
         replays: Array.isArray(parsed.replays) ? parsed.replays : INITIAL_REPLAYS,
         adminUsers: Array.isArray(parsed.adminUsers) ? parsed.adminUsers : [],
@@ -324,6 +329,7 @@ export function App() {
   );
   const location = useLocation();
   const navigateUrl = useNavigate();
+  const callEngine = useCallEngine();
   const pathname = location.pathname;
   const [searchQuery, setSearchQuery] = useState('');
   const [inboxFocus, setInboxFocus] = useState<string | null>(null);
@@ -480,9 +486,19 @@ export function App() {
         backend.chatMessages[backend.chatMessages.length - 1].id
       }`
     : '';
-  const crewSignature =
-    backend.crews?.map((crew) => `${crew.id}:${crew.joined ? 1 : 0}:${crew.members}`).join('|') ??
-    '';
+  const crewSignature = backend.crews
+    ? backend.crews
+        .map(
+          (crew) =>
+            `${crew.id}:${crew.joined ? 1 : 0}:${crew.members}:${crew.online}:${crew.name}:${crew.visibility}:${crew.maxMembers}:${crew.allowMemberInvites ? 1 : 0}:${crew.role ?? ''}:${crew.isDefault ? 1 : 0}:${crew.invited ? 1 : 0}`
+        )
+        .join('|')
+    : undefined;
+  const joinedCrewIds = useMemo(
+    () => (backend.crews ?? []).filter((crew) => crew.joined).map((crew) => crew.id),
+    [backend.crews]
+  );
+  const joinedCrewSignature = joinedCrewIds.join('|');
 
   // Hydrate the local demo state from Convex so messages survive reloads and
   // stay in sync across tabs. Convex rows are scoped by account, so a brand-new
@@ -501,19 +517,43 @@ export function App() {
 
   useEffect(() => {
     const remote = backend.crews;
-    if (!remote?.length) return;
+    if (remote === undefined) return;
     setState((prev) => ({ ...prev, crews: remote }));
   }, [crewSignature]);
 
-  // Keep the call subscription pointed at the call room that is on screen.
+  // Crew presence heartbeat: one session per tab, refreshed while connected,
+  // explicitly removed on unmount/pagehide, and ignored once stale server-side.
+  useEffect(() => {
+    if (!backend.enabled || !user?.email) return;
+    const ids = joinedCrewSignature ? joinedCrewSignature.split('|') : [];
+    if (ids.length === 0) return;
+    const sessionId = getCrewPresenceSessionId();
+    const beat = () => backend.actions.heartbeatCrewPresence(ids, sessionId);
+    const leave = () => backend.actions.leaveCrewPresence(ids, sessionId);
+    beat();
+    const timer = window.setInterval(beat, CREW_PRESENCE_HEARTBEAT_MS);
+    window.addEventListener('focus', beat);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') beat();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', leave);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', beat);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', leave);
+      leave();
+    };
+  }, [backend.enabled, user?.email, joinedCrewSignature]);
+
+  // Keep the call subscription alive for the whole call, not just while a call
+  // screen is mounted. Navigation only changes the view; it never leaves the
+  // room. `setActiveCall(null)` is reserved for End/Leave.
   useEffect(() => {
     if (!backend.enabled) return;
-    backend.actions.setActiveCall(
-      state.activeScreen === 'video-call' || state.activeScreen === 'direct-call'
-        ? state.activeCallKey || null
-        : null
-    );
-  }, [backend.enabled, state.activeScreen, state.activeCallKey]);
+    backend.actions.setActiveCall(state.activeCallKey || null);
+  }, [backend.enabled, state.activeCallKey]);
 
   // The URL is the source of truth. Every page and every zone has its own path,
   // so a refresh, a shared link and back/forward all open the same screen.
@@ -558,9 +598,10 @@ export function App() {
         ...state,
         musicTracks: sanitizePersistedTracks(state.musicTracks),
       };
+      // Never persist live crew state; it is derived from Convex on every load.
       window.localStorage.setItem(
         workspaceStorageKey(loadedAccountRef.current),
-        JSON.stringify(serializableState)
+        JSON.stringify({ ...serializableState, crews: [] })
       );
     } catch {
       // Ignore storage quota errors
@@ -1092,6 +1133,7 @@ export function App() {
     // full meeting room.
     const scope = options?.scope ?? (options?.threadId ? 'direct' : 'party');
     const nextScreen = scope === 'direct' ? 'direct-call' : 'video-call';
+    callReturnScreenRef.current = nextScreen;
     const nextPath = screenPath(nextScreen);
     if (pathname !== nextPath) navigateUrl(nextPath);
     setState((prev) => ({ ...prev, activeScreen: nextScreen }));
@@ -1104,6 +1146,9 @@ export function App() {
   };
   const [webRTCConfig, setWebRTCConfig] = useState<WebRTCRoomConfig | null>(null);
   const webRTCConfigRequestRef = useRef(0);
+  // The screen the call started on. PiP "Return to call" uses this instead of
+  // whichever view happens to be mounted, and navigation never changes it.
+  const callReturnScreenRef = useRef<'video-call' | 'direct-call'>('video-call');
 
   const loadWebRTCConfig = useCallback(async () => {
     if (!backend.enabled || !state.activeCallKey) return null;
@@ -1125,36 +1170,16 @@ export function App() {
     state.settings.displayName,
   ]);
 
-  const callScreenOpen =
-    state.activeScreen === 'video-call' || state.activeScreen === 'direct-call';
-  useEffect(() => {
-    if (callScreenOpen) return;
-    webRTCConfigRequestRef.current += 1;
-    setWebRTCConfig(null);
-    // Leaving the call screen without pressing End/Leave must still release
-    // the room: mark the participant left (or end the call for the host) and
-    // drop voice-channel presence, so nobody shows up as joined forever.
-    if (backend.enabled && state.activeCallKey) {
-      const key = state.activeCallKey;
-      const zoneId = key.startsWith('voice-') ? key.slice('voice-'.length) : null;
-      backend.actions.endCall(key, callCaller, backend.activeCall?.role === 'host');
-      backend.actions.setActiveCall(null);
-      if (zoneId) backend.actions.leaveVoiceChannel(zoneId, callCaller);
-      setState((prev) => ({
-        ...prev,
-        activeCallKey: '',
-        activeCallRoom: '',
-        activeCallParticipants: [],
-      }));
-    }
-    // `callCaller` is derived from the current user settings each render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [callScreenOpen, backend.enabled, backend.activeCall?.role, state.activeCallKey]);
+  // Navigation no longer ends a call. The room config and the WebRTC engine
+  // live as long as `activeCallKey`; only End/Leave clears them, so leaving a
+  // call view must never tear down media.
 
   // Load the room config immediately, then retry transient failures (Convex
   // wake-up, join race) with backoff instead of leaving the call media-less.
+  // It stays loaded while the call is active, even on other screens, so PiP
+  // and background audio keep working after navigation.
   useEffect(() => {
-    if (!callScreenOpen) return;
+    if (!state.activeCallKey) return;
     let cancelled = false;
     let timer: number | null = null;
     let attempt = 0;
@@ -1173,15 +1198,13 @@ export function App() {
       cancelled = true;
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, [callScreenOpen, loadWebRTCConfig]);
+  }, [state.activeCallKey, loadWebRTCConfig]);
 
   // A call is answered only when the room is live and both people joined.
   const joinedCount =
     backend.activeCallParticipants?.filter((participant) => participant.status === 'joined')
       .length ?? 0;
   const [demoAnswered, setDemoAnswered] = useState(false);
-  const callInProgress =
-    state.activeScreen === 'direct-call' || state.activeScreen === 'video-call';
   const callAnswered = backend.enabled
     ? Boolean(backend.activeCall?.status === 'live' && joinedCount >= 2)
     : demoAnswered;
@@ -1193,19 +1216,71 @@ export function App() {
     ? backend.activeCallParticipants
     : state.activeCallParticipants;
 
+  // Feed the one global call engine. `sameCallSession` keeps unrelated renders
+  // and navigation from touching the peer connections; only a real call change
+  // (new room, roster, media defaults, ICE config) reaches `useWebRTC`.
+  const startCallSession = callEngine.startSession;
   useEffect(() => {
-    if (!callInProgress) {
+    if (!webRTCConfig?.configured || !state.activeCallKey) return;
+    // Direct calls used to mount their media stage only after the peer answered;
+    // keep that behavior. Group rooms and voice channels start as soon as the
+    // room config is available.
+    const answered = callAnswered || demoAnswered;
+    const mediaReady =
+      callReturnScreenRef.current !== 'direct-call' || answered;
+    startCallSession({
+      clientKey: state.activeCallKey,
+      configured: webRTCConfig.configured && mediaReady,
+      kind: state.activeCallKind === 'video' ? 'video' : 'voice',
+      callerName: callCaller.name,
+      callerEmail: callCaller.email,
+      selfId: webRTCConfig.selfParticipantId ?? null,
+      participants: callParticipants.map((person) => ({
+        id: person.id,
+        name: person.name,
+        email: person.email,
+        avatar: person.avatar,
+        initials: person.initials,
+        status: person.status,
+        isMuted: person.isMuted,
+        isCameraOn: person.isCameraOn,
+        isScreenSharing: person.isScreenSharing,
+      })),
+      iceServers: webRTCConfig.iceServers,
+      startWithAudioMuted: Boolean(webRTCConfig.startWithAudioMuted),
+      startWithVideoMuted: Boolean(webRTCConfig.startWithVideoMuted),
+      timerRunning: answered,
+      screen: callReturnScreenRef.current,
+      title: state.activeCallRoom,
+    });
+  }, [
+    startCallSession,
+    webRTCConfig,
+    state.activeCallKey,
+    state.activeCallKind,
+    state.activeCallRoom,
+    callCaller.name,
+    callCaller.email,
+    callParticipants,
+    callAnswered,
+    demoAnswered,
+  ]);
+
+  useEffect(() => {
+    // Only a genuinely new/ended call clears the answered timestamp. Navigating
+    // away from the call view must not turn a connected call into "Missed".
+    if (!state.activeCallKey) {
       answeredAtRef.current = null;
       setDemoAnswered(false);
       return;
     }
     // Demo mode has no second user, so a simulated receiver answers after 4s.
-    if (!backend.enabled && state.activeScreen === 'direct-call') {
+    if (!backend.enabled && callReturnScreenRef.current === 'direct-call' && !demoAnswered) {
       const timer = window.setTimeout(() => setDemoAnswered(true), 4000);
       return () => window.clearTimeout(timer);
     }
     return;
-  }, [callInProgress, backend.enabled, state.activeScreen, state.activeCallKey]);
+  }, [backend.enabled, demoAnswered, state.activeCallKey]);
 
   useEffect(() => {
     if (callAnswered && answeredAtRef.current === null) answeredAtRef.current = Date.now();
@@ -1247,6 +1322,7 @@ export function App() {
     backend.actions.acceptCall(call.clientKey, callCaller);
     backend.actions.setActiveCall(call.clientKey);
     const nextScreen = call.scope === 'direct' ? 'direct-call' : 'video-call';
+    callReturnScreenRef.current = nextScreen;
     setState((prev) => ({
       ...prev,
       activeCallRoom: call.title,
@@ -1318,8 +1394,12 @@ export function App() {
     if (backend.enabled && voiceZoneId) {
       backend.actions.leaveVoiceChannel(voiceZoneId, callCaller);
     }
+    // Only an explicit End/Leave tears down the global engine. Navigation and
+    // visibility changes deliberately do not call this.
+    callEngine.endSession();
+    webRTCConfigRequestRef.current += 1;
     setWebRTCConfig(null);
-    if (state.activeScreen === 'direct-call') logCallToInbox();
+    if (callReturnScreenRef.current === 'direct-call') logCallToInbox();
     setState((prev) => ({
       ...prev,
       activeCallKey: '',
@@ -1329,6 +1409,13 @@ export function App() {
     navigate('dashboard');
     showToast(endForAll ? 'Ended the call for everyone.' : 'Left the call.');
   };
+
+  // PiP's End button runs this exact host cleanup instead of stopping media
+  // inside the floating window.
+  const registerEndCall = callEngine.registerEndCall;
+  useEffect(() => {
+    registerEndCall(() => endActiveCall(false));
+  }, [registerEndCall, endActiveCall]);
 
   const activeVoiceZoneId = state.activeCallKey.startsWith('voice-')
     ? state.activeCallKey.slice('voice-'.length)
@@ -1351,6 +1438,7 @@ export function App() {
       activeCallKey: clientKey,
       activeScreen: 'video-call',
     }));
+    callReturnScreenRef.current = 'video-call';
     const nextPath = screenPath('video-call');
     if (pathname !== nextPath) navigateUrl(nextPath);
     showToast(`Joining ${zone.name}…`);
@@ -1603,11 +1691,9 @@ export function App() {
   const openCrewImagePicker = (crewId: string) => {
     const crew = state.crews.find((c) => c.id === crewId);
     if (!crew) return;
-    const defaultCrew = INITIAL_CREWS.find((c) => c.id === crewId);
     setImagePicker({
       title: `Change ${crew.name} Cover`,
       currentSrc: crew.image,
-      defaultSrc: defaultCrew?.image,
       category: 'banner',
       aspect: 'wide',
       onApply: (nextSrc) => {
@@ -1948,16 +2034,17 @@ export function App() {
             }}
             onToggleJoinCrew={(crewId) => {
               const target = state.crews.find((c) => c.id === crewId);
-              setState((prev) => ({
-                ...prev,
-                crews: prev.crews.map((c) =>
-                  c.id === crewId ? { ...c, joined: !c.joined } : c
-                ),
-              }));
-              if (backend.enabled) backend.actions.toggleCrewJoin(crewId);
-              if (target) {
-                showToast(target.joined ? `Left ${target.name}` : `Joined ${target.name}!`);
+              if (!backend.enabled) {
+                showToast('Crews need a live Convex backend.');
+                return;
               }
+              if (!target) return;
+              void (async () => {
+                const result = target.joined
+                  ? await backend.actions.leaveCrew(crewId)
+                  : await backend.actions.joinCrew(crewId);
+                showToast(result.message);
+              })();
             }}
             onToggleFollowCreator={(creatorId) => {
               setState((prev) => ({
@@ -1990,10 +2077,11 @@ export function App() {
               setState((prev) => ({ ...prev, notificationCount: 0 }));
               showToast('Notifications cleared.');
             }}
-            onStartMeeting={() => handleStartCall('Apex Cyber Squad · Voice Lobby')}
+            onStartMeeting={(title) => handleStartCall(title ?? 'Crew Voice Lobby')}
             onNavigate={navigate}
             onSelectZone={selectZone}
             onShowToast={showToast}
+            onCreateCrew={() => setModal('create-crew')}
           />
         )}
 
@@ -2595,12 +2683,14 @@ export function App() {
           )}
 
           {modal === 'create-crew' && (
-            <InfoActionModal
-              title="Launch a New Squad Crew"
-              body="Create a public or invite-only crew hub with dedicated ranked channels, 60fps replay vault, and tournament brackets."
-              primaryLabel="Open Crew Lobby"
-              onPrimary={() => navigate('crew')}
+            <CreateCrewModal
               onClose={() => setModal(null)}
+              onCreate={async (input) => {
+                const result = await backend.actions.createCrew(input);
+                showToast(result.message);
+                if (result.ok) navigate('crew');
+                return result;
+              }}
             />
           )}
         </AnimatePresence>

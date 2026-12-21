@@ -9,9 +9,9 @@ import type {
   WorkspaceScreen,
 } from '../types';
 import type { CallIdentity } from '../lib/backend';
-import { formatCallTimer } from '../utils/workspaceLogic';
 import { resolveCustomImage } from '../utils/imageLogic';
 import { Icon } from '../components/Icon';
+import { useCallEngine } from '../components/calling/CallEngineProvider';
 import { WebRTCStage } from '../components/calling/WebRTCStage';
 import type { WebRTCStageActions } from '../components/calling/WebRTCStage';
 import { LocalMediaStage } from '../components/calling/LocalMediaStage';
@@ -119,7 +119,7 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
     (person) => person.status !== 'left' && !isSelfParticipant(person)
   );
   const isVideoCall = callKind === 'video';
-  const [elapsedSec, setElapsedSec] = useState(0);
+  const callEngine = useCallEngine();
   const [layoutMode, setLayoutMode] = useState<'screen' | 'grid'>(isVideoCall ? 'screen' : 'grid');
   const [micOn, setMicOn] = useState(!webRTCConfig?.startWithAudioMuted);
   const [camOn, setCamOn] = useState(isVideoCall && !webRTCConfig?.startWithVideoMuted);
@@ -140,12 +140,8 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
   refreshRef.current = onRefreshWebRTCConfig;
   joinedRef.current = onCallJoined;
 
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setElapsedSec((s) => s + 1);
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, []);
+  // The global engine owns the wall-clock timer so this view and PiP stay in
+  // sync even when the route unmounts or the tab is throttled.
 
   useEffect(() => {
     if (!webRTCConfig?.roomName) return;
@@ -280,7 +276,7 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
           onOpenMembers={() => setRightTab('people')}
           onStartMeeting={() => onNavigate('dashboard')}
           inCall
-          callTimer={formatCallTimer(elapsedSec)}
+          callTimer={callEngine.elapsedLabel}
           onEndCall={onEndCall}
         />
 

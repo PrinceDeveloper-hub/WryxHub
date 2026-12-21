@@ -13,6 +13,7 @@ import { ManifestoPage } from "./pages/guest/ManifestoPage";
 import { ArsenalPage } from "./pages/guest/ArsenalPage";
 import { SignalPage } from "./pages/guest/SignalPage";
 import { LocalAuthProvider, useLocalAuth } from "@/components/LocalAuthProvider";
+import { CallEngineProvider } from "@/components/calling/CallEngineProvider";
 import { ConvexBackendProviders } from "@/lib/backendConvex";
 import { PostHogWrapper } from "@/lib/posthog";
 import { initTheme } from "@/lib/theme";
@@ -254,6 +255,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter>
       <AppProviders>
+        <CallEngineProvider>
         <Routes>
           {/* Public guest site */}
           <Route element={<GuestLayout />}>
@@ -275,6 +277,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           {/* Every workspace page and zone route, and the 404 page */}
           <Route path="*" element={<WorkspaceRoute />} />
         </Routes>
+        </CallEngineProvider>
       </AppProviders>
     </BrowserRouter>
   </React.StrictMode>

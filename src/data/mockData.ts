@@ -4,7 +4,6 @@ import {
   AuditLogEntry,
   ChatMessage,
   CreatorProfile,
-  DiscoverCrew,
   FriendSuggestion,
   InboxMessage,
   ModerationReport,
@@ -155,56 +154,6 @@ export const CHANNEL_SHORTCUTS = [
 
 export const INITIAL_MESSAGES: ChatMessage[] = [];
 export const INITIAL_INBOX: InboxMessage[] = [];
-
-export const INITIAL_CREWS: DiscoverCrew[] = [
-  {
-    id: 'crew-featured',
-    name: 'Cyber-Arena Pro League',
-    category: 'esports',
-    members: 4820,
-    online: 320,
-    image: IMAGES.streamFeaturedCyber,
-    joined: false,
-    description: 'Daily ranked scrims & VOD reviews',
-    featured: true,
-  },
-  {
-    id: 'crew-vanguard',
-    name: 'Vanguard FPS Crew',
-    category: 'esports',
-    members: 1940,
-    online: 84,
-    image: IMAGES.replayFpsClutch,
-    joined: false,
-  },
-  {
-    id: 'crew-citadel',
-    name: 'Crystal Citadel Raiders',
-    category: 'rpg',
-    members: 2410,
-    online: 112,
-    image: IMAGES.replayRpgRaid,
-    joined: false,
-  },
-  {
-    id: 'crew-zerog',
-    name: 'Zero-G Drift Club',
-    category: 'esports',
-    members: 860,
-    online: 39,
-    image: IMAGES.replayRacingDrift,
-    joined: false,
-  },
-  {
-    id: 'crew-shader',
-    name: 'Shader & UI Guild',
-    category: 'indie',
-    members: 1120,
-    online: 56,
-    image: IMAGES.parties3d,
-    joined: false,
-  },
-];
 
 export const INITIAL_CREATORS: CreatorProfile[] = [];
 export const INITIAL_FRIEND_SUGGESTIONS: FriendSuggestion[] = [];

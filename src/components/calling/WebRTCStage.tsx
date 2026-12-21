@@ -1,26 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CallParticipant, WebRTCRoomConfig } from '@/types';
-import { useWebRTC } from '@/hooks/useWebRTC';
-import {
-  AUDIO_PLAY_TIMEOUT_MS,
-  classifyAudioPlayError,
-  connectionFailureMessage,
-  primeCallAudio,
-  releaseCallAudioContext,
-  selectRemoteAudioEntries,
-  shouldShowAudioUnlock,
-  shouldShowAudioUnlockAfterTimeout,
-} from '@/utils/callMedia';
+import { useCallEngine } from './CallEngineProvider';
+import { classifyAudioPlayError, connectionFailureMessage, selectRemoteAudioEntries } from '@/utils/callMedia';
 import { Icon } from '../Icon';
 
 /**
  * Media UI for a native WebRTC call.
  *
- * The component owns no signaling itself: `useWebRTC` keeps one
- * RTCPeerConnection per remote participant (P2P mesh) and exchanges SDP/ICE
- * through Convex. This stage renders the local preview, remote tiles, the
- * active screen share and the connection state, and exposes mic/camera/share
- * actions through `actionsRef` so the call chrome can drive real media.
+ * Peer connections, local media, remote audio and the call timer are owned by
+ * `CallEngineProvider` above the router. This stage is presentation only: it
+ * renders the local preview, remote tiles, the active screen share and the
+ * connection state, and exposes mic/camera/share actions through `actionsRef`
+ * so the call chrome can drive the one global media session.
  */
 
 export interface WebRTCStageActions {
@@ -66,244 +57,7 @@ interface MediaTileProps {
   isSelf?: boolean;
 }
 
-/**
- * Plays one remote participant's audio for the lifetime of the call stage.
- * Kept outside the layout branches so switching grid/share never remounts the
- * element or drops playback. Uses a dedicated hidden <audio> element and one
- * stable MediaStream per peer: tracks added later arrive through the stream's
- * `addtrack` event without swapping `srcObject`. When autoplay is blocked it
- * stays retrying on any tap/key press and reports the blocked state so the
- * stage can show an explicit "Tap to enable call audio" control. Playback
- * failures are logged with their reason instead of masked.
- */
-function RemoteAudio({
-  peerId,
-  peerName,
-  stream,
-  unlockTick,
-  onBlockedChange,
-}: {
-  peerId: string;
-  peerName: string;
-  stream: MediaStream | null;
-  unlockTick: number;
-  onBlockedChange: (peerId: string, blocked: boolean) => void;
-}) {
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const blockedRef = useRef(false);
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    let cancelled = false;
-    let pauseRetry: number | null = null;
-    let playTimeout: number | null = null;
-    let firedPlaying = false;
-
-    const publishBlocked = (blocked: boolean) => {
-      if (cancelled || blockedRef.current === blocked) return;
-      blockedRef.current = blocked;
-      onBlockedChange(peerId, blocked);
-    };
-
-    const hasLiveAudio = () =>
-      Boolean(stream?.getAudioTracks().some((track) => track.readyState === 'live'));
-
-    const clearPlayTimeout = () => {
-      if (playTimeout !== null) {
-        window.clearTimeout(playTimeout);
-        playTimeout = null;
-      }
-    };
-
-    // Show the unlock control if a live audio track exists and no `playing`
-    // event fired within three seconds, even when play() resolved.
-    const armPlayTimeout = () => {
-      if (cancelled || firedPlaying || playTimeout !== null) return;
-      if (!hasLiveAudio()) return;
-      const startedAt = Date.now();
-      playTimeout = window.setTimeout(() => {
-        playTimeout = null;
-        if (cancelled || firedPlaying || !hasLiveAudio()) return;
-        const elapsed = Date.now() - startedAt;
-        if (
-          shouldShowAudioUnlockAfterTimeout({
-            hasLiveAudio: true,
-            hasFiredPlaying: firedPlaying,
-            elapsedMs: elapsed,
-          })
-        ) {
-          console.warn(
-            '[webrtc] remote audio for',
-            peerName,
-            'has not fired playing after',
-            elapsed,
-            'ms; showing unlock control'
-          );
-          publishBlocked(true);
-        }
-      }, AUDIO_PLAY_TIMEOUT_MS);
-    };
-
-    const attemptPlay = () => {
-      if (cancelled || !audio || !stream) return;
-      if (!hasLiveAudio()) {
-        publishBlocked(false);
-        return;
-      }
-      if (audio.srcObject !== stream) {
-        audio.muted = false;
-        audio.volume = 1;
-        audio.srcObject = stream;
-      }
-      armPlayTimeout();
-      if (!audio.paused && !audio.ended && audio.readyState >= 2) {
-        publishBlocked(false);
-        return;
-      }
-      try {
-        const result = audio.play();
-        if (result && typeof result.then === 'function') {
-          result.then(
-            () => {
-              if (cancelled) return;
-              console.log('[webrtc] remote audio play() resolved for', peerName, {
-                peerId,
-                paused: audio.paused,
-                readyState: audio.readyState,
-                hasLiveAudio: hasLiveAudio(),
-              });
-              // A resolved play() promise is not proof of playback: wait for
-              // the playing event, with the three-second timeout as fallback.
-              if (!firedPlaying) armPlayTimeout();
-            },
-            (error: unknown) => {
-              if (cancelled) return;
-              const failure = classifyAudioPlayError(error);
-              console.warn('[webrtc] remote audio play failed for', peerName, failure, error);
-              if (shouldShowAudioUnlock(failure)) publishBlocked(true);
-            }
-          );
-        }
-      } catch (error) {
-        const failure = classifyAudioPlayError(error);
-        console.warn('[webrtc] remote audio play threw for', peerName, failure, error);
-        if (shouldShowAudioUnlock(failure)) publishBlocked(true);
-      }
-    };
-
-    if (!stream) {
-      audio.pause();
-      audio.srcObject = null;
-      publishBlocked(false);
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    audio.muted = false;
-    audio.volume = 1;
-    audio.srcObject = stream;
-
-    const onGesture = () => attemptPlay();
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') attemptPlay();
-    };
-    const onPlaying = () => {
-      firedPlaying = true;
-      clearPlayTimeout();
-      console.log('[webrtc] remote audio playing for', peerName, peerId, {
-        muted: audio.muted,
-        volume: audio.volume,
-        paused: audio.paused,
-        readyState: audio.readyState,
-        audioTracks: stream.getAudioTracks().map((track) => ({
-          enabled: track.enabled,
-          muted: track.muted,
-          readyState: track.readyState,
-        })),
-      });
-      publishBlocked(false);
-    };
-    const onPause = () => {
-      // Never let the element sit paused while a live audio track exists.
-      if (!hasLiveAudio()) return;
-      if (pauseRetry !== null) window.clearTimeout(pauseRetry);
-      pauseRetry = window.setTimeout(() => {
-        pauseRetry = null;
-        if (!cancelled) attemptPlay();
-      }, 250);
-    };
-    const onError = () => {
-      const mediaError = audio.error;
-      console.warn('[webrtc] remote audio element error for', peerName, peerId, {
-        code: mediaError?.code ?? null,
-        message: mediaError?.message ?? null,
-      });
-      attemptPlay();
-    };
-
-    window.addEventListener('pointerdown', onGesture, true);
-    window.addEventListener('touchstart', onGesture, { capture: true, passive: true });
-    window.addEventListener('click', onGesture, true);
-    window.addEventListener('keydown', onGesture, true);
-    window.addEventListener('focus', onGesture);
-    document.addEventListener('visibilitychange', onVisibility);
-    audio.addEventListener('playing', onPlaying);
-    audio.addEventListener('canplay', onGesture);
-    audio.addEventListener('pause', onPause);
-    audio.addEventListener('error', onError);
-    // Tracks can arrive after the stream was first attached (audio then video);
-    // start playback as soon as a live audio track exists.
-    const onTrackChange = () => {
-      if (!hasLiveAudio()) {
-        clearPlayTimeout();
-        publishBlocked(false);
-        return;
-      }
-      attemptPlay();
-    };
-    stream.addEventListener('addtrack', onTrackChange);
-    stream.addEventListener('removetrack', onTrackChange);
-
-    attemptPlay();
-
-    return () => {
-      cancelled = true;
-      clearPlayTimeout();
-      if (pauseRetry !== null) window.clearTimeout(pauseRetry);
-      window.removeEventListener('pointerdown', onGesture, true);
-      window.removeEventListener('touchstart', onGesture, true);
-      window.removeEventListener('click', onGesture, true);
-      window.removeEventListener('keydown', onGesture, true);
-      window.removeEventListener('focus', onGesture);
-      document.removeEventListener('visibilitychange', onVisibility);
-      audio.removeEventListener('playing', onPlaying);
-      audio.removeEventListener('canplay', onGesture);
-      audio.removeEventListener('pause', onPause);
-      audio.removeEventListener('error', onError);
-      stream.removeEventListener('addtrack', onTrackChange);
-      stream.removeEventListener('removetrack', onTrackChange);
-      if (blockedRef.current) {
-        blockedRef.current = false;
-        onBlockedChange(peerId, false);
-      }
-    };
-  }, [onBlockedChange, peerId, peerName, stream, unlockTick]);
-
-  return (
-    <audio
-      ref={audioRef}
-      autoPlay
-      preload="auto"
-      aria-hidden="true"
-      tabIndex={-1}
-      className="pointer-events-none fixed h-px w-px overflow-hidden opacity-0"
-    />
-  );
-}
-
-/** One participant: muted video for the picture; audio lives in RemoteAudio. */
+/** One participant: muted video for the picture; audio lives in CallAudioHost. */
 function MediaTile({
   name,
   initials,
@@ -334,7 +88,7 @@ function MediaTile({
         // while play() was pending; the next effect run starts playback.
         if (failure === 'aborted') return;
         // Tiles are display-only (muted video); remote audio lives in
-        // RemoteAudio. Never swallow other failures silently.
+        // CallAudioHost. Never swallow other failures silently.
         console.warn('[webrtc] video tile playback failed', failure);
       });
     };
@@ -408,64 +162,34 @@ export function WebRTCStage({
     config.configured ? null : 'WebRTC is not configured for this call.'
   );
   const [retrying, setRetrying] = useState(false);
-  const [audioUnlockTick, setAudioUnlockTick] = useState(0);
-  const [blockedAudioPeers, setBlockedAudioPeers] = useState<Set<string>>(new Set());
   const joinedNotifiedRef = useRef(false);
+  const failureNotifiedRef = useRef(false);
 
-  // Release the shared AudioContext used for audio priming when the stage
-  // unmounts (call ended or left). Priming in App.tsx stays unchanged.
-  useEffect(() => {
-    return () => {
-      releaseCallAudioContext();
-    };
-  }, []);
-
-  const handleAudioBlocked = useCallback((peerId: string, blocked: boolean) => {
-    setBlockedAudioPeers((prev) => {
-      if (prev.has(peerId) === blocked) return prev;
-      const next = new Set(prev);
-      if (blocked) next.add(peerId);
-      else next.delete(peerId);
-      return next;
-    });
-  }, []);
-
-  const handleEnableAudio = useCallback(() => {
-    primeCallAudio();
-    setAudioUnlockTick((tick) => tick + 1);
-  }, []);
-
-  const handleError = useCallback(
-    (message: string) => {
-      setLastError(message);
-      onError?.(message);
-    },
-    [onError]
-  );
-
-  const rtc = useWebRTC({
-    clientKey: config.callClientKey,
-    self: caller,
-    kind: config.kind,
-    participants,
-    active: Boolean(config.configured && config.callClientKey),
-    iceServers: config.iceServers,
-    selfId: config.selfParticipantId ?? null,
-    startWithAudioMuted: config.startWithAudioMuted,
-    startWithVideoMuted: config.kind !== 'video' || config.startWithVideoMuted,
-    onError: handleError,
-    onConnectionStateChange: (state) => {
-      onConnectionChanged?.(state === 'connected');
-      if (state === 'connected' && !joinedNotifiedRef.current) {
-        joinedNotifiedRef.current = true;
-        onJoined?.();
-      }
-      if (state === 'failed') onLeft?.();
-    },
-  });
-
+  // Presentation-only view of the global engine. No RTCPeerConnection,
+  // getUserMedia call or media track is owned by this component, so unmounting
+  // the route can never stop the call.
+  const rtc = useCallEngine();
   const { toggleAudio, toggleVideo, startScreenShare, stopScreenShare, trackState, localStream } =
     rtc;
+
+  useEffect(() => {
+    onConnectionChanged?.(rtc.connectionState === 'connected');
+  }, [onConnectionChanged, rtc.connectionState]);
+
+  useEffect(() => {
+    if (rtc.connectionState !== 'connected' || joinedNotifiedRef.current) return;
+    joinedNotifiedRef.current = true;
+    onJoined?.();
+  }, [onJoined, rtc.connectionState]);
+
+  useEffect(() => {
+    if (rtc.connectionState !== 'failed' || failureNotifiedRef.current) return;
+    failureNotifiedRef.current = true;
+    const message = 'Could not connect to the other participant.';
+    setLastError(message);
+    onError?.(message);
+    onLeft?.();
+  }, [onError, onLeft, rtc.connectionState]);
 
   const handleToggleAudio = useCallback(async () => {
     const enabled = await toggleAudio();
@@ -545,8 +269,8 @@ export function WebRTCStage({
     participants
   );
   const audioBlocked =
-    remoteAudioEntries.some((entry) => blockedAudioPeers.has(entry.peerId)) ||
-    Array.from(blockedAudioPeers).length > 0;
+    remoteAudioEntries.some((entry) => rtc.blockedAudioPeers.has(entry.peerId)) ||
+    rtc.blockedAudioPeers.size > 0;
   const sharingPeer = joined.find(
     (person) => person.isScreenSharing && person.id !== selfId
   );
@@ -566,12 +290,16 @@ export function WebRTCStage({
     setRetrying(true);
     setLastError(null);
     try {
-      await rtc.stop();
-      await rtc.start();
+      await rtc.retryMedia();
     } finally {
       setRetrying(false);
     }
-  }, [rtc]);
+  }, [rtc.retryMedia]);
+
+  const handleOpenPip = useCallback(async () => {
+    const ok = await rtc.openPip();
+    if (!ok) onError?.('Picture-in-Picture is not available in this browser.');
+  }, [onError, rtc.openPip]);
 
   const connectionLabel =
     rtc.connectionState === 'connected'
@@ -595,16 +323,6 @@ export function WebRTCStage({
 
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden rounded-xl bg-dark-surface-container-lowest">
-      {remoteAudioEntries.map((entry) => (
-        <RemoteAudio
-          key={entry.peerId}
-          peerId={entry.peerId}
-          peerName={entry.name}
-          stream={entry.stream}
-          unlockTick={audioUnlockTick}
-          onBlockedChange={handleAudioBlocked}
-        />
-      ))}
       <div className="relative flex-1 overflow-hidden">
         {showingShare && shareStream ? (
           <div className="absolute inset-0 flex items-center justify-center bg-black">
@@ -713,7 +431,7 @@ export function WebRTCStage({
           <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-gutter-sm">
             <button
               type="button"
-              onClick={handleEnableAudio}
+              onClick={rtc.unlockAudio}
               className="pointer-events-auto inline-flex items-center gap-gutter-xs rounded-full bg-dark-primary-container px-gutter-lg py-2 font-label text-label-md text-dark-on-primary-container clay-btn-primary"
             >
               <Icon name="volume_up" size={18} />
@@ -723,6 +441,16 @@ export function WebRTCStage({
         )}
 
         <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-dark-surface-container-lowest/90 px-gutter-sm py-1 clay-pill">
+          <button
+            type="button"
+            onClick={() => void handleOpenPip()}
+            disabled={rtc.pipOpen}
+            title="Picture-in-Picture"
+            aria-label="Open picture-in-picture"
+            className="flex h-6 w-6 items-center justify-center rounded-full text-dark-on-surface-variant transition-colors hover:bg-dark-surface-container-high hover:text-dark-primary disabled:opacity-50"
+          >
+            <Icon name="picture_in_picture_alt" size={14} />
+          </button>
           <span
             className={`h-2 w-2 rounded-full ${
               rtc.connectionState === 'connected'

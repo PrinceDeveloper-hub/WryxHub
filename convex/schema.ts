@@ -745,10 +745,11 @@ export default defineSchema({
     .index("by_created", ["createdAt"])
     .index("by_external_id", ["externalId"]),
 
-  // Crews (legacy - used by chat.ts)
+  // Shared crews. Legacy rows (without `managed`) stay in the table for old
+  // owner-scoped chat callers, but the real-time crew system ignores them.
   crews: defineTable({
     externalId: v.string(),
-    /** Account that owns this row; see `chatMessages.ownerKey`. */
+    /** Legacy account owner for pre-managed rows. New crews are shared. */
     ownerKey: v.optional(v.string()),
     name: v.string(),
     category: v.union(
@@ -762,17 +763,96 @@ export default defineSchema({
     joined: v.boolean(),
     description: v.optional(v.string()),
     featured: v.optional(v.boolean()),
+    /** True for rows owned by the shared crew system. */
+    managed: v.optional(v.boolean()),
+    ownerId: v.optional(v.id("users")),
+    visibility: v.optional(v.union(v.literal("public"), v.literal("private"))),
+    maxMembers: v.optional(v.number()),
+    allowMemberInvites: v.optional(v.boolean()),
+    isDefault: v.optional(v.boolean()),
+    createdAt: v.optional(v.number()),
+    updatedAt: v.optional(v.number()),
   }).index("by_external_id", ["externalId"]),
 
   crewMembers: defineTable({
     crewExternalId: v.string(),
+    userId: v.optional(v.id("users")),
     name: v.optional(v.string()),
     email: v.optional(v.string()),
     avatar: v.optional(v.string()),
     initials: v.optional(v.string()),
     role: v.optional(v.string()),
+    membershipStatus: v.optional(
+      v.union(v.literal("active"), v.literal("left"), v.literal("removed")),
+    ),
     joinedAt: v.optional(v.number()),
+    leftAt: v.optional(v.number()),
+  })
+    .index("by_crew", ["crewExternalId"])
+    .index("by_crew_user", ["crewExternalId", "userId"])
+    .index("by_user", ["userId"]),
+
+  crewInvitations: defineTable({
+    crewExternalId: v.string(),
+    inviterId: v.id("users"),
+    inviteeId: v.optional(v.id("users")),
+    inviteCode: v.string(),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("accepted"),
+      v.literal("declined"),
+      v.literal("revoked"),
+      v.literal("expired"),
+    ),
+    expiresAt: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_crew", ["crewExternalId"])
+    .index("by_invitee", ["inviteeId"])
+    .index("by_code", ["inviteCode"])
+    .index("by_crew_invitee", ["crewExternalId", "inviteeId"]),
+
+  crewChannels: defineTable({
+    crewExternalId: v.string(),
+    name: v.string(),
+    type: v.union(v.literal("text"), v.literal("voice")),
+    createdBy: v.id("users"),
+    createdByName: v.string(),
+    createdAt: v.number(),
   }).index("by_crew", ["crewExternalId"]),
+
+  crewChannelMessages: defineTable({
+    crewExternalId: v.string(),
+    channelId: v.string(),
+    authorId: v.id("users"),
+    authorName: v.string(),
+    authorAvatar: v.optional(v.string()),
+    text: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_crew", ["crewExternalId"])
+    .index("by_channel_created", ["channelId", "createdAt"]),
+
+  // One row per browser tab/session. A user is online in a crew while at
+  // least one of their sessions has a fresh heartbeat. Stale rows are pruned
+  // by the next heartbeat; queries ignore them even before pruning.
+  crewPresenceSessions: defineTable({
+    crewExternalId: v.string(),
+    userId: v.id("users"),
+    sessionId: v.string(),
+    lastHeartbeatAt: v.number(),
+    connectedAt: v.number(),
+  })
+    .index("by_crew", ["crewExternalId"])
+    .index("by_user", ["userId"])
+    .index("by_crew_user_session", ["crewExternalId", "userId", "sessionId"]),
+
+  crewRateLimits: defineTable({
+    userId: v.id("users"),
+    action: v.union(v.literal("create"), v.literal("invite")),
+    createdAt: v.number(),
+  }).index("by_user_action_created", ["userId", "action", "createdAt"]),
 
   // ============ Study Zone ============
 

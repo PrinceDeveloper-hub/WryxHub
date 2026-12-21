@@ -170,14 +170,21 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                     {featuredCrew.name}
                   </h1>
                   <p className="font-body text-body-sm text-dark-on-surface-variant tabular-nums">
-                    {featuredCrew.members.toLocaleString()} members · {featuredCrew.online} online ·{' '}
+                    {featuredCrew.members.toLocaleString()} / {featuredCrew.maxMembers.toLocaleString()} members ·{' '}
+                    {featuredCrew.online} online ·{' '}
+                    {featuredCrew.visibility === 'private' ? 'Private' : 'Public'} ·{' '}
                     {featuredCrew.description}
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => onToggleJoinCrew(featuredCrew.id)}
-                  className={`inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-lg transition-all whitespace-nowrap ${
+                  disabled={!featuredCrew.joined && featuredCrew.members >= featuredCrew.maxMembers}
+                  onClick={() =>
+                    featuredCrew.joined
+                      ? onNavigate('crew')
+                      : onToggleJoinCrew(featuredCrew.id)
+                  }
+                  className={`inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-lg transition-all whitespace-nowrap disabled:opacity-50 ${
                     featuredCrew.joined
                       ? 'bg-dark-tertiary-container text-dark-on-tertiary-container'
                       : 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
@@ -188,7 +195,11 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                     size={16}
                   />
                   <span className="font-label text-label-md">
-                    {featuredCrew.joined ? 'Joined Crew' : 'Join Crew'}
+                    {featuredCrew.joined
+                      ? 'Open Crew'
+                      : featuredCrew.members >= featuredCrew.maxMembers
+                      ? 'Crew Full'
+                      : 'Join Crew'}
                   </span>
                 </button>
               </div>
@@ -201,7 +212,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
               Trending Crews
             </h2>
             <span className="font-mono text-mono-sm text-dark-secondary tabular-nums">
-              {trendingCrews.length} Verified
+              {trendingCrews.length} Crews
             </span>
           </div>
 
@@ -227,26 +238,39 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                       {crew.name}
                     </h3>
                     <span className="font-body text-body-sm text-dark-on-surface-variant tabular-nums">
-                      {crew.members.toLocaleString()} members · {crew.online} online
+                      {crew.members.toLocaleString()} / {crew.maxMembers.toLocaleString()} members ·{' '}
+                      {crew.online} online · {crew.visibility === 'private' ? 'Private' : 'Public'}
                     </span>
                   </div>
                   <button
                     type="button"
-                    onClick={() => onToggleJoinCrew(crew.id)}
-                    className={`px-gutter-sm py-1.5 rounded-lg shrink-0 transition-colors ${
+                    disabled={!crew.joined && crew.members >= crew.maxMembers}
+                    onClick={() =>
+                      crew.joined ? onNavigate('crew') : onToggleJoinCrew(crew.id)
+                    }
+                    className={`px-gutter-sm py-1.5 rounded-lg shrink-0 transition-colors disabled:opacity-50 ${
                       crew.joined
                         ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
                         : 'bg-dark-surface-container-high clay-pill text-dark-secondary hover:text-dark-on-surface'
                     }`}
                   >
                     <span className="font-label text-label-sm">
-                      {crew.joined ? 'Joined' : 'Join'}
+                      {crew.joined
+                        ? 'Open'
+                        : crew.members >= crew.maxMembers
+                        ? 'Full'
+                        : 'Join'}
                     </span>
                   </button>
                 </div>
               </article>
             ))}
           </div>
+          {trendingCrews.length === 0 && (
+            <p className="p-3 rounded-lg bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant">
+              No public crews to show yet. Use Create Crew to start one.
+            </p>
+          )}
         </section>
       </MotionMain>
 

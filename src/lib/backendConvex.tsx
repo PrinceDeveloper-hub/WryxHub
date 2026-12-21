@@ -5,6 +5,10 @@ import type {
   ActiveCallInfo,
   CallParticipant,
   ChatMessage,
+  CrewActionResult,
+  CrewChannelMessage,
+  CrewDetails,
+  CrewInvitationView,
   DiscoverCrew,
   FriendActionResult,
   FriendProfile,
@@ -88,6 +92,11 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [activeCallKey, setActiveCallKey] = useState<string | null>(null);
+  const [activeCrewId, setActiveCrewId] = useState<string | null>(null);
+  const [activeCrewChannel, setActiveCrewChannel] = useState<{
+    crewId: string;
+    channelId: string;
+  } | null>(null);
   const { user } = useAuth();
   const callerName = user?.name ?? '';
   const callerEmail = user?.email ?? '';
@@ -117,7 +126,22 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
   const threadRows = useQuery(api.inbox.listThreads, { ownerKey });
   const messageRows = useQuery(api.chat.listMessages, { ownerKey, limit: 300 });
   const zoneRows = useQuery(api.chat.listZones, { ownerKey });
-  const crewRows = useQuery(api.chat.listCrews, { ownerKey });
+  const crewRows = useQuery(api.chat.listCrews, { ...friendIdentity });
+  const crewDetailsRow = useQuery(
+    api.chat.getCrewDetails,
+    activeCrewId ? { crewExternalId: activeCrewId, ...friendIdentity } : 'skip',
+  );
+  const crewInvitationRows = useQuery(api.chat.listCrewInvitations, { ...friendIdentity });
+  const crewChannelMessageRows = useQuery(
+    api.chat.listCrewChannelMessages,
+    activeCrewChannel
+      ? {
+          crewExternalId: activeCrewChannel.crewId,
+          channelId: activeCrewChannel.channelId,
+          ...friendIdentity,
+        }
+      : 'skip',
+  );
   const callRow = useQuery(
     api.calls.getByClientKey,
     activeCallKey
@@ -159,7 +183,20 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
   const toggleReactionMutation = useMutation(api.chat.toggleReaction);
   const createZoneMutation = useMutation(api.chat.createZone);
   const deleteZoneMutation = useMutation(api.chat.deleteZone);
-  const toggleCrewMutation = useMutation(api.chat.toggleCrewJoin);
+  const createCrewMutation = useMutation(api.chat.createCrew);
+  const updateCrewSettingsMutation = useMutation(api.chat.updateCrewSettings);
+  const joinCrewMutation = useMutation(api.chat.joinCrew);
+  const leaveCrewMutation = useMutation(api.chat.leaveCrew);
+  const inviteCrewMemberMutation = useMutation(api.chat.inviteCrewMember);
+  const respondCrewInvitationMutation = useMutation(api.chat.respondCrewInvitation);
+  const removeCrewMemberMutation = useMutation(api.chat.removeCrewMember);
+  const setCrewMemberRoleMutation = useMutation(api.chat.setCrewMemberRole);
+  const transferCrewOwnershipMutation = useMutation(api.chat.transferCrewOwnership);
+  const deleteCrewMutation = useMutation(api.chat.deleteCrew);
+  const createCrewChannelMutation = useMutation(api.chat.createCrewChannel);
+  const sendCrewChannelMessageMutation = useMutation(api.chat.sendCrewChannelMessage);
+  const heartbeatCrewPresenceMutation = useMutation(api.chat.heartbeatCrewPresence);
+  const leaveCrewPresenceMutation = useMutation(api.chat.leaveCrewPresence);
 
   const startCallMutation = useMutation(api.calls.start);
   const joinCallMutation = useMutation(api.calls.join);
@@ -424,17 +461,43 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
   const crews = useMemo<DiscoverCrew[] | undefined>(() => {
     if (!crewRows) return undefined;
     return crewRows.map((crew) => ({
-      id: crew.externalId,
+      id: String(crew.id ?? crew.externalId),
       name: crew.name,
-      category: crew.category,
-      members: crew.members,
-      online: crew.online,
-      image: crew.image,
-      joined: crew.joined,
+      category: crew.category ?? 'esports',
+      members: crew.members ?? 0,
+      online: crew.online ?? 0,
+      image: crew.image ?? '',
+      joined: Boolean(crew.joined),
       description: crew.description,
-      featured: crew.featured,
+      featured: Boolean(crew.featured),
+      visibility: crew.visibility === 'private' ? 'private' : 'public',
+      maxMembers: crew.maxMembers ?? 50,
+      allowMemberInvites: crew.allowMemberInvites !== false,
+      isDefault: Boolean(crew.isDefault),
+      ownerId: crew.ownerId,
+      ownerName: crew.ownerName ?? 'Crew owner',
+      role: crew.role ?? null,
+      invited: Boolean(crew.invited),
+      createdAt: crew.createdAt ?? 0,
+      updatedAt: crew.updatedAt ?? 0,
     }));
   }, [crewRows]);
+
+  const crewDetails = useMemo<CrewDetails | null | undefined>(() => {
+    if (!activeCrewId) return undefined;
+    if (crewDetailsRow === undefined) return undefined;
+    return crewDetailsRow as CrewDetails | null;
+  }, [crewDetailsRow, activeCrewId]);
+
+  const crewInvitations = useMemo<CrewInvitationView[] | undefined>(() => {
+    if (!crewInvitationRows) return undefined;
+    return crewInvitationRows as CrewInvitationView[];
+  }, [crewInvitationRows]);
+
+  const crewChannelMessages = useMemo<CrewChannelMessage[] | undefined>(() => {
+    if (!crewChannelMessageRows) return undefined;
+    return crewChannelMessageRows as CrewChannelMessage[];
+  }, [crewChannelMessageRows]);
 
   const activeCallMessages = useMemo(() => {
     if (!callRow) return undefined;
@@ -541,6 +604,28 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
       return {
         status: 'error',
         message: error instanceof Error ? error.message : 'Friend action failed.',
+      };
+    }
+  };
+
+  const crewAction = async (
+    run: () => Promise<unknown>,
+  ): Promise<CrewActionResult> => {
+    try {
+      const result = (await withTimeout(run(), 8000)) as Partial<CrewActionResult> | null;
+      return {
+        ok: result?.ok !== false,
+        message: result?.message ?? 'Crew updated.',
+        crewId: result?.crewId,
+        externalId: result?.externalId,
+        channelId: result?.channelId,
+        invitationId: result?.invitationId,
+      };
+    } catch (error) {
+      const raw = error instanceof Error ? error.message : 'Crew action failed.';
+      return {
+        ok: false,
+        message: raw.replace(/^(Uncaught )?Error:\s*/i, ''),
       };
     }
   };
@@ -687,8 +772,121 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
           timestamp: message.timestamp,
         })
       ),
-    toggleCrewJoin: (crewId) =>
-      fire(toggleCrewMutation({ crewExternalId: crewId, ownerKey })),
+    setActiveCrew: (crewId) => {
+      setActiveCrewId(crewId);
+      setActiveCrewChannel((current) =>
+        current && current.crewId === crewId ? current : null,
+      );
+    },
+    setActiveCrewChannel: (crewId, channelId) => {
+      setActiveCrewChannel(crewId && channelId ? { crewId, channelId } : null);
+    },
+    createCrew: (input) =>
+      crewAction(() =>
+        createCrewMutation({
+          ...friendIdentity,
+          name: input.name,
+          description: input.description,
+          visibility: input.visibility,
+          maxMembers: input.maxMembers,
+        }),
+      ),
+    updateCrewSettings: (crewId, input) =>
+      crewAction(() =>
+        updateCrewSettingsMutation({
+          ...friendIdentity,
+          crewExternalId: crewId,
+          ...input,
+        }),
+      ),
+    joinCrew: (crewId) =>
+      crewAction(() =>
+        joinCrewMutation({ ...friendIdentity, crewExternalId: crewId }),
+      ),
+    leaveCrew: (crewId) =>
+      crewAction(() =>
+        leaveCrewMutation({ ...friendIdentity, crewExternalId: crewId }),
+      ),
+    inviteCrewMember: (crewId, input) =>
+      crewAction(() =>
+        inviteCrewMemberMutation({
+          ...friendIdentity,
+          crewExternalId: crewId,
+          inviteeUserId: input.inviteeUserId,
+          identifier: input.identifier,
+        }),
+      ),
+    respondCrewInvitation: (invitationId, action) =>
+      crewAction(() =>
+        respondCrewInvitationMutation({
+          ...friendIdentity,
+          invitationId,
+          action,
+        }),
+      ),
+    removeCrewMember: (crewId, userId) =>
+      crewAction(() =>
+        removeCrewMemberMutation({
+          ...friendIdentity,
+          crewExternalId: crewId,
+          userId,
+        }),
+      ),
+    setCrewMemberRole: (crewId, userId, role) =>
+      crewAction(() =>
+        setCrewMemberRoleMutation({
+          ...friendIdentity,
+          crewExternalId: crewId,
+          userId,
+          role,
+        }),
+      ),
+    transferCrewOwnership: (crewId, newOwnerUserId) =>
+      crewAction(() =>
+        transferCrewOwnershipMutation({
+          ...friendIdentity,
+          crewExternalId: crewId,
+          newOwnerUserId,
+        }),
+      ),
+    deleteCrew: (crewId) =>
+      crewAction(() =>
+        deleteCrewMutation({ ...friendIdentity, crewExternalId: crewId }),
+      ),
+    createCrewChannel: (crewId, input) =>
+      crewAction(() =>
+        createCrewChannelMutation({
+          ...friendIdentity,
+          crewExternalId: crewId,
+          name: input.name,
+          type: input.type,
+        }),
+      ),
+    sendCrewChannelMessage: (crewId, channelId, text) =>
+      crewAction(() =>
+        sendCrewChannelMessageMutation({
+          ...friendIdentity,
+          crewExternalId: crewId,
+          channelId,
+          text,
+        }),
+      ),
+    heartbeatCrewPresence: (crewIds, sessionId) =>
+      fire(
+        heartbeatCrewPresenceMutation({
+          ...friendIdentity,
+          crewExternalIds: crewIds,
+          sessionId,
+        }),
+      ),
+    leaveCrewPresence: (crewIds, sessionId) =>
+      fire(
+        leaveCrewPresenceMutation({
+          ...friendIdentity,
+          crewExternalIds: crewIds,
+          sessionId,
+        }),
+      ),
 
     toggleReaction: (messageId, reactionId) =>
       fire(
@@ -982,6 +1180,9 @@ export const ConvexBackendProvider: React.FC<{ children: React.ReactNode }> = ({
     chatMessages,
     zones,
     crews,
+    crewDetails,
+    crewInvitations,
+    crewChannelMessages,
     activeCallMessages,
     activeCall,
     activeCallParticipants,

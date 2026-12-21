@@ -3,6 +3,12 @@ import type {
   ActiveCallInfo,
   CallParticipant,
   ChatMessage,
+  CrewActionResult,
+  CrewChannelMessage,
+  CrewDetails,
+  CrewInvitationView,
+  CrewRole,
+  CrewVisibility,
   DiscoverCrew,
   FriendActionResult,
   FriendProfile,
@@ -98,7 +104,55 @@ export interface BackendActions {
   toggleReaction: (messageId: string, reactionId: string) => void;
   createZone: (zone: ZoneItem) => void;
   deleteZone: (zoneId: string) => void;
-  toggleCrewJoin: (crewId: string) => void;
+
+  /** Live shared crews: details are subscribed for the selected crew. */
+  setActiveCrew: (crewId: string | null) => void;
+  setActiveCrewChannel: (crewId: string | null, channelId: string | null) => void;
+  createCrew: (input: {
+    name: string;
+    description: string;
+    visibility: CrewVisibility;
+    maxMembers: number;
+  }) => Promise<CrewActionResult>;
+  updateCrewSettings: (
+    crewId: string,
+    input: {
+      name?: string;
+      description?: string;
+      visibility?: CrewVisibility;
+      maxMembers?: number;
+      allowMemberInvites?: boolean;
+    }
+  ) => Promise<CrewActionResult>;
+  joinCrew: (crewId: string) => Promise<CrewActionResult>;
+  leaveCrew: (crewId: string) => Promise<CrewActionResult>;
+  inviteCrewMember: (
+    crewId: string,
+    input: { inviteeUserId?: string; identifier?: string }
+  ) => Promise<CrewActionResult>;
+  respondCrewInvitation: (
+    invitationId: string,
+    action: 'accept' | 'decline'
+  ) => Promise<CrewActionResult>;
+  removeCrewMember: (crewId: string, userId: string) => Promise<CrewActionResult>;
+  setCrewMemberRole: (
+    crewId: string,
+    userId: string,
+    role: Exclude<CrewRole, 'owner'>
+  ) => Promise<CrewActionResult>;
+  transferCrewOwnership: (crewId: string, newOwnerUserId: string) => Promise<CrewActionResult>;
+  deleteCrew: (crewId: string) => Promise<CrewActionResult>;
+  createCrewChannel: (
+    crewId: string,
+    input: { name: string; type: 'text' | 'voice' }
+  ) => Promise<CrewActionResult>;
+  sendCrewChannelMessage: (
+    crewId: string,
+    channelId: string,
+    text: string
+  ) => Promise<CrewActionResult>;
+  heartbeatCrewPresence: (crewIds: string[], sessionId: string) => void;
+  leaveCrewPresence: (crewIds: string[], sessionId: string) => void;
 
   /** Call lifecycle: Convex metadata/invites/presence and native WebRTC signaling. */
   startCall: (input: CallStartInput, startedBy: string, caller?: CallIdentity) => void;
@@ -192,6 +246,12 @@ export interface BackendBridge {
   chatMessages?: ChatMessage[];
   zones?: ZoneItem[];
   crews?: DiscoverCrew[];
+  /** Live details for the selected crew (members, channels, permissions). */
+  crewDetails?: CrewDetails | null;
+  /** Pending crew invitations addressed to the signed-in user. */
+  crewInvitations?: CrewInvitationView[];
+  /** Live messages for the selected crew text channel. */
+  crewChannelMessages?: CrewChannelMessage[];
   /** Chat lines for the call currently open in the call screen. */
   activeCallMessages?: CallChatLine[];
   /** Server-authoritative metadata for the active call. */
@@ -217,6 +277,10 @@ const friendActionNoop = async () => ({
   message: 'Friends need a live Convex backend.',
 });
 const removeFriendNoop = async () => {};
+const crewActionNoop = async () => ({
+  ok: false,
+  message: 'Crews need a live Convex backend.',
+});
 
 export const NOOP_BACKEND_ACTIONS: BackendActions = {
   ensureUser: noop,
@@ -236,7 +300,22 @@ export const NOOP_BACKEND_ACTIONS: BackendActions = {
   toggleReaction: noop,
   createZone: noop,
   deleteZone: noop,
-  toggleCrewJoin: noop,
+  setActiveCrew: noop,
+  setActiveCrewChannel: noop,
+  createCrew: crewActionNoop,
+  updateCrewSettings: crewActionNoop,
+  joinCrew: crewActionNoop,
+  leaveCrew: crewActionNoop,
+  inviteCrewMember: crewActionNoop,
+  respondCrewInvitation: crewActionNoop,
+  removeCrewMember: crewActionNoop,
+  setCrewMemberRole: crewActionNoop,
+  transferCrewOwnership: crewActionNoop,
+  deleteCrew: crewActionNoop,
+  createCrewChannel: crewActionNoop,
+  sendCrewChannelMessage: crewActionNoop,
+  heartbeatCrewPresence: noop,
+  leaveCrewPresence: noop,
   startCall: noop,
   joinCall: noop,
   acceptCall: noop,

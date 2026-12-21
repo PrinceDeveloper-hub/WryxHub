@@ -1,6 +1,15 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { isOwnedBy, resolveOwnerKey } from "./lib/ownerKey";
+import * as crewBackend from "./lib/crews";
+
+const crewActorFields = {
+  email: v.optional(v.string()),
+  name: v.optional(v.string()),
+  username: v.optional(v.string()),
+  avatarUrl: v.optional(v.string()),
+  ownerKey: v.optional(v.string()),
+};
 
 // Zone channels (Dashboard, Crew lobby, Dev zone) and discoverable crews.
 // Shapes match ChatMessage / ZoneItem / DiscoverCrew in src/types.ts.
@@ -59,26 +68,192 @@ export const listMessages = query({
   },
 });
 
+// ============ Shared real-time crews ============
+
 export const listCrews = query({
-  args: { ownerKey: v.optional(v.string()) },
+  args: crewActorFields,
   handler: async (ctx, args) => {
-    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
-    if (!ownerKey) return [];
-    return (await ctx.db.query("crews").collect()).filter((crew) =>
-      isOwnedBy(crew, ownerKey),
-    );
+    return await crewBackend.listCrews(ctx, args);
   },
 });
 
-export const listCrewMembers = query({
-  args: { crewExternalId: v.string() },
+export const getCrewDetails = query({
+  args: {
+    crewExternalId: v.string(),
+    ...crewActorFields,
+  },
   handler: async (ctx, args) => {
-    return await ctx.db
-      .query("crewMembers")
-      .withIndex("by_crew", (q) =>
-        q.eq("crewExternalId", args.crewExternalId),
-      )
-      .collect();
+    return await crewBackend.getCrewDetails(ctx, args);
+  },
+});
+
+export const listCrewInvitations = query({
+  args: crewActorFields,
+  handler: async (ctx, args) => {
+    return await crewBackend.listInvitations(ctx, args);
+  },
+});
+
+export const listCrewChannelMessages = query({
+  args: {
+    crewExternalId: v.string(),
+    channelId: v.string(),
+    ...crewActorFields,
+  },
+  handler: async (ctx, args) => {
+    return await crewBackend.listChannelMessages(ctx, args);
+  },
+});
+
+export const createCrew = mutation({
+  args: {
+    ...crewActorFields,
+    name: v.string(),
+    description: v.string(),
+    visibility: v.union(v.literal("public"), v.literal("private")),
+    maxMembers: v.number(),
+  },
+  handler: async (ctx, args) => {
+    return await crewBackend.createCrew(ctx, args);
+  },
+});
+
+export const updateCrewSettings = mutation({
+  args: {
+    ...crewActorFields,
+    crewExternalId: v.string(),
+    name: v.optional(v.string()),
+    description: v.optional(v.string()),
+    visibility: v.optional(v.union(v.literal("public"), v.literal("private"))),
+    maxMembers: v.optional(v.number()),
+    allowMemberInvites: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    return await crewBackend.updateCrewSettings(ctx, args);
+  },
+});
+
+export const joinCrew = mutation({
+  args: { ...crewActorFields, crewExternalId: v.string() },
+  handler: async (ctx, args) => {
+    return await crewBackend.joinCrew(ctx, args);
+  },
+});
+
+export const leaveCrew = mutation({
+  args: { ...crewActorFields, crewExternalId: v.string() },
+  handler: async (ctx, args) => {
+    return await crewBackend.leaveCrew(ctx, args);
+  },
+});
+
+export const inviteCrewMember = mutation({
+  args: {
+    ...crewActorFields,
+    crewExternalId: v.string(),
+    inviteeUserId: v.optional(v.string()),
+    identifier: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    return await crewBackend.inviteCrewMember(ctx, args);
+  },
+});
+
+export const respondCrewInvitation = mutation({
+  args: {
+    ...crewActorFields,
+    invitationId: v.string(),
+    action: v.union(v.literal("accept"), v.literal("decline")),
+  },
+  handler: async (ctx, args) => {
+    return await crewBackend.respondCrewInvitation(ctx, args);
+  },
+});
+
+export const removeCrewMember = mutation({
+  args: {
+    ...crewActorFields,
+    crewExternalId: v.string(),
+    userId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    return await crewBackend.removeCrewMember(ctx, args);
+  },
+});
+
+export const setCrewMemberRole = mutation({
+  args: {
+    ...crewActorFields,
+    crewExternalId: v.string(),
+    userId: v.string(),
+    role: v.union(v.literal("admin"), v.literal("member")),
+  },
+  handler: async (ctx, args) => {
+    return await crewBackend.setCrewMemberRole(ctx, args);
+  },
+});
+
+export const transferCrewOwnership = mutation({
+  args: {
+    ...crewActorFields,
+    crewExternalId: v.string(),
+    newOwnerUserId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    return await crewBackend.transferCrewOwnership(ctx, args);
+  },
+});
+
+export const deleteCrew = mutation({
+  args: { ...crewActorFields, crewExternalId: v.string() },
+  handler: async (ctx, args) => {
+    return await crewBackend.deleteCrew(ctx, args);
+  },
+});
+
+export const createCrewChannel = mutation({
+  args: {
+    ...crewActorFields,
+    crewExternalId: v.string(),
+    name: v.string(),
+    type: v.union(v.literal("text"), v.literal("voice")),
+  },
+  handler: async (ctx, args) => {
+    return await crewBackend.createCrewChannel(ctx, args);
+  },
+});
+
+export const sendCrewChannelMessage = mutation({
+  args: {
+    ...crewActorFields,
+    crewExternalId: v.string(),
+    channelId: v.string(),
+    text: v.string(),
+  },
+  handler: async (ctx, args) => {
+    return await crewBackend.sendCrewChannelMessage(ctx, args);
+  },
+});
+
+export const heartbeatCrewPresence = mutation({
+  args: {
+    ...crewActorFields,
+    crewExternalIds: v.array(v.string()),
+    sessionId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    return await crewBackend.heartbeatCrewPresence(ctx, args);
+  },
+});
+
+export const leaveCrewPresence = mutation({
+  args: {
+    ...crewActorFields,
+    crewExternalIds: v.array(v.string()),
+    sessionId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    return await crewBackend.leaveCrewPresence(ctx, args);
   },
 });
 
@@ -132,29 +307,6 @@ export const sendMessage = mutation({
     }
 
     return messageId;
-  },
-});
-
-export const toggleCrewJoin = mutation({
-  args: { crewExternalId: v.string(), ownerKey: v.optional(v.string()) },
-  handler: async (ctx, args) => {
-    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
-    if (!ownerKey) return null;
-    const crews = await ctx.db
-      .query("crews")
-      .withIndex("by_external_id", (q) =>
-        q.eq("externalId", args.crewExternalId),
-      )
-      .collect();
-    const crew = crews.find((row) => isOwnedBy(row, ownerKey));
-    if (!crew) return null;
-
-    const joined = !crew.joined;
-    await ctx.db.patch(crew._id, {
-      joined,
-      members: Math.max(crew.members + (joined ? 1 : -1), 0),
-    });
-    return joined;
   },
 });
 

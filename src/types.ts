@@ -355,6 +355,9 @@ export interface ViewerProfile {
   lastSeenAt?: number;
 }
 
+export type CrewVisibility = 'public' | 'private';
+export type CrewRole = 'owner' | 'admin' | 'member';
+
 export interface DiscoverCrew {
   id: string;
   name: string;
@@ -365,6 +368,91 @@ export interface DiscoverCrew {
   joined: boolean;
   description?: string;
   featured?: boolean;
+  visibility: CrewVisibility;
+  maxMembers: number;
+  allowMemberInvites: boolean;
+  isDefault: boolean;
+  ownerId?: string;
+  ownerName: string;
+  role: CrewRole | null;
+  invited: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface CrewMemberView {
+  userId: string;
+  name: string;
+  username?: string;
+  avatarUrl?: string;
+  avatarUpdatedAt?: number;
+  role: CrewRole;
+  joinedAt: number;
+  online: boolean;
+  isSelf?: boolean;
+}
+
+export interface CrewChannelView {
+  id: string;
+  name: string;
+  type: 'text' | 'voice';
+  createdById: string;
+  createdByName: string;
+  createdAt: number;
+}
+
+export interface CrewInvitationView {
+  id: string;
+  crewId: string;
+  crewName: string;
+  crewDescription?: string;
+  visibility: CrewVisibility;
+  inviterName: string;
+  expiresAt: number;
+  createdAt: number;
+}
+
+export interface CrewPendingInvitation {
+  id: string;
+  invitee: {
+    userId: string;
+    name: string;
+    username?: string;
+  };
+  status: string;
+  expiresAt: number;
+}
+
+export interface CrewDetails {
+  crew: DiscoverCrew;
+  members: CrewMemberView[];
+  channels: CrewChannelView[];
+  pendingInvitations: CrewPendingInvitation[];
+  canManage: boolean;
+  canInvite: boolean;
+  canLeave: boolean;
+  canDelete: boolean;
+  canTransfer: boolean;
+  isOwner: boolean;
+}
+
+export interface CrewChannelMessage {
+  id: string;
+  channelId: string;
+  authorId: string;
+  authorName: string;
+  authorAvatar?: string;
+  text: string;
+  createdAt: number;
+}
+
+export interface CrewActionResult {
+  ok: boolean;
+  message: string;
+  crewId?: string;
+  externalId?: string;
+  channelId?: string;
+  invitationId?: string;
 }
 
 export interface CreatorProfile {
