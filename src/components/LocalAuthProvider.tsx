@@ -44,6 +44,7 @@ type AuthContextType = {
     password: string,
     remember?: boolean,
   ) => Promise<LocalSignInResult>;
+  setUsername: (username: string) => Promise<LocalSignInResult>;
   signOut: () => void;
 };
 
@@ -229,11 +230,24 @@ export const LocalAuthProvider = ({ children }: { children: React.ReactNode }) =
       password: string,
       remember = true,
     ): Promise<LocalSignInResult> => {
-      const normalized = email.trim().toLowerCase();
-      if (!normalized || !password) return null;
+      const raw = email.trim().toLowerCase();
+      if (!raw || !password) return null;
 
-      const account = readAccounts()[normalized];
+      // Email is the account key; gamertags (with or without a leading "@")
+      // resolve to the matching account's email.
+      const accounts = readAccounts();
+      let account = accounts[raw];
+      if (!account) {
+        const handle = raw.replace(/^@+/, '');
+        if (handle && !raw.includes('@', 1)) {
+          const match = Object.values(accounts).find(
+            (candidate) => candidate.username?.trim().replace(/^@+/, '').toLowerCase() === handle,
+          );
+          if (match) account = match;
+        }
+      }
       if (!account) return null;
+      const normalized = account.email.trim().toLowerCase();
       const hash = await hashPassword(password, account.salt);
       if (hash !== account.hash) return null;
 
@@ -295,6 +309,41 @@ export const LocalAuthProvider = ({ children }: { children: React.ReactNode }) =
     [],
   );
 
+  const setUsername = useCallback(
+    async (username: string): Promise<LocalSignInResult> => {
+      if (!user) return null;
+      const cleanUser = username.trim().replace(/^@+/, '').toLowerCase();
+      if (!/^[a-z0-9_.]{3,20}$/.test(cleanUser)) return null;
+
+      const key = user.email.trim().toLowerCase();
+      const accounts = readAccounts();
+      const account = accounts[key];
+      if (!account) return null;
+      const taken = Object.entries(accounts).some(
+        ([accountKey, candidate]) =>
+          accountKey !== key &&
+          candidate.username?.trim().replace(/^@+/, '').toLowerCase() === cleanUser,
+      );
+      if (taken) return null;
+
+      accounts[key] = { ...account, username: cleanUser };
+      writeAccounts(accounts);
+
+      const nextUser: LocalUser = { ...user, username: cleanUser };
+      let storedInSessionOnly = false;
+      try {
+        storedInSessionOnly =
+          !localStorage.getItem(STORAGE_KEY) && Boolean(sessionStorage.getItem(STORAGE_KEY));
+      } catch {
+        storedInSessionOnly = false;
+      }
+      persistUser(nextUser, !storedInSessionOnly);
+      setUser(nextUser);
+      return { email: nextUser.email, role: nextUser.role, username: cleanUser };
+    },
+    [user],
+  );
+
   const signOut = useCallback(() => {
     persistUser(null);
     setUser(null);
@@ -308,9 +357,10 @@ export const LocalAuthProvider = ({ children }: { children: React.ReactNode }) =
       user,
       signIn,
       signUp,
+      setUsername,
       signOut,
     }),
-    [user, signIn, signUp, signOut],
+    [user, signIn, signUp, setUsername, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

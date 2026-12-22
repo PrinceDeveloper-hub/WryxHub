@@ -12,6 +12,7 @@ import {
   pwWrap,
   solidButton,
 } from "@/lib/ui";
+import { usernameLower } from "@/utils/username";
 
 /**
  * Headless Clerk sign-in.
@@ -178,7 +179,10 @@ export function ClerkSignInForm({ onSuccess, submitLabel = "Sign in" }: ClerkSig
 
     setBusy(true);
     try {
-      const { error } = await signIn.password({ identifier: login, password });
+      // Accept "@gamertag" the same way the main login screen does.
+      const identifier =
+        login.startsWith("@") ? usernameLower(login) : login.includes("@") ? login.toLowerCase() : login;
+      const { error } = await signIn.password({ identifier, password });
       if (error) {
         reportError(error);
         return;

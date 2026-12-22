@@ -1,6 +1,7 @@
 import { useAuth as useClerkAuth, useUser, useSignIn, useSignUp } from "@clerk/react";
 import { useLocalAuth } from "../components/LocalAuthProvider";
 import { isAdminEmail } from "./adminEmails";
+import { cleanUsername, validateUsername } from "../utils/username";
 
 export type UnifiedUser = {
   id: string;
@@ -22,6 +23,8 @@ export type UnifiedAuth = {
   user: UnifiedUser | null;
   getToken: () => Promise<string | null>;
   signIn: (email: string, password: string) => Promise<UnifiedSignInResult>;
+  /** Sets the signed-in account's unique gamertag (Clerk username or local store). */
+  setUsername: (username: string) => Promise<{ error?: string } | null>;
   signOut: () => Promise<void>;
 };
 
@@ -52,6 +55,10 @@ function useLocalUnifiedAuth(): UnifiedAuth {
     signIn: async (email, password) => {
       const result = await local.signIn(email, password);
       return result ? { email: result.email, role: result.role } : null;
+    },
+    setUsername: async (username) => {
+      const result = await local.setUsername(username);
+      return result ? null : { error: "Could not claim that username. Try another one." };
     },
     signOut: async () => {
       local.signOut();
@@ -110,6 +117,43 @@ function useClerkUnifiedAuth(): UnifiedAuth {
         };
       } catch {
         return null;
+      }
+    },
+    setUsername: async (username) => {
+      if (!user) return { error: "You must be signed in to choose a username." };
+      const clean = cleanUsername(username);
+      const validationError = validateUsername(clean);
+      if (validationError) return { error: validationError };
+      try {
+        await user.update({ username: clean.toLowerCase() });
+        return null;
+      } catch (error) {
+        const apiError = error as {
+          code?: string;
+          errors?: Array<{ code?: string; longMessage?: string; message?: string }>;
+          longMessage?: string;
+          message?: string;
+        };
+        const nested = apiError.errors?.[0];
+        const code = nested?.code || apiError.code;
+        if (
+          code === "form_identifier_exists" ||
+          code === "form_identifier_taken" ||
+          code === "form_username_taken"
+        ) {
+          return { error: "That username is already taken. Try another one." };
+        }
+        if (code === "form_username_invalid_length" || code === "form_username_invalid_character") {
+          return { error: "Use 3-20 letters, numbers, _ or . only." };
+        }
+        return {
+          error:
+            nested?.longMessage ||
+            nested?.message ||
+            apiError.longMessage ||
+            apiError.message ||
+            "Could not set that username. Try another one.",
+        };
       }
     },
     signOut,

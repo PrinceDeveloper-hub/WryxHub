@@ -432,11 +432,72 @@
   animation: wryx-slide-in 300ms var(--ease-surface-enter) forwards;
 }
 
+/* OAuth redirect/callback loading animation (full-screen blocking overlay). */
+@keyframes wryx-oauth-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes wryx-oauth-orbit-reverse {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes wryx-oauth-sheen {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+@keyframes wryx-oauth-pulse-ring {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.55;
+  }
+  70%,
+  100% {
+    transform: scale(1.28);
+    opacity: 0;
+  }
+}
+
+.oauth-orbit {
+  animation: wryx-oauth-orbit 1.6s linear infinite;
+}
+
+.oauth-orbit-reverse {
+  animation: wryx-oauth-orbit-reverse 2.4s linear infinite;
+}
+
+.oauth-sheen {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-dark-primary),
+    var(--color-dark-secondary),
+    transparent
+  );
+  animation: wryx-oauth-sheen 1.25s ease-in-out infinite;
+}
+
+.oauth-pulse-ring {
+  animation: wryx-oauth-pulse-ring 1.8s ease-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .float-3d,
   .wryx-marquee-left,
   .wryx-marquee-right,
-  .animate-slide-in {
+  .animate-slide-in,
+  .oauth-orbit,
+  .oauth-orbit-reverse,
+  .oauth-sheen,
+  .oauth-pulse-ring {
     animation: none;
   }
 

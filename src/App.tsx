@@ -20,6 +20,7 @@ import {
   CreatorProfile,
   CustomImageSlots,
   DiscoverCrew,
+  FriendActionResult,
   FriendProfile,
   FriendRequestView,
   IncomingCall,
@@ -83,7 +84,7 @@ import {
 import { ownDefaultZones } from './utils/freshWorkspace';
 import { nextWebRTCConfigRetryDelay, primeCallAudio } from './utils/callMedia';
 import { PARTY_PRESENCE_HEARTBEAT_MS } from '../shared/partyRules';
-import { isUserOnline } from './utils/username';
+import { cleanUsername, isUserOnline } from './utils/username';
 import { useBackend, type MusicLikedTrack, type MusicUserPlaylist } from './lib/backend';
 import { useAuth } from './lib/auth';
 import {
@@ -283,7 +284,9 @@ function createFreshState(account: AccountSeed): PersistedState {
     customImages: DEFAULT_CUSTOM_IMAGES,
     notificationCount: 0,
     musicTracks: INITIAL_MUSIC_TRACKS,
-    activeTrackId: INITIAL_MUSIC_TRACKS[0].id,
+    // The seeded catalog is empty since music moved to Jamendo live discovery,
+    // so there may be no first track to point at.
+    activeTrackId: INITIAL_MUSIC_TRACKS[0]?.id ?? '',
     musicQueueIds: [],
     musicShuffle: false,
     musicRepeat: 'all',
@@ -304,7 +307,7 @@ function loadInitialState(account: AccountSeed = UNKNOWN_ACCOUNT): PersistedStat
       const loadedTracks = sanitizePersistedTracks(parsed.musicTracks);
       const validActiveTrackId = loadedTracks.some((t) => t.id === parsed.activeTrackId)
         ? (parsed.activeTrackId as string)
-        : loadedTracks[0].id;
+        : (loadedTracks[0]?.id ?? '');
       return {
         activeScreen: parsed.activeScreen || 'dashboard',
         activeZoneId: parsed.activeZoneId || 'general',
@@ -370,11 +373,13 @@ function loadInitialState(account: AccountSeed = UNKNOWN_ACCOUNT): PersistedStat
 }
 
 export function App() {
-  const { user, signOut } = useAuth();
+  const { user, signOut, setUsername } = useAuth();
   const accountId = user?.id ?? UNKNOWN_ACCOUNT.id;
   const accountName = user?.name ?? '';
   const accountEmail = user?.email ?? '';
   const accountUsername = user?.username ?? '';
+  const hasAccountUsername = Boolean(cleanUsername(accountUsername));
+  const [claimedUsername, setClaimedUsername] = useState('');
   const [state, setState] = useState<PersistedState>(() =>
     loadInitialState({ id: accountId, name: accountName, email: accountEmail, username: accountUsername })
   );
@@ -411,6 +416,9 @@ export function App() {
   // (Sign-out reloads the page, so this only covers an in-place account swap.)
   const loadedAccountRef = useRef(accountId);
   const skipPersistRef = useRef(false);
+  useEffect(() => {
+    setClaimedUsername('');
+  }, [accountId]);
   useEffect(() => {
     if (loadedAccountRef.current === accountId) return;
     loadedAccountRef.current = accountId;
@@ -2407,6 +2415,12 @@ export function App() {
       ? `${activeZone.name} zone`
       : 'Workspace';
 
+  // Every signed-in account (Google/Discord/Clerk/local) must choose a unique
+  // @gamertag before the workspace unlocks. Checking the auth username rather
+  // than only the live profile keeps the gate even while Supabase is loading or
+  // unavailable; `claimedUsername` hides it immediately once the claim succeeds.
+  const needsUsernameGate = Boolean(user) && !hasAccountUsername && !claimedUsername;
+
   return (
     <MotionConfig reducedMotion="user">
       <AvatarDirectoryProvider profiles={avatarProfiles}>
@@ -3236,15 +3250,33 @@ export function App() {
         </ScreenErrorBoundary>
       </AppShell>
 
-        {/* CHOOSE UNIQUE USERNAME FOR NEW CLERK/OAUTH ACCOUNTS */}
-        {backend.enabled && backend.viewerProfile?.needsUsername && (
+        {/* CHOOSE UNIQUE USERNAME FOR NEW/UNFINISHED ACCOUNTS */}
+        {needsUsernameGate && (
           <UsernameOnboardingModal
             name={state.settings.displayName || accountName}
             email={accountEmail}
             ownerKey={accountId}
+            initialUsername={backend.viewerProfile?.username || claimedUsername}
             onClaim={async (username) => {
-              const result = await backend.actions.claimUsername(username);
-              if (result.status === 'ok') showToast(result.message);
+              const normalized = cleanUsername(username).toLowerCase();
+              let result: FriendActionResult = {
+                status: 'ok',
+                message: `Username @${normalized} claimed`,
+              };
+              if (backend.enabled) {
+                result = await backend.actions.claimUsername(normalized);
+                if (result.status !== 'ok') return result;
+              }
+              const authResult = await setUsername(normalized);
+              if (authResult && authResult.error) {
+                return { status: 'error', message: authResult.error };
+              }
+              setClaimedUsername(normalized);
+              setState((prev) => ({
+                ...prev,
+                settings: { ...prev.settings, handle: `@${normalized}` },
+              }));
+              showToast(result.message);
               return result;
             }}
           />

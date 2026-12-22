@@ -5,6 +5,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import App from "./App";
 import Login from "./pages/Login";
 import AdminLogin from "./pages/AdminLogin";
+import SSOCallback from "./pages/SSOCallback";
 import NotFound from "./pages/NotFound";
 import { GuestLayout } from "./components/guest/GuestLayout";
 import { LaunchpadPage } from "./pages/guest/LaunchpadPage";
@@ -50,6 +51,54 @@ if (import.meta.env.DEV && typeof navigator !== "undefined") {
       )
       .catch(() => {});
   }
+}
+
+// Dev-only: a stale `__clerk_db_jwt` dev-browser token (left behind by an
+// earlier Clerk instance or reset) makes clerk-js loop on 401
+// `dev_browser_unauthenticated`. Drop the stale token and reload once so Clerk
+// can mint a fresh one; guarded so a persistent failure cannot reload forever.
+if (import.meta.env.DEV && typeof window !== "undefined") {
+  const resetKey = "wryxhub:clerk-dev-browser-reset-at";
+  const clearStaleDevBrowser = () => {
+    const host = window.location.hostname;
+    const expired = "Thu, 01 Jan 1970 00:00:00 GMT";
+    const names = document.cookie
+      .split(";")
+      .map((part) => part.trim().split("=")[0])
+      .filter((name) => name.startsWith("__clerk_db_jwt"));
+    for (const name of names) {
+      document.cookie = `${name}=; expires=${expired}; path=/`;
+      document.cookie = `${name}=; expires=${expired}; path=/; domain=${host}`;
+      document.cookie = `${name}=; expires=${expired}; path=/; domain=.${host}`;
+    }
+    try {
+      for (const key of Object.keys(window.localStorage)) {
+        if (key.startsWith("__clerk_db_jwt")) window.localStorage.removeItem(key);
+      }
+    } catch {
+      // localStorage unavailable: cookie cleanup above is enough.
+    }
+  };
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const response = await nativeFetch(input, init);
+    if (response.status === 401) {
+      try {
+        const body = await response.clone().text();
+        if (body.includes("dev_browser_unauthenticated")) {
+          clearStaleDevBrowser();
+          const last = Number(sessionStorage.getItem(resetKey) ?? "0");
+          if (Date.now() - last > 10_000) {
+            sessionStorage.setItem(resetKey, String(Date.now()));
+            window.location.reload();
+          }
+        }
+      } catch {
+        // Could not inspect the body; return the original response.
+      }
+    }
+    return response;
+  };
 }
 
 // When a dynamically imported module fails to load (dev server restarted or a
@@ -234,6 +283,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           {/* Auth pages */}
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Login />} />
+          <Route path="/sso-callback" element={<SSOCallback />} />
           <Route path="/admin/login" element={<AdminLogin />} />
 
           {/* Old single-screen URLs */}

@@ -8,6 +8,10 @@ import { Icon } from '../components/Icon';
 import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
 import { MIN_PASSWORD_LENGTH } from '../utils/passwordStrength';
 import { cleanUsername, validateUsername } from '../utils/username';
+import {
+  OAuthLoadingOverlay,
+  type OAuthProvider,
+} from '../components/auth/OAuthLoadingOverlay';
 
 export interface AuthSubmitResult {
   fullName: string;
@@ -27,7 +31,6 @@ interface AuthViewProps {
   partyImage?: string;
   onSwitchMode: (screen: WorkspaceScreen) => void;
   onCompleteAuth: (displayName?: string, handle?: string, starterZones?: string[]) => void;
-  onShowToast: (msg: string) => void;
   /** Real-time username availability check for the signup form. */
   onCheckUsername?: (
     username: string
@@ -38,6 +41,10 @@ interface AuthViewProps {
     password: string,
     remember: boolean
   ) => Promise<string | null>;
+  /** Starts a Clerk social sign-in (Google or Discord). Returns an error message, or null if redirecting. */
+  onOAuthSignIn?: (provider: OAuthProvider) => Promise<string | null>;
+  /** Starts a password reset for the given email or gamertag. Returns an error message, or null on success. */
+  onForgotPassword?: (identifier: string) => Promise<string | null>;
   /** Real sign-up. Returns an error message, or 'VERIFICATION_REQUIRED' if verification needed, or null on success. */
   onSubmitSignUp?: (
     payload: AuthSubmitResult,
@@ -73,9 +80,10 @@ export const AuthView: React.FC<AuthViewProps> = ({
   partyImage,
   onSwitchMode,
   onCompleteAuth,
-  onShowToast,
   onCheckUsername,
   onSubmitSignIn,
+  onOAuthSignIn,
+  onForgotPassword,
   onSubmitSignUp,
   verificationType,
   onVerifyCode,
@@ -90,6 +98,8 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const [authZonesOpen, setAuthZonesOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [forgotBusy, setForgotBusy] = useState(false);
+  const [oauthBusy, setOauthBusy] = useState<OAuthProvider | null>(null);
 
   useEffect(() => {
     if (!authZonesOpen) return;
@@ -103,6 +113,27 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [keepSignedIn, setKeepSignedIn] = useState(true);
+
+  // Recover from the browser's back-forward cache when a visitor cancels the
+  // provider window and returns here: the page must not stay locked.
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setOauthBusy(null);
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
+
+  // Switching between sign-in and sign-up must never carry a stale error,
+  // password or verification code across forms.
+  useEffect(() => {
+    setError(null);
+    setPassword('');
+    setSignupPassword('');
+    setVerificationCode('');
+    setVerificationError(null);
+    setOauthBusy(null);
+  }, [mode]);
 
   // Sign Up state
   const [fullName, setFullName] = useState('');
@@ -237,14 +268,92 @@ export const AuthView: React.FC<AuthViewProps> = ({
     }
   };
 
-  const handleProvider = (provider: string) => {
-    if (onSubmitSignIn) {
-      setError(`${provider} sign-in is not configured in this build. Use your email and password.`);
+  const handleProvider = async (provider: OAuthProvider) => {
+    if (busy || oauthBusy) return;
+    setError(null);
+    const label = provider === 'google' ? 'Google' : 'Discord';
+    if (!onOAuthSignIn) {
+      setError(`${label} sign-in is not available right now. Use your email or gamertag and password.`);
       return;
     }
-    onShowToast(`Signed in via ${provider} OAuth`);
-    onCompleteAuth();
+    setOauthBusy(provider);
+    try {
+      const message = await onOAuthSignIn(provider);
+      if (message) setError(message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `${label} sign-in failed. Please try again.`);
+    } finally {
+      setOauthBusy(null);
+    }
   };
+
+  const renderProviderSpinner = () => (
+    <span
+      aria-hidden="true"
+      className="h-[18px] w-[18px] rounded-full border-2 border-dark-outline-variant border-t-dark-primary animate-spin"
+    />
+  );
+
+  const handleForgotPassword = async () => {
+    if (forgotBusy) return;
+    setError(null);
+    if (!onForgotPassword) {
+      setError('Password reset is not available right now.');
+      return;
+    }
+    setForgotBusy(true);
+    try {
+      const message = await onForgotPassword(email.trim());
+      if (message) setError(message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not start password reset. Please try again.');
+    } finally {
+      setForgotBusy(false);
+    }
+  };
+
+  const renderOAuthButtons = () => !onOAuthSignIn ? null : (
+    <>
+      <div className="grid grid-cols-2 gap-gutter-sm">
+        <button
+          type="button"
+          onClick={() => void handleProvider('google')}
+          disabled={Boolean(oauthBusy) || busy}
+          aria-busy={oauthBusy === 'google'}
+          className="py-gutter-sm px-gutter-md rounded-xl bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-on-surface flex items-center justify-center gap-gutter-xs transition-colors disabled:opacity-60 disabled:cursor-progress"
+        >
+          {oauthBusy === 'google' ? (
+            renderProviderSpinner()
+          ) : (
+            <Icon name="account_circle" size={18} className="text-dark-tertiary" />
+          )}
+          <span className="font-label text-label-md">Google</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleProvider('discord')}
+          disabled={Boolean(oauthBusy) || busy}
+          aria-busy={oauthBusy === 'discord'}
+          className="py-gutter-sm px-gutter-md rounded-xl bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-on-surface flex items-center justify-center gap-gutter-xs transition-colors disabled:opacity-60 disabled:cursor-progress"
+        >
+          {oauthBusy === 'discord' ? (
+            renderProviderSpinner()
+          ) : (
+            <Icon name="headset_mic" size={18} className="text-dark-primary" />
+          )}
+          <span className="font-label text-label-md">Discord</span>
+        </button>
+      </div>
+
+      <div className="flex items-center gap-gutter-md">
+        <span className="flex-1 h-px bg-dark-outline-variant/60" />
+        <span className="font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant">
+          Or with email
+        </span>
+        <span className="flex-1 h-px bg-dark-outline-variant/60" />
+      </div>
+    </>
+  );
 
   const handleVerifyCode = async () => {
     if (!onVerifyCode || !verificationCode || verificationCode.length !== 6) return;
@@ -710,9 +819,10 @@ export const AuthView: React.FC<AuthViewProps> = ({
 
             {!verificationType ? (
               <>
-                <form onSubmit={handleSignUp} method="post" className="flex flex-col gap-gutter-md">
+                {renderOAuthButtons()}
+                <form onSubmit={handleSignUp} method="post" className="flex flex-col gap-gutter-xs">
                   {/* Name & Gamertag */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-xs">
                     <div className="flex flex-col gap-gutter-xs">
                       <label htmlFor="signup-name" className="font-label text-label-md text-dark-on-surface">
                         Full Name
@@ -738,7 +848,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                           id="signup-handle"
                           type="text"
                           value={gamertag}
-                          onChange={(e) => setGamertag(e.target.value)}
+                          onChange={(e) => setGamertag(e.target.value.replace(/^@+/, ''))}
                           placeholder="your_name"
                           autoComplete="username"
                           aria-describedby="signup-username-feedback"
@@ -854,9 +964,10 @@ export const AuthView: React.FC<AuthViewProps> = ({
                   {/* Primary CTA */}
                   <button
                     type="submit"
-                    className="mt-gutter-xs w-full py-gutter-md rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 transition-opacity flex items-center justify-center gap-gutter-sm"
+                    disabled={busy || Boolean(oauthBusy)}
+                    className="mt-gutter-xs w-full py-gutter-md rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 transition-opacity flex items-center justify-center gap-gutter-sm disabled:opacity-60 disabled:cursor-not-allowed"
                   >
-                    <span className="font-label text-label-lg">Create WryxHub Account</span>
+                    <span className="font-label text-label-lg">{busy ? 'Creating account...' : 'Create WryxHub Account'}</span>
                     <Icon name="rocket_launch" size={18} />
                   </button>
                 </form>
@@ -878,6 +989,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
             )}
           </section>
         </motion.main>
+        {oauthBusy && <OAuthLoadingOverlay provider={oauthBusy} phase="connect" />}
       </div>
     );
   }
@@ -920,10 +1032,6 @@ export const AuthView: React.FC<AuthViewProps> = ({
                   <Icon name="keyboard_arrow_down" size={18} />
                 </motion.span>
               </motion.button>
-              <span className="px-gutter-sm py-0.5 rounded-full bg-dark-tertiary-container text-dark-on-tertiary-container inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-online" aria-hidden="true" />
-                <span className="font-label text-label-sm">Live on Convex</span>
-              </span>
             </div>
 
             <AnimatePresence initial={false}>
@@ -1006,40 +1114,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
           </div>
 
           {/* Social / Gaming OAuth Alternatives */}
-          <div className="grid grid-cols-3 gap-gutter-sm">
-            <button
-              type="button"
-              onClick={() => handleProvider('Discord')}
-              className="py-gutter-sm px-gutter-md rounded-xl bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-on-surface flex items-center justify-center gap-gutter-xs transition-colors"
-            >
-              <Icon name="headset_mic" size={18} className="text-dark-primary" />
-              <span className="font-label text-label-md">Discord</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleProvider('Steam')}
-              className="py-gutter-sm px-gutter-md rounded-xl bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-on-surface flex items-center justify-center gap-gutter-xs transition-colors"
-            >
-              <Icon name="sports_esports" size={18} className="text-dark-secondary" />
-              <span className="font-label text-label-md">Steam</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleProvider('Google')}
-              className="py-gutter-sm px-gutter-md rounded-xl bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-on-surface flex items-center justify-center gap-gutter-xs transition-colors"
-            >
-              <Icon name="account_circle" size={18} className="text-dark-tertiary" />
-              <span className="font-label text-label-md">Google</span>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-gutter-md">
-            <span className="flex-1 h-px bg-dark-outline-variant/60" />
-            <span className="font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant">
-              Or with email
-            </span>
-            <span className="flex-1 h-px bg-dark-outline-variant/60" />
-          </div>
+          {!signInVerificationType && renderOAuthButtons()}
 
           {!signInVerificationType ? (
             <>
@@ -1047,7 +1122,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                 {/* Email */}
                 <div className="flex flex-col gap-gutter-xs">
                   <label htmlFor="signin-email" className="font-label text-label-md text-dark-on-surface">
-                    Email or Gamertag
+                    Email or @gamertag
                   </label>
                   <div className="relative">
                     <Icon
@@ -1060,7 +1135,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                       type="text"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@wryxhub.gg"
+                      placeholder="you@wryxhub.gg or @gamertag"
                       className="w-full pl-10 pr-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/60"
                     />
                   </div>
@@ -1074,12 +1149,11 @@ export const AuthView: React.FC<AuthViewProps> = ({
                     </label>
                     <button
                       type="button"
-                      onClick={() =>
-                        onShowToast(`Password reset link sent to ${email || 'your inbox'}.`)
-                      }
-                      className="font-label text-label-sm text-dark-secondary hover:underline"
+                      onClick={() => void handleForgotPassword()}
+                      disabled={forgotBusy || busy}
+                      className="font-label text-label-sm text-dark-secondary hover:underline disabled:opacity-60 disabled:cursor-wait"
                     >
-                      Forgot password?
+                      {forgotBusy ? 'Preparing reset...' : 'Forgot password?'}
                     </button>
                   </div>
                   <div className="relative">
@@ -1130,9 +1204,10 @@ export const AuthView: React.FC<AuthViewProps> = ({
                 {/* Primary Sign In Button */}
                 <button
                   type="submit"
-                  className="mt-gutter-xs w-full py-gutter-md rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 transition-opacity flex items-center justify-center gap-gutter-sm"
+                  disabled={busy || forgotBusy || Boolean(oauthBusy)}
+                  className="mt-gutter-xs w-full py-gutter-md rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 transition-opacity flex items-center justify-center gap-gutter-sm disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  <span className="font-label text-label-lg">Sign In to WryxHub</span>
+                  <span className="font-label text-label-lg">{busy ? 'Signing in...' : 'Sign In to WryxHub'}</span>
                   <Icon name="arrow_forward" size={18} />
                 </button>
               </form>
@@ -1154,6 +1229,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
           )}
         </section>
       </motion.main>
+      {oauthBusy && <OAuthLoadingOverlay provider={oauthBusy} phase="connect" />}
     </div>
   );
 }
