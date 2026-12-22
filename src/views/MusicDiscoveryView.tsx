@@ -65,6 +65,50 @@ function describeError(err: unknown): string {
   return 'Could not reach the music API right now. Please try again.';
 }
 
+/**
+ * Runtime-normalize a discovery response before storing it. The server shape
+ * is typed as required, but the deployed Jamendo Edge Function can return a
+ * partial/legacy payload (e.g. an older build or a cached row written before
+ * `curatedPlaylists` existed). Rendering such a feed crashes on
+ * `feed.curatedPlaylists.map`, so every array field is coerced to an array
+ * here — one guard instead of null checks scattered across the renderer.
+ */
+function normalizeDiscover(raw: JamendoDiscoverResponse): JamendoDiscoverResponse {
+  const asArray = (value: unknown): unknown => (Array.isArray(value) ? value : []);
+  return {
+    ...raw,
+    curatedPlaylists: asArray(raw.curatedPlaylists) as JamendoDiscoverResponse['curatedPlaylists'],
+    popularTracks: asArray(raw.popularTracks) as JamendoDiscoverResponse['popularTracks'],
+    newReleases: asArray(raw.newReleases) as JamendoDiscoverResponse['newReleases'],
+    artists: asArray(raw.artists) as JamendoDiscoverResponse['artists'],
+    albums: asArray(raw.albums) as JamendoDiscoverResponse['albums'],
+  };
+}
+
+function normalizeSearch(raw: JamendoSearchResponse): JamendoSearchResponse {
+  const asArray = (value: unknown): unknown => (Array.isArray(value) ? value : []);
+  return {
+    ...raw,
+    tracks: asArray(raw.tracks) as JamendoSearchResponse['tracks'],
+    artists: asArray(raw.artists) as JamendoSearchResponse['artists'],
+    albums: asArray(raw.albums) as JamendoSearchResponse['albums'],
+  };
+}
+
+function normalizeArtist(raw: JamendoArtistResponse): JamendoArtistResponse {
+  return {
+    ...raw,
+    tracks: Array.isArray(raw.tracks) ? raw.tracks : [],
+  };
+}
+
+function normalizeAlbum(raw: JamendoAlbumResponse): JamendoAlbumResponse {
+  return {
+    ...raw,
+    tracks: Array.isArray(raw.tracks) ? raw.tracks : [],
+  };
+}
+
 function relativeUpdated(ts: number): string {
   const diff = Math.max(0, Date.now() - ts);
   if (diff < 60_000) return 'just now';
@@ -172,7 +216,7 @@ export const MusicDiscoveryView: React.FC<MusicDiscoveryViewProps> = ({
     try {
       const data = await jamendoApi.discover({ refresh: force });
       if (reqId !== feedRequestRef.current) return;
-      setFeed(data);
+      setFeed(normalizeDiscover(data));
     } catch (err) {
       if (reqId !== feedRequestRef.current) return;
       setFeedError(describeError(err));
@@ -222,7 +266,7 @@ export const MusicDiscoveryView: React.FC<MusicDiscoveryViewProps> = ({
         .search({ q, type: 'all', limit: 12 })
         .then((res) => {
           if (cancelled) return;
-          setSearchResults(res);
+          setSearchResults(normalizeSearch(res));
           setSearchError(null);
         })
         .catch((err) => {
@@ -254,7 +298,7 @@ export const MusicDiscoveryView: React.FC<MusicDiscoveryViewProps> = ({
     jamendoApi
       .artist(artistId)
       .then((res) => {
-        if (!cancelled) setArtistData(res);
+        if (res && !cancelled) setArtistData(normalizeArtist(res));
       })
       .catch((err) => {
         if (!cancelled) setArtistError(describeError(err));
@@ -281,7 +325,7 @@ export const MusicDiscoveryView: React.FC<MusicDiscoveryViewProps> = ({
     jamendoApi
       .album(albumId)
       .then((res) => {
-        if (!cancelled) setAlbumData(res);
+        if (res && !cancelled) setAlbumData(normalizeAlbum(res));
       })
       .catch((err) => {
         if (!cancelled) setAlbumError(describeError(err));
