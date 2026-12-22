@@ -31,7 +31,7 @@ export const listZones = query({
     try {
       const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
       if (!ownerKey) return [];
-      const zones = await ctx.db.query("zones").withIndex("by_position").collect();
+      const zones = await ctx.db.query("zones").withIndex("by_position", () => {}).collect();
       return zones.filter((zone) => isOwnedBy(zone, ownerKey));
     } catch (error) {
       console.warn('[wryxhub-api] chat.listZones handler error:', error);
