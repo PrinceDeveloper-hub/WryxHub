@@ -309,33 +309,21 @@ async function hydrateThreadForRead(
 export const listThreads = query({
   args: { ownerKey: v.optional(v.string()) },
   handler: async (ctx, args) => {
-<<<<<<< HEAD
-    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
-    const keys = await callerAccessKeys(ctx, ownerKey);
-    if (keys.size === 0) return [];
-    const threads = (
-      await ctx.db
-        .query("inboxThreads")
-        .withIndex("by_last_message")
-        .order("desc")
-        .collect()
-    ).filter(
-      (thread) =>
-        canAccessInboxThread(thread, ownerKey) || canCallerAccessThread(thread, keys),
-    );
-    for (const thread of threads) await repairThreadAccess(ctx, thread, keys, ownerKey);
-=======
     try {
       const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
-      if (!ownerKey) return [];
+      const keys = await callerAccessKeys(ctx, ownerKey);
+      if (keys.size === 0) return [];
       const threads = (
         await ctx.db
           .query("inboxThreads")
-          .withIndex("by_last_message")
+          .withIndex("by_last_message", () => {})
           .order("desc")
           .collect()
-      ).filter((thread) => canAccessInboxThread(thread, ownerKey));
->>>>>>> 171335b077bf9331a24c64cca93fdef3821d59e4
+      ).filter(
+        (thread) =>
+          canAccessInboxThread(thread, ownerKey) || canCallerAccessThread(thread, keys),
+      );
+      for (const thread of threads) await repairThreadAccess(ctx, thread, keys, ownerKey);
 
       const lookup = buildUserLookup(await ctx.db.query("users").collect());
       return await Promise.all(
@@ -382,7 +370,7 @@ export const unreadCount = query({
     const keys = await callerAccessKeys(ctx, ownerKey);
     if (keys.size === 0) return 0;
     const threads = (
-      await ctx.db.query("inboxThreads").withIndex("by_last_message").collect()
+      await ctx.db.query("inboxThreads").withIndex("by_last_message", () => {}).collect()
     ).filter(
       (thread) =>
         canAccessInboxThread(thread, ownerKey) || canCallerAccessThread(thread, keys),
