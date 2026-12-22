@@ -481,6 +481,38 @@ export const respondToFriendRequest = mutation({
   },
 });
 
+/**
+ * Opens (or creates) the shared DM thread for an accepted friendship. Lets the
+ * Friends screen "Message" button work for friendships made before shared DM
+ * threads existed.
+ */
+export const ensureDmThread = mutation({
+  args: { ...actorFields, friendUserId: v.string() },
+  handler: async (ctx, args) => {
+    const actor = await ensureActorUser(ctx, args as ActorInput);
+    let target: Doc<"users"> | null = null;
+    if (args.friendUserId) {
+      const normalizedId = ctx.db.normalizeId("users", args.friendUserId);
+      if (normalizedId) target = await ctx.db.get(normalizedId);
+      if (!target) target = await ctx.db.get(args.friendUserId);
+    }
+    if (!target) return { status: "not_found", message: "Friend account not found" };
+    if (String(target._id) === String(actor._id)) {
+      return { status: "self", message: "You cannot message yourself" };
+    }
+    if (!(await areFriends(ctx, actor._id, target._id))) {
+      return { status: "forbidden", message: "Accept friend request first to message or call" };
+    }
+    await ensureDmThreads(ctx, actor, target);
+    const pairKey = [actor._id, target._id].map(String).sort().join("-");
+    return {
+      status: "ok",
+      message: "Conversation ready",
+      threadId: `dm-${pairKey}`,
+    };
+  },
+});
+
 /** Receiver accepts an incoming friend request. */
 export const acceptFriendRequest = mutation({
   args: { ...actorFields, requestId: v.id("friendRequests") },

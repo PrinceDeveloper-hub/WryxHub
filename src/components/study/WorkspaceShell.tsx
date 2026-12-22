@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { silk } from '@/lib/motion';
 import { MissionTask, ScreenId } from './types';
 
 export interface StudyFullscreenControl {
@@ -399,10 +400,7 @@ export function WorkspaceShell({
           <motion.div
             key="study-mobile-nav"
             className="xl:hidden fixed inset-0 z-[120] flex"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
+            {...silk.backdrop}
           >
             <div
               aria-hidden="true"
@@ -415,11 +413,8 @@ export function WorkspaceShell({
               role="dialog"
               aria-modal="true"
               aria-label="Study Zone navigation drawer"
-              className="relative z-10 flex h-full w-64 max-w-[85vw] flex-col justify-between border-r border-white/10 [.study-theme-light_&]:border-light-outline-variant bg-light-surface-container-lowest [.study-theme-dark_&]:bg-[#0d121c] px-5 py-6 overflow-y-auto shadow-2xl"
-              initial={{ x: -24, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: -24, opacity: 0 }}
-              transition={{ duration: 0.18, ease: 'easeOut' }}
+              className="relative z-10 flex h-full w-64 max-w-[85vw] flex-col justify-between border-r border-white/10 [.study-theme-light_&]:border-light-outline-variant bg-light-surface-container-lowest [.study-theme-dark_&]:bg-[#0d121c] px-5 py-6 overflow-y-auto overscroll-contain shadow-2xl"
+              {...silk.drawerLeft}
             >
               {renderSidebarContent('drawer')}
             </motion.aside>

@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { motion } from 'framer-motion';
+import { silk } from '@/lib/motion';
 import type {
   CrewActionResult,
   CrewPendingInvitation,
@@ -34,15 +36,17 @@ const CrewModalShell: React.FC<ShellProps> = ({ title, onClose, children }) => {
   }, [onClose]);
 
   return (
-    <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/65 backdrop-blur-sm p-gutter-lg"
+    <motion.div
+      {...silk.backdrop}
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/65 backdrop-blur-sm p-gutter-sm sm:p-gutter-lg"
       role="dialog"
       aria-modal="true"
       aria-label={title}
       onClick={onClose}
     >
-      <div
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg flex flex-col gap-gutter-md"
+      <motion.div
+        {...silk.modal}
+        className="w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-gutter-sm">
@@ -57,8 +61,8 @@ const CrewModalShell: React.FC<ShellProps> = ({ title, onClose, children }) => {
           </button>
         </div>
         {children}
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 };
 

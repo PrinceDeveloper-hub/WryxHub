@@ -7,6 +7,7 @@ import { usePartyActor, usePartyDetails } from '../../lib/party';
 import { partyPresenceSummary } from '../../utils/party';
 import { Icon } from '../Icon';
 import { UserAvatar } from '../UserAvatar';
+import { silk } from '@/lib/motion';
 
 /**
  * Persistent floating party overlay. It lives inside the workspace app (which
@@ -96,10 +97,7 @@ export const PartyOverlay: React.FC<PartyOverlayProps> = ({
         {expanded ? (
           <motion.aside
             key="expanded"
-            initial={{ opacity: 0, y: 16, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.97 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+            {...silk.modal}
             aria-label="Party overlay"
             className="w-[320px] max-w-[calc(100vw-2.5rem)] rounded-2xl bg-dark-surface-container-low clay-panel border border-dark-secondary/30 p-gutter-md flex flex-col gap-gutter-sm"
           >
@@ -257,10 +255,7 @@ export const PartyOverlay: React.FC<PartyOverlayProps> = ({
           <motion.button
             key="collapsed"
             type="button"
-            initial={{ opacity: 0, y: 12, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.97 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+            {...silk.popoverUp}
             onClick={onExpand}
             aria-label="Expand party overlay"
             className="inline-flex items-center gap-gutter-sm pl-gutter-md pr-gutter-sm py-2 rounded-full bg-dark-surface-container-low clay-panel border border-dark-secondary/30 text-dark-on-surface hover:border-dark-secondary/60 transition-colors max-w-[calc(100vw-2.5rem)]"

@@ -1486,7 +1486,7 @@ export const MusicDiscoveryView: React.FC<MusicDiscoveryViewProps> = ({
   return (
     <MotionMain
       aria-label="WryxHub music discovery"
-      className="h-full flex flex-col min-w-0 overflow-hidden"
+      className="lg:col-span-2 h-full flex flex-col min-w-0 overflow-hidden gap-gutter-sm"
     >
       <TopHeader
         searchPlaceholder={

@@ -5,6 +5,7 @@ import { IMAGES } from '../data/mockData';
 import { resolveCustomImage } from '../utils/imageLogic';
 import { Icon } from './Icon';
 import { SafeImage } from './SafeImage';
+import { silk, silkTransition } from '@/lib/motion';
 
 interface AdminLeftSidebarProps {
   activeScreen: WorkspaceScreen;
@@ -45,9 +46,9 @@ export const AdminLeftSidebar: React.FC<AdminLeftSidebarProps> = ({
   return (
     <aside
       aria-label="Admin console navigation"
-      className="h-full flex flex-col justify-between rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg"
+      className="h-full min-h-0 flex flex-col justify-between overflow-hidden rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md lg:p-gutter-lg"
     >
-      <div className="flex flex-col gap-gutter-lg">
+      <div className="flex-1 min-h-0 flex flex-col gap-gutter-lg overflow-y-auto overscroll-contain">
         {/* Brand & Admin Badge — Click WryxHub text or logo to reveal Zones */}
         <div className="flex items-center justify-between gap-gutter-sm">
           <motion.button
@@ -68,7 +69,7 @@ export const AdminLeftSidebar: React.FC<AdminLeftSidebarProps> = ({
             </span>
             <motion.span
               animate={{ rotate: zonesOpen ? 180 : 0 }}
-              transition={{ duration: 0.2 }}
+              transition={silkTransition.fast}
               className="inline-flex text-dark-on-surface-variant"
             >
               <Icon name="keyboard_arrow_down" size={18} />
@@ -85,11 +86,8 @@ export const AdminLeftSidebar: React.FC<AdminLeftSidebarProps> = ({
             <motion.section
               id="admin-wryxhub-zones-panel"
               aria-label="Switch to workspace zone"
-              initial={{ opacity: 0, height: 0, y: -8 }}
-              animate={{ opacity: 1, height: 'auto', y: 0 }}
-              exit={{ opacity: 0, height: 0, y: -8 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-              className="overflow-hidden flex flex-col gap-gutter-sm pb-gutter-sm border-b border-dark-outline-variant/50"
+              {...silk.accordion}
+              className="shrink-0 overflow-hidden flex flex-col gap-gutter-sm pb-gutter-sm border-b border-dark-outline-variant/50"
             >
               <div className="flex items-center justify-between">
                 <span className="font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant">

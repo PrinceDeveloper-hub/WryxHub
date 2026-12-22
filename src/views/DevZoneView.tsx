@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import WryxOS from '@/devzone/wryxos/App';
 import { BootScreen } from '@/devzone/wryxos/components/BootScreen';
 import type { BootMode } from '@/devzone/wryxos/system/bootPreferences';
+import { silk } from '@/lib/motion';
 
 export function DevZoneView({ onClose }: { onClose?: () => void }) {
   const [session, setSession] = useState<{ mode: BootMode } | null>(null);
@@ -42,18 +44,31 @@ export function DevZoneView({ onClose }: { onClose?: () => void }) {
   }, [onClose]);
 
   return (
-    <div
+    <motion.div
       ref={shellRef}
       data-devzone-shell
-      className="fixed inset-0 z-50 flex flex-col bg-dark-surface-container-lowest"
+      {...silk.backdrop}
+      className="fixed inset-0 z-50 h-dvh w-full flex flex-col bg-dark-surface-container-lowest overflow-hidden"
     >
-      {session ? (
-        <div className="flex-1 min-h-0 flex flex-col">
-          <WryxOS onQuit={exit} bootMode={session.mode} />
-        </div>
-      ) : (
-        <BootScreen onReady={handleReady} onCancel={exit} />
-      )}
-    </div>
+      <AnimatePresence mode="wait" initial={false}>
+        {session ? (
+          <motion.div
+            key="wryxos-session"
+            {...silk.backdrop}
+            className="flex-1 min-h-0 flex flex-col"
+          >
+            <WryxOS onQuit={exit} bootMode={session.mode} />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="wryxos-boot"
+            {...silk.backdrop}
+            className="flex-1 min-h-0 flex flex-col"
+          >
+            <BootScreen onReady={handleReady} onCancel={exit} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
   );
 }

@@ -9,6 +9,7 @@ import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
 import { SafeImage } from '../components/SafeImage';
 import { TopHeader } from '../components/TopHeader';
+import { silk, silkTransition } from '@/lib/motion';
 
 interface DashboardViewProps {
   activeZone: ZoneItem;
@@ -251,7 +252,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     key={msg.id}
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.18, ease: 'easeOut' }}
+                    transition={silkTransition.fast}
                     className="flex items-start gap-gutter-md"
                   >
                     {msg.isApp ? (
@@ -401,11 +402,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <AnimatePresence>
               {emojiMenuOpen && (
                 <motion.div
-                  initial={{ opacity: 0, y: 8, scale: 0.94 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 6, scale: 0.94 }}
-                  transition={{ duration: 0.14 }}
-                  className="absolute bottom-16 right-4 z-30 rounded-2xl bg-dark-surface-container clay-panel p-gutter-sm flex items-center gap-gutter-xs"
+                  {...silk.popoverUp}
+                  className="absolute bottom-16 right-4 z-30 max-w-[calc(100vw-2rem)] rounded-2xl bg-dark-surface-container clay-panel p-gutter-sm flex flex-wrap items-center gap-gutter-xs"
                 >
                   {quickEmojis.map((em) => (
                     <button

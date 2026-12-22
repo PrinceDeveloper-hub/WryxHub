@@ -48,6 +48,97 @@ function cleanText(text: string) {
 
 type RawMember = Doc<"inboxThreads">["members"][number];
 
+/**
+ * Every identifier the signed-in caller can be addressed by: Clerk subject
+ * (ownerKey), resolved user row id, email and legacy handles. Legacy threads
+ * stored only an email owner key, which locked the Clerk-sub caller out of
+ * reading, sending and receiving Realtime updates.
+ */
+async function callerAccessKeys(
+  ctx: { db: QueryCtx["db"]; auth: QueryCtx["auth"] },
+  ownerKey: string | undefined,
+): Promise<Set<string>> {
+  const keys = new Set<string>();
+  if (ownerKey) keys.add(ownerKey);
+  const identity = await ctx.auth.getUserIdentity();
+  const subject = identity?.subject?.trim() ?? "";
+  const identityEmail = normalizeKey(identity?.email);
+  if (subject) keys.add(subject);
+  if (identityEmail) keys.add(identityEmail);
+  if (subject || identityEmail) {
+    const users = await ctx.db.query("users").collect();
+    const user =
+      users.find((candidate) =>
+        [candidate.clerkId, candidate.authId, candidate.ownerKey].some(
+          (value) => value && (value === subject || normalizeKey(value) === identityEmail),
+        ),
+      ) ??
+      users.find(
+        (candidate) =>
+          identityEmail &&
+          (normalizeKey(candidate.email) === identityEmail ||
+            normalizeKey(candidate.emailNormalized) === identityEmail),
+      );
+    if (user) {
+      for (const value of [
+        user._id,
+        user.ownerKey,
+        user.clerkId,
+        user.authId,
+        user.email,
+        user.emailNormalized,
+      ]) {
+        if (value) keys.add(String(value));
+      }
+    }
+  }
+  for (const key of [...keys]) {
+    const lower = normalizeKey(key);
+    if (lower) keys.add(lower);
+  }
+  keys.delete("");
+  return keys;
+}
+
+function canCallerAccessThread(thread: Doc<"inboxThreads">, keys: Set<string>) {
+  if (keys.size === 0) return false;
+  if (thread.ownerKey && keys.has(String(thread.ownerKey))) return true;
+  if ((thread.participantOwnerKeys ?? []).some((key: string) => keys.has(String(key)))) {
+    return true;
+  }
+  if ((thread.dmUserIds ?? []).some((id: string) => keys.has(String(id)))) return true;
+  return false;
+}
+
+/** Adds the caller's identifiers to a legacy thread so it is shared correctly. */
+async function repairThreadAccess(
+  ctx: { db: QueryCtx["db"] },
+  thread: Doc<"inboxThreads">,
+  keys: Set<string>,
+  ownerKey: string | undefined,
+) {
+  const existing: string[] = Array.isArray(thread.participantOwnerKeys)
+    ? thread.participantOwnerKeys
+    : [];
+  const merged = Array.from(
+    new Set([
+      ...existing,
+      ...(thread.ownerKey ? [thread.ownerKey] : []),
+      ...(ownerKey ? [ownerKey] : []),
+      // Only add stable identity keys.
+      ...[...keys].filter((key) => key.length > 4),
+    ]),
+  );
+  if (merged.length !== existing.length) {
+    await ctx.db.patch(thread._id, {
+      participantOwnerKeys: merged,
+      ...(thread.ownerKey ? {} : { ownerKey: merged[0] }),
+    });
+    thread.participantOwnerKeys = merged;
+    if (!thread.ownerKey) thread.ownerKey = merged[0];
+  }
+}
+
 type UserLookup = {
   users: Doc<"users">[];
   byId: Map<string, Doc<"users">>;
@@ -219,14 +310,19 @@ export const listThreads = query({
   args: { ownerKey: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
-    if (!ownerKey) return [];
+    const keys = await callerAccessKeys(ctx, ownerKey);
+    if (keys.size === 0) return [];
     const threads = (
       await ctx.db
         .query("inboxThreads")
         .withIndex("by_last_message")
         .order("desc")
         .collect()
-    ).filter((thread) => canAccessInboxThread(thread, ownerKey));
+    ).filter(
+      (thread) =>
+        canAccessInboxThread(thread, ownerKey) || canCallerAccessThread(thread, keys),
+    );
+    for (const thread of threads) await repairThreadAccess(ctx, thread, keys, ownerKey);
 
     const lookup = buildUserLookup(await ctx.db.query("users").collect());
     return await Promise.all(
@@ -247,11 +343,15 @@ export const getThread = query({
   args: { externalId: v.string(), ownerKey: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+    const keys = await callerAccessKeys(ctx, ownerKey);
     const thread = await ctx.db
       .query("inboxThreads")
       .withIndex("by_external_id", (q) => q.eq("externalId", args.externalId))
       .unique();
-    if (!thread || !canAccessInboxThread(thread, ownerKey)) return null;
+    if (!thread || !(canAccessInboxThread(thread, ownerKey) || canCallerAccessThread(thread, keys))) {
+      return null;
+    }
+    await repairThreadAccess(ctx, thread, keys, ownerKey);
 
     const lookup = buildUserLookup(await ctx.db.query("users").collect());
     return await hydrateThreadForRead(ctx, thread, lookup, false);
@@ -262,10 +362,14 @@ export const unreadCount = query({
   args: { ownerKey: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
-    if (!ownerKey) return 0;
+    const keys = await callerAccessKeys(ctx, ownerKey);
+    if (keys.size === 0) return 0;
     const threads = (
       await ctx.db.query("inboxThreads").withIndex("by_last_message").collect()
-    ).filter((thread) => canAccessInboxThread(thread, ownerKey));
+    ).filter(
+      (thread) =>
+        canAccessInboxThread(thread, ownerKey) || canCallerAccessThread(thread, keys),
+    );
     return threads.reduce(
       (total, thread) => total + (thread.muted ? 0 : thread.unreadCount),
       0,
@@ -294,15 +398,17 @@ export const sendMessage = mutation({
   },
   handler: async (ctx, args) => {
     const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+    const keys = await callerAccessKeys(ctx, ownerKey);
     const thread = await ctx.db
       .query("inboxThreads")
       .withIndex("by_external_id", (q) =>
         q.eq("externalId", args.threadExternalId),
       )
       .unique();
-    if (!thread || !canAccessInboxThread(thread, ownerKey)) {
+    if (!thread || !(canAccessInboxThread(thread, ownerKey) || canCallerAccessThread(thread, keys))) {
       throw new Error("Conversation not found");
     }
+    await repairThreadAccess(ctx, thread, keys, ownerKey);
 
     // Resolve the author from verified identity / known user registry so the
     // message stores a stable user reference instead of an avatar snapshot.
@@ -325,55 +431,87 @@ export const sendMessage = mutation({
       if (!caller) {
         throw new Error("You must be signed in to message");
       }
+      if (!senderUser) {
+        senderUser = await ensureUserExists(ctx, caller.email, caller.name);
+      }
 
-      // Find the recipient user from dmUserIds or thread members
-      const dmIds = thread.dmUserIds ?? [];
+      const dmIds = Array.isArray(thread.dmUserIds) ? thread.dmUserIds : [];
+      const senderIds = new Set(
+        [senderUser?._id, caller.userId, caller.email]
+          .filter((value): value is string => Boolean(value))
+          .map(String),
+      );
+      const senderEmail = normalizeKey(caller.email ?? senderUser?.email);
+      const senderName = normalizeKey(senderUser?.name ?? caller.name);
       let recipientUser: Doc<"users"> | null = null;
 
-      // Try to find recipient by dmUserIds (works when both users have records)
-      const senderId = senderUser?._id ? String(senderUser._id) : caller.userId ? String(caller.userId) : "";
-      if (senderId) {
-        for (const id of dmIds) {
-          if (String(id) !== senderId) {
-            const user = await ctx.db.get(id);
-            if (user) {
-              recipientUser = user;
+      // 1) Other participant from dmUserIds (exact ids).
+      for (const id of dmIds) {
+        if (!id || senderIds.has(String(id))) continue;
+        const user = await ctx.db.get(String(id));
+        if (user) {
+          recipientUser = user;
+          break;
+        }
+      }
+
+      // 2) Other participant from member userIds.
+      if (!recipientUser) {
+        const otherMember = (thread.members ?? []).find(
+          (member) => member.userId && !senderIds.has(String(member.userId)),
+        );
+        if (otherMember?.userId) {
+          recipientUser = await ctx.db.get(String(otherMember.userId));
+        }
+      }
+
+      // 3) Match remaining members by name/email against the users table.
+      if (!recipientUser) {
+        const otherMembers = (thread.members ?? []).filter((member) => {
+          const key = normalizeKey(member.name);
+          return key && key !== senderName;
+        });
+        if (otherMembers.length > 0) {
+          const allUsers = await ctx.db.query("users").collect();
+          for (const member of otherMembers) {
+            const key = normalizeKey(member.name).replace(/^@+/, "");
+            const match = allUsers.find((user) => {
+              if (senderIds.has(String(user._id))) return false;
+              const userEmail = normalizeKey(user.email);
+              if (senderEmail && userEmail === senderEmail) return false;
+              return (
+                normalizeKey(user.name) === key ||
+                normalizeKey(user.username) === key ||
+                normalizeKey(user.usernameLower) === key ||
+                normalizeKey(user.email) === key ||
+                normalizeKey(user.email?.split("@")[0]) === key
+              );
+            });
+            if (match) {
+              recipientUser = match;
               break;
             }
           }
         }
       }
 
-      // Try to find recipient by matching name in thread members
+      // 4) Last resort: create the recipient row from the member snapshot.
       if (!recipientUser) {
-        const allUsers = await ctx.db.query("users").collect();
-        recipientUser =
-          allUsers.find((user) => {
-            if (caller.userId && String(user._id) === String(caller.userId)) return false;
-            return thread.members.some(
-              (member) =>
-                member.name.toLowerCase() === user.name.toLowerCase() &&
-                member.name.toLowerCase() !== (senderUser?.name ?? "").toLowerCase(),
-            );
-          }) ?? null;
-      }
-
-      // Create user record for recipient if not found
-      if (!recipientUser) {
-        // Find the recipient's info from thread members (excluding sender)
-        const recipientMember = thread.members.find(
-          (m) => m.name.toLowerCase() !== (senderUser?.name ?? "").toLowerCase()
+        const recipientMember = (thread.members ?? []).find(
+          (member) => normalizeKey(member.name) !== senderName,
         );
         if (recipientMember?.name) {
-          recipientUser = await ensureUserExists(ctx, recipientMember.name);
+          recipientUser = await ensureUserExists(ctx, undefined, recipientMember.name);
         }
       }
 
-      // Get user IDs for friend check
       const senderUserId = senderUser?._id;
       const recipientId = recipientUser?._id;
 
-      if (!senderUserId || !recipientId || !(await areUsersFriends(ctx, senderUserId, recipientId))) {
+      if (!senderUserId || !recipientId) {
+        throw new Error("Accept friend request first to message or call");
+      }
+      if (!(await areUsersFriends(ctx, senderUserId, recipientId))) {
         throw new Error("Accept friend request first to message or call");
       }
     }
@@ -466,13 +604,16 @@ export const markRead = mutation({
   args: { threadExternalId: v.string(), ownerKey: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+    const keys = await callerAccessKeys(ctx, ownerKey);
     const thread = await ctx.db
       .query("inboxThreads")
       .withIndex("by_external_id", (q) =>
         q.eq("externalId", args.threadExternalId),
       )
       .unique();
-    if (!thread || !canAccessInboxThread(thread, ownerKey)) return;
+    if (!thread || !(canAccessInboxThread(thread, ownerKey) || canCallerAccessThread(thread, keys))) {
+      return;
+    }
     if (thread.unreadCount === 0) return;
     await ctx.db.patch(thread._id, { unreadCount: 0 });
   },
@@ -486,13 +627,16 @@ export const setMuted = mutation({
   },
   handler: async (ctx, args) => {
     const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+    const keys = await callerAccessKeys(ctx, ownerKey);
     const thread = await ctx.db
       .query("inboxThreads")
       .withIndex("by_external_id", (q) =>
         q.eq("externalId", args.threadExternalId),
       )
       .unique();
-    if (!thread || !canAccessInboxThread(thread, ownerKey)) return;
+    if (!thread || !(canAccessInboxThread(thread, ownerKey) || canCallerAccessThread(thread, keys))) {
+      return;
+    }
     await ctx.db.patch(thread._id, { muted: args.muted });
   },
 });

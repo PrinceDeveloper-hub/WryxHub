@@ -422,6 +422,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
     author.trim().toLocaleLowerCase() === currentUserName.trim().toLocaleLowerCase();
 
   const friendForThread = (item: InboxMessage) => {
+    const byId = item.senderUserId
+      ? friends.find((friend) => friend.id === item.senderUserId)
+      : undefined;
+    if (byId) return byId;
     const name = item.senderName.trim().toLowerCase();
     const bare = name.replace(/^@/, '');
     return friends.find(
@@ -1717,7 +1721,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                   )}
 
                   {emojiOpen && (
-                    <div className="absolute bottom-full right-0 mb-2 z-30 w-64 p-gutter-sm rounded-xl bg-dark-surface-container-high clay-panel shadow-lg grid grid-cols-8 gap-1">
+                    <div className="absolute bottom-full right-0 mb-2 z-30 w-64 max-w-[calc(100vw-2rem)] p-gutter-sm rounded-xl bg-dark-surface-container-high clay-panel shadow-lg grid grid-cols-8 gap-1">
                       {EMOJI_CHOICES.map((emoji) => (
                         <button
                           key={emoji}
@@ -1732,7 +1736,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                   )}
 
                   {gifOpen && (
-                    <div className="absolute bottom-full right-0 mb-2 z-30 w-72 p-gutter-sm rounded-xl bg-dark-surface-container-high clay-panel shadow-lg flex flex-col gap-gutter-xs">
+                    <div className="absolute bottom-full right-0 mb-2 z-30 w-72 max-w-[calc(100vw-2rem)] p-gutter-sm rounded-xl bg-dark-surface-container-high clay-panel shadow-lg flex flex-col gap-gutter-xs">
                       <input
                         type="text"
                         value={gifQuery}

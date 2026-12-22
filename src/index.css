@@ -190,9 +190,20 @@
 @layer base {
   html {
     font-size: 12.5px;
+    -webkit-text-size-adjust: 100%;
   }
   body {
-    @apply bg-dark-background font-body text-dark-on-surface;
+    @apply bg-dark-background font-body text-dark-on-surface overflow-x-clip;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+  .overflow-y-auto,
+  .overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
   }
 
   /* Slim scrollbar for the dark clay panels. */

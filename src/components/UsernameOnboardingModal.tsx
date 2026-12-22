@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
+import { silk } from '@/lib/motion';
 import { invokeApi } from '../lib/supabase/api';
 import { supabaseConfigured } from '../lib/supabase/client';
 import { FriendActionResult } from '../types';
@@ -200,17 +202,19 @@ export const UsernameOnboardingModal: React.FC<UsernameOnboardingModalProps> = (
     availability?.available === true;
 
   return (
-    <div
-      className="fixed inset-0 z-[350] flex items-center justify-center bg-black/75 backdrop-blur-md p-gutter-lg overscroll-none select-none"
+    <motion.div
+      {...silk.backdrop}
+      className="fixed inset-0 z-[350] flex items-center justify-center bg-black/75 backdrop-blur-md p-gutter-sm sm:p-gutter-lg overscroll-none select-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="choose-username-heading"
       aria-describedby="choose-username-description"
     >
-      <form
+      <motion.form
         ref={formRef}
+        {...silk.modal}
         onSubmit={submit}
-        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-xl flex flex-col gap-gutter-md select-text"
+        className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg sm:p-gutter-xl flex flex-col gap-gutter-md select-text"
       >
         <div className="flex items-center gap-gutter-sm">
           <span className="w-10 h-10 rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary flex items-center justify-center shrink-0">
@@ -314,7 +318,7 @@ export const UsernameOnboardingModal: React.FC<UsernameOnboardingModalProps> = (
             {busy ? 'Claiming username...' : 'Claim @username & continue'}
           </span>
         </button>
-      </form>
-    </div>
+      </motion.form>
+    </motion.div>
   );
 };

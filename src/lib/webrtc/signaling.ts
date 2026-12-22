@@ -191,6 +191,8 @@ export function watchPendingSignals(
   let active = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let channel: ReturnType<typeof supabase.channel> | null = null;
+  // Poll fallback so SDP/ICE still move when Realtime is not delivering.
+  let pollTimer: ReturnType<typeof setInterval> | undefined;
 
   const read = async () => {
     try {
@@ -214,6 +216,18 @@ export function watchPendingSignals(
     }, 80);
   };
 
+  let subscribed = false;
+  let graceTimer: ReturnType<typeof setTimeout> | undefined;
+  const startPolling = () => {
+    if (pollTimer) return;
+    pollTimer = setInterval(() => {
+      if (active) void read();
+    }, 1500);
+  };
+  graceTimer = setTimeout(() => {
+    if (active && !subscribed) startPolling();
+  }, 4000);
+
   void (async () => {
     try {
       const token = await getSupabaseAccessToken();
@@ -231,12 +245,23 @@ export function watchPendingSignals(
         { event: '*', schema: 'public', table: 'call_signals' },
         scheduleRead,
       )
-      .subscribe();
+      .subscribe((status: string) => {
+        if (status === 'SUBSCRIBED') {
+          subscribed = true;
+          if (graceTimer) clearTimeout(graceTimer);
+          scheduleRead();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          subscribed = false;
+          startPolling();
+        }
+      });
   })();
 
   return () => {
     active = false;
     if (timer) clearTimeout(timer);
+    if (graceTimer) clearTimeout(graceTimer);
+    if (pollTimer) clearInterval(pollTimer);
     if (channel && supabase) void supabase.removeChannel(channel);
   };
 }

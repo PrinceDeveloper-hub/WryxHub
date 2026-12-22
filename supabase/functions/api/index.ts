@@ -68,20 +68,36 @@ const clerkProfileCache = new Map<string, { profile: Identity; expiresAt: number
 let jwks: ReturnType<typeof jose.createRemoteJWKSet> | null = null;
 let jwksUrlChecked = false;
 
-function getJwks() {
-  if (jwksUrlChecked) return jwks;
-  jwksUrlChecked = true;
-  const raw =
+/**
+ * Normalized Clerk issuer base URL (https://<instance>). Accepts a bare host,
+ * a full URL, or a JWKS URL, because the secret is often copied from the Clerk
+ * dashboard without a scheme — which used to leave JWKS unset and reject every
+ * signed-in request with 401.
+ */
+function clerkIssuerBase() {
+  const raw = (
     Deno.env.get('AUTH_THIRD_PARTY_CLERK_DOMAIN') ??
     Deno.env.get('CLERK_JWT_ISSUER_DOMAIN') ??
     Deno.env.get('CLERK_FRONTEND_API_URL') ??
-    '';
-  if (!raw) return null;
+    ''
+  ).trim();
+  if (!raw) return '';
+  const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
   try {
-    const url = raw.includes('/.well-known/jwks.json')
-      ? raw
-      : `${raw.replace(/\/$/, '')}/.well-known/jwks.json`;
-    jwks = jose.createRemoteJWKSet(new URL(url));
+    const url = new URL(withScheme);
+    return `${url.protocol}//${url.host}`.replace(/\/$/, '');
+  } catch {
+    return '';
+  }
+}
+
+function getJwks() {
+  if (jwksUrlChecked) return jwks;
+  jwksUrlChecked = true;
+  const base = clerkIssuerBase();
+  if (!base) return null;
+  try {
+    jwks = jose.createRemoteJWKSet(new URL(`${base}/.well-known/jwks.json`));
   } catch {
     jwks = null;
   }
@@ -132,37 +148,52 @@ async function resolveIdentity(request: Request): Promise<Identity | null> {
   const token = match[1].trim();
   if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)) return null;
   const keys = getJwks();
-  if (!keys) return null;
+  if (!keys) {
+    console.warn('[wryxhub-api] auth not configured: set AUTH_THIRD_PARTY_CLERK_DOMAIN (Clerk issuer URL)');
+    return null;
+  }
   try {
-    const jwksRaw =
-      Deno.env.get('AUTH_THIRD_PARTY_CLERK_DOMAIN') ??
-      Deno.env.get('CLERK_JWT_ISSUER_DOMAIN') ??
-      Deno.env.get('CLERK_FRONTEND_API_URL') ??
-      '';
-    const issuer = jwksRaw.replace(/\/\.well-known\/jwks\.json$/i, '').replace(/\/$/, '');
+    // Verify the signature with Clerk JWKS, then check the issuer by hostname
+    // so scheme/trailing-slash differences between the secret and the token
+    // never reject a valid session.
     const { payload } = await jose.jwtVerify(token, keys, {
       algorithms: ['RS256'],
-      ...(issuer ? { issuer } : {}),
     });
+    const configured = clerkIssuerBase();
+    const tokenIssuer = typeof payload.iss === 'string' ? payload.iss : '';
+    if (configured && tokenIssuer) {
+      let tokenHost = '';
+      try {
+        tokenHost = new URL(tokenIssuer).host.toLowerCase();
+      } catch {
+        tokenHost = '';
+      }
+      const configuredHost = new URL(configured).host.toLowerCase();
+      if (tokenHost !== configuredHost) {
+        console.warn('[wryxhub-api] token issuer mismatch');
+        return null;
+      }
+    }
     const subject =
       typeof payload.sub === 'string' && payload.sub.trim() ? payload.sub.trim() : '';
     if (!subject) return null;
     const profile = await fetchClerkProfile(subject);
-    if (profile) return profile;
-    const email =
-      typeof payload.email === 'string'
-        ? payload.email
-        : typeof payload.primary_email === 'string'
-          ? payload.primary_email
-          : '';
-    const name =
-      typeof payload.name === 'string'
-        ? payload.name
-        : typeof payload.nickname === 'string'
-          ? payload.nickname
-          : '';
+    if (profile && (profile.email || profile.name)) return profile;
+    const claimString = (...keys: string[]) => {
+      for (const key of keys) {
+        const value = (payload as Record<string, unknown>)[key];
+        if (typeof value === 'string' && value.trim()) return value.trim();
+      }
+      return '';
+    };
+    const email = claimString('email', 'primary_email', 'email_address');
+    const name = claimString('name', 'full_name', 'nickname', 'username');
     return { subject, email, name, nickname: name };
-  } catch {
+  } catch (error) {
+    console.warn(
+      '[wryxhub-api] token verification failed:',
+      error instanceof Error ? error.message : 'unknown error',
+    );
     return null;
   }
 }
@@ -177,7 +208,11 @@ function json(body: unknown, status = 200) {
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (request.method === 'GET') {
-    return json({ ok: true, service: 'wryxhub-api' });
+    return json({
+      ok: true,
+      service: 'wryxhub-api',
+      authConfigured: Boolean(clerkIssuerBase()),
+    });
   }
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 

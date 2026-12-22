@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { ZoneItem, ZoneMemberRole, ZoneVisibility } from '../types';
 import { canManageZone, validateZoneName } from '../utils/zoneLogic';
 import { Icon } from './Icon';
+import { silk } from '@/lib/motion';
 
 interface ModalWrapperProps {
   title: string;
@@ -21,23 +22,17 @@ const ModalWrapper: React.FC<ModalWrapperProps> = ({ title, onClose, children })
 
   return (
   <motion.div
-    initial={{ opacity: 0 }}
-    animate={{ opacity: 1 }}
-    exit={{ opacity: 0 }}
-    transition={{ duration: 0.16 }}
-    className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-gutter-lg"
+    {...silk.backdrop}
+    className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-gutter-sm sm:p-gutter-lg"
     role="dialog"
     aria-modal="true"
     aria-label={title}
     onClick={onClose}
   >
     <motion.div
-      initial={{ opacity: 0, scale: 0.94, y: 12 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.95, y: 8 }}
-      transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+      {...silk.modal}
       onClick={(e) => e.stopPropagation()}
-      className="w-full max-w-md rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-xl flex flex-col gap-gutter-lg"
+      className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg sm:p-gutter-xl flex flex-col gap-gutter-lg"
     >
       <div className="flex items-center justify-between">
         <h2 className="font-headline text-headline-md text-dark-on-surface">{title}</h2>

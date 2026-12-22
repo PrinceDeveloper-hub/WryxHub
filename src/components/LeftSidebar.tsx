@@ -6,6 +6,7 @@ import { resolveCustomImage } from '../utils/imageLogic';
 import { Icon } from './Icon';
 import { SafeImage } from './SafeImage';
 import { UserAvatar } from './UserAvatar';
+import { silk, silkTransition } from '@/lib/motion';
 
 interface LeftSidebarProps {
   zones: ZoneItem[];
@@ -87,8 +88,8 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         <div className="flex items-center justify-between gap-gutter-sm">
           <motion.button
             type="button"
-            whileHover={{ scale: 1.015 }}
-            whileTap={{ scale: 0.98 }}
+            {...silk.hover}
+            {...silk.press}
             onClick={() => setZonesOpen((prev) => !prev)}
             aria-expanded={zonesOpen}
             aria-controls="wryxhub-zones-panel"
@@ -111,7 +112,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             </span>
             <motion.span
               animate={{ rotate: zonesOpen ? 180 : 0 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+              transition={silkTransition.fast}
               className="inline-flex items-center justify-center text-dark-on-surface-variant group-hover:text-dark-secondary"
             >
               <Icon name="keyboard_arrow_down" size={18} />
@@ -131,10 +132,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             <motion.section
               id="wryxhub-zones-panel"
               aria-labelledby="zones-heading"
-              initial={{ opacity: 0, height: 0, y: -8 }}
-              animate={{ opacity: 1, height: 'auto', y: 0 }}
-              exit={{ opacity: 0, height: 0, y: -8 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+              {...silk.accordion}
               className="shrink-0 overflow-hidden flex flex-col gap-gutter-md"
             >
               <div className="flex items-center justify-between pt-gutter-xs">
@@ -166,7 +164,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       type="button"
                       initial={{ opacity: 0, scale: 0.94 }}
                       animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: 0.16, delay: idx * 0.02 }}
+                      transition={{ ...silkTransition.fast, delay: idx * 0.02 }}
                       whileHover={{ scale: 1.02 }}
                       whileTap={{ scale: 0.96 }}
                       onClick={() => onSelectZone(zone.id)}
@@ -190,7 +188,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   type="button"
                   initial={{ opacity: 0, scale: 0.94 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.16, delay: chatZones.length * 0.02 }}
+                  transition={{ ...silkTransition.fast, delay: chatZones.length * 0.02 }}
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.96 }}
                   onClick={() => onSelectScreen('dev-zone')}
@@ -212,7 +210,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   type="button"
                   initial={{ opacity: 0, scale: 0.94 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.16, delay: (chatZones.length + 1) * 0.02 }}
+                  transition={{ ...silkTransition.fast, delay: (chatZones.length + 1) * 0.02 }}
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.96 }}
                   onClick={onOpenCreateZone}
@@ -466,7 +464,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 8 }}
-              transition={{ duration: 0.18 }}
+              transition={silkTransition.fast}
               className="p-gutter-xs rounded-xl bg-dark-surface-container-lowest clay-inset flex items-center justify-between gap-gutter-xs border border-dark-secondary/25"
             >
               <button
@@ -510,124 +508,124 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             </motion.div>
           )}
         </AnimatePresence>
-        <AnimatePresence>
-          {profileMenuOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: 10, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.96 }}
-              transition={{ duration: 0.16, ease: 'easeOut' }}
-              className="absolute bottom-20 left-0 right-0 z-30 rounded-2xl bg-dark-surface-container clay-panel p-gutter-sm flex flex-col gap-gutter-xs"
-            >
-              <span className="px-gutter-sm py-1 font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant">
-                Presence Status
-              </span>
-              {(
-                [
-                  'Online · Ready',
-                  'In Call · Sharing',
-                  'Away · AFK',
-                  'Do Not Disturb',
-                ] as UserSettings['status'][]
-              ).map((statusOption) => (
+
+        <div className="relative">
+          <AnimatePresence>
+            {profileMenuOpen && (
+              <motion.div
+                {...silk.popoverUp}
+                className="absolute bottom-full mb-2 left-0 right-0 z-30 rounded-2xl bg-dark-surface-container clay-panel p-gutter-sm flex flex-col gap-gutter-xs"
+              >
+                <span className="px-gutter-sm py-1 font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant">
+                  Presence Status
+                </span>
+                {(
+                  [
+                    'Online · Ready',
+                    'In Call · Sharing',
+                    'Away · AFK',
+                    'Do Not Disturb',
+                  ] as UserSettings['status'][]
+                ).map((statusOption) => (
+                  <button
+                    key={statusOption}
+                    type="button"
+                    onClick={() => {
+                      onChangeStatus(statusOption);
+                      setProfileMenuOpen(false);
+                    }}
+                    className={`flex items-center justify-between px-gutter-sm py-1.5 rounded-lg text-left font-body text-body-sm transition-colors ${
+                      userSettings.status === statusOption
+                        ? 'bg-dark-primary-container text-dark-on-primary-container'
+                        : 'text-dark-on-surface hover:bg-dark-surface-container-high'
+                    }`}
+                  >
+                    <span>{statusOption}</span>
+                    {userSettings.status === statusOption && <Icon name="check" size={14} />}
+                  </button>
+                ))}
+                <div className="border-t border-dark-outline-variant/40 my-1" />
                 <button
-                  key={statusOption}
                   type="button"
                   onClick={() => {
-                    onChangeStatus(statusOption);
                     setProfileMenuOpen(false);
+                    onSelectScreen('admin-overview');
                   }}
-                  className={`flex items-center justify-between px-gutter-sm py-1.5 rounded-lg text-left font-body text-body-sm transition-colors ${
-                    userSettings.status === statusOption
-                      ? 'bg-dark-primary-container text-dark-on-primary-container'
-                      : 'text-dark-on-surface hover:bg-dark-surface-container-high'
-                  }`}
+                  className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-lg text-dark-secondary hover:bg-dark-surface-container-high text-left font-label text-label-sm"
                 >
-                  <span>{statusOption}</span>
-                  {userSettings.status === statusOption && <Icon name="check" size={14} />}
+                  <Icon name="admin_panel_settings" size={16} />
+                  <span>Open Admin Console</span>
                 </button>
-              ))}
-              <div className="border-t border-dark-outline-variant/40 my-1" />
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileMenuOpen(false);
-                  onSelectScreen('admin-overview');
-                }}
-                className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-lg text-dark-secondary hover:bg-dark-surface-container-high text-left font-label text-label-sm"
-              >
-                <Icon name="admin_panel_settings" size={16} />
-                <span>Open Admin Console</span>
-              </button>
-              <div className="border-t border-dark-outline-variant/40 my-1" />
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileMenuOpen(false);
-                  onSignOut();
-                }}
-                className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-lg text-dark-error hover:bg-dark-surface-container-high text-left font-label text-label-sm"
-              >
-                <Icon name="logout" size={16} />
-                <span>Sign out</span>
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+                <div className="border-t border-dark-outline-variant/40 my-1" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfileMenuOpen(false);
+                    onSignOut();
+                  }}
+                  className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-lg text-dark-error hover:bg-dark-surface-container-high text-left font-label text-label-sm"
+                >
+                  <Icon name="logout" size={16} />
+                  <span>Sign out</span>
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-        <div className="p-gutter-sm rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
-          <button
-            type="button"
-            onClick={() => onSelectScreen('settings')}
-            className="flex items-center gap-gutter-sm min-w-0 text-left focus-visible:outline-none"
-          >
-            <div className="relative shrink-0">
-              {viewerUserId ? (
-                // Shared avatar component: live Convex profile picture with a
-                // styled-initials fallback, same renderer as friends/chat.
-                <UserAvatar
-                  userId={viewerUserId}
-                  name={userSettings.displayName}
-                  avatarUrl={userSettings.avatarUrl}
-                  className="w-10 h-10 rounded-full object-cover ring-2 ring-dark-primary/60"
-                  fallbackClassName="w-10 h-10 rounded-full ring-2 ring-dark-primary/60 bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center font-headline"
+          <div className="p-gutter-sm rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
+            <button
+              type="button"
+              onClick={() => onSelectScreen('settings')}
+              className="flex items-center gap-gutter-sm min-w-0 text-left focus-visible:outline-none"
+            >
+              <div className="relative shrink-0">
+                {viewerUserId ? (
+                  // Shared avatar component: live profile picture with a
+                  // styled-initials fallback, same renderer as friends/chat.
+                  <UserAvatar
+                    userId={viewerUserId}
+                    name={userSettings.displayName}
+                    avatarUrl={userSettings.avatarUrl}
+                    className="w-10 h-10 rounded-full object-cover ring-2 ring-dark-primary/60"
+                    fallbackClassName="w-10 h-10 rounded-full ring-2 ring-dark-primary/60 bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center font-headline"
+                  />
+                ) : (
+                  <SafeImage
+                    src={resolveCustomImage(userSettings.avatarUrl, IMAGES.avatarDefault)}
+                    alt={userSettings.displayName}
+                    fallbackText="TK"
+                    className="w-10 h-10 rounded-full object-cover ring-2 ring-dark-primary/60"
+                  />
+                )}
+                <span
+                  className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-dark-surface-container ${
+                    userSettings.status.startsWith('Do Not')
+                      ? 'bg-dark-error'
+                      : userSettings.status.startsWith('Away')
+                      ? 'bg-amber-400'
+                      : 'bg-online'
+                  }`}
+                  aria-label="Status indicator"
                 />
-              ) : (
-                <SafeImage
-                  src={resolveCustomImage(userSettings.avatarUrl, IMAGES.avatarDefault)}
-                  alt={userSettings.displayName}
-                  fallbackText="TK"
-                  className="w-10 h-10 rounded-full object-cover ring-2 ring-dark-primary/60"
-                />
-              )}
-              <span
-                className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-dark-surface-container ${
-                  userSettings.status.startsWith('Do Not')
-                    ? 'bg-dark-error'
-                    : userSettings.status.startsWith('Away')
-                    ? 'bg-amber-400'
-                    : 'bg-online'
-                }`}
-                aria-label="Status indicator"
-              />
-            </div>
-            <div className="flex flex-col min-w-0">
-              <span className="font-label text-label-lg text-dark-on-surface leading-tight truncate">
-                {userSettings.displayName}
-              </span>
-              <span className="font-body text-body-sm text-dark-tertiary truncate">
-                {activeScreen === 'video-call' ? 'In Call · Sharing' : userSettings.status}
-              </span>
-            </div>
-          </button>
-          <button
-            type="button"
-            aria-label="User profile options"
-            onClick={() => setProfileMenuOpen((prev) => !prev)}
-            className="w-8 h-8 rounded-md flex items-center justify-center text-dark-on-surface-variant hover:bg-dark-surface-container-high transition-colors duration-150 shrink-0"
-          >
-            <Icon name="more_vert" size={18} />
-          </button>
+              </div>
+              <div className="flex flex-col min-w-0">
+                <span className="font-label text-label-lg text-dark-on-surface leading-tight truncate">
+                  {userSettings.displayName}
+                </span>
+                <span className="font-body text-body-sm text-dark-tertiary truncate">
+                  {activeScreen === 'video-call' ? 'In Call · Sharing' : userSettings.status}
+                </span>
+              </div>
+            </button>
+            <button
+              type="button"
+              aria-label="User profile options"
+              onClick={() => setProfileMenuOpen((prev) => !prev)}
+              className="w-8 h-8 rounded-md flex items-center justify-center text-dark-on-surface-variant hover:bg-dark-surface-container-high transition-colors duration-150 shrink-0"
+            >
+              <Icon name="more_vert" size={18} />
+            </button>
+          </div>
         </div>
       </div>
     </aside>

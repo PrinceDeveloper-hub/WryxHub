@@ -25,7 +25,7 @@ import type {
 import { useAuth } from './auth';
 import { invokeApi } from './supabase/api';
 import { supabase } from './supabase/client';
-import { useApiQuery } from './supabase/live';
+import { requestLiveRefresh, useApiQuery } from './supabase/live';
 import {
   BackendContext,
   clockLabel,
@@ -208,6 +208,7 @@ export const SupabaseBackendProvider: React.FC<{ children: React.ReactNode }> = 
   const sendFriendRequestMutation = (args: Record<string, unknown> = {}) : Promise<any> => callApi('friends.sendFriendRequest', args);
   const respondFriendRequestMutation = (args: Record<string, unknown> = {}) : Promise<any> => callApi('friends.respondToFriendRequest', args);
   const removeFriendMutation = (args: Record<string, unknown> = {}) : Promise<any> => callApi('friends.removeFriend', args);
+  const ensureDmThreadMutation = (args: Record<string, unknown> = {}) : Promise<any> => callApi('friends.ensureDmThread', args);
   const sendInboxMutation = (args: Record<string, unknown> = {}) : Promise<any> => callApi('inbox.sendMessage', args);
   const repairDmThreadsMutation = (args: Record<string, unknown> = {}) : Promise<any> => callApi('inbox.repairLegacyDmThreads', args);
   const editInboxMutation = (args: Record<string, unknown> = {}) : Promise<any> => callApi('inbox.editMessage', args);
@@ -361,13 +362,22 @@ export const SupabaseBackendProvider: React.FC<{ children: React.ReactNode }> = 
       const [opener, ...rest] = thread.messages;
       // A shared DM thread is shown under the other friend's name and avatar,
       // so each side sees the conversation with their friend.
+      const viewerProfileUserId = String(
+        (viewerProfileRow as ViewerProfile | null | undefined)?.userId ?? ''
+      );
       const viewerNames = [viewerProfileName, callerName, viewerLocalPart]
         .filter(Boolean)
         .map((name) => name.trim().toLowerCase());
       const peer =
         thread.kind === 'dm'
-          ? thread.members.find(
-              (member: any) => !viewerNames.includes(member.name.trim().toLowerCase()),
+          ? (viewerProfileUserId
+              ? thread.members.find(
+                  (member: any) =>
+                    member.userId && String(member.userId) !== viewerProfileUserId,
+                )
+              : undefined) ??
+            thread.members.find(
+              (member: any) => !viewerNames.includes(String(member.name ?? '').trim().toLowerCase()),
             )
           : undefined;
       const displayTitle = peer?.name ?? thread.title;
@@ -750,6 +760,24 @@ export const SupabaseBackendProvider: React.FC<{ children: React.ReactNode }> = 
           8000
         )) as FriendActionResult,
       ),
+    ensureDirectThread: async (friendUserId) => {
+      try {
+        const result = (await withTimeout(
+          ensureDmThreadMutation({ ...friendIdentity, ownerKey, friendUserId }),
+          8000
+        )) as { status?: string; message?: string; threadId?: string };
+        return {
+          status: (result?.status as FriendActionResult['status']) ?? 'error',
+          message: result?.message ?? 'Could not open the conversation.',
+          threadId: result?.threadId,
+        };
+      } catch (error) {
+        return {
+          status: 'error',
+          message: error instanceof Error ? error.message : 'Could not open the conversation.',
+        };
+      }
+    },
     respondToFriendRequest: (requestId, action) =>
       friendAction(async () =>
         (await withTimeout(
@@ -777,7 +805,7 @@ export const SupabaseBackendProvider: React.FC<{ children: React.ReactNode }> = 
       }
     },
     sendInboxMessage: (threadId, authorName, text, replyToMessageId, attachment) =>
-      fire(
+      withTimeout(
         sendInboxMutation({
           threadExternalId: threadId,
           ownerKey,
@@ -798,8 +826,9 @@ export const SupabaseBackendProvider: React.FC<{ children: React.ReactNode }> = 
                 durationSec: attachment.durationSec,
               }
             : undefined,
-        })
-      ),
+        }),
+        8000
+      ).then(() => undefined),
     uploadInboxAttachment: async (file) => {
       if (!supabase) return null;
       try {
@@ -821,13 +850,29 @@ export const SupabaseBackendProvider: React.FC<{ children: React.ReactNode }> = 
       }
     },
     editInboxMessage: (messageId, authorName, text) =>
-      fire(editInboxMutation({ messageId: messageId as never, authorName, text })),
+      fire(
+        editInboxMutation({ messageId: messageId as never, authorName, text }).then(() =>
+          requestLiveRefresh()
+        )
+      ),
     deleteInboxMessage: (messageId, authorName) =>
-      fire(deleteInboxMutation({ messageId: messageId as never, authorName })),
+      fire(
+        deleteInboxMutation({ messageId: messageId as never, authorName }).then(() =>
+          requestLiveRefresh()
+        )
+      ),
     markInboxRead: (threadId) =>
-      fire(markReadMutation({ threadExternalId: threadId, ownerKey })),
+      fire(
+        markReadMutation({ threadExternalId: threadId, ownerKey }).then(() =>
+          requestLiveRefresh()
+        )
+      ),
     setInboxMuted: (threadId, muted) =>
-      fire(muteMutation({ threadExternalId: threadId, ownerKey, muted })),
+      fire(
+        muteMutation({ threadExternalId: threadId, ownerKey, muted }).then(() =>
+          requestLiveRefresh()
+        )
+      ),
 
     sendChatMessage: (message) =>
       fire(

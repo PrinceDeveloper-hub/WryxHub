@@ -8,6 +8,7 @@ import {
 } from '../utils/imageLogic';
 import { Icon } from './Icon';
 import { SafeImage } from './SafeImage';
+import { silk } from '@/lib/motion';
 
 export interface ImagePickerRequest {
   title: string;
@@ -126,20 +127,14 @@ export const ImagePickerModal: React.FC<ImagePickerModalProps> = ({ request, onC
       role="dialog"
       aria-modal="true"
       aria-labelledby="image-picker-title"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.16 }}
+      {...silk.backdrop}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-gutter-md overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-gutter-sm sm:p-gutter-md overflow-y-auto"
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.94, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 8 }}
-        transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+        {...silk.modal}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-xl flex flex-col gap-gutter-md my-auto"
+        className="w-full max-w-xl max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg sm:p-gutter-xl flex flex-col gap-gutter-md my-auto"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-gutter-md">

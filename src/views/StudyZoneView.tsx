@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
+import { silkTransition } from '@/lib/motion';
 import { AiTutorScreen } from '@/components/study/AiTutorScreen';
 import { AnalyticsScreen } from '@/components/study/AnalyticsScreen';
 import { BootSequenceScreen } from '@/components/study/BootSequenceScreen';
@@ -782,7 +783,7 @@ export function StudyZoneView({ userName, userAvatar }: StudyZoneViewProps) {
           isDark ? 'study-theme-dark' : 'study-theme-light'
         } ${
           isFullscreen
-            ? 'study-fullscreen fixed inset-0 z-[80] h-screen w-screen rounded-none'
+            ? 'study-fullscreen fixed inset-0 z-[80] h-dvh w-screen rounded-none'
             : 'flex-1 min-h-0 min-w-0 lg:col-span-2 rounded-2xl'
         } flex flex-col overflow-hidden`}
       >
@@ -793,7 +794,7 @@ export function StudyZoneView({ userName, userAvatar }: StudyZoneViewProps) {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.2, ease: 'easeOut' }}
+            transition={silkTransition.fast}
           >
             {displayScreen === 'entry' ? (
               <div className="flex-1 min-h-0 overflow-y-auto">

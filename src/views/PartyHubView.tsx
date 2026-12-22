@@ -37,7 +37,7 @@ export const PartyHubView: React.FC<PartyHubViewProps> = (props) => {
   const backend = useBackend();
   if (!backend.enabled) {
     return (
-      <MotionMain className="h-full flex items-center justify-center p-gutter-lg">
+      <MotionMain className="lg:col-span-2 h-full flex items-center justify-center p-gutter-lg">
         <div className="max-w-md text-center rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg flex flex-col gap-gutter-md">
           <Icon name="cloud_off" size={36} className="text-dark-on-surface-variant mx-auto" />
           <h1 className="font-headline text-headline-md text-dark-on-surface">
@@ -134,9 +134,9 @@ const PartyHubContent: React.FC<PartyHubViewProps> = ({
 
   return (
     <>
-      <MotionMain className="h-full flex flex-col min-w-0 overflow-hidden gap-gutter-md">
-        <header className="shrink-0 rounded-2xl bg-dark-surface-container-low clay-panel px-gutter-lg py-gutter-md flex items-center gap-gutter-md">
-          <div className="relative flex-1 min-w-[200px] max-w-2xl">
+      <MotionMain className="lg:col-span-2 h-full flex flex-col min-w-0 overflow-hidden gap-gutter-md">
+        <header className="shrink-0 rounded-2xl bg-dark-surface-container-low clay-panel px-gutter-md lg:px-gutter-lg py-gutter-sm lg:py-gutter-md flex items-center gap-gutter-md">
+          <div className="relative flex-1 min-w-[160px] max-w-2xl">
             <Icon
               name="search"
               size={20}

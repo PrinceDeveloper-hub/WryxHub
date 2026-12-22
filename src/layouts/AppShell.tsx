@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { MusicTrack, UserSettings, WorkspaceScreen, ZoneItem } from '@/types';
 import { Icon } from '@/components/Icon';
 import { LeftSidebar } from '@/components/LeftSidebar';
 import { AdminLeftSidebar } from '@/components/AdminLeftSidebar';
+import { silk, silkTransition } from '@/lib/motion';
 
 interface AppShellProps {
   zones: ZoneItem[];
@@ -65,43 +66,94 @@ export function AppShell({
   onNextMusicTrack,
   children,
 }: AppShellProps) {
+  // Close mobile overlays on Escape for smooth keyboard & back-gesture ergonomics.
+  useEffect(() => {
+    if (!mobileNavOpen && !mobileZonesOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (mobileNavOpen) onToggleMobileNav();
+      else if (mobileZonesOpen) onToggleMobileZones();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileNavOpen, mobileZonesOpen, onToggleMobileNav, onToggleMobileZones]);
+
+  const sidebarContent = isAdminScreen ? (
+    <AdminLeftSidebar
+      activeScreen={activeScreen}
+      openModCount={openModCount}
+      membersCountLabel="14.8K"
+      userSettings={settings}
+      zones={zones}
+      activeZoneId={activeZoneId}
+      onSelectZone={onSelectZone}
+      onOpenCreateZone={onOpenCreateZone}
+      onOpenManageZones={onOpenManageZones}
+      onSelectScreen={onNavigate}
+    />
+  ) : (
+    <LeftSidebar
+      zones={zones}
+      activeZoneId={activeZoneId}
+      activeScreen={activeScreen}
+      unreadInboxCount={unreadInboxCount}
+      friendRequestCount={friendRequestCount}
+      viewerUserId={viewerUserId}
+      userSettings={settings}
+      activeTrack={activeTrack}
+      isMusicPlaying={isMusicPlaying}
+      onToggleMusicPlay={onToggleMusicPlay}
+      onNextMusicTrack={onNextMusicTrack}
+      onSelectZone={onSelectZone}
+      onSelectScreen={onNavigate}
+      onOpenCreateZone={onOpenCreateZone}
+      onOpenManageZones={onOpenManageZones}
+      onChangeStatus={onChangeStatus}
+      onSignOut={onSignOut}
+    />
+  );
+
   return (
-    // The shell owns the viewport: the window never scrolls, only the inner
-    // panes do (message feed, member list, zone aside).
-    <div className="h-screen max-h-screen w-full overflow-hidden flex flex-col lg:grid lg:grid-cols-[276px_1fr_320px] gap-gutter-md p-gutter-md items-stretch min-h-0">
+    // Use dynamic viewport height (dvh) so mobile browser toolbars never clip
+    // bottom composers or controls. Desktop keeps the exact 3-column grid;
+    // mobile stacks panes inside a smooth scrollable wrapper and floats the nav
+    // sidebar as a slide-over drawer.
+    <div className="h-dvh max-h-dvh w-full overflow-hidden flex flex-col lg:grid lg:grid-cols-[276px_1fr_320px] gap-gutter-sm lg:gap-gutter-md p-gutter-sm lg:p-gutter-md items-stretch min-h-0">
       {/* Mobile Header Bar for Small Viewports — Click WryxHub logo/text to toggle Zones */}
-      <div className="lg:hidden flex flex-col gap-gutter-sm">
-        <div className="flex items-center justify-between rounded-2xl bg-dark-surface-container-low clay-panel px-gutter-lg py-gutter-sm">
+      <div className="lg:hidden shrink-0 flex flex-col gap-gutter-sm relative z-30">
+        <div className="flex items-center justify-between gap-gutter-sm rounded-2xl bg-dark-surface-container-low clay-panel px-gutter-md py-gutter-sm">
           <motion.button
             type="button"
-            whileTap={{ scale: 0.97 }}
+            {...silk.press}
             onClick={onToggleMobileZones}
             aria-expanded={mobileZonesOpen}
             aria-controls="mobile-wryxhub-zones-panel"
             aria-label="WryxHub — Toggle zone options"
-            className="inline-flex items-center gap-gutter-sm text-dark-on-surface rounded-xl pr-2 py-1 hover:bg-dark-surface-container/70 transition-colors"
+            className="inline-flex items-center gap-gutter-sm min-w-0 text-dark-on-surface rounded-xl pr-2 py-1 hover:bg-dark-surface-container/70 transition-colors"
           >
             <span className="w-8 h-8 rounded-md bg-dark-primary-container text-dark-on-primary-container flex items-center justify-center clay-btn-primary shrink-0">
               <Icon name={isAdminScreen ? 'admin_panel_settings' : 'hub'} size={18} filled />
             </span>
-            <span className="font-headline text-headline-md">WryxHub</span>
+            <span className="font-headline text-headline-md truncate">WryxHub</span>
             <motion.span
               animate={{ rotate: mobileZonesOpen ? 180 : 0 }}
-              transition={{ duration: 0.2 }}
-              className="inline-flex text-dark-on-surface-variant"
+              transition={silkTransition.fast}
+              className="inline-flex text-dark-on-surface-variant shrink-0"
             >
               <Icon name="keyboard_arrow_down" size={18} />
             </motion.span>
           </motion.button>
-          <button
+          <motion.button
             type="button"
+            {...silk.press}
             onClick={onToggleMobileNav}
+            aria-expanded={mobileNavOpen}
             aria-label="Toggle workspace navigation"
-            className="px-gutter-md py-gutter-xs rounded-xl bg-dark-surface-container clay-pill text-dark-secondary font-label text-label-md flex items-center gap-gutter-xs"
+            className="shrink-0 px-gutter-md py-gutter-xs min-h-[38px] rounded-xl bg-dark-surface-container clay-pill text-dark-secondary font-label text-label-md flex items-center gap-gutter-xs"
           >
             <Icon name={mobileNavOpen ? 'close' : 'menu'} size={18} />
             <span>{mobileNavOpen ? 'Close' : 'Menu'}</span>
-          </button>
+          </motion.button>
         </div>
 
         <AnimatePresence initial={false}>
@@ -109,10 +161,7 @@ export function AppShell({
             <motion.section
               id="mobile-wryxhub-zones-panel"
               aria-label="Your Zones"
-              initial={{ opacity: 0, height: 0, y: -6 }}
-              animate={{ opacity: 1, height: 'auto', y: 0 }}
-              exit={{ opacity: 0, height: 0, y: -6 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+              {...silk.accordion}
               className="overflow-hidden rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md flex flex-col gap-gutter-sm"
             >
               <div className="flex items-center justify-between">
@@ -134,11 +183,12 @@ export function AppShell({
                 {zones.map((zone) => {
                   const isActive = zone.id === activeZoneId;
                   return (
-                    <button
+                    <motion.button
                       key={zone.id}
                       type="button"
+                      {...silk.press}
                       onClick={() => onSelectZone(zone.id)}
-                      className={`p-gutter-sm rounded-lg flex items-center gap-gutter-sm text-left transition-colors ${
+                      className={`p-gutter-sm min-h-[40px] rounded-lg flex items-center gap-gutter-sm text-left transition-colors ${
                         isActive
                           ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
                           : 'bg-dark-surface-container clay-pill text-dark-on-surface'
@@ -150,66 +200,56 @@ export function AppShell({
                         className={`shrink-0 ${isActive ? '' : zone.iconColorClass}`}
                       />
                       <span className="font-label text-label-md truncate">{zone.name}</span>
-                    </button>
+                    </motion.button>
                   );
                 })}
-                <button
+                <motion.button
                   type="button"
+                  {...silk.press}
                   onClick={() => {
                     onToggleMobileZones();
                     onOpenCreateZone();
                   }}
-                  className="p-gutter-sm rounded-lg bg-dark-surface-container-lowest clay-inset border border-dashed border-dark-primary/45 text-dark-primary flex items-center gap-gutter-xs text-left"
+                  className="p-gutter-sm min-h-[40px] rounded-lg bg-dark-surface-container-lowest clay-inset border border-dashed border-dark-primary/45 text-dark-primary flex items-center gap-gutter-xs text-left"
                 >
                   <Icon name="add_circle" size={16} className="shrink-0" />
                   <span className="font-label text-label-sm whitespace-nowrap">Create Zone</span>
-                </button>
+                </motion.button>
               </div>
             </motion.section>
           )}
         </AnimatePresence>
       </div>
 
-      {/* 1. LEFT SIDEBAR (Responsive Drawer on Mobile, Persistent on Desktop) */}
-      <div className={`${mobileNavOpen ? 'block' : 'hidden'} lg:block min-h-0 overflow-hidden`}>
-        {isAdminScreen ? (
-          <AdminLeftSidebar
-            activeScreen={activeScreen}
-            openModCount={openModCount}
-            membersCountLabel="14.8K"
-            userSettings={settings}
-            zones={zones}
-            activeZoneId={activeZoneId}
-            onSelectZone={onSelectZone}
-            onOpenCreateZone={onOpenCreateZone}
-            onOpenManageZones={onOpenManageZones}
-            onSelectScreen={onNavigate}
-          />
-        ) : (
-          <LeftSidebar
-            zones={zones}
-            activeZoneId={activeZoneId}
-            activeScreen={activeScreen}
-            unreadInboxCount={unreadInboxCount}
-            friendRequestCount={friendRequestCount}
-            viewerUserId={viewerUserId}
-            userSettings={settings}
-            activeTrack={activeTrack}
-            isMusicPlaying={isMusicPlaying}
-            onToggleMusicPlay={onToggleMusicPlay}
-            onNextMusicTrack={onNextMusicTrack}
-            onSelectZone={onSelectZone}
-            onSelectScreen={onNavigate}
-            onOpenCreateZone={onOpenCreateZone}
-            onOpenManageZones={onOpenManageZones}
-            onChangeStatus={onChangeStatus}
-            onSignOut={onSignOut}
-          />
-        )}
-      </div>
+      {/* 1A. DESKTOP LEFT SIDEBAR (Persistent on lg+) */}
+      <div className="hidden lg:block min-h-0 overflow-hidden">{sidebarContent}</div>
 
-      {/* 2 & 3. CENTER WORKSPACE + RIGHT SIDEBAR PER SCREEN */}
-      {children}
+      {/* 1B. MOBILE SLIDE-OVER NAVIGATION DRAWER */}
+      <AnimatePresence>
+        {mobileNavOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden flex" role="dialog" aria-modal="true" aria-label="Workspace navigation">
+            <motion.div
+              {...silk.backdrop}
+              onClick={onToggleMobileNav}
+              className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+            />
+            <motion.div
+              {...silk.drawerLeft}
+              className="relative z-10 h-full w-[min(300px,86vw)] p-gutter-sm flex flex-col min-h-0"
+            >
+              {sidebarContent}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* 2 & 3. CENTER WORKSPACE + RIGHT SIDEBAR PER SCREEN
+          `lg:contents` removes this wrapper on desktop so views stay direct
+          children of the 3-column grid; on mobile it provides smooth vertical
+          scrolling so right-rail panels are reachable below the main view. */}
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain flex flex-col gap-gutter-md lg:contents">
+        {children}
+      </div>
     </div>
   );
 }

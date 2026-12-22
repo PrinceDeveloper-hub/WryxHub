@@ -24,6 +24,7 @@ import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
 import { SafeImage } from '../components/SafeImage';
 import { TopHeader } from '../components/TopHeader';
+import { silk } from '@/lib/motion';
 
 interface MusicViewProps {
   tracks: MusicTrack[];
@@ -338,10 +339,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
           <AnimatePresence initial={false}>
             {addFormOpen && (
               <motion.form
-                initial={{ opacity: 0, height: 0, y: -8 }}
-                animate={{ opacity: 1, height: 'auto', y: 0 }}
-                exit={{ opacity: 0, height: 0, y: -8 }}
-                transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+                {...silk.accordion}
                 onSubmit={handleCreateTrack}
                 className="overflow-hidden rounded-xl bg-dark-surface-container clay-card p-3.5 flex flex-col gap-gutter-sm border border-dark-secondary/35"
               >

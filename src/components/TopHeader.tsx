@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Icon } from './Icon';
+import { silk } from '@/lib/motion';
 
 interface TopHeaderProps {
   searchPlaceholder: string;
@@ -33,9 +34,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   const [notifOpen, setNotifOpen] = useState(false);
 
   return (
-    <header className="shrink-0 rounded-2xl bg-dark-surface-container-low clay-panel px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md relative z-20">
+    <header className="shrink-0 rounded-2xl bg-dark-surface-container-low clay-panel px-gutter-md py-gutter-sm lg:px-gutter-lg lg:py-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm lg:gap-gutter-md relative z-20">
       {/* Wide Search Bar */}
-      <div className="relative flex-1 min-w-[200px] max-w-2xl">
+      <div className="relative flex-1 min-w-[160px] max-w-2xl">
         <Icon
           name="search"
           size={20}
@@ -81,11 +82,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           <AnimatePresence>
             {notifOpen && (
               <motion.div
-                initial={{ opacity: 0, y: -8, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -6, scale: 0.96 }}
-                transition={{ duration: 0.16, ease: 'easeOut' }}
-                className="absolute right-0 top-12 w-72 rounded-2xl bg-dark-surface-container clay-panel p-gutter-md flex flex-col gap-gutter-sm z-40"
+                {...silk.popover}
+                className="absolute right-0 top-12 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-dark-surface-container clay-panel p-gutter-md flex flex-col gap-gutter-sm z-40"
               >
                 <div className="flex items-center justify-between">
                   <span className="font-headline text-title-md text-dark-on-surface">
@@ -132,24 +130,24 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         {inCall ? (
           <motion.button
             type="button"
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.96 }}
+            {...silk.hover}
+            {...silk.press}
             onClick={onEndCall}
-            className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-xl bg-dark-error-container text-dark-on-error-container clay-btn-danger hover:opacity-95 transition-opacity duration-150 whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-gutter-xs sm:gap-gutter-sm px-gutter-md sm:px-gutter-lg py-gutter-sm rounded-xl bg-dark-error-container text-dark-on-error-container clay-btn-danger hover:opacity-95 transition-opacity duration-150 whitespace-nowrap shrink-0"
           >
             <Icon name="call_end" size={18} />
-            <span className="font-label text-label-lg whitespace-nowrap">End Call</span>
+            <span className="font-label text-label-md sm:text-label-lg whitespace-nowrap">End Call</span>
           </motion.button>
         ) : (
           <motion.button
             type="button"
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.96 }}
+            {...silk.hover}
+            {...silk.press}
             onClick={onStartMeeting}
-            className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-xl bg-navy-action text-on-navy-action clay-btn-teal hover:opacity-95 transition-opacity duration-150 whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-gutter-xs sm:gap-gutter-sm px-gutter-md sm:px-gutter-lg py-gutter-sm rounded-xl bg-navy-action text-on-navy-action clay-btn-teal hover:opacity-95 transition-opacity duration-150 whitespace-nowrap shrink-0"
           >
             <Icon name="videocam" size={18} />
-            <span className="font-label text-label-lg whitespace-nowrap">Start Meeting</span>
+            <span className="font-label text-label-md sm:text-label-lg whitespace-nowrap">Start Meeting</span>
           </motion.button>
         )}
       </div>

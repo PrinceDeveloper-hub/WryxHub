@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
+import { silk } from '@/lib/motion';
 import { IMAGES } from '../data/mockData';
 import type {
   CallParticipant,
@@ -520,9 +521,7 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
 
           <div className="pt-gutter-sm border-t border-dark-outline-variant/50 flex items-center justify-center">
             <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+              {...silk.entrance}
               className="inline-flex flex-wrap items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-2xl bg-dark-surface-container-lowest clay-inset"
             >
               <button
@@ -852,20 +851,19 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
       </aside>
 
       {/* Mobile drawer for chat/people/watch (overlay) */}
-      {rightDrawerOpen && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 lg:hidden"
-          onClick={() => setRightDrawerOpen(false)}
-        >
-          <div
-            {...bind()}
-            ref={drawerRef}
-            className="fixed right-0 top-0 h-full w-full max-w-sm bg-dark-surface-container-low clay-panel flex flex-col shadow-xl"
-            onClick={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {rightDrawerOpen && (
+          <motion.div
+            {...silk.backdrop}
+            className="fixed inset-0 z-50 lg:hidden bg-black/60 backdrop-blur-sm"
+            onClick={() => setRightDrawerOpen(false)}
           >
+            <motion.div
+              {...silk.drawerRight}
+              className="fixed right-0 top-0 h-full w-full max-w-sm bg-dark-surface-container-low clay-panel shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div {...bind()} ref={drawerRef} className="flex flex-col h-full min-h-0">
             <div className="flex items-center justify-between p-gutter-md border-b border-dark-outline-variant/50">
               <h2 className="font-headline text-headline-md text-dark-on-surface">Call Room</h2>
               <button
@@ -1058,9 +1056,11 @@ export const VideoCallView: React.FC<VideoCallViewProps> = ({
                 </div>
               )}
             </div>
-          </div>
+            </div>
+          </motion.div>
         </motion.div>
       )}
+      </AnimatePresence>
     </>
   );
 };

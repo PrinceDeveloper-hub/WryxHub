@@ -11,8 +11,9 @@ import { MotionAside, MotionMain, VIEW_TRANSITION } from '../components/MotionSh
 import { UserAvatar } from '../components/UserAvatar';
 import { TopHeader } from '../components/TopHeader';
 import { presenceLabel, resolvePresence } from '../utils/username';
+import { silkTransition } from '@/lib/motion';
 
-const springConfig = { type: 'spring' as const, stiffness: 300, damping: 25 };
+const springConfig = silkTransition.base;
 
 const tabVariants = {
   inactive: { opacity: 1, scale: 1 },

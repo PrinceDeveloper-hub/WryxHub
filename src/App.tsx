@@ -86,6 +86,7 @@ import { nextWebRTCConfigRetryDelay, primeCallAudio } from './utils/callMedia';
 import { PARTY_PRESENCE_HEARTBEAT_MS } from '../shared/partyRules';
 import { cleanUsername, isUserOnline } from './utils/username';
 import { useBackend, type MusicLikedTrack, type MusicUserPlaylist } from './lib/backend';
+import { requestLiveRefresh } from './lib/supabase/live';
 import { useAuth } from './lib/auth';
 import {
   CreateZoneModal,
@@ -1879,11 +1880,29 @@ export function App() {
     const match = items.find(
       (item) =>
         !item.isGroup &&
-        (item.senderName.toLowerCase() === friend.name.toLowerCase() ||
+        (item.senderUserId === friend.id ||
+          item.senderName.toLowerCase() === friend.name.toLowerCase() ||
           item.senderName.toLowerCase() === friend.username.toLowerCase())
     );
-    setInboxFocus(match?.id ?? friend.name);
+    if (match) {
+      setInboxFocus(match.id);
+      navigate('inbox');
+      return;
+    }
+    setInboxFocus(friend.name);
     navigate('inbox');
+    if (!backend.enabled) return;
+    // Legacy friendships may predate the shared DM thread: create it on demand
+    // so "Message" always opens a usable conversation.
+    void (async () => {
+      const result = await backend.actions.ensureDirectThread(friend.id);
+      const threadId = result.threadId ?? '';
+      if (threadId) setInboxFocus(threadId);
+      requestLiveRefresh();
+      if (!threadId) {
+        showToast(result.message || 'Could not open the conversation.');
+      }
+    })();
   };
 
   const endActiveCall = (endForAll = false) => {
@@ -2176,24 +2195,31 @@ export function App() {
     }));
 
     if (!backend.enabled) return;
-    if (file) {
-      // Convex storage first, so the URL survives a reload.
-      const stored = await backend.actions.uploadInboxAttachment(file);
-      backend.actions.sendInboxMessage(threadId, authorName, '', undefined, {
-        kind: draft.kind,
-        name,
-        size: file.size,
-        mimeType: file.type,
-        durationSec,
-        url: stored ? undefined : objectUrl,
-        storageId: stored?.storageId,
-      });
-    } else {
-      backend.actions.sendInboxMessage(threadId, authorName, '', undefined, {
-        kind: draft.kind,
-        name,
-        url: sourceUrl ?? '',
-      });
+    try {
+      if (file) {
+        // Storage first, so the URL survives a reload.
+        const stored = await backend.actions.uploadInboxAttachment(file);
+        await backend.actions.sendInboxMessage(threadId, authorName, '', undefined, {
+          kind: draft.kind,
+          name,
+          size: file.size,
+          mimeType: file.type,
+          durationSec,
+          url: stored ? undefined : objectUrl,
+          storageId: stored?.storageId,
+        });
+      } else {
+        await backend.actions.sendInboxMessage(threadId, authorName, '', undefined, {
+          kind: draft.kind,
+          name,
+          url: sourceUrl ?? '',
+        });
+      }
+      requestLiveRefresh();
+    } catch (error) {
+      showToast(
+        `Could not send attachment: ${error instanceof Error ? error.message : 'request failed'}`
+      );
     }
   };
 
@@ -2533,6 +2559,7 @@ export function App() {
                 ? undefined
                 : (backend.friendList ?? []).find(
                     (friend) =>
+                      (target.senderUserId && friend.id === target.senderUserId) ||
                       friend.name.toLowerCase() === target.senderName.toLowerCase() ||
                       friend.username.toLowerCase() === target.senderName.toLowerCase()
                   );
@@ -2592,15 +2619,21 @@ export function App() {
                     : i
                 ),
               }));
-              if (backend.enabled) {
-                backend.actions.sendInboxMessage(
-                  id,
-                  authorName,
-                  text,
-                  replyTo?.id
-                );
+              if (!backend.enabled) {
+                showToast('Reply sent!');
+                return;
               }
-              showToast('Reply sent!');
+              void backend.actions
+                .sendInboxMessage(id, authorName, text, replyTo?.id)
+                .then(() => {
+                  requestLiveRefresh();
+                  showToast('Reply sent!');
+                })
+                .catch((error) => {
+                  showToast(
+                    `Message not sent: ${error instanceof Error ? error.message : 'request failed'}`
+                  );
+                });
             }}
             onSendAttachment={handleSendAttachment}
             onEditMessage={handleEditInboxMessage}

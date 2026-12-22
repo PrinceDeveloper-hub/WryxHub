@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { silk } from '@/lib/motion';
 import type { CallParticipant, WebRTCRoomConfig, WorkspaceScreen } from '../types';
 import type { PartyDetails, PartyMessage } from '../lib/party';
 import {
@@ -64,7 +66,7 @@ export const PartyRoomView: React.FC<PartyRoomViewProps> = (props) => {
   const backend = useBackend();
   if (!backend.enabled) {
     return (
-      <MotionMain className="h-full flex items-center justify-center p-gutter-lg">
+      <MotionMain className="lg:col-span-2 h-full flex items-center justify-center p-gutter-lg">
         <div className="max-w-md text-center rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-lg flex flex-col gap-gutter-md">
           <Icon name="cloud_off" size={36} className="text-dark-on-surface-variant mx-auto" />
           <h1 className="font-headline text-headline-md text-dark-on-surface">
@@ -239,7 +241,7 @@ const PartyRoomContent: React.FC<PartyRoomViewProps> = ({
 
   if (details === undefined) {
     return (
-      <MotionMain className="h-full flex items-center justify-center">
+      <MotionMain className="lg:col-span-2 h-full flex items-center justify-center">
         <div className="flex flex-col items-center gap-gutter-sm">
           <span className="block h-10 w-10 animate-spin rounded-full border-b-2 border-dark-primary" />
           <span className="font-body text-body-sm text-dark-on-surface-variant">
@@ -583,30 +585,34 @@ const PartyRoomContent: React.FC<PartyRoomViewProps> = ({
       </MotionMain>
 
       {/* Mobile side panel drawer */}
-      {panelOpen && (
-        <div
-          className="fixed inset-0 z-[65] bg-black/60 backdrop-blur-sm lg:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Party panel"
-          onClick={() => setPanelOpen(false)}
-        >
-          <div
-            className="absolute right-0 top-0 bottom-0 w-[min(360px,92vw)] bg-dark-surface-container-low flex flex-col min-h-0"
-            onClick={(event) => event.stopPropagation()}
+      <AnimatePresence>
+        {panelOpen && (
+          <motion.div
+            {...silk.backdrop}
+            className="fixed inset-0 z-[65] bg-black/60 backdrop-blur-sm lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Party panel"
+            onClick={() => setPanelOpen(false)}
           >
-            <button
-              type="button"
-              onClick={() => setPanelOpen(false)}
-              aria-label="Close party panel"
-              className="self-end m-gutter-sm w-9 h-9 rounded-lg bg-dark-surface-container clay-pill flex items-center justify-center text-dark-on-surface-variant"
+            <motion.div
+              {...silk.drawerRight}
+              className="absolute right-0 top-0 bottom-0 w-[min(360px,92vw)] bg-dark-surface-container-low flex flex-col min-h-0 shadow-2xl"
+              onClick={(event) => event.stopPropagation()}
             >
-              <Icon name="close" size={18} />
-            </button>
-            <div className="flex-1 min-h-0 flex flex-col px-gutter-sm pb-gutter-sm">{sidePanel}</div>
-          </div>
-        </div>
-      )}
+              <button
+                type="button"
+                onClick={() => setPanelOpen(false)}
+                aria-label="Close party panel"
+                className="self-end m-gutter-sm w-9 h-9 rounded-lg bg-dark-surface-container clay-pill flex items-center justify-center text-dark-on-surface-variant"
+              >
+                <Icon name="close" size={18} />
+              </button>
+              <div className="flex-1 min-h-0 flex flex-col px-gutter-sm pb-gutter-sm">{sidePanel}</div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {showInvite && (
         <InvitePartyModal

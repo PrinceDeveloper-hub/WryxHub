@@ -47,6 +47,18 @@ export function toDoc(table: string, row: Record<string, unknown>) {
     const field = reverse[key] ?? camel(key);
     doc[field] = value;
   }
+  // Legacy text columns stored JSON payloads as text; decode them so handlers
+  // always see the object/array shape they wrote.
+  for (const field of ['attachment', 'data']) {
+    const value = doc[field];
+    if (typeof value === 'string' && /^\s*[\[{]/.test(value)) {
+      try {
+        doc[field] = JSON.parse(value);
+      } catch {
+        // keep the original string when it is not valid JSON
+      }
+    }
+  }
   const created = row.created_at ?? row.updated_at ?? row.last_seen_at ?? 0;
   doc._creationTime = typeof created === 'number' ? created : 0;
   return doc;
@@ -159,6 +171,10 @@ export function createDocumentCtx(supabase: SupabaseClient, identity: Identity |
   async function resolveTable(id: string): Promise<string | null> {
     const known = idTable.get(id);
     if (known) return known;
+    // entity_registry.id is a uuid column: a non-uuid id (legacy natural key,
+    // placeholder, bad client value) would make PostgreSQL throw. Treat it as
+    // "not found" instead of failing the whole request.
+    if (!UUID_RE.test(id)) return null;
     const { data, error } = await supabase
       .from('entity_registry')
       .select('table_name')
@@ -237,7 +253,12 @@ export function createDocumentCtx(supabase: SupabaseClient, identity: Identity |
         },
         async unique() {
           const docs = await builder.collect();
-          if (docs.length > 1) throw new Error('Found more than one document for unique query');
+          if (docs.length > 1) {
+            // Duplicate legacy rows must not take down messaging/calls/parties.
+            // Prefer the newest row and log so the data can be cleaned up.
+            console.warn(`[db] unique(${table}) matched ${docs.length} rows; using first`);
+            docs.sort((a, b) => Number(b._creationTime ?? 0) - Number(a._creationTime ?? 0));
+          }
           return docs[0] ?? null;
         },
         async take(count: number) {

@@ -112,7 +112,9 @@ export interface BackendActions {
     text: string,
     replyToMessageId?: string,
     attachment?: InboxAttachment
-  ) => void;
+  ) => Promise<void>;
+  /** Opens (or creates) the shared DM thread with an accepted friend. */
+  ensureDirectThread: (friendUserId: string) => Promise<FriendActionResult & { threadId?: string }>;
   /** Uploads a file to Supabase storage; null in local demo mode. */
   uploadInboxAttachment: (file: File) => Promise<{ storageId: string } | null>;
   /** Edit an own message; The server refuses after five minutes. */
@@ -335,7 +337,8 @@ export const NOOP_BACKEND_ACTIONS: BackendActions = {
   sendFriendRequest: friendActionNoop,
   respondToFriendRequest: friendActionNoop,
   removeFriend: removeFriendNoop,
-  sendInboxMessage: noop,
+  sendInboxMessage: async () => {},
+  ensureDirectThread: friendActionNoop,
   uploadInboxAttachment: noopUpload,
   editInboxMessage: noop,
   deleteInboxMessage: noop,

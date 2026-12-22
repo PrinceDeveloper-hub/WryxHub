@@ -1,10 +1,8 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { silk, silkTransition } from '@/lib/motion';
 
-export const VIEW_TRANSITION = {
-  duration: 0.22,
-  ease: [0.22, 1, 0.36, 1] as const,
-};
+export const VIEW_TRANSITION = silkTransition.base;
 
 interface MotionViewProps {
   children: React.ReactNode;
@@ -19,10 +17,8 @@ export const MotionMain: React.FC<MotionViewProps> = ({
 }) => (
   <motion.main
     aria-label={ariaLabel}
-    initial={{ opacity: 0, y: 10 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={VIEW_TRANSITION}
-    className={className}
+    {...silk.entrance}
+    className={`shrink-0 lg:shrink min-w-0 ${className}`}
   >
     {children}
   </motion.main>
@@ -35,10 +31,8 @@ export const MotionAside: React.FC<MotionViewProps> = ({
 }) => (
   <motion.aside
     aria-label={ariaLabel}
-    initial={{ opacity: 0, x: 10 }}
-    animate={{ opacity: 1, x: 0 }}
-    transition={{ ...VIEW_TRANSITION, delay: 0.04 }}
-    className={className}
+    {...silk.entranceAside}
+    className={`shrink-0 lg:shrink min-w-0 ${className}`}
   >
     {children}
   </motion.aside>

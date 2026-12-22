@@ -18,6 +18,7 @@ import { MotionMain } from '../components/MotionShell';
 import { SafeImage } from '../components/SafeImage';
 import { TopHeader } from '../components/TopHeader';
 import { useGesture } from '@use-gesture/react';
+import { silk } from '@/lib/motion';
 
 interface CallMessage {
   id: string;
@@ -424,9 +425,7 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
 
           <div className="pt-gutter-sm border-t border-dark-outline-variant/50 flex items-center justify-center">
             <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+              {...silk.entrance}
               className="inline-flex flex-wrap items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-2xl bg-dark-surface-container-lowest clay-inset"
             >
               <button
@@ -499,13 +498,10 @@ export const DirectCallView: React.FC<DirectCallViewProps> = ({
         {rightDrawer === 'chat' && (
           <motion.aside
             ref={drawerRef}
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-            className="fixed inset-y-0 right-0 z-40 lg:relative lg:static lg:z-auto w-full lg:w-[320px] max-w-sm flex flex-col bg-dark-surface-container-low clay-panel border-l border-dark-outline-variant/50"
+            {...silk.drawerRight}
+            className="fixed inset-y-0 right-0 z-40 lg:relative lg:z-auto w-full lg:w-[320px] max-w-sm flex flex-col bg-dark-surface-container-low clay-panel border-l border-dark-outline-variant/50"
           >
-            <div {...bind()} className="flex flex-col h-full touch-none">
+            <div {...bind()} className="flex flex-col h-full touch-pan-y">
               <div className="flex items-center justify-between p-gutter-md border-b border-dark-outline-variant/40">
                 <h3 className="font-label text-label-md uppercase tracking-wider text-dark-on-surface-variant">Chat</h3>
                 <button

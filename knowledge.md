@@ -11,7 +11,7 @@ Three independent layers:
 - **Supabase** — optional live backend. Enabled by `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY`. Only mounts when Clerk is also configured, because the live backend needs a Clerk JWT.
 - **Clerk** — optional auth. Enabled by `VITE_CLERK_PUBLISHABLE_KEY`; otherwise on-device accounts are used.
 
-`README.md` and `docs/ROADMAP.md` are stale for the stack. Trust `package.json`, `src/`, `supabase/`, `AGENTS.md`, and `docs/SUPABASE_MIGRATION.md`.
+Trust `package.json`, `src/`, `supabase/`, `AGENTS.md`, and `docs/SUPABASE_MIGRATION.md` as the current source of truth.
 
 Root folders **not** part of the root build/typecheck:
 
