@@ -1,22 +1,43 @@
-﻿import React from 'react';
-import { WorkspaceScreen, ZoneItem } from '../types';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { silk } from '@/lib/motion';
+import {
+  FriendActionResult,
+  FriendProfile,
+  FriendRequestView,
+  WorkspaceScreen,
+  ZoneItem,
+} from '../types';
+import { resolvePresence } from '../utils/username';
 import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
 import { TopHeader } from '../components/TopHeader';
+import { UserAvatar } from '../components/UserAvatar';
 
 interface OverviewViewProps {
   userAvatar?: string;
   friendsCount: number;
   onlineFriendsCount: number;
   pendingRequestCount: number;
+  incomingRequests?: FriendRequestView[];
+  suggestions?: FriendProfile[];
+  backendEnabled?: boolean;
+  onSendFriendRequest?: (input: {
+    identifier?: string;
+    targetUserId?: string;
+  }) => Promise<FriendActionResult>;
+  onRespondRequest?: (
+    requestId: string,
+    action: 'accept' | 'decline'
+  ) => Promise<FriendActionResult>;
   unreadInboxCount: number;
   zones: ZoneItem[];
   searchQuery: string;
   onSearchChange: (q: string) => void;
   notificationCount: number;
   onClearNotifications: () => void;
-  onOpenCreateParty: () => void;
-  onStartMeeting: () => void;
+  onOpenCreateParty?: () => void;
+  onStartMeeting?: () => void;
   onSelectZone: (zoneId: string) => void;
   onNavigate: (screen: WorkspaceScreen) => void;
   onShowToast: (msg: string) => void;
@@ -26,17 +47,101 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   friendsCount,
   onlineFriendsCount,
   pendingRequestCount,
+  incomingRequests = [],
+  suggestions = [],
+  backendEnabled = false,
+  onSendFriendRequest,
+  onRespondRequest,
   unreadInboxCount,
   zones,
   searchQuery,
   onSearchChange,
   notificationCount,
   onClearNotifications,
-  onOpenCreateParty,
-  onStartMeeting,
   onSelectZone,
   onNavigate,
+  onShowToast,
 }) => {
+  const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
+  const [handledIds, setHandledIds] = useState<Record<string, true>>({});
+  const [highlightRequests, setHighlightRequests] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
+
+  const requestsSectionRef = useRef<HTMLDivElement>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  const visibleRequests = useMemo(
+    () => incomingRequests.filter((request) => !handledIds[request.id]),
+    [incomingRequests, handledIds]
+  );
+
+  // Sync handledIds when requests are removed upstream by the backend.
+  useEffect(() => {
+    const liveIds = new Set(incomingRequests.map((r) => r.id));
+    setHandledIds((prev) => {
+      let changed = false;
+      const next: Record<string, true> = {};
+      for (const id of Object.keys(prev)) {
+        if (liveIds.has(id)) next[id] = true;
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [incomingRequests]);
+
+  const effectivePendingCount =
+    incomingRequests.length > 0 ? visibleRequests.length : pendingRequestCount;
+
+  const focusFriendRequests = () => {
+    requestsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setHighlightRequests(true);
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightRequests(false);
+      highlightTimerRef.current = null;
+    }, 1600);
+  };
+
+  const handleRespond = async (requestId: string, action: 'accept' | 'decline') => {
+    if (!onRespondRequest) {
+      onShowToast('Live friend requests require cloud sync.');
+      return;
+    }
+    setBusyRequestId(requestId);
+    // Remove optimistically so the list updates immediately in place.
+    setHandledIds((prev) => ({ ...prev, [requestId]: true }));
+    try {
+      const result = await onRespondRequest(requestId, action);
+      onShowToast(result.message);
+      if (result.status === 'error') {
+        setHandledIds((prev) => {
+          const next = { ...prev };
+          delete next[requestId];
+          return next;
+        });
+      }
+    } catch {
+      setHandledIds((prev) => {
+        const next = { ...prev };
+        delete next[requestId];
+        return next;
+      });
+      onShowToast('Could not update friend request. Please try again.');
+    } finally {
+      setBusyRequestId(null);
+    }
+  };
+
   const visibleZones = zones.slice(0, 4);
   const metrics = [
     {
@@ -45,6 +150,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       hint: `${onlineFriendsCount} online now`,
       icon: 'group',
       iconClass: 'text-online',
+      onClick: undefined as (() => void) | undefined,
     },
     {
       label: 'Online Friends',
@@ -52,13 +158,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       hint: onlineFriendsCount > 0 ? 'Live presence' : 'No one online yet',
       icon: 'sensors',
       iconClass: 'text-dark-secondary',
+      onClick: undefined as (() => void) | undefined,
     },
     {
       label: 'Friend Requests',
-      value: pendingRequestCount,
-      hint: pendingRequestCount > 0 ? 'Waiting for your response' : 'All caught up',
+      value: effectivePendingCount,
+      hint: effectivePendingCount > 0 ? 'Waiting for your response' : 'All caught up',
       icon: 'person_add',
       iconClass: 'text-dark-primary',
+      onClick: focusFriendRequests,
     },
     {
       label: 'Unread DMs',
@@ -66,20 +174,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       hint: unreadInboxCount > 0 ? 'Open Inbox to reply' : 'Inbox is clear',
       icon: 'inbox',
       iconClass: 'text-dark-tertiary',
+      onClick: undefined as (() => void) | undefined,
     },
   ];
 
   return (
     <>
-      <MotionMain className="h-full flex flex-col min-w-0 overflow-hidden">
+      <MotionMain className="h-full flex flex-col gap-gutter-sm lg:gap-gutter-md min-w-0 overflow-hidden">
         <TopHeader
           searchPlaceholder="Search anything..."
           searchQuery={searchQuery}
           onSearchChange={onSearchChange}
           notificationCount={notificationCount}
           onClearNotifications={onClearNotifications}
-          onOpenMembers={() => onNavigate('party')}
-          onStartMeeting={onStartMeeting}
+          onOpenMembers={focusFriendRequests}
         />
 
         <section
@@ -92,49 +200,157 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 Command Overview
               </h1>
               <p className="font-body text-body-sm text-dark-on-surface-variant">
-                Live counts from your real Convex workspace.
+                Live counts from your WryxHub workspace.
               </p>
             </div>
-            <div className="flex items-center gap-gutter-xs">
-              <button
-                type="button"
-                onClick={() => onNavigate('friends')}
-                className="inline-flex items-center gap-gutter-xs px-gutter-sm py-2 rounded-xl bg-dark-surface-container clay-pill text-dark-on-surface hover:bg-dark-surface-container-high transition-colors"
-              >
-                <Icon name="person_add" size={16} />
-                <span className="font-label text-label-sm whitespace-nowrap">Find Friends</span>
-              </button>
-              <button
-                type="button"
-                onClick={onOpenCreateParty}
-                className="inline-flex items-center gap-gutter-xs px-gutter-sm py-2 rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 transition-opacity"
-              >
-                <Icon name="add" size={16} />
-                <span className="font-label text-label-sm whitespace-nowrap">New Party</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setFindOpen(true)}
+              className="inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:brightness-110 transition-[filter] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+            >
+              <Icon name="person_add" size={16} />
+              <span className="font-label text-label-sm whitespace-nowrap">Find Friends</span>
+            </button>
           </div>
 
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-gutter-sm">
-            {metrics.map((metric) => (
-              <article
-                key={metric.label}
-                className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex flex-col gap-1"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-label text-label-md text-dark-on-surface-variant">
-                    {metric.label}
+            {metrics.map((metric) =>
+              metric.onClick ? (
+                <button
+                  key={metric.label}
+                  type="button"
+                  onClick={metric.onClick}
+                  className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex flex-col gap-1 text-left hover:bg-dark-surface-container-high transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <span className="font-label text-label-md text-dark-on-surface-variant">
+                      {metric.label}
+                    </span>
+                    <Icon name={metric.icon} size={18} className={metric.iconClass} />
+                  </div>
+                  <span className="font-headline text-headline-lg text-dark-on-surface tabular-nums">
+                    {metric.value}
                   </span>
-                  <Icon name={metric.icon} size={18} className={metric.iconClass} />
-                </div>
-                <span className="font-headline text-headline-lg text-dark-on-surface tabular-nums">
-                  {metric.value}
-                </span>
-                <span className="font-body text-body-sm text-dark-on-surface-variant tabular-nums">
-                  {metric.hint}
-                </span>
-              </article>
-            ))}
+                  <span className="font-body text-body-sm text-dark-on-surface-variant tabular-nums">
+                    {metric.hint}
+                  </span>
+                </button>
+              ) : (
+                <article
+                  key={metric.label}
+                  className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex flex-col gap-1"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-label text-label-md text-dark-on-surface-variant">
+                      {metric.label}
+                    </span>
+                    <Icon name={metric.icon} size={18} className={metric.iconClass} />
+                  </div>
+                  <span className="font-headline text-headline-lg text-dark-on-surface tabular-nums">
+                    {metric.value}
+                  </span>
+                  <span className="font-body text-body-sm text-dark-on-surface-variant tabular-nums">
+                    {metric.hint}
+                  </span>
+                </article>
+              )
+            )}
+          </div>
+
+          {/* Dedicated Inline Friend Requests section */}
+          <div
+            ref={requestsSectionRef}
+            id="overview-friend-requests"
+            className={`flex flex-col gap-2 rounded-2xl transition-shadow duration-300 ${
+              highlightRequests
+                ? 'ring-2 ring-dark-secondary/70 ring-offset-2 ring-offset-dark-surface-container-low'
+                : ''
+            }`}
+          >
+            <div className="flex items-center justify-between gap-gutter-sm">
+              <div className="flex items-center gap-gutter-xs">
+                <h2 className="font-headline text-headline-sm text-dark-on-surface">
+                  Friend Requests
+                </h2>
+                {visibleRequests.length > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-dark-primary-container/30 text-dark-primary font-mono text-mono-sm tabular-nums">
+                    {visibleRequests.length}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setFindOpen(true)}
+                className="font-label text-label-sm text-dark-secondary hover:underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+              >
+                + Add by handle
+              </button>
+            </div>
+
+            {visibleRequests.length === 0 ? (
+              <div className="p-3.5 rounded-xl bg-dark-surface-container-lowest clay-inset flex flex-wrap items-center justify-between gap-gutter-sm">
+                <p className="font-body text-body-sm text-dark-on-surface-variant">
+                  No pending friend requests right now — share your handle or click Find Friends to
+                  connect!
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setFindOpen(true)}
+                  className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill text-dark-secondary hover:bg-dark-surface-container-highest transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+                >
+                  <Icon name="person_add" size={14} />
+                  <span className="font-label text-label-sm whitespace-nowrap">Find Friends</span>
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-gutter-xs">
+                {visibleRequests.map((request) => {
+                  const isBusy = busyRequestId === request.id;
+                  return (
+                    <article
+                      key={request.id}
+                      className="p-3 rounded-xl bg-dark-surface-container clay-card flex flex-wrap items-center justify-between gap-gutter-sm"
+                    >
+                      <div className="flex items-center gap-gutter-sm min-w-0 flex-1">
+                        <UserAvatar
+                          userId={request.user.id}
+                          name={request.user.name}
+                          avatarUrl={request.user.avatarUrl ?? undefined}
+                          avatarUpdatedAt={request.user.avatarUpdatedAt}
+                          className="w-9 h-9 rounded-full object-cover shrink-0"
+                        />
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-title text-title-sm text-dark-on-surface truncate">
+                            {request.user.name}
+                          </span>
+                          <span className="font-body text-body-sm text-dark-on-surface-variant truncate">
+                            @{request.user.username}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-gutter-xs shrink-0">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleRespond(request.id, 'accept')}
+                          className="px-gutter-sm py-1.5 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:brightness-110 transition-[filter] disabled:opacity-60 font-label text-label-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+                        >
+                          {isBusy ? 'Saving…' : 'Accept'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleRespond(request.id, 'decline')}
+                          className="px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-highest transition-colors disabled:opacity-60 font-label text-label-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className="flex flex-col gap-2">
@@ -159,7 +375,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                           {zone.name}
                         </h3>
                         <span className="font-body text-body-sm text-dark-on-surface-variant tabular-nums truncate">
-                          {zone.members?.filter((member) => member.online).length ?? 0} online Â·{' '}
+                          {zone.members?.filter((member) => member.online).length ?? 0} online •{' '}
                           {zone.messageCount} messages
                         </span>
                       </div>
@@ -167,7 +383,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectZone(zone.id)}
-                      className="px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill text-dark-secondary hover:bg-dark-surface-container-highest transition-colors shrink-0"
+                      className="px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill text-dark-secondary hover:bg-dark-surface-container-highest transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
                     >
                       <span className="font-label text-label-sm">Enter</span>
                     </button>
@@ -183,7 +399,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <div className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex flex-wrap items-center justify-between gap-gutter-sm">
                 <div className="flex flex-col min-w-0">
                   <span className="font-title text-title-sm text-dark-on-surface">
-                    No friends yet â€” share your username or invite link to connect!
+                    No friends yet — share your username or invite link to connect!
                   </span>
                   <span className="font-body text-body-sm text-dark-on-surface-variant">
                     Find people by @username or email, then message or call after they accept.
@@ -191,10 +407,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => onNavigate('friends')}
-                  className="px-gutter-sm py-1.5 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary shrink-0"
+                  onClick={() => setFindOpen(true)}
+                  className="px-gutter-sm py-1.5 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
                 >
-                  <span className="font-label text-label-sm">Open Friends</span>
+                  <span className="font-label text-label-sm">Find Friends</span>
                 </button>
               </div>
             ) : (
@@ -212,7 +428,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('friends')}
-                  className="px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill text-dark-secondary shrink-0"
+                  className="px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill text-dark-secondary shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
                 >
                   <span className="font-label text-label-sm">Open Friends</span>
                 </button>
@@ -233,26 +449,267 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </span>
         </div>
         <p className="p-3 rounded-xl bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant">
-          {friendsCount === 0 && pendingRequestCount === 0
+          {friendsCount === 0 && effectivePendingCount === 0
             ? 'No recent activity yet. Add a friend to start messaging and calling.'
-            : `${pendingRequestCount} pending request${pendingRequestCount === 1 ? '' : 's'} Â· ${onlineFriendsCount} online`}
+            : `${effectivePendingCount} pending request${effectivePendingCount === 1 ? '' : 's'} • ${onlineFriendsCount} online`}
         </p>
         <div className="p-3 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
           <div className="flex flex-col">
             <span className="font-label text-label-sm text-dark-on-surface">Friends</span>
             <span className="font-body text-body-sm text-dark-tertiary tabular-nums">
-              {friendsCount} total Â· {onlineFriendsCount} online
+              {friendsCount} total • {onlineFriendsCount} online
             </span>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('friends')}
-            className="px-gutter-xs py-1 rounded-lg bg-dark-surface-container-lowest clay-inset font-mono text-mono-sm text-dark-secondary"
+            className="px-gutter-xs py-1 rounded-lg bg-dark-surface-container-lowest clay-inset font-mono text-mono-sm text-dark-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
           >
             Open
           </button>
         </div>
       </MotionAside>
+
+      <AnimatePresence>
+        {findOpen && (
+          <FindFriendsModal
+            suggestions={suggestions}
+            backendEnabled={backendEnabled}
+            onClose={() => setFindOpen(false)}
+            onSendFriendRequest={onSendFriendRequest}
+            onShowToast={onShowToast}
+          />
+        )}
+      </AnimatePresence>
     </>
+  );
+};
+
+interface FindFriendsModalProps {
+  suggestions: FriendProfile[];
+  backendEnabled: boolean;
+  onClose: () => void;
+  onSendFriendRequest?: (input: {
+    identifier?: string;
+    targetUserId?: string;
+  }) => Promise<FriendActionResult>;
+  onShowToast: (msg: string) => void;
+}
+
+const FindFriendsModal: React.FC<FindFriendsModalProps> = ({
+  suggestions,
+  backendEnabled,
+  onClose,
+  onSendFriendRequest,
+  onShowToast,
+}) => {
+  const [query, setQuery] = useState('');
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [sentIds, setSentIds] = useState<Record<string, true>>({});
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const trimmed = query.trim().replace(/^@/, '');
+  const filteredSuggestions = useMemo(() => {
+    if (!trimmed) return suggestions.slice(0, 6);
+    const needle = trimmed.toLowerCase();
+    return suggestions
+      .filter(
+        (person) =>
+          person.name.toLowerCase().includes(needle) ||
+          person.username.toLowerCase().includes(needle)
+      )
+      .slice(0, 8);
+  }, [suggestions, trimmed]);
+
+  const sendByIdentifier = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!trimmed || !onSendFriendRequest) return;
+    setBusyKey('identifier');
+    setFeedback(null);
+    try {
+      const result = await onSendFriendRequest({ identifier: trimmed });
+      const ok =
+        result.status === 'sent' ||
+        result.status === 'accepted' ||
+        result.status === 'already_sent';
+      setFeedback({ ok, text: result.message });
+      onShowToast(result.message);
+      if (ok) setQuery('');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const sendToUser = async (profile: FriendProfile) => {
+    if (!onSendFriendRequest) return;
+    setBusyKey(profile.id);
+    setFeedback(null);
+    try {
+      const result = await onSendFriendRequest({ targetUserId: profile.id });
+      const ok =
+        result.status === 'sent' ||
+        result.status === 'accepted' ||
+        result.status === 'already_sent';
+      setFeedback({ ok, text: result.message });
+      onShowToast(result.message);
+      if (ok) {
+        setSentIds((prev) => ({ ...prev, [profile.id]: true }));
+      }
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  return (
+    <motion.div
+      {...silk.backdrop}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="find-friends-title"
+      onClick={onClose}
+      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-0 sm:p-gutter-lg"
+    >
+      <motion.div
+        {...silk.modal}
+        onClick={(event) => event.stopPropagation()}
+        className="w-full sm:max-w-md max-h-[88dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant/60 dark:border-dark-outline-variant/40 shadow-[0_24px_60px_rgba(15,23,42,0.28)] dark:shadow-[0_24px_60px_rgba(3,5,14,0.82)]"
+      >
+        <div className="shrink-0 flex items-center justify-between gap-gutter-sm px-gutter-lg pt-gutter-lg pb-gutter-sm">
+          <div>
+            <h2
+              id="find-friends-title"
+              className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface"
+            >
+              Find Friends
+            </h2>
+            <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Search a @username or email to send a request right here.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Find Friends dialog"
+            className="w-9 h-9 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/40 flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary-container dark:focus-visible:ring-dark-secondary"
+          >
+            <Icon name="close" size={18} />
+          </button>
+        </div>
+
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-gutter-lg pb-gutter-lg flex flex-col gap-gutter-md">
+          {!backendEnabled && (
+            <p className="rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/40 px-3 py-2.5 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Live friend requests require Clerk + Supabase cloud sync.
+            </p>
+          )}
+
+          <form onSubmit={(event) => void sendByIdentifier(event)} className="flex items-center gap-gutter-xs">
+            <div className="relative flex-1 min-w-0">
+              <Icon
+                name="search"
+                size={18}
+                className="text-light-outline dark:text-dark-outline absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              />
+              <input
+                type="text"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setFeedback(null);
+                }}
+                placeholder="@username or email..."
+                aria-label="Username or email"
+                autoFocus
+                disabled={!backendEnabled}
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-light-outline-variant dark:border-dark-outline-variant/80 bg-light-surface-container-lowest dark:bg-dark-surface-container font-body text-body-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:border-light-primary-container dark:focus:border-dark-primary focus:outline-none disabled:opacity-60"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={!backendEnabled || !trimmed || busyKey === 'identifier'}
+              className="px-gutter-md py-2.5 rounded-xl bg-light-primary-container hover:bg-light-primary dark:bg-dark-primary-container text-white clay-btn-primary font-label text-label-sm whitespace-nowrap shrink-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary-container dark:focus-visible:ring-dark-secondary"
+            >
+              {busyKey === 'identifier' ? 'Sending…' : 'Send'}
+            </button>
+          </form>
+
+          {feedback && (
+            <p
+              role="status"
+              className={`rounded-xl px-3 py-2 font-body text-body-sm ${
+                feedback.ok
+                  ? 'bg-light-tertiary-container dark:bg-dark-tertiary-container/30 text-light-on-tertiary-container dark:text-dark-tertiary'
+                  : 'bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container'
+              }`}
+            >
+              {feedback.text}
+            </p>
+          )}
+
+          <div className="flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-sm uppercase tracking-wider text-light-outline dark:text-dark-on-surface-variant">
+              Suggested People
+            </span>
+            {filteredSuggestions.length === 0 ? (
+              <p className="rounded-xl bg-light-surface-container dark:bg-dark-surface-container px-3 py-3 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                {trimmed
+                  ? 'No matching suggestions — press Send to request by handle or email.'
+                  : 'No suggestions yet.'}
+              </p>
+            ) : (
+              filteredSuggestions.map((person) => {
+                const isSent = Boolean(sentIds[person.id]);
+                const isBusy = busyKey === person.id;
+                const presence = resolvePresence(person.status, person.lastSeenAt);
+                return (
+                  <div
+                    key={person.id}
+                    className="p-2.5 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/35 flex items-center justify-between gap-gutter-sm"
+                  >
+                    <div className="flex items-center gap-gutter-sm min-w-0">
+                      <UserAvatar
+                        userId={person.id}
+                        name={person.name}
+                        avatarUrl={person.avatarUrl ?? undefined}
+                        avatarUpdatedAt={person.avatarUpdatedAt}
+                        className="w-9 h-9 rounded-full object-cover shrink-0"
+                      />
+                      <div className="flex flex-col min-w-0">
+                        <span className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                          {person.name}
+                        </span>
+                        <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                          @{person.username} • {presence.label}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!backendEnabled || isSent || isBusy}
+                      onClick={() => void sendToUser(person)}
+                      className={`px-gutter-sm py-1.5 rounded-lg font-label text-label-sm whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary-container dark:focus-visible:ring-dark-secondary ${
+                        isSent
+                          ? 'bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container'
+                          : 'bg-light-primary-container hover:bg-light-primary dark:bg-dark-primary-container text-white clay-btn-primary disabled:opacity-60'
+                      }`}
+                    >
+                      {isSent ? 'Sent' : isBusy ? 'Sending…' : 'Add'}
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      </motion.div>
+    </motion.div>
   );
 };

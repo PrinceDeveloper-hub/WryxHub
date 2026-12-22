@@ -375,7 +375,7 @@ export function WebRTCStage({
       ? 'bg-online'
       : rtc.connectionState === 'failed'
         ? 'bg-dark-error'
-        : 'bg-amber-400';
+        : 'bg-warning';
 
   if (!config.configured) {
     return (

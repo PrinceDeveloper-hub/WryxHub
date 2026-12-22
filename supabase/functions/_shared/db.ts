@@ -365,13 +365,20 @@ export function createDocumentCtx(supabase: SupabaseClient, identity: Identity |
   return ctx;
 }
 
+let cachedServiceClient: { url: string; client: SupabaseClient } | null = null;
+
 export function createServiceClient() {
   const url = Deno.env.get('SUPABASE_URL') ?? '';
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
   if (!url || !serviceKey) throw new Error('Supabase service role is not configured');
-  return createClient(url, serviceKey, {
+  if (cachedServiceClient && cachedServiceClient.url === url) {
+    return cachedServiceClient.client;
+  }
+  const client = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  cachedServiceClient = { url, client };
+  return client;
 }
 
 export { SCHEMA, type TableName };

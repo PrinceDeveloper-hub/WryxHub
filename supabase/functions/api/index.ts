@@ -38,7 +38,8 @@ import * as emails from './core/emails.ts';
 
 const corsHeaders: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers':
+    'authorization, x-client-info, apikey, content-type, x-supabase-api-version',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
@@ -64,6 +65,7 @@ const MODULES: Record<string, Record<string, { handler: (ctx: unknown, args: unk
 const PUBLIC_ACTIONS = new Set(['users.checkUsernameAvailable']);
 
 const clerkProfileCache = new Map<string, { profile: Identity; expiresAt: number }>();
+const clerkProfileInflight = new Map<string, Promise<Identity | null>>();
 
 let jwks: ReturnType<typeof jose.createRemoteJWKSet> | null = null;
 let jwksUrlChecked = false;
@@ -109,36 +111,46 @@ async function fetchClerkProfile(subject: string): Promise<Identity | null> {
   if (!secret) return null;
   const cached = clerkProfileCache.get(subject);
   if (cached && cached.expiresAt > Date.now()) return cached.profile;
-  try {
-    const response = await fetch(`https://api.clerk.com/v1/users/${encodeURIComponent(subject)}`, {
-      headers: { Authorization: `Bearer ${secret}` },
-    });
-    if (!response.ok) return null;
-    const data = (await response.json()) as {
-      first_name?: string | null;
-      last_name?: string | null;
-      username?: string | null;
-      primary_email_address_id?: string | null;
-      email_addresses?: Array<{ id: string; email_address: string }>;
-    };
-    const primary = data.email_addresses?.find(
-      (entry) => entry.id === data.primary_email_address_id,
-    );
-    const name =
-      [data.first_name, data.last_name].filter(Boolean).join(' ').trim() ||
-      data.username ||
-      '';
-    const profile: Identity = {
-      subject,
-      email: primary?.email_address ?? '',
-      name,
-      nickname: data.username ?? name,
-    };
-    clerkProfileCache.set(subject, { profile, expiresAt: Date.now() + 5 * 60 * 1000 });
-    return profile;
-  } catch {
-    return null;
-  }
+  const pending = clerkProfileInflight.get(subject);
+  if (pending) return pending;
+
+  const task = (async () => {
+    try {
+      const response = await fetch(`https://api.clerk.com/v1/users/${encodeURIComponent(subject)}`, {
+        headers: { Authorization: `Bearer ${secret}` },
+      });
+      if (!response.ok) return null;
+      const data = (await response.json()) as {
+        first_name?: string | null;
+        last_name?: string | null;
+        username?: string | null;
+        primary_email_address_id?: string | null;
+        email_addresses?: Array<{ id: string; email_address: string }>;
+      };
+      const primary = data.email_addresses?.find(
+        (entry) => entry.id === data.primary_email_address_id,
+      );
+      const name =
+        [data.first_name, data.last_name].filter(Boolean).join(' ').trim() ||
+        data.username ||
+        '';
+      const profile: Identity = {
+        subject,
+        email: primary?.email_address ?? '',
+        name,
+        nickname: data.username ?? name,
+      };
+      clerkProfileCache.set(subject, { profile, expiresAt: Date.now() + 5 * 60 * 1000 });
+      return profile;
+    } catch {
+      return null;
+    }
+  })().finally(() => {
+    clerkProfileInflight.delete(subject);
+  });
+
+  clerkProfileInflight.set(subject, task);
+  return task;
 }
 
 async function resolveIdentity(request: Request): Promise<Identity | null> {
@@ -206,45 +218,51 @@ function json(body: unknown, status = 200) {
 }
 
 Deno.serve(async (request) => {
-  if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  if (request.method === 'GET') {
-    return json({
-      ok: true,
-      service: 'wryxhub-api',
-      authConfigured: Boolean(clerkIssuerBase()),
-    });
-  }
-  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
-
-  let body: { fn?: string; args?: Record<string, unknown> };
   try {
-    body = await request.json();
-  } catch {
-    return json({ error: 'Invalid JSON body' }, 400);
-  }
+    if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+    if (request.method === 'GET') {
+      return json({
+        ok: true,
+        service: 'wryxhub-api',
+        authConfigured: Boolean(clerkIssuerBase()),
+      });
+    }
+    if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
-  const fn = typeof body.fn === 'string' ? body.fn : '';
-  const actionArgs = body.args && typeof body.args === 'object' ? body.args : {};
-  const [moduleName, actionName] = fn.split('.');
-  const mod = moduleName ? MODULES[moduleName] : undefined;
-  const action = mod && actionName ? mod[actionName] : undefined;
-  if (!action || typeof action.handler !== 'function') {
-    return json({ error: `Unknown action: ${fn}` }, 404);
-  }
+    let body: { fn?: string; args?: Record<string, unknown> };
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: 'Invalid JSON body' }, 400);
+    }
 
-  const identity = await resolveIdentity(request);
-  if (!identity && !PUBLIC_ACTIONS.has(fn)) {
-    return json({ error: 'You must be signed in.' }, 401);
-  }
+    const fn = typeof body.fn === 'string' ? body.fn : '';
+    const actionArgs = body.args && typeof body.args === 'object' ? body.args : {};
+    const [moduleName, actionName] = fn.split('.');
+    const mod = moduleName ? MODULES[moduleName] : undefined;
+    const action = mod && actionName ? mod[actionName] : undefined;
+    if (!action || typeof action.handler !== 'function') {
+      return json({ error: `Unknown action: ${fn}` }, 404);
+    }
 
-  try {
-    const supabase = createServiceClient();
-    const ctx = createDocumentCtx(supabase, identity);
-    const result = await action.handler(ctx, actionArgs);
-    return json({ result: result === undefined ? null : result });
+    const identity = await resolveIdentity(request);
+    if (!identity && !PUBLIC_ACTIONS.has(fn)) {
+      return json({ error: 'You must be signed in.' }, 401);
+    }
+
+    try {
+      const supabase = createServiceClient();
+      const ctx = createDocumentCtx(supabase, identity);
+      const result = await action.handler(ctx, actionArgs);
+      return json({ result: result === undefined ? null : result });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Request failed';
+      console.warn(`[wryxhub-api] ${fn} failed:`, message);
+      return json({ error: message }, 400);
+    }
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Request failed';
-    console.warn(`[wryxhub-api] ${fn} failed:`, message);
-    return json({ error: message }, 400);
+    const message = error instanceof Error ? error.message : 'Internal server error';
+    console.warn('[wryxhub-api] unhandled error:', message);
+    return json({ error: message }, 500);
   }
 });

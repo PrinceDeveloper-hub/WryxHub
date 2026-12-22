@@ -53,8 +53,8 @@ export const AdminLeftSidebar: React.FC<AdminLeftSidebarProps> = ({
         <div className="flex items-center justify-between gap-gutter-sm">
           <motion.button
             type="button"
-            whileHover={{ scale: 1.01 }}
-            whileTap={{ scale: 0.98 }}
+            {...silk.hover}
+            {...silk.press}
             onClick={() => setZonesOpen((prev) => !prev)}
             aria-expanded={zonesOpen}
             aria-controls="admin-wryxhub-zones-panel"
@@ -96,7 +96,7 @@ export const AdminLeftSidebar: React.FC<AdminLeftSidebarProps> = ({
                 <button
                   type="button"
                   onClick={onOpenManageZones}
-                  className="px-gutter-sm py-0.5 rounded-md bg-dark-surface-container-high clay-pill text-dark-secondary font-label text-label-sm"
+                  className="px-gutter-sm py-0.5 rounded-md bg-dark-surface-container-high clay-pill text-dark-secondary hover:bg-dark-surface-container-highest transition-colors duration-150 font-label text-label-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
                 >
                   Manage
                 </button>
@@ -106,13 +106,13 @@ export const AdminLeftSidebar: React.FC<AdminLeftSidebarProps> = ({
                   <motion.button
                     key={zone.id}
                     type="button"
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.96 }}
+                    {...silk.hover}
+                    {...silk.press}
                     onClick={() => {
                       setZonesOpen(false);
                       onSelectZone(zone.id);
                     }}
-                    className={`p-gutter-sm rounded-lg flex items-center gap-gutter-sm text-left transition-colors ${
+                    className={`p-gutter-sm rounded-lg flex items-center gap-gutter-sm text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60 ${
                       zone.id === activeZoneId
                         ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
                         : 'bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-on-surface'

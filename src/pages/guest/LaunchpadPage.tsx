@@ -39,10 +39,10 @@ export function LaunchpadPage() {
   };
 
   return (
-    <main className="flex flex-col gap-section">
+    <main className="flex flex-col gap-gutter-xl sm:gap-section">
       {/* Hero Section */}
-      <section className="rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low clay-panel p-gutter-xl lg:p-section grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center perspective-stage transition-colors duration-200">
-        <div className="lg:col-span-7 flex flex-col gap-gutter-lg">
+      <section className="rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low clay-panel p-gutter-lg sm:p-gutter-xl lg:p-section grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg lg:gap-gutter-xl items-center perspective-stage transition-colors duration-200">
+        <div className="lg:col-span-7 flex flex-col gap-gutter-md lg:gap-gutter-lg">
           {/* Human Presence Strip */}
           <div className="inline-flex flex-wrap items-center gap-gutter-sm self-start px-gutter-md py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container clay-pill">
             <div className="flex items-center -space-x-2">
@@ -80,15 +80,15 @@ export function LaunchpadPage() {
           {/* Smart System: Adaptive Zone Preview Switcher */}
           <div className="rounded-2xl bg-light-surface-container dark:bg-dark-surface-container clay-card p-gutter-md flex flex-col gap-gutter-sm">
             <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-              <span className="font-label text-label-sm text-light-secondary dark:text-dark-secondary uppercase tracking-wider">
+              <span className="font-label text-label-sm text-light-primary dark:text-dark-secondary uppercase tracking-wider">
                 Smart Zone Preview
               </span>
-              <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+              <span className="font-mono text-mono-sm text-light-outline dark:text-dark-on-surface-variant tabular-nums">
                 {activeCfg.tag}
               </span>
             </div>
             <div
-              className="flex flex-wrap items-center gap-gutter-sm"
+              className="flex flex-nowrap items-center gap-gutter-xs sm:gap-gutter-sm overflow-x-auto py-1 px-0.5"
               role="group"
               aria-label="Smart Zone mode selector"
             >
@@ -100,10 +100,10 @@ export function LaunchpadPage() {
                     type="button"
                     onClick={() => handleSelectSmartMode(key)}
                     aria-pressed={isSelected}
-                    className={`px-gutter-md py-gutter-xs rounded-xl transition-all duration-state-change ease-state-change whitespace-nowrap shrink-0 ${
+                    className={`px-gutter-sm sm:px-gutter-md py-gutter-xs rounded-xl transition-[background-color,color,box-shadow] duration-state-change ease-state-change whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary ${
                       isSelected
-                        ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container clay-btn-primary'
-                        : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface clay-pill hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+                        ? 'bg-light-primary-container hover:bg-light-primary dark:bg-dark-primary-container dark:hover:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container clay-btn-primary'
+                        : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface clay-pill hover:bg-light-background dark:hover:bg-dark-surface-container-high'
                     }`}
                   >
                     <span className="font-label text-label-md">{SMART_MODES[key].label}</span>
@@ -113,11 +113,11 @@ export function LaunchpadPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-gutter-md">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap items-center gap-gutter-sm sm:gap-gutter-md">
             <button
               type="button"
               onClick={() => navigate('/login?mode=signup')}
-              className="px-gutter-xl py-gutter-md rounded-xl bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container clay-btn-primary inline-flex items-center gap-gutter-sm active:translate-y-[2px] transition-transform duration-state-change ease-state-change whitespace-nowrap shrink-0"
+              className="w-full lg:w-auto px-gutter-xl py-gutter-md rounded-xl bg-light-primary-container hover:bg-light-primary dark:bg-dark-primary-container dark:hover:bg-dark-primary-container dark:hover:opacity-95 text-light-on-primary-container dark:text-dark-on-primary-container clay-btn-primary inline-flex items-center justify-center gap-gutter-sm active:translate-y-[2px] transition-[background-color,transform,opacity] duration-state-change ease-state-change whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
             >
               <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
                 rocket_launch
@@ -127,7 +127,7 @@ export function LaunchpadPage() {
             <button
               type="button"
               onClick={() => navigate('/arsenal')}
-              className="px-gutter-xl py-gutter-md rounded-xl bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface clay-pill inline-flex items-center gap-gutter-sm hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change whitespace-nowrap shrink-0"
+              className="w-full lg:w-auto px-gutter-xl py-gutter-md rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface clay-pill inline-flex items-center justify-center gap-gutter-sm hover:bg-light-background dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
             >
               <span
                 className="material-symbols-outlined text-[20px] text-light-secondary dark:text-dark-secondary"
@@ -141,17 +141,17 @@ export function LaunchpadPage() {
         </div>
 
         {/* 3D Animated Auto-Scrolling Carousel Showcase */}
-        <Tilt3D className="lg:col-span-5 rounded-2xl bg-light-surface-container dark:bg-dark-surface-container clay-card p-gutter-lg flex flex-col gap-gutter-md float-3d">
+        <Tilt3D className="lg:col-span-5 rounded-2xl bg-light-surface-container dark:bg-dark-surface-container clay-card p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md overflow-hidden">
           <AutoCarousel
             slides={HERO_CAROUSEL_SLIDES}
             activeIndex={heroSlideIndex}
             onSlideChange={handleHeroSlideChange}
-            intervalMs={4200}
-            aspectClass="aspect-square"
+            intervalMs={3500}
+            aspectClass="aspect-[4/3] lg:aspect-[16/10]"
             label="WryxHub live zone preview carousel"
           />
-          <div className="grid grid-cols-2 gap-gutter-sm layer-3d-pop">
-            <div className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest clay-pill p-gutter-md flex items-center gap-gutter-sm">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-gutter-sm">
+            <div className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest clay-pill px-gutter-md py-gutter-sm flex items-center gap-gutter-sm min-w-0">
               <span
                 className="material-symbols-outlined text-[20px] text-light-primary dark:text-dark-primary shrink-0"
                 aria-hidden="true"
@@ -159,15 +159,15 @@ export function LaunchpadPage() {
                 terminal
               </span>
               <div className="flex flex-col min-w-0">
-                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface tabular-nums truncate">
+                <span className="font-label text-label-md leading-snug text-light-on-surface dark:text-dark-on-surface tabular-nums truncate">
                   {activeCfg.c1Title}
                 </span>
-                <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                <span className="font-body text-body-sm leading-snug text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
                   {activeCfg.c1Sub}
                 </span>
               </div>
             </div>
-            <div className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest clay-pill p-gutter-md flex items-center gap-gutter-sm">
+            <div className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest clay-pill px-gutter-md py-gutter-sm flex items-center gap-gutter-sm min-w-0">
               <span
                 className="material-symbols-outlined text-[20px] text-light-secondary dark:text-dark-secondary shrink-0"
                 aria-hidden="true"
@@ -175,10 +175,10 @@ export function LaunchpadPage() {
                 cast
               </span>
               <div className="flex flex-col min-w-0">
-                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface tabular-nums truncate">
+                <span className="font-label text-label-md leading-snug text-light-on-surface dark:text-dark-on-surface tabular-nums truncate">
                   {activeCfg.c2Title}
                 </span>
-                <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                <span className="font-body text-body-sm leading-snug text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
                   {activeCfg.c2Sub}
                 </span>
               </div>

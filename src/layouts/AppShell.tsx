@@ -118,7 +118,7 @@ export function AppShell({
     // bottom composers or controls. Desktop keeps the exact 3-column grid;
     // mobile stacks panes inside a smooth scrollable wrapper and floats the nav
     // sidebar as a slide-over drawer.
-    <div className="h-dvh max-h-dvh w-full overflow-hidden flex flex-col lg:grid lg:grid-cols-[276px_1fr_320px] gap-gutter-sm lg:gap-gutter-md p-gutter-sm lg:p-gutter-md items-stretch min-h-0">
+    <div className="h-dvh max-h-dvh w-full overflow-hidden flex flex-col lg:grid lg:grid-cols-[276px_1fr_320px] lg:grid-rows-[minmax(0,1fr)] gap-gutter-sm lg:gap-gutter-md p-gutter-sm lg:p-gutter-md items-stretch min-h-0">
       {/* Mobile Header Bar for Small Viewports — Click WryxHub logo/text to toggle Zones */}
       <div className="lg:hidden shrink-0 flex flex-col gap-gutter-sm relative z-30">
         <div className="flex items-center justify-between gap-gutter-sm rounded-2xl bg-dark-surface-container-low clay-panel px-gutter-md py-gutter-sm">
@@ -245,9 +245,15 @@ export function AppShell({
 
       {/* 2 & 3. CENTER WORKSPACE + RIGHT SIDEBAR PER SCREEN
           `lg:contents` removes this wrapper on desktop so views stay direct
-          children of the 3-column grid; on mobile it provides smooth vertical
-          scrolling so right-rail panels are reachable below the main view. */}
-      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain flex flex-col gap-gutter-md lg:contents">
+          children of the 3-column grid; on mobile Inbox locks to the dynamic
+          viewport so only the message thread scrolls above the keyboard. */}
+      <div
+        className={`flex-1 min-h-0 flex flex-col lg:contents ${
+          activeScreen === 'inbox'
+            ? 'overflow-hidden gap-gutter-sm'
+            : 'overflow-y-auto overflow-x-hidden overscroll-contain gap-gutter-md'
+        }`}
+      >
         {children}
       </div>
     </div>

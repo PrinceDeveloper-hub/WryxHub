@@ -5,10 +5,10 @@ import { invokeApi } from './api';
 let channelCounter = 0;
 
 /** Fallback poll cadence while Realtime is not confirmed subscribed. */
-const REALTIME_FALLBACK_POLL_MS = 2500;
-/** Slow safety-net poll even when Realtime is connected. */
-const SAFETY_POLL_MS = 15000;
-/** If Realtime has not confirmed SUBSCRIBED by then, start polling. */
+const REALTIME_FALLBACK_POLL_MS = 5000;
+/** Slow safety-net poll when Realtime is connected. */
+const SAFETY_POLL_MS = 30_000;
+/** If Realtime has not confirmed SUBSCRIBED by then, start fallback polling. */
 const REALTIME_SUBSCRIBE_GRACE_MS = 4000;
 
 /** Ask every live query to refetch now (used after a successful mutation). */
@@ -48,10 +48,12 @@ export function useApiQuery<T>(
     let subscribed = false;
     let graceTimer: ReturnType<typeof setTimeout> | undefined;
     let pollTimer: ReturnType<typeof setInterval> | undefined;
+    let pollMs = 0;
 
     const load = async () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       try {
-        const result = await invokeApi<T>(fn, argsRef.current);
+        const result = await invokeApi<T>(fn, argsRef.current, { dedupe: true });
         if (active) setData(result);
       } catch (error) {
         console.warn(`[wryxhub live] ${fn} failed`, error);
@@ -60,13 +62,17 @@ export function useApiQuery<T>(
 
     const scheduleLoad = () => {
       if (timer) clearTimeout(timer);
+      // Small jitter spreads concurrent Realtime invalidations across hooks.
+      const delay = 180 + Math.floor(Math.random() * 140);
       timer = setTimeout(() => {
         void load();
-      }, 120);
+      }, delay);
     };
 
-    const startPolling = (ms: number) => {
-      if (pollTimer) return;
+    const setPolling = (ms: number) => {
+      if (pollTimer && pollMs === ms) return;
+      if (pollTimer) clearInterval(pollTimer);
+      pollMs = ms;
       pollTimer = setInterval(() => {
         if (document.visibilityState === 'hidden') return;
         void load();
@@ -76,7 +82,7 @@ export function useApiQuery<T>(
     void load();
 
     const onFocus = () => {
-      if (document.visibilityState !== 'hidden') void load();
+      if (document.visibilityState !== 'hidden') scheduleLoad();
     };
     const onRefresh = () => scheduleLoad();
     window.addEventListener('focus', onFocus);
@@ -85,12 +91,12 @@ export function useApiQuery<T>(
     document.addEventListener('visibilitychange', onFocus);
 
     // Safety-net poll so data still converges if Realtime silently stalls.
-    startPolling(SAFETY_POLL_MS);
+    setPolling(SAFETY_POLL_MS);
 
     const tableList = tablesKey ? tablesKey.split(',') : [];
     if (tableList.length > 0) {
       graceTimer = setTimeout(() => {
-        if (!subscribed) startPolling(REALTIME_FALLBACK_POLL_MS);
+        if (!subscribed) setPolling(REALTIME_FALLBACK_POLL_MS);
       }, REALTIME_SUBSCRIBE_GRACE_MS);
 
       void (async () => {
@@ -114,11 +120,12 @@ export function useApiQuery<T>(
           if (status === 'SUBSCRIBED') {
             subscribed = true;
             if (graceTimer) clearTimeout(graceTimer);
+            setPolling(SAFETY_POLL_MS);
             // One refresh after (re)connect closes any gap while offline.
             scheduleLoad();
           } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
             subscribed = false;
-            startPolling(REALTIME_FALLBACK_POLL_MS);
+            setPolling(REALTIME_FALLBACK_POLL_MS);
           }
         });
       })();

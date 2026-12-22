@@ -110,6 +110,10 @@ import { AvatarDirectoryProvider } from './components/UserAvatar';
 import { AppShell } from './layouts/AppShell';
 import { ScreenErrorBoundary } from './components/ScreenErrorBoundary';
 import { IncomingCallPopup } from './components/calling/IncomingCallPopup';
+import {
+  IncomingMessageToast,
+  type IncomingMessageToastData,
+} from './components/IncomingMessageToast';
 import { useCallEngine } from './components/calling/CallEngineProvider';
 import { UsernameOnboardingModal } from './components/UsernameOnboardingModal';
 import { resolveRoute, screenPath, zonePath } from './routes/paths';
@@ -399,6 +403,9 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [friendBanner, setFriendBanner] = useState<FriendRequestView | null>(null);
   const seenIncomingRef = useRef<Set<string> | null>(null);
+  const [incomingMsgToast, setIncomingMsgToast] = useState<IncomingMessageToastData | null>(null);
+  const seenLatestInboxMsgRef = useRef<Map<string, string> | null>(null);
+  const activeInboxThreadIdRef = useRef<string | null>(null);
 
   // Runtime music playback state (always starts paused to respect browser autoplay policies)
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
@@ -519,6 +526,82 @@ export function App() {
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incomingRequestSignature]);
+
+  // Show a global toast whenever a new DM arrives from another user outside the active thread.
+  const allInboxThreads = backendInbox ?? state.inbox;
+  const latestInboxSnapshotKey = allInboxThreads
+    .map((thread) => {
+      const lastReply = thread.replies[thread.replies.length - 1];
+      const latestId = lastReply?.id ?? thread.detailId ?? `${thread.id}-base`;
+      return `${thread.id}:${latestId}:${thread.replies.length}`;
+    })
+    .join('|');
+
+  useEffect(() => {
+    if (backend.enabled && backendInbox === undefined) return;
+    const nextMap = new Map<string, string>();
+    const candidates: IncomingMessageToastData[] = [];
+    const viewerName = state.settings.displayName.trim().toLocaleLowerCase();
+
+    for (const thread of allInboxThreads) {
+      const lastReply = thread.replies[thread.replies.length - 1];
+      const latestId = lastReply?.id ?? thread.detailId ?? `${thread.id}-base`;
+      nextMap.set(thread.id, latestId);
+
+      const prevSeen = seenLatestInboxMsgRef.current;
+      if (!prevSeen) continue;
+      if (prevSeen.get(thread.id) === latestId) continue;
+      if (thread.muted) continue;
+
+      const kind = lastReply?.kind ?? thread.detailKind;
+      const author = (lastReply?.author ?? thread.detailAuthor ?? thread.senderName).trim();
+      const authorLower = author.toLocaleLowerCase();
+      if (kind === 'call' || kind === 'system' || authorLower === 'system') continue;
+
+      const authorUserId = lastReply?.authorUserId ?? thread.detailUserId ?? thread.senderUserId;
+      const isSelf =
+        (currentUserId && authorUserId && authorUserId === currentUserId) ||
+        (viewerName && authorLower === viewerName);
+      if (isSelf) continue;
+
+      // Suppress only when the user already has that exact DM open in /inbox.
+      if (
+        state.activeScreen === 'inbox' &&
+        activeInboxThreadIdRef.current === thread.id
+      ) {
+        continue;
+      }
+
+      const rawText = lastReply?.text ?? thread.detailText ?? thread.summary ?? '';
+      const hasAttachment = Boolean(lastReply?.attachment ?? thread.detailAttachment);
+      const preview = rawText.trim() || (hasAttachment ? 'Sent an attachment' : 'New message');
+      const matchedFriend = (backend.friendList ?? []).find(
+        (friend) =>
+          (thread.senderUserId && friend.id === thread.senderUserId) ||
+          friend.name.trim().toLocaleLowerCase() === thread.senderName.trim().toLocaleLowerCase()
+      );
+
+      candidates.push({
+        id: `${thread.id}:${latestId}`,
+        threadId: thread.id,
+        senderUserId: authorUserId ?? thread.senderUserId,
+        senderName: thread.senderName,
+        senderAvatar: lastReply?.authorAvatar ?? thread.senderAvatar,
+        senderAvatarUpdatedAt:
+          lastReply?.authorAvatarUpdatedAt ?? thread.senderAvatarUpdatedAt,
+        senderInitials: lastReply?.authorInitials ?? thread.senderInitials,
+        preview,
+        timestamp: lastReply?.timestamp ?? thread.timestamp,
+        isOnline: matchedFriend ? isUserOnline(matchedFriend) : false,
+      });
+    }
+
+    seenLatestInboxMsgRef.current = nextMap;
+    if (candidates.length > 0) {
+      setIncomingMsgToast(candidates[candidates.length - 1]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latestInboxSnapshotKey]);
 
   // Signatures keep the hydration effects from re-running on every render while
   // still reacting to real changes streamed from Convex.
@@ -2518,6 +2601,13 @@ export function App() {
               backend.friendList?.filter((friend) => isUserOnline(friend)).length ?? 0
             }
             pendingRequestCount={incomingFriendRequests.length}
+            incomingRequests={incomingFriendRequests}
+            suggestions={backend.friendSuggestions ?? []}
+            backendEnabled={backend.enabled}
+            onSendFriendRequest={(input) => backend.actions.sendFriendRequest(input)}
+            onRespondRequest={(requestId, action) =>
+              backend.actions.respondToFriendRequest(requestId, action)
+            }
             unreadInboxCount={unreadInboxCount}
             zones={state.zones}
             searchQuery={searchQuery}
@@ -2645,6 +2735,10 @@ export function App() {
             activeVoiceZoneId={activeVoiceZoneId}
             onJoinVoiceChannel={handleJoinVoiceChannel}
             onLeaveVoiceChannel={handleLeaveVoiceChannel}
+            onCreateClan={() => setModal('create-crew')}
+            onActiveThreadChange={(threadId) => {
+              activeInboxThreadIdRef.current = threadId;
+            }}
             focusKey={inboxFocus}
           />
         )}
@@ -3370,6 +3464,17 @@ export function App() {
             </div>
           </div>
         )}
+
+        {/* GLOBAL INCOMING DM TOAST */}
+        <IncomingMessageToast
+          toast={incomingMsgToast}
+          onOpen={(threadId) => {
+            setIncomingMsgToast(null);
+            setInboxFocus(threadId);
+            navigate('inbox');
+          }}
+          onDismiss={() => setIncomingMsgToast(null)}
+        />
 
         {/* INCOMING CALL POPUPS */}
         {backend.incomingCalls && backend.incomingCalls.length > 0 && (

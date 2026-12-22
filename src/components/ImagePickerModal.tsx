@@ -275,12 +275,13 @@ export const ImagePickerModal: React.FC<ImagePickerModalProps> = ({ request, onC
                   <button
                     key={preset.id}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => {
                       setSelectedSrc(preset.src);
                       setUrlInput(/^https?:\/\//i.test(preset.src) ? preset.src : '');
                       setErrorMsg(null);
                     }}
-                    className={`group rounded-xl p-1.5 flex flex-col gap-1 text-left transition-all ${
+                    className={`group rounded-xl p-1.5 flex flex-col gap-1 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary ${
                       isSelected
                         ? 'bg-dark-primary-container/30 ring-2 ring-dark-primary'
                         : 'bg-dark-surface-container clay-card hover:bg-dark-surface-container-high'

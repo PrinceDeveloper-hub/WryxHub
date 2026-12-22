@@ -21,16 +21,16 @@ export function resolveInitialTheme(saved: string | null): ThemeMode {
   return saved === 'light' || saved === 'dark' ? saved : 'dark';
 }
 
-/** Calculates the marquee animation duration in seconds for consistent velocity. */
+/** Calculates the marquee loop duration in seconds (4 items → 45s / 25s / 12s). */
 export function calculateMarqueeDuration(
   itemCount: number,
   speed: MarqueeSpeed = 'normal'
 ): number {
   const safeCount = Math.max(1, itemCount);
   const secondsPerItem: Record<MarqueeSpeed, number> = {
-    slow: 8,
-    normal: 5,
+    slow: 11.25,
+    normal: 6.25,
     fast: 3,
   };
-  return safeCount * secondsPerItem[speed];
+  return Math.round(safeCount * secondsPerItem[speed]);
 }

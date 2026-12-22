@@ -44,36 +44,35 @@
   --color-warning: #FBBF24;
   --color-danger: #FFB3AD;
 
-  /* Light values. The app runs in dark mode, but the Dev Zone windows carry
-     paired light/dark classes, so both sets must exist. */
-  --color-light-primary: #630ED4;
+  /* Light values. Crisp alabaster/slate palette with vibrant violet actions. */
+  --color-light-primary: #6D28D9;
   --color-light-on-primary: #FFFFFF;
   --color-light-primary-container: #7C3AED;
-  --color-light-on-primary-container: #EDE0FF;
+  --color-light-on-primary-container: #FFFFFF;
   --color-light-secondary: #00687A;
   --color-light-on-secondary: #FFFFFF;
-  --color-light-secondary-container: #57DFFE;
-  --color-light-on-secondary-container: #006172;
-  --color-light-tertiary: #005B3D;
+  --color-light-secondary-container: #EDE9FE;
+  --color-light-on-secondary-container: #5B21B6;
+  --color-light-tertiary: #047857;
   --color-light-on-tertiary: #FFFFFF;
-  --color-light-tertiary-container: #007650;
-  --color-light-on-tertiary-container: #76FFC2;
-  --color-light-error: #BA1A1A;
+  --color-light-tertiary-container: #D1FAE5;
+  --color-light-on-tertiary-container: #065F46;
+  --color-light-error: #DC2626;
   --color-light-on-error: #FFFFFF;
-  --color-light-error-container: #FFDAD6;
-  --color-light-on-error-container: #93000A;
-  --color-light-background: #FAF8FF;
-  --color-light-on-background: #161B2D;
-  --color-light-surface: #FAF8FF;
+  --color-light-error-container: #FEE2E2;
+  --color-light-on-error-container: #991B1B;
+  --color-light-background: #F8FAFC;
+  --color-light-on-background: #0F172A;
+  --color-light-surface: #F8FAFC;
   --color-light-surface-container-lowest: #FFFFFF;
-  --color-light-surface-container-low: #F3F2FF;
-  --color-light-surface-container: #EBEDFF;
-  --color-light-surface-container-high: #E3E7FF;
-  --color-light-surface-container-highest: #DDE1FA;
-  --color-light-on-surface: #161B2D;
-  --color-light-on-surface-variant: #4A4455;
-  --color-light-outline: #7B7487;
-  --color-light-outline-variant: #CCC3D8;
+  --color-light-surface-container-low: #FFFFFF;
+  --color-light-surface-container: #F1F5F9;
+  --color-light-surface-container-high: #E2E8F0;
+  --color-light-surface-container-highest: #CBD5E1;
+  --color-light-on-surface: #0F172A;
+  --color-light-on-surface-variant: #475569;
+  --color-light-outline: #64748B;
+  --color-light-outline-variant: #CBD5E1;
 
   --radius-sm: 6px;
   --radius-md: 12px;
@@ -187,6 +186,18 @@
   --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
 }
 
+@utility duration-state-change {
+  transition-duration: 150ms;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @layer base {
   html {
     font-size: 12.5px;
@@ -283,14 +294,13 @@
 /* Guest marketing pages (Launchpad, Manifesto, Arsenal, Signal)      */
 /* ------------------------------------------------------------------ */
 
-/* Dual-theme ambient canvas: daylight porcelain vs midnight slate. */
+/* Dual-theme ambient canvas: crisp alabaster vs midnight slate. */
 .wryx-canvas {
-  background-color: #faf8ff;
-  color: #161b2d;
+  background-color: #f8fafc;
+  color: #0f172a;
   background-image:
-    radial-gradient(900px circle at 12% -5%, rgba(124, 58, 237, 0.08), transparent 60%),
-    radial-gradient(760px circle at 88% 8%, rgba(87, 223, 254, 0.14), transparent 55%),
-    radial-gradient(840px circle at 50% 105%, rgba(16, 185, 129, 0.06), transparent 60%);
+    radial-gradient(960px circle at 12% -5%, rgba(124, 58, 237, 0.045), transparent 55%),
+    radial-gradient(800px circle at 88% 8%, rgba(56, 189, 248, 0.05), transparent 55%);
   background-attachment: fixed;
 }
 
@@ -303,12 +313,10 @@
     radial-gradient(840px circle at 50% 105%, rgba(78, 222, 163, 0.05), transparent 60%);
 }
 
-/* Light-theme clay surfaces for the guest pages. The scoped selectors win
-   over the dark-only @utility clay-* rules used by the app shell. */
+/* Light-theme clean elevated surfaces for the guest pages. */
 .wryx-guest .clay-panel {
-  border: 1px solid rgba(123, 116, 135, 0.2);
-  box-shadow: 0 18px 38px rgba(45, 36, 92, 0.09), 0 4px 12px rgba(22, 27, 45, 0.05),
-    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.96), inset -3px -4px 12px rgba(196, 188, 224, 0.38);
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06), 0 2px 6px rgba(15, 23, 42, 0.03);
 }
 
 .dark .wryx-guest .clay-panel {
@@ -318,9 +326,8 @@
 }
 
 .wryx-guest .clay-card {
-  border: 1px solid rgba(123, 116, 135, 0.18);
-  box-shadow: 0 10px 24px rgba(45, 36, 92, 0.08), 0 2px 6px rgba(22, 27, 45, 0.04),
-    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.96), inset -2px -3px 8px rgba(196, 188, 224, 0.34);
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.03);
 }
 
 .dark .wryx-guest .clay-card {
@@ -330,9 +337,8 @@
 }
 
 .wryx-guest .clay-pill {
-  border: 1px solid rgba(123, 116, 135, 0.2);
-  box-shadow: 0 4px 12px rgba(45, 36, 92, 0.07), inset 1px 1px 0 rgba(255, 255, 255, 0.98),
-    inset -2px -2px 5px rgba(196, 188, 224, 0.32);
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
 }
 
 .dark .wryx-guest .clay-pill {
@@ -342,9 +348,8 @@
 }
 
 .wryx-guest .clay-inset {
-  border: 1px solid rgba(188, 178, 214, 0.65);
-  box-shadow: inset 3px 4px 10px rgba(45, 36, 92, 0.08),
-    inset -1.5px -1.5px 0 rgba(255, 255, 255, 0.92);
+  border: 1px solid #e2e8f0;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .dark .wryx-guest .clay-inset {
@@ -353,8 +358,7 @@
 }
 
 .wryx-guest .clay-btn-primary {
-  box-shadow: 0 6px 18px rgba(99, 14, 212, 0.26), 0 3px 0 #5b21b6,
-    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  box-shadow: 0 6px 16px rgba(124, 58, 237, 0.25), 0 2px 0 #5b21b6;
 }
 
 .dark .wryx-guest .clay-btn-primary {

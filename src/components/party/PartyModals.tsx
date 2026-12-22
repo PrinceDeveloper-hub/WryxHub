@@ -454,3 +454,77 @@ export const PartySettingsModal: React.FC<{
     </PartyModalShell>
   );
 };
+
+export const EndPartyConfirmModal: React.FC<{
+  onCancel: () => void;
+  onConfirm: () => void;
+}> = ({ onCancel, onConfirm }) => {
+  const cancelRef = React.useRef<HTMLButtonElement>(null);
+
+  React.useEffect(() => {
+    cancelRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onCancel();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onCancel]);
+
+  return (
+    <motion.div
+      {...silk.backdrop}
+      className="fixed inset-0 z-[75] flex items-center justify-center bg-black/55 backdrop-blur-sm p-gutter-md sm:p-gutter-lg"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="end-party-confirm-title"
+      aria-describedby="end-party-confirm-desc"
+      onClick={onCancel}
+    >
+      <motion.div
+        {...silk.modal}
+        onClick={(event) => event.stopPropagation()}
+        className="w-full max-w-sm rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant/60 dark:border-dark-outline-variant/40 shadow-[0_24px_60px_rgba(15,23,42,0.24)] dark:shadow-[0_24px_60px_rgba(3,5,14,0.82)] p-gutter-xl flex flex-col items-center text-center gap-gutter-md"
+      >
+        <span className="w-12 h-12 rounded-2xl bg-rose-500/12 dark:bg-rose-500/18 border border-rose-500/25 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+          <Icon name="call_end" size={24} filled />
+        </span>
+
+        <div className="flex flex-col gap-gutter-xs">
+          <h2
+            id="end-party-confirm-title"
+            className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface"
+          >
+            End party for everyone?
+          </h2>
+          <p
+            id="end-party-confirm-desc"
+            className="font-body text-body-sm leading-relaxed text-light-on-surface-variant dark:text-dark-on-surface-variant"
+          >
+            This will disconnect all current members and close the voice room. You can always start
+            a new party later.
+          </p>
+        </div>
+
+        <div className="w-full flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-center gap-gutter-sm pt-gutter-xs">
+          <motion.button
+            ref={cancelRef}
+            type="button"
+            {...silk.press}
+            onClick={onCancel}
+            className="flex-1 px-gutter-md py-2.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/70 dark:border-dark-outline-variant/50 text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high font-label text-label-md transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary-container dark:focus-visible:ring-dark-secondary"
+          >
+            Keep Party Open
+          </motion.button>
+          <motion.button
+            type="button"
+            {...silk.press}
+            onClick={onConfirm}
+            className="flex-1 px-gutter-md py-2.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-label text-label-md shadow-[0_6px_16px_rgba(225,29,72,0.3)] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-rose-500 dark:focus-visible:ring-offset-dark-surface-container-low"
+          >
+            End Party
+          </motion.button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+};

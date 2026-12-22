@@ -1,0 +1,382 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-22T09:05:00.000Z",
+  "title": "Design System: WryxHub",
+  "extensions": {
+    "colorMeta": {
+      "midnight-slate": {
+        "role": "neutral",
+        "displayName": "Midnight Slate",
+        "canonical": "#0E1225",
+        "tonalRamp": ["#060812", "#090D1F", "#0E1225", "#1B2038", "#2E3556", "#4B547E", "#8A93BD", "#DEE1FB"]
+      },
+      "abyssal-well": {
+        "role": "neutral",
+        "displayName": "Abyssal Well",
+        "canonical": "#090D1F",
+        "tonalRamp": ["#04060F", "#090D1F", "#101630", "#1D2546", "#303B66", "#4D5B8F", "#8C98C2", "#DCE1F6"]
+      },
+      "slate-panel": {
+        "role": "neutral",
+        "displayName": "Slate Panel",
+        "canonical": "#161B2D",
+        "tonalRamp": ["#0A0D18", "#161B2D", "#222840", "#323A58", "#485174", "#687298", "#A1A9C7", "#E4E7F5"]
+      },
+      "slate-card": {
+        "role": "neutral",
+        "displayName": "Slate Card",
+        "canonical": "#1B1F31",
+        "tonalRamp": ["#0D0F19", "#1B1F31", "#282D44", "#393F5B", "#505777", "#727A9B", "#AAB0C9", "#E7E9F5"]
+      },
+      "slate-raised": {
+        "role": "neutral",
+        "displayName": "Slate Raised",
+        "canonical": "#25293C",
+        "tonalRamp": ["#11131E", "#25293C", "#33384F", "#464C68", "#5E6583", "#8087A4", "#B5BACE", "#EBEDF5"]
+      },
+      "slate-peak": {
+        "role": "neutral",
+        "displayName": "Slate Peak",
+        "canonical": "#303448",
+        "tonalRamp": ["#151722", "#303448", "#41465E", "#555B77", "#6F7593", "#9297B2", "#C2C6D9", "#EFF0F6"]
+      },
+      "lavender-mist": {
+        "role": "neutral",
+        "displayName": "Lavender Mist",
+        "canonical": "#DEE1FB",
+        "tonalRamp": ["#1C1F33", "#2E3352", "#474E78", "#656E9E", "#8B93BD", "#B4BAE0", "#D0D4F2", "#EEF0FD"]
+      },
+      "muted-lilac": {
+        "role": "neutral",
+        "displayName": "Muted Lilac",
+        "canonical": "#CCC3D8",
+        "tonalRamp": ["#241F2B", "#3A3245", "#544963", "#736685", "#968AA8", "#B6ACC6", "#CCC3D8", "#ECE8F2"]
+      },
+      "outline-slate": {
+        "role": "neutral",
+        "displayName": "Outline Slate",
+        "canonical": "#958DA1",
+        "tonalRamp": ["#1F1C24", "#332E3A", "#4C4656", "#6A6276", "#8A8296", "#A9A2B3", "#CAC5D1", "#EAE8ED"]
+      },
+      "outline-shadow": {
+        "role": "neutral",
+        "displayName": "Outline Shadow",
+        "canonical": "#4A4455",
+        "tonalRamp": ["#1A171F", "#2D2935", "#4A4455", "#645C73", "#817891", "#A39CB0", "#C8C3D2", "#ECEAF0"]
+      },
+      "electric-violet": {
+        "role": "primary",
+        "displayName": "Electric Violet",
+        "canonical": "#7C3AED",
+        "tonalRamp": ["#220A4D", "#3B1382", "#571EBE", "#7C3AED", "#9660F2", "#B38AF7", "#D4BBFB", "#F1E8FE"]
+      },
+      "violet-glow": {
+        "role": "primary",
+        "displayName": "Violet Glow",
+        "canonical": "#D2BBFF",
+        "tonalRamp": ["#2B194D", "#462A7A", "#6441A8", "#8862D1", "#AD8DF0", "#C3A8FA", "#D2BBFF", "#F2EBFF"]
+      },
+      "violet-ink": {
+        "role": "primary",
+        "displayName": "Violet Ink",
+        "canonical": "#3F008E",
+        "tonalRamp": ["#1A003D", "#2B0063", "#3F008E", "#5B1DB0", "#7D48C9", "#A37CE0", "#CCB5F0", "#EFE7FB"]
+      },
+      "violet-tint": {
+        "role": "primary",
+        "displayName": "Violet Tint",
+        "canonical": "#EDE0FF",
+        "tonalRamp": ["#2A1D3D", "#453061", "#64488A", "#8668B0", "#AB91CE", "#CCB8E6", "#E2D4F5", "#F7F1FE"]
+      },
+      "signal-cyan": {
+        "role": "secondary",
+        "displayName": "Signal Cyan",
+        "canonical": "#4CD7F6",
+        "tonalRamp": ["#062B34", "#0C4857", "#146B80", "#1F96B3", "#36BBD9", "#4CD7F6", "#96E8FA", "#E0F8FE"]
+      },
+      "cyan-core": {
+        "role": "secondary",
+        "displayName": "Cyan Core",
+        "canonical": "#03B5D3",
+        "tonalRamp": ["#02282F", "#034552", "#03677A", "#038DA6", "#03B5D3", "#3CD0E8", "#8BE4F2", "#DCF6FA"]
+      },
+      "navy-action": {
+        "role": "secondary",
+        "displayName": "Navy Action",
+        "canonical": "#00687A",
+        "tonalRamp": ["#002026", "#003740", "#004F5C", "#00687A", "#1E899B", "#52ADBC", "#94CFD9", "#DCF0F3"]
+      },
+      "live-mint": {
+        "role": "tertiary",
+        "displayName": "Live Mint",
+        "canonical": "#4EDEA3",
+        "tonalRamp": ["#072C1D", "#0E4A32", "#166E4B", "#229668", "#34BF87", "#4EDEA3", "#94ECC8", "#E0F9EF"]
+      },
+      "mint-container": {
+        "role": "tertiary",
+        "displayName": "Mint Container",
+        "canonical": "#007650",
+        "tonalRamp": ["#002217", "#003D29", "#00593C", "#007650", "#1D9971", "#52BA98", "#94D8C2", "#DCF3EC"]
+      },
+      "mint-tint": {
+        "role": "tertiary",
+        "displayName": "Mint Tint",
+        "canonical": "#76FFC2",
+        "tonalRamp": ["#0F3323", "#195439", "#247A53", "#33A673", "#4FD197", "#76FFC2", "#ADFCE0", "#E8FEF6"]
+      },
+      "online-emerald": {
+        "role": "tertiary",
+        "displayName": "Online Emerald",
+        "canonical": "#10B981",
+        "tonalRamp": ["#04291C", "#084732", "#0B6E4C", "#0E9467", "#10B981", "#44CE9F", "#8BE3C5", "#DCF6ED"]
+      },
+      "amber-signal": {
+        "role": "semantic",
+        "displayName": "Amber Signal",
+        "canonical": "#FBBF24",
+        "tonalRamp": ["#362403", "#5C3E06", "#875B0B", "#B87D10", "#E6A318", "#FBBF24", "#FDDA7D", "#FEF4D6"]
+      },
+      "coral-error": {
+        "role": "semantic",
+        "displayName": "Coral Error",
+        "canonical": "#FFB3AD",
+        "tonalRamp": ["#3B1815", "#612924", "#8F3E37", "#BF584F", "#E67D73", "#FF9C94", "#FFB3AD", "#FFE8E6"]
+      },
+      "crimson-container": {
+        "role": "semantic",
+        "displayName": "Crimson Container",
+        "canonical": "#930013",
+        "tonalRamp": ["#2C0006", "#4D000A", "#70000F", "#930013", "#BD2438", "#D95768", "#EA97A2", "#F9DFE2"]
+      },
+      "blush-tint": {
+        "role": "semantic",
+        "displayName": "Blush Tint",
+        "canonical": "#FFDAD7",
+        "tonalRamp": ["#3B201E", "#613532", "#8F4F4B", "#BF6F6A", "#E69590", "#FFB8B3", "#FFDAD7", "#FFF1F0"]
+      },
+      "porcelain-canvas": {
+        "role": "neutral",
+        "displayName": "Porcelain Canvas",
+        "canonical": "#FAF8FF",
+        "tonalRamp": ["#272530", "#413E4F", "#5F5B73", "#817C96", "#A6A2BA", "#C9C6D9", "#E6E4F0", "#FAF8FF"]
+      },
+      "porcelain-low": {
+        "role": "neutral",
+        "displayName": "Porcelain Low",
+        "canonical": "#F3F2FF",
+        "tonalRamp": ["#232230", "#3B3A4F", "#575573", "#787596", "#9D9BB8", "#C1C0D6", "#DFDEEF", "#F3F2FF"]
+      },
+      "porcelain-mid": {
+        "role": "neutral",
+        "displayName": "Porcelain Mid",
+        "canonical": "#EBEDFF",
+        "tonalRamp": ["#1F2233", "#353954", "#4F557A", "#6D75A1", "#939AC0", "#B9BEE0", "#D9DCFA", "#EBEDFF"]
+      },
+      "porcelain-high": {
+        "role": "neutral",
+        "displayName": "Porcelain High",
+        "canonical": "#E3E7FF",
+        "tonalRamp": ["#1C2033", "#303654", "#47507A", "#6470A3", "#8A95C4", "#B2BAE0", "#D4DAFA", "#E3E7FF"]
+      },
+      "porcelain-highest": {
+        "role": "neutral",
+        "displayName": "Porcelain Highest",
+        "canonical": "#DDE1FA",
+        "tonalRamp": ["#1B1F33", "#2E3454", "#454D78", "#616C9E", "#8892BD", "#B0B7D9", "#D1D6F0", "#DDE1FA"]
+      },
+      "royal-violet": {
+        "role": "primary",
+        "displayName": "Royal Violet",
+        "canonical": "#630ED4",
+        "tonalRamp": ["#1E0440", "#33076E", "#4A0AA1", "#630ED4", "#8139E0", "#A36DEB", "#C8A7F5", "#EEE3FC"]
+      },
+      "error-red": {
+        "role": "semantic",
+        "displayName": "Error Red",
+        "canonical": "#BA1A1A",
+        "tonalRamp": ["#330707", "#590C0C", "#851212", "#BA1A1A", "#D44242", "#E37272", "#F0A8A8", "#FADEDE"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Guest hero headlines and primary landmark titles." },
+      "display-mobile": { "displayName": "Display Mobile", "purpose": "Compact hero headline below md breakpoint." },
+      "headline-lg": { "displayName": "Headline Large", "purpose": "Major section headings." },
+      "headline-sm": { "displayName": "Headline Small", "purpose": "Modal and sub-panel titles." },
+      "headline-md": { "displayName": "Headline Medium", "purpose": "Card group headers and brand wordmark." },
+      "title-md": { "displayName": "Title Medium", "purpose": "Featured card titles and profiles." },
+      "title-sm": { "displayName": "Title Small", "purpose": "Compact row titles and channel headers." },
+      "body-lg": { "displayName": "Body Large", "purpose": "Hero lead copy and featured prose." },
+      "body-md": { "displayName": "Body Medium", "purpose": "Default chat, descriptions, and form inputs." },
+      "body-sm": { "displayName": "Body Small", "purpose": "Secondary metadata and inline errors." },
+      "label-lg": { "displayName": "Label Large", "purpose": "Primary buttons and header navigation items." },
+      "label-md": { "displayName": "Label Medium", "purpose": "Form labels, pills, and secondary controls." },
+      "label-sm": { "displayName": "Label Small", "purpose": "Uppercase section micro-labels and dividers." },
+      "mono-sm": { "displayName": "Mono Small", "purpose": "Timestamps, tags, and live telemetry badges." }
+    },
+    "shadows": [
+      {
+        "name": "clay-panel",
+        "value": "0 18px 40px rgba(3, 5, 14, 0.72), inset 1px 1px 0 rgba(210, 187, 255, 0.16), inset -3px -4px 12px rgba(4, 6, 16, 0.75)",
+        "purpose": "Major shells, sidebars, headers, and hero sections."
+      },
+      {
+        "name": "clay-card",
+        "value": "0 10px 24px rgba(3, 5, 14, 0.6), inset 1px 1px 0 rgba(210, 187, 255, 0.18), inset -2px -3px 8px rgba(4, 6, 16, 0.65)",
+        "purpose": "Content cards, tiles, and feature blocks."
+      },
+      {
+        "name": "clay-pill",
+        "value": "0 6px 14px rgba(3, 5, 14, 0.5), inset 1px 1px 0 rgba(255, 255, 255, 0.14), inset -2px -2px 6px rgba(4, 6, 16, 0.6)",
+        "purpose": "Nav chips, secondary buttons, and status badges."
+      },
+      {
+        "name": "clay-inset",
+        "value": "inset 3px 4px 10px rgba(3, 5, 14, 0.85), inset -1px -1px 0 rgba(210, 187, 255, 0.1)",
+        "purpose": "Recessed media wells, input frames, and theme switch tracks."
+      },
+      {
+        "name": "clay-btn-primary",
+        "value": "0 6px 18px rgba(124, 58, 237, 0.42), 0 3px 0 #4C1D95, inset 0 1px 0 rgba(255, 255, 255, 0.35)",
+        "purpose": "Pressed-lip primary Electric Violet action button."
+      },
+      {
+        "name": "clay-btn-teal",
+        "value": "0 6px 18px rgba(0, 104, 122, 0.45), 0 3px 0 #003E4A, inset 0 1px 0 rgba(172, 237, 255, 0.35)",
+        "purpose": "Pressed-lip secondary Navy Action button."
+      },
+      {
+        "name": "clay-btn-danger",
+        "value": "0 6px 18px rgba(147, 0, 19, 0.5), 0 3px 0 #5C000A, inset 0 1px 0 rgba(255, 179, 173, 0.3)",
+        "purpose": "Pressed-lip destructive Crimson action button."
+      }
+    ],
+    "motion": [
+      { "name": "silk-ease", "value": "cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "Primary composed deceleration curve across Silk recipes." },
+      { "name": "silk-fast", "value": "0.18s cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "Popovers, hover nudges, press feedback, and backdrop fades." },
+      { "name": "silk-base", "value": "0.28s cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "View entrances, modals, and accordion reveals." },
+      { "name": "silk-drawer", "value": "0.32s cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "Mobile left and right slide-over drawers." },
+      { "name": "surface-enter", "value": "cubic-bezier(0.2, 0, 0, 1)", "purpose": "CSS slide-in entrance animation." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Clay Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary Electric Violet CTA with physical 3px underside lip.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Open Workspace</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border: 0; border-radius: 12px; background: #7C3AED; color: #EDE0FF; font-family: \"Commissioner\", sans-serif; font-size: 14px; font-weight: 600; line-height: 20px; letter-spacing: 0.1px; cursor: pointer; box-shadow: 0 6px 18px rgba(124, 58, 237, 0.42), 0 3px 0 #4C1D95, inset 0 1px 0 rgba(255, 255, 255, 0.35); transition: filter 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-primary:hover { filter: brightness(1.08); } .ds-btn-primary:active { transform: scale(0.97) translateY(1px); } .ds-btn-primary:focus-visible { outline: 2px solid #D2BBFF; outline-offset: 2px; }"
+    },
+    {
+      "name": "Teal Action Button",
+      "kind": "button",
+      "refersTo": "button-teal",
+      "description": "Secondary high-contrast teal action button with pressed lip.",
+      "html": "<button class=\"ds-btn-teal\" type=\"button\">Start Call</button>",
+      "css": ".ds-btn-teal { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border: 0; border-radius: 12px; background: #00687A; color: #FFFFFF; font-family: \"Commissioner\", sans-serif; font-size: 14px; font-weight: 600; line-height: 20px; cursor: pointer; box-shadow: 0 6px 18px rgba(0, 104, 122, 0.45), 0 3px 0 #003E4A, inset 0 1px 0 rgba(172, 237, 255, 0.35); transition: filter 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-teal:hover { filter: brightness(1.1); } .ds-btn-teal:active { transform: scale(0.97) translateY(1px); } .ds-btn-teal:focus-visible { outline: 2px solid #4CD7F6; outline-offset: 2px; }"
+    },
+    {
+      "name": "Danger Clay Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Destructive Crimson button for leave, delete, or ban actions.",
+      "html": "<button class=\"ds-btn-danger\" type=\"button\">Remove Zone</button>",
+      "css": ".ds-btn-danger { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border: 0; border-radius: 12px; background: #930013; color: #FFDAD7; font-family: \"Commissioner\", sans-serif; font-size: 14px; font-weight: 600; line-height: 20px; cursor: pointer; box-shadow: 0 6px 18px rgba(147, 0, 19, 0.5), 0 3px 0 #5C000A, inset 0 1px 0 rgba(255, 179, 173, 0.3); transition: filter 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-danger:hover { filter: brightness(1.1); } .ds-btn-danger:active { transform: scale(0.97) translateY(1px); } .ds-btn-danger:focus-visible { outline: 2px solid #FFB3AD; outline-offset: 2px; }"
+    },
+    {
+      "name": "Clay Navigation Pill",
+      "kind": "nav",
+      "refersTo": "clay-pill",
+      "description": "Raised slate navigation capsule with cyan focus ring.",
+      "html": "<button class=\"ds-pill\" type=\"button\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\"/></svg><span>Overview</span></button>",
+      "css": ".ds-pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 20px; border: 1px solid rgba(149, 141, 161, 0.14); background: #1B1F31; color: #CCC3D8; font-family: \"Commissioner\", sans-serif; font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: 0 6px 14px rgba(3, 5, 14, 0.5), inset 1px 1px 0 rgba(255, 255, 255, 0.14), inset -2px -2px 6px rgba(4, 6, 16, 0.6); transition: background 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-pill:hover { background: #25293C; color: #DEE1FB; transform: translateX(2px); } .ds-pill:active { transform: scale(0.97); } .ds-pill:focus-visible { outline: 2px solid #4CD7F6; outline-offset: 2px; }"
+    },
+    {
+      "name": "Presence Chip",
+      "kind": "chip",
+      "description": "Live status capsule combining Online Emerald dot with mono telemetry.",
+      "html": "<span class=\"ds-presence\"><span class=\"ds-presence-dot\" aria-hidden=\"true\"></span><span>Squad Lobby</span><code class=\"ds-presence-tag\">#voice</code></span>",
+      "css": ".ds-presence { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 9999px; border: 1px solid rgba(149, 141, 161, 0.14); background: #1B1F31; color: #DEE1FB; font-family: \"Commissioner\", sans-serif; font-size: 12px; font-weight: 600; box-shadow: 0 6px 14px rgba(3, 5, 14, 0.5), inset 1px 1px 0 rgba(255, 255, 255, 0.14), inset -2px -2px 6px rgba(4, 6, 16, 0.6); } .ds-presence-dot { width: 8px; height: 8px; border-radius: 9999px; background: #10B981; } .ds-presence-tag { font-family: \"Reddit Mono\", monospace; font-size: 11px; font-weight: 500; color: #4CD7F6; }"
+    },
+    {
+      "name": "Clay Content Card",
+      "kind": "card",
+      "refersTo": "clay-card",
+      "description": "Sculpted Slate Card container with top-left violet specular rim.",
+      "html": "<article class=\"ds-card\"><div class=\"ds-card-title\">WryxOS Dev Zone</div><p class=\"ds-card-body\">Browser virtual desktop with optional Ubuntu WSL bridge via WryxBridge.</p></article>",
+      "css": ".ds-card { max-width: 300px; padding: 16px; border-radius: 24px; border: 1px solid rgba(149, 141, 161, 0.14); background: #1B1F31; color: #DEE1FB; box-shadow: 0 10px 24px rgba(3, 5, 14, 0.6), inset 1px 1px 0 rgba(210, 187, 255, 0.18), inset -2px -3px 8px rgba(4, 6, 16, 0.65); transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background 180ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-card:hover { transform: scale(1.015); background: #25293C; } .ds-card-title { font-family: \"Raleway\", sans-serif; font-size: 18px; font-weight: 700; line-height: 24px; letter-spacing: -0.1px; margin-bottom: 6px; } .ds-card-body { font-family: \"Commissioner\", sans-serif; font-size: 14px; line-height: 20px; color: #CCC3D8; margin: 0; }"
+    },
+    {
+      "name": "Auth Field Input",
+      "kind": "input",
+      "refersTo": "field-input",
+      "description": "Shared input control from src/lib/ui.ts with Violet Glow focus ring.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Username</span><input class=\"ds-field-input\" type=\"text\" placeholder=\"wryx-builder\" /></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 6px; max-width: 280px; } .ds-field-label { font-family: \"Commissioner\", sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 0.2px; color: #CCC3D8; } .ds-field-input { width: 100%; box-sizing: border-box; padding: 10px 14px; border-radius: 12px; border: 1px solid #4A4455; background: #1B1F31; color: #DEE1FB; font-family: \"Commissioner\", sans-serif; font-size: 14px; outline: none; transition: border-color 150ms, box-shadow 150ms; } .ds-field-input::placeholder { color: #958DA1; } .ds-field-input:hover { border-color: #958DA1; } .ds-field-input:focus-visible { border-color: #D2BBFF; box-shadow: 0 0 0 3px rgba(210, 187, 255, 0.16); }"
+    },
+    {
+      "name": "UserAvatar Badge",
+      "kind": "custom",
+      "description": "Dynamic rounded-full identity avatar with initials fallback.",
+      "html": "<div class=\"ds-avatar-wrap\"><span class=\"ds-avatar\" aria-label=\"Member\">WH</span><span class=\"ds-avatar-status\" aria-hidden=\"true\"></span></div>",
+      "css": ".ds-avatar-wrap { position: relative; display: inline-flex; width: 40px; height: 40px; } .ds-avatar { width: 40px; height: 40px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; background: #25293C; color: #D2BBFF; border: 1px solid rgba(210, 187, 255, 0.24); font-family: \"Commissioner\", sans-serif; font-size: 13px; font-weight: 600; box-shadow: 0 6px 14px rgba(3, 5, 14, 0.5); } .ds-avatar-status { position: absolute; right: 0; bottom: 0; width: 10px; height: 10px; border-radius: 9999px; background: #10B981; border: 2px solid #161B2D; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Tactile Command Lounge",
+    "overview": "WryxHub treats a dark community workspace like sculpted hardware on a warm desk: molded Midnight Slate panels lifted by soft violet-tinted top rims and deep inner counter-shadows, paired with Electric Violet primary actions, Signal Cyan focus indicators, and Live Mint status signals. The app shell stays exclusively in dark mode to keep extended voice, coding, and watch-party sessions comfortable; guest marketing pages and Dev Zone windows carry a paired daylight porcelain mode (#FAF8FF through #DDE1FA) sharing the same clay geometry.\n\nMovement follows a single motion personality — Silk (src/lib/motion.ts) — using composed ease-out deceleration (cubic-bezier(0.22, 1, 0.36, 1)) and crisp spring layouts wrapped in <MotionConfig reducedMotion=\"user\">, so drawers, popovers, and panels settle smoothly without jitter.",
+    "keyCharacteristics": [
+      "Tactile dark claymorphism (clay-panel, clay-card, clay-pill, clay-inset) combining hairline translucent borders, grounded outer shadows, and subtle top-left specular rims.",
+      "Five-step Midnight Slate tonal ramp (#090D1F to #303448) separating wells, shells, cards, and raised controls without stark pure-black or flat-white slabs.",
+      "Single-purpose accent roles: Electric Violet for primary actions, Signal Cyan for focus rings and interactive telemetry, Live Mint / Online Emerald for live presence and success.",
+      "Paired daylight porcelain tokens (#FAF8FF–#DDE1FA) scoped strictly to guest marketing pages (.wryx-guest) and Dev Zone windows.",
+      "Geometric display headlines (Raleway) anchored by highly legible humanist UI copy (Commissioner) and compact mono telemetry (Reddit Mono).",
+      "Silk motion recipes (src/lib/motion.ts) with full prefers-reduced-motion support across CSS keyframes and Framer Motion."
+    ],
+    "rules": [
+      {
+        "name": "The Tokenized Clay Rule",
+        "body": "Use semantic @theme color tokens (bg-dark-surface-container-low, text-dark-on-surface, text-dark-secondary) across all app UI instead of raw hex values; only scoped cinematic stylesheets (boot.css, study.css) may carry literal colors.",
+        "section": "colors"
+      },
+      {
+        "name": "The Paired Surface Rule",
+        "body": "Keep the workspace shell dark; apply light-* / dark: pairs only on guest marketing pages (.wryx-guest) and Dev Zone windows where light mode is intentionally supported.",
+        "section": "colors"
+      },
+      {
+        "name": "The Scaled Root Rule",
+        "body": "The root html element sets font-size: 12.5px, so Tailwind rem-based spacing and sizing utilities scale down proportionally; use the explicit pixel --text-* and --spacing-gutter-* tokens so typography and gutters stay exact.",
+        "section": "typography"
+      },
+      {
+        "name": "The Bottom-Lip Action Rule",
+        "body": "Solid action buttons (clay-btn-primary, clay-btn-teal, clay-btn-danger) carry a crisp 3px darker underside edge and a bright 1px top inset highlight so they read as pressable physical keys rather than glowing rectangles.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do reuse clay-panel, clay-card, clay-pill, clay-inset, and clay-btn-{primary,teal,danger} with @theme color tokens (bg-dark-surface-container-*, text-dark-*).",
+      "Do use the shared Icon component (src/components/Icon.tsx) with Material Symbols Outlined ligatures for UI iconography.",
+      "Do render user pictures through <UserAvatar userId={...} /> so live profile updates propagate everywhere automatically.",
+      "Do derive online dots, labels, and counts from resolvePresence / isUserOnline / presenceLabel (the 45-second staleness gate), never raw friend.status.",
+      "Do spread centralized Silk recipes from src/lib/motion.ts instead of inlining ad-hoc curves or durations.",
+      "Do keep explicit pixel --text-* and --spacing-gutter-* tokens in mind because html { font-size: 12.5px }.",
+      "Do preserve prefers-reduced-motion support via <MotionConfig reducedMotion=\"user\"> and CSS media guards."
+    ],
+    "donts": [
+      "Don't introduce raw hex colors or arbitrary spacing values inside app UI components (only scoped boot.css and study.css may use literal colors).",
+      "Don't replace dark-mode workspace panels with light-mode surfaces; paired light-* / dark: tokens are scoped to guest pages (.wryx-guest) and Dev Zone windows.",
+      "Don't store or render stale snapshot avatar URLs where a primary userId is available.",
+      "Don't drop the 3px physical bottom lip or specular inset rim from clay buttons and panels when styling custom controls.",
+      "Don't bypass shared auth form strings (src/lib/ui.ts) when adding or editing login/signup fields.",
+      "Don't report virtual/demo states (WryxFS browser sandbox or disabled Study AI Tutor) using live Online Emerald indicators."
+    ]
+  }
+}

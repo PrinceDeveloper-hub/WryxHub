@@ -35,6 +35,7 @@ import { UserAvatar } from '../components/UserAvatar';
 import { MotionMain } from '../components/MotionShell';
 import {
   CreatePartyInput,
+  EndPartyConfirmModal,
   InvitePartyModal,
   PartySettingsModal,
 } from '../components/party/PartyModals';
@@ -107,6 +108,7 @@ const PartyRoomContent: React.FC<PartyRoomViewProps> = ({
   const [theater, setTheater] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showEndConfirm, setShowEndConfirm] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -561,9 +563,7 @@ const PartyRoomContent: React.FC<PartyRoomViewProps> = ({
                     <span className="mx-gutter-sm h-7 w-px bg-dark-outline-variant/60" aria-hidden="true" />
                     <button
                       type="button"
-                      onClick={() => {
-                        if (window.confirm('End this party for everyone?')) onEndParty();
-                      }}
+                      onClick={() => setShowEndConfirm(true)}
                       className="inline-flex items-center gap-gutter-xs px-gutter-lg py-2 rounded-xl bg-dark-surface-container clay-pill font-label text-label-md text-dark-error hover:brightness-110 transition-colors min-h-[44px]"
                     >
                       <Icon name="block" size={16} />
@@ -632,6 +632,18 @@ const PartyRoomContent: React.FC<PartyRoomViewProps> = ({
           onSave={handleSaveSettings}
         />
       )}
+
+      <AnimatePresence>
+        {showEndConfirm && (
+          <EndPartyConfirmModal
+            onCancel={() => setShowEndConfirm(false)}
+            onConfirm={() => {
+              setShowEndConfirm(false);
+              onEndParty();
+            }}
+          />
+        )}
+      </AnimatePresence>
     </>
   );
 };

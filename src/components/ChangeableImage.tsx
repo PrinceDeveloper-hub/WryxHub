@@ -53,7 +53,7 @@ export const ChangeableImage: React.FC<ChangeableImageProps> = ({
           e.stopPropagation();
           onEdit();
         }}
-        className={`absolute ${positionClass} z-20 inline-flex items-center justify-center gap-1 rounded-xl bg-dark-surface-container-lowest/90 text-dark-on-surface hover:bg-dark-primary-container hover:text-dark-on-primary-container clay-pill border border-dark-outline-variant/50 opacity-85 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary transition-all duration-150 ${
+        className={`absolute ${positionClass} z-20 inline-flex items-center justify-center gap-1 rounded-xl bg-dark-surface-container-lowest/90 text-dark-on-surface hover:bg-dark-primary-container hover:text-dark-on-primary-container clay-pill border border-dark-outline-variant/50 opacity-85 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary transition-[opacity,background-color,color] duration-150 ${
           buttonPosition === 'avatar'
             ? 'w-7 h-7 rounded-full'
             : compact

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   AttachmentDraft,
   FriendProfile,
@@ -16,6 +17,7 @@ import { EMOJI_CHOICES, REACTION_GIFS } from '../data/chatMedia';
 import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
 import { UserAvatar } from '../components/UserAvatar';
+import { silk } from '@/lib/motion';
 import {
   BUBBLE_SWATCHES,
   CHAT_THEME_PRESETS,
@@ -42,8 +44,8 @@ function formatBytes(size?: number) {
 }
 
 const PRESENCE_DOT: Record<FriendProfile['status'], string> = {
-  online: 'bg-online',
-  idle: 'bg-amber-400',
+  online: 'bg-online shadow-[0_0_10px_rgba(16,185,129,0.75)] motion-safe:animate-pulse',
+  idle: 'bg-warning',
   dnd: 'bg-dark-error',
   offline: 'bg-dark-outline-variant',
 };
@@ -105,14 +107,18 @@ interface InboxViewProps {
   /** Start a 1:1 or group call with the selected conversation. */
   onCall: (target: InboxMessage, kind: 'voice' | 'video') => void;
   onShowToast: (msg: string) => void;
-  /** Zones are shown as live voice channels in the Clan panel. */
-  zones: ZoneItem[];
-  /** Live voice-channel presence from Convex (one row per joined user). */
+  /** Zones are shown as live voice channels in the Clan panel (kept optional). */
+  zones?: ZoneItem[];
+  /** Live voice-channel presence (kept optional). */
   voicePresence?: VoiceChannelPresence[];
   /** Zone the signed-in user is currently connected to, if any. */
   activeVoiceZoneId?: string | null;
   onJoinVoiceChannel?: (zone: ZoneItem) => void;
   onLeaveVoiceChannel?: (zone: ZoneItem) => void;
+  /** Opens the Create Clan modal when provided. */
+  onCreateClan?: () => void;
+  /** Reports which thread is actively open so global DM toasts suppress duplicates. */
+  onActiveThreadChange?: (threadId: string | null) => void;
   /** Open this thread id or contact name when coming from Friends. */
   focusKey?: string | null;
 }
@@ -133,16 +139,14 @@ export const InboxView: React.FC<InboxViewProps> = ({
   onResendMessage,
   onCall,
   onShowToast,
-  zones,
-  voicePresence = [],
-  activeVoiceZoneId = null,
-  onJoinVoiceChannel,
-  onLeaveVoiceChannel,
+  onCreateClan,
+  onActiveThreadChange,
   focusKey,
 }) => {
   const [selectedId, setSelectedId] = useState<string>(items[0]?.id ?? '');
   const [draft, setDraft] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [clanDrawerOpen, setClanDrawerOpen] = useState(false);
   const [mutedIds, setMutedIds] = useState<string[]>(() =>
     items.filter((item) => item.muted).map((item) => item.id)
   );
@@ -342,15 +346,16 @@ export const InboxView: React.FC<InboxViewProps> = ({
   }, [themeNotice]);
 
   useEffect(() => {
-    if (!menuOpen && !themePanelOpen) return;
+    if (!menuOpen && !themePanelOpen && !clanDrawerOpen) return;
     const close = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       setMenuOpen(false);
       setThemePanelOpen(false);
+      setClanDrawerOpen(false);
     };
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
-  }, [menuOpen, themePanelOpen]);
+  }, [menuOpen, themePanelOpen, clanDrawerOpen]);
 
   const announceTheme = (text: string) =>
     setThemeNotice({ text, id: Date.now() + Math.random() });
@@ -444,75 +449,6 @@ export const InboxView: React.FC<InboxViewProps> = ({
     Boolean(enforceFriendGate && item && !item.isGroup && !friendForThread(item));
   const selectedBlocked = isDirectBlocked(selectedItem);
 
-  // Live roster for the compact member panel: accepted friends plus clan members.
-  const onlineMembers: {
-    name: string;
-    userId?: string;
-    avatar?: string;
-    avatarUpdatedAt?: number;
-    initials?: string;
-    presence: string;
-    status: FriendProfile['status'];
-  }[] = [];
-  const seenMembers = new Set<string>();
-  const addOnlineMember = (
-    name: string,
-    avatar?: string,
-    initials?: string,
-    friend?: FriendProfile,
-    userId?: string,
-    avatarUpdatedAt?: number
-  ) => {
-    const key = name.trim().toLocaleLowerCase();
-    if (!name || key === currentUserName.trim().toLocaleLowerCase() || seenMembers.has(key)) return;
-    seenMembers.add(key);
-    const presence = resolvePresence(friend?.status ?? 'offline', friend?.lastSeenAt);
-    onlineMembers.push({
-      name,
-      userId,
-      avatar: avatar ?? friend?.avatarUrl,
-      avatarUpdatedAt,
-      initials,
-      status: presence.status,
-      presence: friend ? presence.label : 'Member',
-    });
-  };
-  directThreads.forEach((item) => {
-    const friend = friendForThread(item);
-    addOnlineMember(
-      item.senderName,
-      item.senderAvatar ?? friend?.avatarUrl,
-      item.senderInitials,
-      friend,
-      item.senderUserId,
-      item.senderAvatarUpdatedAt
-    );
-  });
-  friends.forEach((friend) => {
-    addOnlineMember(
-      friend.name,
-      friend.avatarUrl ?? undefined,
-      undefined,
-      friend,
-      friend.id,
-      friend.avatarUpdatedAt
-    );
-  });
-  clans.forEach((item) =>
-    (item.members ?? []).forEach((member) => {
-      const name = member.name.trim().toLowerCase();
-      const friend = friends.find((f) => f.name.trim().toLowerCase() === name);
-      addOnlineMember(
-        member.name,
-        member.avatar ?? friend?.avatarUrl,
-        member.initials,
-        friend,
-        member.userId,
-        member.avatarUpdatedAt
-      );
-    })
-  );
-
   useEffect(() => {
     if (!focusKey) return;
     const match = items.find(
@@ -593,6 +529,13 @@ export const InboxView: React.FC<InboxViewProps> = ({
     const el = threadRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [selectedItem?.id, selectedItem?.replies.length]);
+
+  useEffect(() => {
+    onActiveThreadChange?.(selectedItem?.id ?? null);
+    return () => {
+      onActiveThreadChange?.(null);
+    };
+  }, [selectedItem?.id, onActiveThreadChange]);
 
   const renderAvatar = (item: InboxMessage, size: string, shape = 'rounded-full') => {
     if (item.isBot) {
@@ -979,23 +922,112 @@ export const InboxView: React.FC<InboxViewProps> = ({
     </span>
   );
 
+  const clanPanelContent = (
+    <>
+      <div className="flex items-center justify-between gap-gutter-sm">
+        <h2 className="font-headline text-headline-md text-dark-on-surface">Clan</h2>
+        <button
+          type="button"
+          onClick={() => setClanDrawerOpen(false)}
+          aria-label="Close Clan panel"
+          className="lg:hidden w-8 h-8 rounded-lg bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:text-dark-on-surface flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+        >
+          <Icon name="close" size={16} />
+        </button>
+      </div>
+
+      {clans.length === 0 ? (
+        <div className="flex flex-col items-center justify-center gap-gutter-md rounded-2xl bg-dark-surface-container-lowest clay-inset px-gutter-md py-gutter-xl text-center">
+          <span className="w-11 h-11 rounded-2xl bg-dark-surface-container clay-pill text-dark-secondary flex items-center justify-center">
+            <Icon name="groups" size={22} />
+          </span>
+          <p className="font-body text-body-md text-dark-on-surface">
+            No clans created yet.
+          </p>
+          {onCreateClan && (
+            <button
+              type="button"
+              onClick={() => {
+                setClanDrawerOpen(false);
+                onCreateClan();
+              }}
+              className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:brightness-110 transition-[filter] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+            >
+              <Icon name="add" size={16} />
+              <span className="font-label text-label-md">Create Clan</span>
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-gutter-xs">
+          {clans.map((item) => {
+            const isSelected = selectedItem?.id === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  handleSelect(item.id);
+                  setClanDrawerOpen(false);
+                }}
+                aria-pressed={isSelected}
+                className={`w-full flex items-center gap-gutter-sm p-gutter-xs rounded-xl text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60 ${
+                  isSelected
+                    ? 'bg-dark-surface-container-high clay-pill'
+                    : 'hover:bg-dark-surface-container'
+                }`}
+              >
+                <span className="relative shrink-0">
+                  {renderAvatar(item, 'w-9 h-9')}
+                  {item.unread && !mutedIds.includes(item.id) && (
+                    <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-dark-secondary ring-2 ring-dark-surface-container-low" />
+                  )}
+                </span>
+                <span className="flex flex-col min-w-0">
+                  <span
+                    className={`font-title text-title-md truncate ${
+                      isSelected ? 'text-dark-on-surface' : 'text-dark-on-surface-variant'
+                    }`}
+                  >
+                    {item.senderName}
+                  </span>
+                  <span className="font-body text-body-sm text-dark-on-surface-variant truncate">
+                    {item.summary}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+
+  const onlineThreadCount = directThreads.filter(
+    (item) => statusOf(item) === 'online'
+  ).length;
+  const presenceBarLabel =
+    onlineThreadCount > 0 ? `${onlineThreadCount} online` : 'Active';
+
   return (
     <>
-      <MotionMain className="h-full flex flex-col min-w-0 overflow-hidden">
-        {/* Compact Inbox header — the title + contact strip replace the old
-            search/meeting toolbar and align with the sidebar tops. */}
-        <header className="shrink-0 rounded-2xl bg-dark-surface-container-low clay-panel px-gutter-lg py-gutter-md flex items-center gap-gutter-md">
-          <h1 className="font-headline text-headline-lg text-dark-on-surface shrink-0">
-            Inbox
-          </h1>
+      <MotionMain
+        fillHeight
+        className="h-full flex flex-col gap-gutter-sm lg:gap-gutter-md min-w-0 overflow-hidden"
+      >
+        {/* Pinned horizontal avatar bar — generous vertical padding keeps
+            avatar rings, unread badges, and presence dots unclipped. */}
+        <header className="shrink-0 rounded-2xl bg-dark-surface-container-low clay-panel px-gutter-md sm:px-gutter-lg py-gutter-xs sm:py-gutter-sm flex items-center gap-gutter-sm">
+          <h1 className="sr-only">Inbox</h1>
 
           {/* Compact horizontal recent/recently online avatar row */}
           <div
             aria-label="Recent direct messages"
-            className="flex-1 min-w-0 flex items-center gap-5 overflow-x-auto py-0.5"
+            className="flex-1 min-w-0 flex items-center gap-4 sm:gap-5 overflow-x-auto py-2 px-1.5"
           >
             {directThreads.map((item) => {
               const isSelected = selectedItem?.id === item.id;
+              const status = statusOf(item);
               return (
                 <button
                   key={item.id}
@@ -1003,7 +1035,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                   onClick={() => handleSelect(item.id)}
                   aria-pressed={isSelected}
                   title={`${item.senderName} · ${presenceOf(item).label}`}
-                  className="flex flex-col items-center gap-0.5 shrink-0 group"
+                  className="flex flex-col items-center gap-1 shrink-0 group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
                 >
                   <span
                     className={`relative rounded-full p-0.5 transition-colors ${
@@ -1016,10 +1048,12 @@ export const InboxView: React.FC<InboxViewProps> = ({
                     {item.unread && !mutedIds.includes(item.id) && (
                       <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-dark-secondary ring-2 ring-dark-surface-container-low" />
                     )}
-                    <span
-                      className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-dark-surface-container-low ${PRESENCE_DOT[statusOf(item)]}`}
-                      aria-label={presenceOf(item).label}
-                    />
+                    {status !== 'offline' && (
+                      <span
+                        className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-dark-surface-container-low ${PRESENCE_DOT[status]}`}
+                        aria-label={presenceOf(item).label}
+                      />
+                    )}
                   </span>
                   <span
                     className={`font-label text-label-sm max-w-[60px] truncate ${
@@ -1032,17 +1066,40 @@ export const InboxView: React.FC<InboxViewProps> = ({
               );
             })}
           </div>
+
+          <div
+            role="status"
+            aria-label={presenceBarLabel}
+            title={presenceBarLabel}
+            className="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-full bg-dark-surface-container clay-pill"
+          >
+            <span
+              aria-hidden="true"
+              className="w-3 h-3 rounded-full bg-online shadow-[0_0_10px_rgba(16,185,129,0.75)] motion-safe:animate-pulse"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setClanDrawerOpen(true)}
+            aria-label="Open Clans"
+            aria-expanded={clanDrawerOpen}
+            className="lg:hidden shrink-0 inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs min-h-[38px] rounded-xl bg-dark-surface-container clay-pill text-dark-secondary hover:text-dark-on-surface transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+          >
+            <Icon name="groups" size={18} />
+            <span className="font-label text-label-sm">Clan</span>
+          </button>
         </header>
 
         <section
           aria-label="Direct messages"
-          className="flex-1 min-h-0 flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
+          className="flex-1 min-h-0 flex flex-col overflow-hidden rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
         >
           {/* Active conversation thread — expands across center pane */}
-          <div className="flex-1 min-h-0 flex flex-col gap-gutter-sm">
+          <div className="flex-1 min-h-0 flex flex-col gap-gutter-sm overflow-hidden">
               {/* Active conversation header */}
               {selectedItem && (
-                <div className="flex items-center gap-gutter-sm pb-gutter-sm border-b border-dark-outline-variant/40">
+                <div className="shrink-0 flex items-center gap-gutter-sm pb-gutter-sm border-b border-dark-outline-variant/40">
                   {renderAvatar(selectedItem, 'w-9 h-9')}
                   <div className="flex-1 min-w-0 flex flex-col">
                     <span className="font-title text-title-md text-dark-on-surface truncate">
@@ -1056,7 +1113,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                         aria-hidden="true"
                       />
                       <span className="font-label text-label-sm text-dark-on-surface-variant">
-                        {selectedItem.isGroup ? 'Group chat' : presenceOf(selectedItem).label}
+                        {selectedItem.isGroup ? 'Clan chat' : presenceOf(selectedItem).label}
                       </span>
                       {mutedIds.includes(selectedItem.id) && (
                         <Icon
@@ -1491,7 +1548,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                 )}
                 <div
                   ref={threadRef}
-                  className="relative z-10 h-full flex flex-col overflow-y-auto px-gutter-md py-gutter-sm"
+                  className="relative z-10 h-full flex flex-col overflow-y-auto overscroll-contain px-gutter-md py-gutter-sm"
                 >
                 {selectedItem ? (
                   <div className="flex w-full flex-col gap-gutter-xs">
@@ -1554,8 +1611,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
                 </div>
               </div>
 
-              {/* Message composer — structure unchanged */}
-              <div className="shrink-0 w-full flex flex-col gap-gutter-xs">
+              {/* Message composer — pinned cleanly above keyboard / bottom edge */}
+              <div className="shrink-0 w-full flex flex-col gap-gutter-xs pb-[env(safe-area-inset-bottom,0px)]">
                 {selectedBlocked && (
                   <p className="px-gutter-sm py-2 rounded-xl bg-dark-surface-container-high clay-inset font-body text-body-sm text-dark-on-surface-variant">
                     Accept friend request first to message or call — send a request from Friends.
@@ -1880,148 +1937,39 @@ export const InboxView: React.FC<InboxViewProps> = ({
           </section>
       </MotionMain>
 
-      {/* RIGHT PANEL — clans, voice channels, online members */}
+      {/* RIGHT PANEL — desktop persistent rail */}
       <MotionAside
-        aria-label="Created groups"
-        className="h-full flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
+        aria-label="Created clans"
+        className="hidden lg:flex h-full flex-col gap-gutter-sm overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
       >
-        <h2 className="font-headline text-headline-md text-dark-on-surface">Clan</h2>
-
-        <div className="flex flex-col gap-gutter-xs">
-          {clans.length === 0 && (
-            <p className="font-body text-body-sm text-dark-on-surface-variant">
-              No clans created yet.
-            </p>
-          )}
-
-          {clans.map((item) => {
-            const isSelected = selectedItem?.id === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelect(item.id)}
-                aria-pressed={isSelected}
-                className={`w-full flex items-center gap-gutter-sm p-gutter-xs rounded-xl text-left transition-colors ${
-                  isSelected
-                    ? 'bg-dark-surface-container-high clay-pill'
-                    : 'hover:bg-dark-surface-container'
-                }`}
-              >
-                <span className="relative shrink-0">
-                  {renderAvatar(item, 'w-9 h-9')}
-                  {item.unread && !mutedIds.includes(item.id) && (
-                    <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-dark-secondary ring-2 ring-dark-surface-container-low" />
-                  )}
-                </span>
-                <span className="flex flex-col min-w-0">
-                  <span
-                    className={`font-title text-title-md truncate ${
-                      isSelected ? 'text-dark-on-surface' : 'text-dark-on-surface-variant'
-                    }`}
-                  >
-                    {item.senderName}
-                  </span>
-                  <span className="font-body text-body-sm text-dark-on-surface-variant truncate">
-                    {item.summary}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="pt-gutter-sm border-t border-dark-outline-variant/40 flex flex-col gap-gutter-xs">
-          <h3 className="font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant">
-            Active Voice Channels
-          </h3>
-          {zones.length > 0 || voicePresence.length > 0 ? (
-            (zones.length > 0 ? zones.slice(0, 6) : []).map((zone) => {
-              const joinedHere = voicePresence.filter(
-                (person) => person.zoneId === zone.id && person.status === 'joined'
-              );
-              const isActive = activeVoiceZoneId === zone.id;
-              return (
-                <div
-                  key={zone.id}
-                  title={
-                    joinedHere.length > 0
-                      ? joinedHere.map((person) => person.name).join(', ')
-                      : 'No one connected'
-                  }
-                  className={`flex items-center gap-gutter-xs px-gutter-xs py-1 rounded-lg clay-inset ${
-                    isActive
-                      ? 'bg-dark-primary-container/20 ring-1 ring-dark-primary/50'
-                      : 'bg-dark-surface-container-lowest'
-                  }`}
-                >
-                  <Icon name={zone.icon || 'headphones'} size={14} className="text-dark-secondary shrink-0" />
-                  <span className="font-label text-label-md text-dark-on-surface truncate flex-1">
-                    {zone.name}
-                  </span>
-                  <span className="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">
-                    {joinedHere.length}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      isActive
-                        ? onLeaveVoiceChannel?.(zone)
-                        : onJoinVoiceChannel?.(zone)
-                    }
-                    className={`shrink-0 rounded-full px-gutter-sm py-0.5 font-label text-label-sm ${
-                      isActive
-                        ? 'bg-dark-error-container text-dark-on-error-container'
-                        : 'bg-dark-surface-container text-dark-on-surface-variant hover:text-dark-on-surface'
-                    }`}
-                  >
-                    {isActive ? 'Leave' : 'Join'}
-                  </button>
-                </div>
-              );
-            })
-          ) : (
-            <p className="font-body text-body-sm text-dark-on-surface-variant px-gutter-xs py-gutter-xs">
-              No voice channels yet
-            </p>
-          )}
-        </div>
-
-        <div className="pt-gutter-sm border-t border-dark-outline-variant/40 flex flex-col gap-gutter-xs">
-          <h3 className="font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant">
-            Online Clan Members
-          </h3>
-          {onlineMembers.length === 0 && (
-            <p className="font-body text-body-sm text-dark-on-surface-variant">
-              No members yet. Add a friend to see live presence here.
-            </p>
-          )}
-          {onlineMembers.slice(0, 8).map((member) => (
-            <div key={member.name} className="flex items-center gap-gutter-xs min-w-0">
-              <span className="relative shrink-0">
-                <UserAvatar
-                  userId={member.userId}
-                  name={member.name}
-                  avatarUrl={member.avatar}
-                  avatarUpdatedAt={member.avatarUpdatedAt}
-                  initials={member.initials || member.name.slice(0, 2).toUpperCase()}
-                  className="w-7 h-7 rounded-full object-cover"
-                />
-                <span
-                  className={`absolute bottom-0 right-0 w-2 h-2 rounded-full ring-2 ring-dark-surface-container-low ${PRESENCE_DOT[member.status]}`}
-                  aria-label={member.presence}
-                />
-              </span>
-              <span className="font-body text-body-sm text-dark-on-surface truncate flex-1">
-                {member.name}
-              </span>
-              <span className="font-label text-label-sm text-dark-on-surface-variant shrink-0">
-                {member.presence}
-              </span>
-            </div>
-          ))}
-        </div>
+        {clanPanelContent}
       </MotionAside>
+
+      {/* MOBILE CLAN DRAWER — keeps Clans reachable without pushing them below the fold */}
+      <AnimatePresence>
+        {clanDrawerOpen && (
+          <div
+            className="fixed inset-0 z-50 lg:hidden flex justify-end"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Clans"
+          >
+            <motion.div
+              {...silk.backdrop}
+              onClick={() => setClanDrawerOpen(false)}
+              className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+            />
+            <motion.aside
+              {...silk.drawerRight}
+              className="relative z-10 h-full w-[min(320px,88vw)] p-gutter-sm flex flex-col min-h-0"
+            >
+              <div className="flex-1 min-h-0 flex flex-col gap-gutter-sm overflow-y-auto overscroll-contain rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md">
+                {clanPanelContent}
+              </div>
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Right-click / hover message menu */}
       {menu && (

@@ -70,13 +70,15 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   const chatZones = zones.filter((zone) => !isDevZone(zone));
 
   React.useEffect(() => {
-    if (!zonesOpen) return;
+    if (!zonesOpen && !profileMenuOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setZonesOpen(false);
+      if (e.key !== 'Escape') return;
+      if (profileMenuOpen) setProfileMenuOpen(false);
+      else if (zonesOpen) setZonesOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [zonesOpen]);
+  }, [zonesOpen, profileMenuOpen]);
 
   return (
     <aside
@@ -118,10 +120,6 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               <Icon name="keyboard_arrow_down" size={18} />
             </motion.span>
           </motion.button>
-          <span
-            className="w-2.5 h-2.5 rounded-full bg-online ring-2 ring-dark-surface-container-highest shrink-0"
-            title="Workspace Connected"
-          />
         </div>
 
         {/* Animated Zones Panel — Appears when clicking WryxHub logo or text */}
@@ -323,25 +321,6 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             type="button"
             whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
-            onClick={() => onSelectScreen('party')}
-            className={`flex items-center gap-gutter-md px-gutter-md py-1.5 rounded-lg text-left transition-colors duration-150 ${
-              activeScreen === 'party' || activeScreen === 'party-room'
-                ? 'bg-dark-surface-container text-dark-on-surface clay-pill'
-                : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
-            }`}
-          >
-            <Icon
-              name="groups"
-              size={20}
-              className={activeScreen === 'party' || activeScreen === 'party-room' ? 'text-dark-secondary' : ''}
-            />
-            <span className="font-label text-label-lg">Parties</span>
-          </motion.button>
-
-          <motion.button
-            type="button"
-            whileHover={{ x: 2 }}
-            whileTap={{ scale: 0.98 }}
             onClick={() => onSelectScreen('streams')}
             className={`flex items-center gap-gutter-md px-gutter-md py-1.5 rounded-lg text-left transition-colors duration-150 ${
               activeScreen === 'streams' || activeScreen === 'replay-player'
@@ -470,7 +449,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectScreen('music')}
-                className="flex items-center gap-gutter-xs min-w-0 flex-1 text-left"
+                className="flex items-center gap-gutter-xs min-w-0 flex-1 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
               >
                 <SafeImage
                   src={activeTrack.coverImage}
@@ -482,7 +461,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   <span className="font-label text-label-sm text-dark-on-surface truncate leading-tight">
                     {activeTrack.title}
                   </span>
-                  <span className="font-body text-[11px] text-dark-secondary truncate leading-tight">
+                  <span className="font-body text-body-xs text-dark-secondary truncate leading-tight">
                     {isMusicPlaying ? 'Playing · Music' : activeTrack.artist}
                   </span>
                 </div>
@@ -492,7 +471,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   type="button"
                   onClick={onToggleMusicPlay}
                   aria-label={isMusicPlaying ? 'Pause mini player' : 'Play mini player'}
-                  className="w-7 h-7 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary flex items-center justify-center"
+                  className="w-7 h-7 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
                 >
                   <Icon name={isMusicPlaying ? 'pause' : 'play_arrow'} size={15} filled />
                 </button>
@@ -500,7 +479,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   type="button"
                   onClick={onNextMusicTrack}
                   aria-label="Next track mini player"
-                  className="w-7 h-7 rounded-lg bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:text-dark-on-surface flex items-center justify-center"
+                  className="w-7 h-7 rounded-lg bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:text-dark-on-surface flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
                 >
                   <Icon name="skip_next" size={15} filled />
                 </button>
@@ -576,7 +555,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             <button
               type="button"
               onClick={() => onSelectScreen('settings')}
-              className="flex items-center gap-gutter-sm min-w-0 text-left focus-visible:outline-none"
+              className="flex items-center gap-gutter-sm min-w-0 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
             >
               <div className="relative shrink-0">
                 {viewerUserId ? (
@@ -602,7 +581,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     userSettings.status.startsWith('Do Not')
                       ? 'bg-dark-error'
                       : userSettings.status.startsWith('Away')
-                      ? 'bg-amber-400'
+                      ? 'bg-warning'
                       : 'bg-online'
                   }`}
                   aria-label="Status indicator"
@@ -620,8 +599,10 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             <button
               type="button"
               aria-label="User profile options"
+              aria-expanded={profileMenuOpen}
+              aria-haspopup="menu"
               onClick={() => setProfileMenuOpen((prev) => !prev)}
-              className="w-8 h-8 rounded-md flex items-center justify-center text-dark-on-surface-variant hover:bg-dark-surface-container-high transition-colors duration-150 shrink-0"
+              className="w-8 h-8 rounded-md flex items-center justify-center text-dark-on-surface-variant hover:bg-dark-surface-container-high transition-colors duration-150 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
             >
               <Icon name="more_vert" size={18} />
             </button>
