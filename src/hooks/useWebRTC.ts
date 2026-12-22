@@ -368,14 +368,18 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
           audioDirectionsFromSdp(peer.pc.localDescription?.sdp ?? offer.sdp)
         );
         logPeerTransceivers(peer.remoteName, 'after local offer', peer.pc);
-        peer.offerSent = true;
-        peer.hasNegotiated = true;
+        // Mark the handshake complete only after the offer is durably on the
+        // wire. Flipping these before the send would blacklist the peer if the
+        // call is momentarily unreachable, leaving it stuck at
+        // "have-local-offer" with no retry.
         await sendOffer(
           clientKeyRef.current,
           peer.remoteId,
           peer.pc.localDescription ?? offer,
           optionsRef.current.self
         );
+        peer.offerSent = true;
+        peer.hasNegotiated = true;
         peer.renegotiatePending = false;
       } catch (error) {
         peer.offerSent = false;
@@ -708,7 +712,20 @@ export function useWebRTC(options: UseWebRTCOptions): UseWebRTCReturn {
       if (!startedRef.current) return false;
       const peer = ensurePeer(remote);
       if (!peer) return false;
-      const payload = (signal.payload ?? {}) as Record<string, unknown>;
+      // The document adapter may hand back a JSON text column as a string when
+      // a row was written by a path that did not go through it. Decode here so
+      // SDP/ICE always reach `setRemoteDescription` as an object.
+      const rawPayload = signal.payload;
+      const payload =
+        typeof rawPayload === 'string'
+          ? (() => {
+              try {
+                return JSON.parse(rawPayload) as Record<string, unknown>;
+              } catch {
+                return {} as Record<string, unknown>;
+              }
+            })()
+          : ((rawPayload ?? {}) as Record<string, unknown>);
 
       if (signal.type === 'ready') {
         peer.remoteReady = true;

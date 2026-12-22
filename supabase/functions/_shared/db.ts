@@ -7,7 +7,7 @@
 // role, so every handler must keep its own authorization checks (the same
 // checks the Convex deployment enforced).
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
-import { SCHEMA, type TableName } from './schemaMap.ts';
+import { SCHEMA, JSON_TEXT_COLUMNS, type TableName } from './schemaMap.ts';
 
 export interface Identity {
   subject?: string;
@@ -47,9 +47,16 @@ export function toDoc(table: string, row: Record<string, unknown>) {
     const field = reverse[key] ?? camel(key);
     doc[field] = value;
   }
-  // Legacy text columns stored JSON payloads as text; decode them so handlers
-  // always see the object/array shape they wrote.
-  for (const field of ['attachment', 'data']) {
+  // `payload` is a JSON text column (SDP/ICE objects); `attachment`/`data`
+  // are legacy JSON columns. Decode so handlers see the object they wrote,
+  // not the text form.
+  const jsonFields = new Set<string>([
+    ...(JSON_TEXT_COLUMNS[table] ?? []),
+    'payload',
+    'attachment',
+    'data',
+  ]);
+  for (const field of jsonFields) {
     const value = doc[field];
     if (typeof value === 'string' && /^\s*[\[{]/.test(value)) {
       try {
@@ -67,6 +74,7 @@ export function toDoc(table: string, row: Record<string, unknown>) {
 function toRow(table: string, input: Record<string, unknown>, patch = false) {
   const spec = tableSpec(table);
   const row: Record<string, unknown> = {};
+  const jsonFields = new Set(JSON_TEXT_COLUMNS[table] ?? []);
   for (const [field, column] of Object.entries(spec.columns)) {
     if (!Object.prototype.hasOwnProperty.call(input, field)) continue;
     const value = input[field];
@@ -74,7 +82,7 @@ function toRow(table: string, input: Record<string, unknown>, patch = false) {
       if (patch) row[column] = null;
       continue;
     }
-    row[column] = value;
+    row[column] = jsonFields.has(field) ? JSON.stringify(value) : value;
   }
   return row;
 }

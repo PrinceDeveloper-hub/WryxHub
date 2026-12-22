@@ -367,4 +367,11 @@ export const SCHEMA = {
   },
 } as const;
 
+/** Tables whose `text` columns hold JSON objects that the document adapter
+ * must stringify on write and parse on read (e.g. `call_signals.payload` carries
+ * SDP/ICE objects). Marking them here keeps the adapter column-type agnostic. */
+export const JSON_TEXT_COLUMNS: Record<string, string[]> = {
+  callSignals: ['payload'],
+} as const;
+
 export type TableName = keyof typeof SCHEMA;

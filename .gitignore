@@ -6,3 +6,6 @@ dist-ssr
 .DS_Store
 .tmp-chrome
 .tmp-*
+*.env
+supabase/.temp/
+supabase/.branches/

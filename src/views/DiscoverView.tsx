@@ -170,9 +170,9 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                     {featuredCrew.name}
                   </h1>
                   <p className="font-body text-body-sm text-dark-on-surface-variant tabular-nums">
-                    {featuredCrew.members.toLocaleString()} / {featuredCrew.maxMembers.toLocaleString()} members Â·{' '}
-                    {featuredCrew.online} online Â·{' '}
-                    {featuredCrew.visibility === 'private' ? 'Private' : 'Public'} Â·{' '}
+                    {featuredCrew.members.toLocaleString()} / {featuredCrew.maxMembers.toLocaleString()} members ·{' '}
+                    {featuredCrew.online} online ·{' '}
+                    {featuredCrew.visibility === 'private' ? 'Private' : 'Public'} ·{' '}
                     {featuredCrew.description}
                   </p>
                 </div>
@@ -238,8 +238,8 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                       {crew.name}
                     </h3>
                     <span className="font-body text-body-sm text-dark-on-surface-variant tabular-nums">
-                      {crew.members.toLocaleString()} / {crew.maxMembers.toLocaleString()} members Â·{' '}
-                      {crew.online} online Â· {crew.visibility === 'private' ? 'Private' : 'Public'}
+                      {crew.members.toLocaleString()} / {crew.maxMembers.toLocaleString()} members ·{' '}
+                      {crew.online} online · {crew.visibility === 'private' ? 'Private' : 'Public'}
                     </span>
                   </div>
                   <button
@@ -274,7 +274,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
         </section>
       </MotionMain>
 
-      {/* 3. RIGHT SIDEBAR â€” FEATURED CREATORS & TAGS - tighter */}
+      {/* 3. RIGHT SIDEBAR — FEATURED CREATORS & TAGS - tighter */}
       <MotionAside
         aria-label="Featured creators and trending tags"
         className="flex flex-col justify-between gap-gutter-sm rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
