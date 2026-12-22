@@ -258,6 +258,14 @@ export const SupabaseBackendProvider: React.FC<{ children: React.ReactNode }> = 
   const deleteMusicPlaylistMutation = (args: Record<string, unknown> = {}) : Promise<any> => callApi('music.deletePlaylist', args);
   const addMusicPlaylistTrackMutation = (args: Record<string, unknown> = {}) : Promise<any> => callApi('music.addPlaylistTrack', args);
   const removeMusicPlaylistTrackMutation = (args: Record<string, unknown> = {}) : Promise<any> => callApi('music.removePlaylistTrack', args);
+  const createStreamMutation = (args: Record<string, unknown> = {}) : Promise<any> => callApi('streams.createStream', args);
+  const endStreamMutation = (args: Record<string, unknown> = {}) : Promise<any> => callApi('streams.endStream', args);
+  const joinStreamMutation = (args: Record<string, unknown> = {}) : Promise<any> => callApi('streams.joinStream', args);
+  const leaveStreamMutation = (args: Record<string, unknown> = {}) : Promise<any> => callApi('streams.leaveStream', args);
+  const sendStreamSignalMutation = (args: Record<string, unknown> = {}) : Promise<any> => callApi('streams.sendStreamSignal', args);
+  const createClipMutation = (args: Record<string, unknown> = {}) : Promise<any> => callApi('streams.createClip', args);
+  const listLiveStreamsQuery = (args: Record<string, unknown> = {}) : Promise<any> => callApi('streams.listLiveStreams', args);
+  const getStreamQuery = (args: Record<string, unknown> = {}) : Promise<any> => callApi('streams.getStream', args);
 
   // Merge legacy per-owner DM copies into one shared thread per pair, once per
   // browser session. The mutation is idempotent; mark it done only after it
@@ -1280,6 +1288,152 @@ export const SupabaseBackendProvider: React.FC<{ children: React.ReactNode }> = 
       } catch (error) {
         console.warn('[wryxhub watch party]', error);
         return false;
+      }
+    },
+
+    createStream: async (input, caller) => {
+      if (!ownerKey) return null;
+      try {
+        const result = await withTimeout(
+          createStreamMutation({
+            externalId: input.externalId,
+            title: input.title,
+            description: input.description,
+            category: input.category,
+            thumbnailUrl: input.thumbnailUrl,
+            maxViewers: input.maxViewers,
+            recordingEnabled: input.recordingEnabled,
+            clientKey: input.clientKey,
+            webrtcRoomName: input.webrtcRoomName,
+            name: caller.name,
+            email: caller.email,
+          }),
+          8000,
+        );
+        return result
+          ? {
+              id: String(result.id ?? result._id),
+              externalId: result.externalId,
+              clientKey: result.clientKey,
+            }
+          : null;
+      } catch (error) {
+        console.warn('[wryxhub streams] createStream failed', error);
+        return null;
+      }
+    },
+    endStream: async (externalId, caller) => {
+      if (!ownerKey) return false;
+      try {
+        const result = await withTimeout(
+          endStreamMutation({ externalId, name: caller.name, email: caller.email }),
+          8000,
+        );
+        return Boolean(result?.status === 'ended');
+      } catch (error) {
+        console.warn('[wryxhub streams] endStream failed', error);
+        return false;
+      }
+    },
+    joinStream: async (externalId, viewerName, viewerEmail, clientKey) => {
+      try {
+        const result = await withTimeout(
+          joinStreamMutation({
+            externalId,
+            viewerName,
+            viewerEmail,
+            clientKey,
+            name: callerName,
+            email: callerEmail,
+          }),
+          8000,
+        );
+        return {
+          ok: Boolean(result?.ok),
+          viewerId: result?.viewerId ?? undefined,
+          alreadyJoined: Boolean(result?.alreadyJoined),
+          reason: undefined,
+        };
+      } catch (error) {
+        console.warn('[wryxhub streams] joinStream failed', error);
+        return { ok: false, viewerId: undefined, alreadyJoined: false, reason: String(error) };
+      }
+    },
+    leaveStream: async (externalId) => {
+      try {
+        await withTimeout(
+          leaveStreamMutation({ externalId, name: callerName, email: callerEmail }),
+          8000,
+        );
+      } catch (error) {
+        console.warn('[wryxhub streams] leaveStream failed', error);
+      }
+    },
+    sendStreamSignal: async (externalId, receiverId, type, payload) => {
+      try {
+        await withTimeout(
+          sendStreamSignalMutation({
+            externalId,
+            receiverId,
+            type,
+            payload,
+            name: callerName,
+            email: callerEmail,
+          }),
+          8000,
+        );
+        return { ok: true };
+      } catch (error) {
+        console.warn('[wryxhub streams] sendStreamSignal failed', error);
+        return { ok: false };
+      }
+    },
+    createClip: async (input, caller) => {
+      if (!ownerKey) return null;
+      try {
+        const result = await withTimeout(
+          createClipMutation({
+            externalId: input.externalId,
+            clipId: input.clipId,
+            title: input.title,
+            description: input.description,
+            startOffsetSec: input.startOffsetSec,
+            endOffsetSec: input.endOffsetSec,
+            durationSec: input.durationSec,
+            state: input.state,
+            name: caller.name,
+            email: caller.email,
+          }),
+          8000,
+        );
+        return result
+          ? { clipId: String(result.clipId ?? input.clipId), state: result.state ?? 'Queued' }
+          : null;
+      } catch (error) {
+        console.warn('[wryxhub streams] createClip failed', error);
+        return null;
+      }
+    },
+    listLiveStreams: async () => {
+      try {
+        const result = await withTimeout(listLiveStreamsQuery({}), 8000);
+        return Array.isArray(result) ? result : [];
+      } catch (error) {
+        console.warn('[wryxhub streams] listLiveStreams failed', error);
+        return [];
+      }
+    },
+    getStream: async (externalId, caller) => {
+      if (!ownerKey) return null;
+      try {
+        const result = await withTimeout(
+          getStreamQuery({ externalId, name: caller.name, email: caller.email }),
+          8000,
+        );
+        return result ?? null;
+      } catch (error) {
+        console.warn('[wryxhub streams] getStream failed', error);
+        return null;
       }
     },
 

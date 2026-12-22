@@ -247,6 +247,96 @@ export interface BackendActions {
   ) => Promise<boolean>;
   endWatchParty: (clientKey: string, caller: CallIdentity) => Promise<boolean>;
 
+  /** Streams & Replays (isolated from Party calls). */
+  createStream: (
+    input: {
+      externalId: string;
+      title: string;
+      description?: string;
+      category?: string;
+      thumbnailUrl?: string;
+      maxViewers?: number;
+      recordingEnabled?: boolean;
+      clientKey?: string;
+      webrtcRoomName?: string;
+    },
+    caller: CallIdentity
+  ) => Promise<{ id: string; externalId: string; clientKey: string } | null>;
+  endStream: (
+    externalId: string,
+    caller: CallIdentity
+  ) => Promise<boolean>;
+  joinStream: (
+    externalId: string,
+    viewerName?: string,
+    viewerEmail?: string,
+    clientKey?: string
+  ) => Promise<{ ok: boolean; viewerId?: string; alreadyJoined?: boolean; reason?: string }>;
+  leaveStream: (externalId: string) => Promise<void>;
+  sendStreamSignal: (
+    externalId: string,
+    receiverId: string | undefined,
+    type: string,
+    payload?: string
+  ) => Promise<{ ok: boolean }>;
+  createClip: (
+    input: {
+      externalId: string;
+      clipId: string;
+      title: string;
+      description?: string;
+      startOffsetSec: number;
+      endOffsetSec: number;
+      durationSec: number;
+      state?: string;
+    },
+    caller: CallIdentity
+  ) => Promise<{ clipId: string; state: string } | null>;
+  listLiveStreams: () => Promise<Array<{
+    id: string;
+    externalId: string;
+    title: string;
+    description: string;
+    category: string;
+    status: string;
+    startedBy: string;
+    startedByName: string;
+    startedByEmail: string;
+    startedAt: number;
+    endedAt: number | null;
+    viewerCount: number;
+    maxViewers: number;
+    thumbnailUrl: string | null;
+    clientKey: string;
+    webrtcRoomName: string;
+    recordingEnabled: boolean;
+    recordingPeerId: string | null;
+    createdAt: number;
+    updatedAt: number;
+  }>>;
+  getStream: (externalId: string, caller: CallIdentity) => Promise<{
+    id: string;
+    externalId: string;
+    title: string;
+    description: string;
+    category: string;
+    status: string;
+    startedBy: string;
+    startedByName: string;
+    startedByEmail: string;
+    startedAt: number;
+    endedAt: number | null;
+    viewerCount: number;
+    maxViewers: number;
+    thumbnailUrl: string | null;
+    clientKey: string;
+    webrtcRoomName: string;
+    recordingEnabled: boolean;
+    recordingPeerId: string | null;
+    createdAt: number;
+    updatedAt: number;
+  } | null>;
+
   /** WryxHub music library (liked songs + personal playlists). */
   setMusicLike: (track: JamendoTrackSnapshot, liked: boolean) => Promise<boolean>;
   createMusicPlaylist: (input: {
@@ -328,6 +418,35 @@ const crewActionNoop = async () => ({
 });
 const musicActionNoop = async () => false;
 const musicCreatePlaylistNoop = async () => null;
+/** Streams noops: typed to match each interface slot so they pass typecheck. */
+const streamCreateNoop = async (
+  _input: unknown,
+  _caller: unknown,
+): Promise<{ id: string; externalId: string; clientKey: string } | null> => null;
+const streamEndNoop = async (_externalId: unknown, _caller: unknown): Promise<boolean> => false;
+const streamJoinNoop = async (
+  _externalId: unknown,
+  _viewerName?: unknown,
+  _viewerEmail?: unknown,
+  _clientKey?: unknown,
+): Promise<{ ok: boolean; viewerId?: string; alreadyJoined?: boolean; reason?: string }> => ({
+  ok: false,
+  viewerId: undefined,
+  alreadyJoined: false,
+});
+const streamLeaveNoop = async (_externalId: string): Promise<void> => {};
+const streamSignalNoop = async (
+  _externalId: unknown,
+  _receiverId?: unknown,
+  _type?: unknown,
+  _payload?: unknown,
+): Promise<{ ok: boolean }> => ({ ok: false });
+const streamClipNoop = async (
+  _input: unknown,
+  _caller: unknown,
+): Promise<{ clipId: string; state: string } | null> => null;
+const streamListNoop = async (): Promise<never[]> => [];
+const streamGetNoop = async (_externalId: unknown, _caller: unknown): Promise<null> => null;
 
 export const NOOP_BACKEND_ACTIONS: BackendActions = {
   ensureUser: noop,
@@ -385,6 +504,14 @@ export const NOOP_BACKEND_ACTIONS: BackendActions = {
   createWatchParty: noopResult,
   controlWatchParty: noopResult,
   endWatchParty: noopResult,
+  createStream: streamCreateNoop,
+  endStream: streamEndNoop,
+  joinStream: streamJoinNoop,
+  leaveStream: streamLeaveNoop,
+  sendStreamSignal: streamSignalNoop,
+  createClip: streamClipNoop,
+  listLiveStreams: streamListNoop,
+  getStream: streamGetNoop,
   setMusicLike: musicActionNoop,
   createMusicPlaylist: musicCreatePlaylistNoop,
   updateMusicPlaylist: musicActionNoop,

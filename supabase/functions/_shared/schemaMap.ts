@@ -365,6 +365,36 @@ export const SCHEMA = {
     columns: {"key":"key","payload":"payload","generatedAt":"generated_at","expiresAt":"expires_at"},
     indexes: {"by_key":["key"]},
   },
+  streamRooms: {
+    table: 'stream_rooms',
+    columns: {"externalId":"external_id","title":"title","description":"description","category":"category","status":"status","startedBy":"started_by","startedByName":"started_by_name","startedByEmail":"started_by_email","startedAt":"started_at","endedAt":"ended_at","viewerCount":"viewer_count","maxViewers":"max_viewers","thumbnailUrl":"thumbnail_url","clientKey":"client_key","webrtcRoomName":"webrtc_room_name","recordingEnabled":"recording_enabled","recordingPeerId":"recording_peer_id","createdAt":"created_at","updatedAt":"updated_at"},
+    indexes: {"by_external_id":["externalId"],"by_status":["status"],"by_started_by":["startedBy"]},
+  },
+  streamViewers: {
+    table: 'stream_viewers',
+    columns: {"streamId":"stream_id","viewerUserId":"viewer_user_id","viewerName":"viewer_name","viewerEmail":"viewer_email","status":"status","joinedAt":"joined_at","leftAt":"left_at","clientKey":"client_key"},
+    indexes: {"by_stream":["streamId"],"by_stream_status":["streamId","status"],"by_stream_viewer":["streamId","viewerUserId"]},
+  },
+  streamSignals: {
+    table: 'stream_signals',
+    columns: {"streamId":"stream_id","senderId":"sender_id","senderName":"sender_name","receiverId":"receiver_id","type":"type","payload":"payload","createdAt":"created_at","processedAt":"processed_at"},
+    indexes: {"by_stream_receiver":["streamId","receiverId","createdAt"],"by_stream_sender":["streamId","senderId","createdAt"],"by_stream_created":["streamId","createdAt"]},
+  },
+  streamClips: {
+    table: 'stream_clips',
+    columns: {"streamId":"stream_id","clipId":"clip_id","title":"title","description":"description","startOffsetSec":"start_offset_sec","endOffsetSec":"end_offset_sec","durationSec":"duration_sec","state":"state","videoUrl":"video_url","thumbnailUrl":"thumbnail_url","createdBy":"created_by","createdByName":"created_by_name","createdAt":"created_at","updatedAt":"updated_at"},
+    indexes: {"by_stream":["streamId"],"by_state":["state"],"by_creator":["createdBy"]},
+  },
+  streamRecordings: {
+    table: 'stream_recordings',
+    columns: {"streamId":"stream_id","recordingId":"recording_id","state":"state","segmentIndex":"segment_index","segmentStartSec":"segment_start_sec","segmentEndSec":"segment_end_sec","videoUrl":"video_url","durationSec":"duration_sec","createdBy":"created_by","createdAt":"created_at","updatedAt":"updated_at"},
+    indexes: {"by_stream":["streamId"],"by_state":["state"]},
+  },
+  streamRateLimits: {
+    table: 'stream_rate_limits',
+    columns: {"userId":"user_id","action":"action","createdAt":"created_at"},
+    indexes: {"by_user_action_created":["userId","action","createdAt"]},
+  },
 } as const;
 
 /** Tables whose `text` columns hold JSON objects that the document adapter
@@ -372,6 +402,7 @@ export const SCHEMA = {
  * SDP/ICE objects). Marking them here keeps the adapter column-type agnostic. */
 export const JSON_TEXT_COLUMNS: Record<string, string[]> = {
   callSignals: ['payload'],
+  streamSignals: ['payload'],
 } as const;
 
 export type TableName = keyof typeof SCHEMA;

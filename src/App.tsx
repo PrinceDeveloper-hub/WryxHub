@@ -148,6 +148,12 @@ const StreamsLibraryView = lazy(() =>
 const ReplayPlayerView = lazy(() =>
   import('./views/ReplayPlayerView').then((m) => ({ default: m.ReplayPlayerView }))
 );
+const StreamSetupView = lazy(() =>
+  import('./views/StreamSetupView').then((m) => ({ default: m.StreamSetupView }))
+);
+const LiveWatchView = lazy(() =>
+  import('./views/LiveWatchView').then((m) => ({ default: m.LiveWatchView }))
+);
 const VideoCallView = lazy(() =>
   import('./views/VideoCallView').then((m) => ({ default: m.VideoCallView }))
 );

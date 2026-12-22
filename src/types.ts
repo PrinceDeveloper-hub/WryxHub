@@ -8,6 +8,8 @@ export type WorkspaceScreen =
   | 'party-room'
   | 'streams'
   | 'replay-player'
+  | 'live-watch'
+  | 'stream-setup'
   | 'music'
   | 'music-discover'
   | 'music-artist'

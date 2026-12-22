@@ -14,6 +14,7 @@ export const PAGE_PATHS = {
   discover: '/discover',
   party: '/party',
   streams: '/streams',
+  streamSetup: '/streams/setup',
   music: '/music',
   musicDiscover: '/music/discover',
   musicLibrary: '/music/library',
@@ -38,6 +39,8 @@ export interface PathContext {
   zoneSlug?: string;
   /** Replay clip to open on the replay player. */
   replayId?: string;
+  /** Stream external id for the live watch page (`/streams/live/<externalId>`). */
+  externalId?: string;
   /** Party room to open on the party room screen. */
   partyId?: string;
   /** Jamendo artist id for the music artist page. */
@@ -55,6 +58,10 @@ export function screenPath(screen: WorkspaceScreen, ctx: PathContext = {}): stri
     }
     case 'replay-player':
       return `/streams/${ctx.replayId || 'rep-1'}`;
+    case 'live-watch':
+      return `/streams/live/${ctx.externalId || ''}`;
+    case 'stream-setup':
+      return PAGE_PATHS.streamSetup;
     case 'direct-call':
       return PAGE_PATHS.directCall;
     case 'video-call':
@@ -116,6 +123,7 @@ const PATH_TO_SCREEN: Record<string, WorkspaceScreen> = {
   [PAGE_PATHS.discover]: 'discover',
   [PAGE_PATHS.party]: 'party',
   [PAGE_PATHS.streams]: 'streams',
+  [PAGE_PATHS.streamSetup]: 'stream-setup',
   [PAGE_PATHS.music]: 'music',
   [PAGE_PATHS.musicDiscover]: 'music-discover',
   [PAGE_PATHS.musicLibrary]: 'music-library',
@@ -148,6 +156,15 @@ export function resolveRoute(
   if (musicAlbumMatch) {
     return { screen: 'music-album', albumId: musicAlbumMatch[1] };
   }
+
+  // /streams/live/<externalId> opens a live watch page.
+  const liveMatch = /^\/streams\/live\/([^/]+)$/.exec(path);
+  if (liveMatch) {
+    return { screen: 'live-watch', externalId: decodeURIComponent(liveMatch[1]) };
+  }
+
+  // /streams/setup opens streamer setup.
+  if (path === PAGE_PATHS.streamSetup) return { screen: 'stream-setup' };
 
   // /streams/<replayId> opens that replay.
   const replayMatch = /^\/streams\/([^/]+)$/.exec(path);

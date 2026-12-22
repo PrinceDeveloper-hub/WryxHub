@@ -357,6 +357,69 @@ create policy "watch_parties_select" on public.watch_parties
   for select to authenticated
   using (public.app_call_participates(call_room_id));
 
+-- Streams & Replays (isolated from Party tables).
+-- Live rooms are visible to any authenticated viewer; viewers and signals are
+-- participant-scoped; rate limits are own-only; clips/recordings are public
+-- for published items but scoped for pending/failed ones.
+drop policy if exists "stream_rooms_select_live" on public.stream_rooms;
+create policy "stream_rooms_select_live" on public.stream_rooms
+  for select to authenticated
+  using (status = 'live' or started_by = public.app_user_id());
+
+drop policy if exists "stream_viewers_select_participant" on public.stream_viewers;
+create policy "stream_viewers_select_participant" on public.stream_viewers
+  for select to authenticated
+  using (
+    viewer_user_id = public.app_user_id()
+    or exists (
+      select 1 from public.stream_rooms r
+      where r.external_id = stream_viewers.stream_id
+        and (r.status = 'live' or r.started_by = public.app_user_id())
+    )
+  );
+
+drop policy if exists "stream_signals_select_participant" on public.stream_signals;
+create policy "stream_signals_select_participant" on public.stream_signals
+  for select to authenticated
+  using (
+    sender_id = public.app_user_id()
+    or receiver_id = public.app_user_id()
+    or exists (
+      select 1 from public.stream_rooms r
+      where r.external_id = stream_signals.stream_id
+        and r.status = 'live'
+    )
+  );
+
+drop policy if exists "stream_clips_select_published" on public.stream_clips;
+create policy "stream_clips_select_published" on public.stream_clips
+  for select to authenticated
+  using (
+    state = 'Published'
+    or created_by = public.app_user_id()
+    or exists (
+      select 1 from public.stream_rooms r
+      where r.external_id = stream_clips.stream_id
+        and r.started_by = public.app_user_id()
+    )
+  );
+
+drop policy if exists "stream_recordings_select_streamer" on public.stream_recordings;
+create policy "stream_recordings_select_streamer" on public.stream_recordings
+  for select to authenticated
+  using (
+    created_by = public.app_user_id()
+    or exists (
+      select 1 from public.stream_rooms r
+      where r.external_id = stream_recordings.stream_id
+        and r.started_by = public.app_user_id()
+    )
+  );
+
+drop policy if exists "stream_rate_limits_select_own" on public.stream_rate_limits;
+create policy "stream_rate_limits_select_own" on public.stream_rate_limits
+  for select to authenticated using (user_id = public.app_user_id());
+
 -- Parties.
 drop policy if exists "party_rooms_select_visible" on public.party_rooms;
 create policy "party_rooms_select_visible" on public.party_rooms
@@ -589,7 +652,9 @@ begin
     'call_messages', 'call_signals', 'voice_channel_presence',
     'watch_parties', 'party_rooms', 'party_members', 'party_invitations',
     'party_messages', 'music_likes', 'music_playlists',
-    'music_playlist_tracks', 'notifications'
+    'music_playlist_tracks', 'notifications',
+    'stream_rooms', 'stream_viewers', 'stream_signals',
+    'stream_clips', 'stream_recordings'
   ]
   loop
     begin

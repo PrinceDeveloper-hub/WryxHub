@@ -838,7 +838,17 @@ export const AdminViews: React.FC<AdminViewsProps> = ({
     );
   }
 
-  // 3. ADMIN ZONES & MODERATION
+  // 4. ADMIN STREAMS
+  if (screen === 'admin-streams') {
+    return (
+      <AdminStreamsScreen
+        onNavigate={(screen) => onNavigate(screen as WorkspaceScreen)}
+        onShowToast={onShowToast}
+      />
+    );
+  }
+
+  // 5. AUTH OVERVIEW
   if (screen === 'admin-moderation') {
     const visibleZones = zones
       .filter((z) => z.id === 'gaming' || z.id === 'general' || z.name.toLowerCase().includes(searchQuery.toLowerCase()))
