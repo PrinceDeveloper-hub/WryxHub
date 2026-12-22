@@ -309,6 +309,7 @@ async function hydrateThreadForRead(
 export const listThreads = query({
   args: { ownerKey: v.optional(v.string()) },
   handler: async (ctx, args) => {
+<<<<<<< HEAD
     const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
     const keys = await callerAccessKeys(ctx, ownerKey);
     if (keys.size === 0) return [];
@@ -323,13 +324,29 @@ export const listThreads = query({
         canAccessInboxThread(thread, ownerKey) || canCallerAccessThread(thread, keys),
     );
     for (const thread of threads) await repairThreadAccess(ctx, thread, keys, ownerKey);
+=======
+    try {
+      const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+      if (!ownerKey) return [];
+      const threads = (
+        await ctx.db
+          .query("inboxThreads")
+          .withIndex("by_last_message")
+          .order("desc")
+          .collect()
+      ).filter((thread) => canAccessInboxThread(thread, ownerKey));
+>>>>>>> 171335b077bf9331a24c64cca93fdef3821d59e4
 
-    const lookup = buildUserLookup(await ctx.db.query("users").collect());
-    return await Promise.all(
-      threads.map((thread) =>
-        hydrateThreadForRead(ctx, thread, lookup, true),
-      ),
-    );
+      const lookup = buildUserLookup(await ctx.db.query("users").collect());
+      return await Promise.all(
+        threads.map((thread) =>
+          hydrateThreadForRead(ctx, thread, lookup, true),
+        ),
+      );
+    } catch (error) {
+      console.warn('[wryxhub-api] inbox.listThreads handler error:', error);
+      return [];
+    }
   },
 });
 

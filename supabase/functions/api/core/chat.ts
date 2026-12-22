@@ -28,10 +28,15 @@ function formatClock(ts: number) {
 export const listZones = query({
   args: { ownerKey: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
-    if (!ownerKey) return [];
-    const zones = await ctx.db.query("zones").withIndex("by_position").collect();
-    return zones.filter((zone) => isOwnedBy(zone, ownerKey));
+    try {
+      const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+      if (!ownerKey) return [];
+      const zones = await ctx.db.query("zones").withIndex("by_position").collect();
+      return zones.filter((zone) => isOwnedBy(zone, ownerKey));
+    } catch (error) {
+      console.warn('[wryxhub-api] chat.listZones handler error:', error);
+      return [];
+    }
   },
 });
 
@@ -43,28 +48,33 @@ export const listMessages = query({
     limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    const limit = Math.min(args.limit ?? 200, 500);
-    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
-    // Each workspace is private: only rows stamped for this account are shown.
-    if (!ownerKey) return [];
-    const rows = (await ctx.db.query("chatMessages").collect())
-      .filter((row) => isOwnedBy(row, ownerKey))
-      .sort((a, b) => a.createdAt - b.createdAt);
+    try {
+      const limit = Math.min(args.limit ?? 200, 500);
+      const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+      // Each workspace is private: only rows stamped for this account are shown.
+      if (!ownerKey) return [];
+      const rows = (await ctx.db.query("chatMessages").collect())
+        .filter((row) => isOwnedBy(row, ownerKey))
+        .sort((a, b) => a.createdAt - b.createdAt);
 
-    if (args.zoneId && args.channelId) {
-      return rows
-        .filter(
-          (message) =>
-            message.zoneId === args.zoneId && message.channelId === args.channelId,
-        )
-        .slice(-limit);
+      if (args.zoneId && args.channelId) {
+        return rows
+          .filter(
+            (message) =>
+              message.zoneId === args.zoneId && message.channelId === args.channelId,
+          )
+          .slice(-limit);
+      }
+
+      if (args.zoneId) {
+        return rows.filter((message) => message.zoneId === args.zoneId).slice(-limit);
+      }
+
+      return rows.slice(-limit);
+    } catch (error) {
+      console.warn('[wryxhub-api] chat.listMessages handler error:', error);
+      return [];
     }
-
-    if (args.zoneId) {
-      return rows.filter((message) => message.zoneId === args.zoneId).slice(-limit);
-    }
-
-    return rows.slice(-limit);
   },
 });
 
