@@ -152,6 +152,21 @@ const PartyRoomContent: React.FC<PartyRoomViewProps> = ({
   }, [details?.members, participants, callEngine.remoteStreams, callEngine.localStream]);
   const speaking = usePeerSpeaking(speakingSources, mediaJoined);
 
+  // Enrich the call roster with user ids so every tile avatar resolves through
+  // the shared avatar directory. Safe before the early returns: details?.members
+  // is optional-chained and defaults to [] while loading/not-found/ended.
+  const stageParticipants = useMemo(() => {
+    const members = details?.members ?? [];
+    return participants.map((person) => {
+      const email = person.email?.trim().toLowerCase();
+      const name = person.name.trim().toLowerCase();
+      const member =
+        members.find((row) => email && row.email?.trim().toLowerCase() === email) ??
+        members.find((row) => row.name.trim().toLowerCase() === name);
+      return member?.userId ? { ...person, userId: member.userId } : person;
+    });
+  }, [participants, details?.members]);
+
   const runAction = async (
     key: string,
     run: () => Promise<{ ok: boolean; message: string }>,
@@ -276,13 +291,6 @@ const PartyRoomContent: React.FC<PartyRoomViewProps> = ({
     );
   }
 
-  const summary = partyPresenceSummary({
-    onlineCount: details.onlineCount,
-    memberCount: details.memberCount,
-    maxParticipants: details.maxParticipants,
-  });
-  const stageReady = Boolean(webRTCConfig?.configured) && mediaJoined;
-
   // Header connection pill (the stage no longer renders it in party rooms).
   const connectionLabel =
     callEngine.connectionState === 'connected'
@@ -299,19 +307,13 @@ const PartyRoomContent: React.FC<PartyRoomViewProps> = ({
         ? 'bg-dark-error'
         : 'bg-amber-400';
 
-  // Enrich the call roster with Convex user ids so every tile avatar resolves
-  // through the shared avatar directory (synced profile pictures everywhere).
-  const stageParticipants = useMemo(() => {
-    const members = details?.members ?? [];
-    return participants.map((person) => {
-      const email = person.email?.trim().toLowerCase();
-      const name = person.name.trim().toLowerCase();
-      const member =
-        members.find((row) => email && row.email?.trim().toLowerCase() === email) ??
-        members.find((row) => row.name.trim().toLowerCase() === name);
-      return member?.userId ? { ...person, userId: member.userId } : person;
-    });
-  }, [participants, details?.members]);
+  const summary = partyPresenceSummary({
+    onlineCount: details.onlineCount,
+    memberCount: details.memberCount,
+    maxParticipants: details.maxParticipants,
+  });
+
+  const stageReady = Boolean(webRTCConfig?.configured) && mediaJoined;
 
   const sidePanel = (
     <SidePanel
