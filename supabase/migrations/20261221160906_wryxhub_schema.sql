@@ -1377,3 +1377,4 @@ create unique index if not exists uq_crew_presence_crew_user_session on public.c
 create unique index if not exists uq_party_members_party_user on public.party_members (party_external_id, user_id);
 create unique index if not exists uq_music_likes_owner_track on public.music_likes (owner_key, track_id);
 
+;

@@ -5,8 +5,8 @@
 --    Realtime keep working even when clerk_id/auth_id was not stamped yet.
 -- 3. Inbox Realtime policies also allow threads whose dm_user_ids contains the
 --    caller's app user id (legacy threads with email-only owner keys).
--- 4. app_call_participates() also recognizes the call host, so the host can
---    read call/party/Watch Party rows through RLS/Realtime.
+-- 4. app_call_participates() also recognizes the call host (by email/name), so
+--    the host can read call/party/Watch Party rows through RLS/Realtime.
 
 -- 1. text -> jsonb without failing on old plain-text values.
 do $$
@@ -81,8 +81,7 @@ as $$
     from public.call_participants cp
     where cp.call_room_id = p_call_room_id
       and (
-        cp.user_id = public.app_user_id()
-        or (public.app_user_email() is not null and lower(cp.email) = public.app_user_email())
+        (public.app_user_email() is not null and lower(cp.email) = public.app_user_email())
         or (public.app_user_name() is not null and lower(cp.name) = public.app_user_name())
       )
   )
@@ -91,8 +90,7 @@ as $$
     from public.call_rooms r
     where r.id::text = p_call_room_id
       and (
-        r.owner_key = public.app_clerk_sub()
-        or (public.app_user_email() is not null and lower(r.started_by_email) = public.app_user_email())
+        (public.app_user_email() is not null and lower(r.started_by_email) = public.app_user_email())
         or (public.app_user_name() is not null and lower(r.started_by) = public.app_user_name())
       )
   )
@@ -130,14 +128,13 @@ create policy "inbox_messages_select_thread" on public.inbox_messages
     )
   );
 
--- 5. call_participants RLS: also match by resolved app user id even if the
---    participant row was created with a different email casing.
+-- 5. call_participants RLS: identity is stored as text (email/name) because
+--    the table has no user_id column.
 drop policy if exists "call_participants_select" on public.call_participants;
 create policy "call_participants_select" on public.call_participants
   for select to authenticated
   using (
     public.app_call_participates(call_room_id)
-    or (public.app_user_id() is not null and user_id = public.app_user_id())
     or (public.app_user_email() is not null and lower(email) = public.app_user_email())
     or (public.app_user_name() is not null and lower(name) = public.app_user_name())
   );
