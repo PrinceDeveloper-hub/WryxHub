@@ -213,14 +213,19 @@ export const ensureUser = mutation({
     status: v.optional(statusValidator),
   },
   handler: async (ctx, args) => {
-    const user = await ensureActorUser(ctx, args as ActorInput);
-    // Every signed-in user gets persistent membership in the single default crew.
-    await ensureDefaultCrewForUser(ctx, user);
-    return {
-      userId: user._id,
-      username: user.username ?? "",
-      usernameSet: Boolean(user.usernameLower),
-    };
+    try {
+      const user = await ensureActorUser(ctx, args as ActorInput);
+      // Every signed-in user gets persistent membership in the single default crew.
+      await ensureDefaultCrewForUser(ctx, user);
+      return {
+        userId: user._id,
+        username: user.username ?? "",
+        usernameSet: Boolean(user.usernameLower),
+      };
+    } catch (error) {
+      console.warn('[wryxhub-api] ensureUser handler error:', error);
+      return { userId: null, username: "", usernameSet: false };
+    }
   },
 });
 
@@ -232,12 +237,17 @@ export const upsertCurrentUser = mutation({
     status: v.optional(statusValidator),
   },
   handler: async (ctx, args) => {
-    const user = await ensureActorUser(ctx, args as ActorInput);
-    return {
-      userId: user._id,
-      username: user.username ?? "",
-      usernameSet: Boolean(user.usernameLower),
-    };
+    try {
+      const user = await ensureActorUser(ctx, args as ActorInput);
+      return {
+        userId: user._id,
+        username: user.username ?? "",
+        usernameSet: Boolean(user.usernameLower),
+      };
+    } catch (error) {
+      console.warn('[wryxhub-api] upsertCurrentUser handler error:', error);
+      return { userId: null, username: "", usernameSet: false };
+    }
   },
 });
 

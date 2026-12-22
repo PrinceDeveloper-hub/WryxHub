@@ -12,12 +12,16 @@ import type { QueryCtx } from "../../../_shared/stub.ts";
  * not shown to any account.
  */
 export async function resolveOwnerKey(
-  ctx: { auth: QueryCtx["auth"] },
+  ctx: { auth: { getUserIdentity: () => Promise<{ subject?: string }> } },
   provided?: string | null,
 ) {
-  const identity = await ctx.auth.getUserIdentity();
-  const subject = identity?.subject?.trim();
-  if (subject) return subject;
+  try {
+    const identity = await ctx.auth.getUserIdentity();
+    const subject = identity?.subject?.trim();
+    if (subject) return subject;
+  } catch {
+    // ignore errors from getUserIdentity
+  }
   return provided?.trim() || undefined;
 }
 
@@ -26,7 +30,8 @@ export function isOwnedBy(
   row: { ownerKey?: string },
   ownerKey: string | undefined,
 ) {
-  return Boolean(ownerKey) && row.ownerKey === ownerKey;
+  if (!ownerKey || !row.ownerKey) return false;
+  return row.ownerKey === ownerKey;
 }
 
 /**
@@ -34,10 +39,13 @@ export function isOwnedBy(
  * granted to the owning account or any account listed in participantOwnerKeys.
  */
 export function canAccessInboxThread(
-  thread: { ownerKey?: string; participantOwnerKeys?: string[] },
+  thread: { ownerKey?: string; participantOwnerKeys?: string[] } | null | undefined,
   ownerKey: string | undefined,
 ) {
   if (!ownerKey) return false;
+  if (!thread) return false;
   if (thread.ownerKey === ownerKey) return true;
-  return Boolean(thread.participantOwnerKeys?.includes(ownerKey));
+  return Boolean(
+    thread.participantOwnerKeys?.includes(ownerKey)
+  );
 }

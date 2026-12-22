@@ -312,13 +312,13 @@ export const MusicDiscoveryView: React.FC<MusicDiscoveryViewProps> = ({
   }, [mode, searchQuery]);
 
   const likedIdSet = useMemo(
-    () => new Set(likedTracks.map((track) => track.id)),
+    () => new Set((likedTracks ?? []).map((track) => track.id)),
     [likedTracks]
   );
   const isLiked = useCallback((id: string) => likedIdSet.has(id), [likedIdSet]);
 
   const likedDisplayTracks = useMemo(
-    () => likedTracks.map((track) => displayFromSnapshot(track)),
+    () => (likedTracks ?? []).map((track) => displayFromSnapshot(track)),
     [likedTracks]
   );
 

@@ -198,26 +198,31 @@ async function notifyUser(
 export const getFriendsList = query({
   args: actorFields,
   handler: async (ctx, args) => {
-    const actor = await findActorUser(ctx, args as ActorInput);
-    if (!actor) return [];
-    const rows = await ctx.db
-      .query("friendships")
-      .withIndex("by_user", (q) => q.eq("userId", actor._id))
-      .collect();
-    const mutual = await buildMutualContext(ctx, actor);
-    const profiles: PublicUserProfile[] = [];
-    for (const row of rows) {
-      const friend = await ctx.db.get(row.friendId);
-      if (!friend) continue;
-      profiles.push(await toPublicProfile(friend, mutual));
+    try {
+      const actor = await findActorUser(ctx, args as ActorInput);
+      if (!actor) return [];
+      const rows = await ctx.db
+        .query("friendships")
+        .withIndex("by_user", (q) => q.eq("userId", actor._id))
+        .collect();
+      const mutual = await buildMutualContext(ctx, actor);
+      const profiles: PublicUserProfile[] = [];
+      for (const row of rows) {
+        const friend = await ctx.db.get(row.friendId);
+        if (!friend) continue;
+        profiles.push(await toPublicProfile(friend, mutual));
+      }
+      const rank = (status: string) =>
+        status === "online" ? 0 : status === "idle" ? 1 : status === "dnd" ? 2 : 3;
+      return profiles.sort(
+        (left, right) =>
+          rank(left.status) - rank(right.status) ||
+          left.name.localeCompare(right.name),
+      );
+    } catch (error) {
+      console.warn('[wryxhub-api] getFriendsList handler error:', error);
+      return [];
     }
-    const rank = (status: string) =>
-      status === "online" ? 0 : status === "idle" ? 1 : status === "dnd" ? 2 : 3;
-    return profiles.sort(
-      (left, right) =>
-        rank(left.status) - rank(right.status) ||
-        left.name.localeCompare(right.name),
-    );
   },
 });
 
@@ -225,47 +230,52 @@ export const getFriendsList = query({
 export const getPendingRequests = query({
   args: actorFields,
   handler: async (ctx, args) => {
-    const actor = await findActorUser(ctx, args as ActorInput);
-    if (!actor) return { incoming: [], outgoing: [] };
-    const mutual = await buildMutualContext(ctx, actor);
-    const [incomingRows, outgoingRows] = await Promise.all([
-      ctx.db
-        .query("friendRequests")
-        .withIndex("by_receiver_status", (q) =>
-          q.eq("receiverId", actor._id).eq("status", "pending"),
-        )
-        .collect(),
-      ctx.db
-        .query("friendRequests")
-        .withIndex("by_sender_status", (q) =>
-          q.eq("senderId", actor._id).eq("status", "pending"),
-        )
-        .collect(),
-    ]);
+    try {
+      const actor = await findActorUser(ctx, args as ActorInput);
+      if (!actor) return { incoming: [], outgoing: [] };
+      const mutual = await buildMutualContext(ctx, actor);
+      const [incomingRows, outgoingRows] = await Promise.all([
+        ctx.db
+          .query("friendRequests")
+          .withIndex("by_receiver_status", (q) =>
+            q.eq("receiverId", actor._id).eq("status", "pending"),
+          )
+          .collect(),
+        ctx.db
+          .query("friendRequests")
+          .withIndex("by_sender_status", (q) =>
+            q.eq("senderId", actor._id).eq("status", "pending"),
+          )
+          .collect(),
+      ]);
 
-    const mapRequest = async (
-      row: Doc<"friendRequests">,
-      direction: "incoming" | "outgoing",
-    ) => {
-      const otherId = direction === "incoming" ? row.senderId : row.receiverId;
-      const other = await ctx.db.get(otherId);
-      if (!other) return null;
-      return {
-        id: row._id,
-        direction,
-        status: row.status,
-        createdAt: row.createdAt,
-        user: await toPublicProfile(other, mutual),
+      const mapRequest = async (
+        row: Doc<"friendRequests">,
+        direction: "incoming" | "outgoing",
+      ) => {
+        const otherId = direction === "incoming" ? row.senderId : row.receiverId;
+        const other = await ctx.db.get(otherId);
+        if (!other) return null;
+        return {
+          id: row._id,
+          direction,
+          status: row.status,
+          createdAt: row.createdAt,
+          user: await toPublicProfile(other, mutual),
+        };
       };
-    };
 
-    const incoming = (
-      await Promise.all(incomingRows.map((row) => mapRequest(row, "incoming")))
-    ).filter(Boolean);
-    const outgoing = (
-      await Promise.all(outgoingRows.map((row) => mapRequest(row, "outgoing")))
-    ).filter(Boolean);
-    return { incoming, outgoing };
+      const incoming = (
+        await Promise.all(incomingRows.map((row) => mapRequest(row, "incoming")))
+      ).filter(Boolean);
+      const outgoing = (
+        await Promise.all(outgoingRows.map((row) => mapRequest(row, "outgoing")))
+      ).filter(Boolean);
+      return { incoming, outgoing };
+    } catch (error) {
+      console.warn('[wryxhub-api] getPendingRequests handler error:', error);
+      return { incoming: [], outgoing: [] };
+    }
   },
 });
 

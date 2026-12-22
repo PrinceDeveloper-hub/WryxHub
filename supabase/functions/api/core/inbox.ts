@@ -218,22 +218,27 @@ async function hydrateThreadForRead(
 export const listThreads = query({
   args: { ownerKey: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
-    if (!ownerKey) return [];
-    const threads = (
-      await ctx.db
-        .query("inboxThreads")
-        .withIndex("by_last_message")
-        .order("desc")
-        .collect()
-    ).filter((thread) => canAccessInboxThread(thread, ownerKey));
+    try {
+      const ownerKey = await resolveOwnerKey(ctx, args.ownerKey);
+      if (!ownerKey) return [];
+      const threads = (
+        await ctx.db
+          .query("inboxThreads")
+          .withIndex("by_last_message")
+          .order("desc")
+          .collect()
+      ).filter((thread) => canAccessInboxThread(thread, ownerKey));
 
-    const lookup = buildUserLookup(await ctx.db.query("users").collect());
-    return await Promise.all(
-      threads.map((thread) =>
-        hydrateThreadForRead(ctx, thread, lookup, true),
-      ),
-    );
+      const lookup = buildUserLookup(await ctx.db.query("users").collect());
+      return await Promise.all(
+        threads.map((thread) =>
+          hydrateThreadForRead(ctx, thread, lookup, true),
+        ),
+      );
+    } catch (error) {
+      console.warn('[wryxhub-api] inbox.listThreads handler error:', error);
+      return [];
+    }
   },
 });
 
