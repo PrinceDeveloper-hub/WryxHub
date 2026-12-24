@@ -378,9 +378,6 @@ export const sendStreamSignal = mutation({
   },
 });
 
-const RATE_LIMIT_WINDOW_MS = 60_000;
-const RATE_LIMIT_MAX = 20;
-
 // ---------------------------------------------------------------------------
 // Clip processing & B2 upload helpers
 // ---------------------------------------------------------------------------

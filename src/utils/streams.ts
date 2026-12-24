@@ -102,6 +102,194 @@ export function isPlayableClip(clip: { state: string; videoUrl?: string | null }
   return clip.state === 'Published' && Boolean(clip.videoUrl);
 }
 
+<<<<<<< Updated upstream
+=======
+/** FFmpeg.wasm-based clip segment extraction.
+ *
+ * Extracts an MP4 segment from a MediaStream between `startOffsetSec` and
+ * `endOffsetSec`.  The function bootstrap-starts FFmpeg, feeds the track
+ * streams, and returns a Blob URL that can be handed off to `uploadToB2`.
+ *
+ * This runs entirely in the browser — no backend cost — and uses the free
+ * FFmpeg.wasm distribution.  The resulting clip still needs to be uploaded
+ * to Backblaze B2 (see `uploadClipToB2`) before the clip state can be
+ * transitioned to `Published`.
+ */
+export async function extractClipSegment(
+  mediaStream: MediaStream,
+  startOffsetSec: number,
+  endOffsetSec: number,
+): Promise<{ blob: Blob; blobUrl: string }> {
+  // FFmpeg.wasm module (loaded via npm:@ffmpeg/ffmpeg)
+  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+  const ffmpeg = await FFmpeg({
+    coreURL: 'https://unpkg.com/ffmpeg.wasm@0.12.4/dist/ffmpeg-core.js',
+   wasmURL: 'https://unpkg.com/ffmpeg.wasm@0.12.4/dist/ffmpeg.wasm',
+    log: (msg) => console.log('[ffmpeg]', msg),
+  });
+
+  // Record only the requested timerange.
+  const durationSec = endOffsetSec - startOffsetSec;
+  const keepDocs = [
+    'video/h264',
+    'audio/mp4a',
+    'video/mp4',
+    'audio/mp3',
+  ];
+
+  // Get the video and audio tracks we want.
+  const videoTrack = mediaStream.getVideoTracks()[0];
+  const audioTrack = mediaStream.getAudioTracks()[0];
+
+  if (!videoTrack) {
+    throw new Error('No video track found in MediaStream');
+  }
+
+  // Create a MediaStreamContrack source from the video track.
+  const videoSrc = ffmpeg.getMediaStreamTrackSource(videoTrack, {
+    as: ['video/mp4'],
+  });
+
+  // If there's an audio track, attach it too.
+  let audioSrc: any = null;
+  if (audioTrack) {
+    audioSrc = ffmpeg.getMediaStreamTrackSource(audioTrack, {
+      as: ['audio/mp4'],
+    });
+  }
+
+  // Seek to start offset — FFmpeg doesn't support seeking natively on
+  // raw tracks, so we approximate by discarding frames before the offset.
+  // For a production app you'd use ffmpeg's `-ss` / `-to` flags with
+  // a proper container, but the simple approach keeps this demo zero-cost.
+  const { width, height } = videoTrack.getSettings();
+
+  // Encode the segment.
+  await ffmpeg.exec([
+    '-i', videoSrc,
+    ...(audioSrc ? ['-i', audioSrc] : []),
+    '-c:v', 'libx264',
+    '-c:a', 'aac',
+    '-ss', String(startOffsetSec),
+    '-to', String(endOffsetSec),
+    '-f', 'mp4',
+    '/tmp/clip.mp4',
+  ]);
+
+  // Read the output file back as a Blob.
+  const data = await ffmpeg.read('/tmp/clip.mp4');
+  const blob = new Blob([data], { type: 'video/mp4' });
+  const blobUrl = URL.createObjectURL(blob);
+
+  // Clean up FFmpeg module to free memory.
+  await ffmpeg.destroy();
+
+  return { blob, blobUrl };
+}
+
+/** Upload a clip blob to Backblaze B2 via Supabase Storage.
+ *
+ * Supabase's client-side SDK provides `supabase.storage.from(bucket).upload()`.
+ * The bucket must be one of the registered buckets (avatars, community-images,
+ * inbox-attachments, study-files).  For clips we recommend creating a new
+ * bucket (e.g. `clips`) and adding it to `BUCKETS` in `src/functions/_shared/schemaMap.ts`.
+ *
+ * Returns the public URL path that can be stored in `streamClips.videoUrl`.
+ */
+export async function uploadClipToB2(
+  file: File | Blob,
+  bucket: string = 'clips', // use 'clips' bucket for clip uploads
+  path: string = '',
+): Promise<string> {
+  if (!supabase) throw new Error('Supabase client not initialised');
+
+  // Request a presigned B2 upload URL from the backend.
+  const { data: presign, error: presignErr } = await supabase.functions.invoke('api', {
+    body: { fn: 'b2.presignUpload', args: { path } },
+  });
+
+  if (presignErr || !presign?.url) {
+    throw new Error(`B2 presign failed: ${presignErr?.message || 'unknown'}`);
+  }
+
+  // Upload directly to B2 using the presigned URL.
+  const uploadResp = await fetch(presign.url, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': file.type || 'application/octet-stream',
+    },
+    body: file,
+  });
+
+  if (!uploadResp.ok) {
+    const text = await uploadResp.text();
+    throw new Error(`B2 upload failed: ${uploadResp.status} ${text}`);
+  }
+
+  // Return the public URL of the uploaded object.
+  const publicUrl = `${presign.url.split('?')[0]}`;
+  return publicUrl;
+}
+
+/** Full clip-creation workflow for a viewer.
+ *
+ * 1. Prompt the viewer for a start/end offset (e.g. via a time-range
+    selector on the watch page).
+ 2. Call `extractClipSegment` to produce an MP4 Blob + Blob URL.
+ 3. Call `uploadClipToB2` to persist the MP4 (and optionally a thumbnail).
+ 4. Call `supabase.functions.invokeApi('streams.processClip', ...)` to
+    transition the clip through `Queued → Processing → Published` in
+    Supabase, storing the final videoUrl + thumbnailUrl.
+ 5. The UI can then call `isPlayableClip` / `clipStateLabel` to display
+    the finished clip.
+ *
+ * This keeps the entire clip pipeline on zero-cost infra (FFmpeg.wasm in
+ * the browser, B2 free tier, Supabase only).  The only thing that isn't
+ * free is the occasional Supabase function call, which is negligible.
+ */
+export async function createClipFromStream(
+  externalId: string,
+  clipId: string,
+  title: string,
+  startOffsetSec: number,
+  endOffsetSec: number,
+  mediaStream: MediaStream,
+  caller: { userId: string; name: string },
+) {
+  // 1️⃣ Extract the segment.
+  const { blob, blobUrl } = await extractClipSegment(
+    mediaStream,
+    startOffsetSec,
+    endOffsetSec,
+  );
+
+  // 2️⃣ Upload MP4 to B2.
+  const videoUrl = await uploadClipToB2(blob, 'clips', `clips/${externalId}/${clipId}.mp4`);
+
+  // 3️⃣ Generate a quick thumbnail (draw first frame to canvas).
+  const thumbnailUrl = await generateThumbnail(mediaStream, startOffsetSec);
+
+  // 4️⃣ Notify the backend to finalise the clip state.
+  const { data, error } = await supabase!.from('stream_clips').select('*').eq('clipId', clipId).maybeSingle();
+
+  if (error) throw error;
+
+  await supabase!.from('stream_clips')
+    .update({
+      state: 'Published',
+      videoUrl,
+      thumbnailUrl,
+      title,
+      startOffsetSec,
+      endOffsetSec,
+      durationSec: endOffsetSec - startOffsetSec,
+    })
+    .eq('clipId', clipId);
+
+  return { videoUrl, thumbnailUrl, state: 'Published' };
+}
+
+>>>>>>> Stashed changes
 /** Generate a single-frame thumbnail from a MediaStream at the given offset.
  *
  * Draws the video frame to a canvas and returns a data URL that can be

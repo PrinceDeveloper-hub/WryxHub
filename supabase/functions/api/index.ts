@@ -25,6 +25,7 @@ import * as files from './core/files.ts';
 import * as workspace from './core/workspace.ts';
 import * as emails from './core/emails.ts';
 import * as streams from './core/streams.ts';
+import * as b2 from './core/b2.ts';
 
 // Deno -> process.env shim for ported handlers that read deployment secrets.
 // deno-lint-ignore no-explicit-any
@@ -61,6 +62,7 @@ const MODULES: Record<string, Record<string, { handler: (ctx: unknown, args: unk
   workspace,
   emails,
   streams,
+  b2,
 };
 
 // Availability check is intentionally callable before sign-in (signup form).

@@ -1,12 +1,9 @@
-﻿import React, { useState } from 'react';
-import { IMAGES } from '../data/mockData';
+﻿
+import React, { useState } from 'react';
 import { ReplayClip, WorkspaceScreen } from '../types';
-import { resolveCustomImage } from '../utils/imageLogic';
-import { ChangeableImage } from '../components/ChangeableImage';
 import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
 import { SafeImage } from '../components/SafeImage';
-import { TopHeader } from '../components/TopHeader';
 
 interface StreamsLibraryViewProps {
   replays: ReplayClip[];
@@ -26,362 +23,476 @@ interface StreamsLibraryViewProps {
 
 export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
   replays,
-  featuredStreamImage,
-  userAvatar,
   searchQuery,
   onSearchChange,
-  notificationCount,
-  onClearNotifications,
   onOpenReplay,
-  onChangeFeaturedStreamImage,
-  onChangeReplayThumbnail,
   onStartMeeting,
-  onNavigate,
-  onShowToast,
 }) => {
-  const [filter, setFilter] = useState<'all' | 'live' | 'replay' | 'highlight'>('all');
+  const [filter, setFilter] = useState<
+    'all' | 'live' | 'replay' | 'highlight'
+  >('all');
+
   const [sortBy, setSortBy] = useState<'latest' | 'views'>('latest');
 
+  // Filter and sort replay data.
   const filteredReplays = replays
     .filter((clip) => {
       const matchesFilter =
-        filter === 'all' || filter === 'live' || clip.category === filter;
-      const matchesQuery =
-        !searchQuery.trim() ||
-        clip.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        clip.authorName.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchesFilter && matchesSearchQuery(matchesQuery);
-    })
-    .sort((a, b) => (sortBy === 'views' ? b.views - a.views : 0));
+        filter === 'all' ||
+        (filter === 'live' && clip.status === 'live') ||
+        (filter === 'replay' && clip.category === 'replay') ||
+        (filter === 'highlight' && clip.category === 'highlight');
 
-  function matchesSearchQuery(val: boolean) {
-    return val;
-  }
+      const query = searchQuery.trim().toLowerCase();
+
+      const matchesQuery =
+        !query ||
+        clip.title.toLowerCase().includes(query) ||
+        clip.authorName.toLowerCase().includes(query);
+
+      return matchesFilter && matchesQuery;
+    })
+    .sort((a, b) =>
+      sortBy === 'views' ? b.views - a.views : 0
+    );
+
+  // Computed sections.
+  const liveStreams = filteredReplays.filter(
+    (clip) => clip.status === 'live'
+  );
+
+  const replayClips = filteredReplays.filter(
+    (clip) => clip.category === 'replay' && clip.status !== 'live'
+  );
+
+  const highlightClips = filteredReplays.filter(
+    (clip) => clip.category === 'highlight'
+  );
+
+  // Capture statistics.
+  const totalStreamedHours = Math.floor(
+    filteredReplays.reduce(
+      (sum, clip) => sum + (clip.durationSec || 0),
+      0
+    ) / 3600
+  );
+
+  const savedClipsCount = filteredReplays.filter(
+    (clip) => clip.saved
+  ).length;
+
+  const queuedCount = filteredReplays.filter(
+    (clip) => clip.status === 'queued'
+  ).length;
+
+  const liveCount = filteredReplays.filter(
+    (clip) => clip.status === 'live'
+  ).length;
+
+  // Reusable empty state.
+  const EmptyState = ({
+    icon,
+    heading,
+    description,
+    actionLabel,
+    onAction,
+  }: {
+    icon: string;
+    heading: string;
+    description: string;
+    actionLabel?: string;
+    onAction?: () => void;
+  }) => (
+    <div className="w-full rounded-2xl border border-dark-outline-variant/20 bg-dark-surface-container-lowest/50 px-4 py-6 text-center">
+      <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-dark-surface-container-lowest/50">
+        <Icon
+          name={icon}
+          size={20}
+          className="text-dark-on-surface-variant"
+        />
+      </div>
+
+      <h3 className="mb-1 font-title text-title-sm text-dark-on-surface">
+        {heading}
+      </h3>
+
+      <p className="font-body text-body-xs text-dark-on-surface-variant">
+        {description}
+      </p>
+
+      {actionLabel && onAction && (
+        <button
+          type="button"
+          onClick={onAction}
+          className="mt-3 inline-flex items-center gap-1 rounded-lg bg-purple-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-purple-500"
+        >
+          <Icon name="play_arrow" size={14} />
+          <span>{actionLabel}</span>
+        </button>
+      )}
+    </div>
+  );
+
+  const tabs = [
+    { id: 'all', label: 'All Streams', icon: 'live_tv' },
+    { id: 'live', label: 'Live Now', icon: 'sensors' },
+    { id: 'replay', label: 'Saved Replays', icon: 'replay' },
+    { id: 'highlight', label: 'Highlights', icon: 'bolt' },
+  ] as const;
 
   return (
     <>
-      <MotionMain className="h-full flex flex-col min-w-0 overflow-hidden">
-        <TopHeader
-          searchPlaceholder="Search streams, replays, or players..."
-          searchQuery={searchQuery}
-          onSearchChange={onSearchChange}
-          notificationCount={notificationCount}
-          onClearNotifications={onClearNotifications}
-          onOpenMembers={() => onNavigate('party')}
-          onStartMeeting={onStartMeeting}
-        />
+      <MotionMain className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
 
-        {/* Stream Category Filter Row - tighter */}
-        <div className="rounded-xl bg-dark-surface-container-low clay-card px-gutter-md py-2 flex flex-wrap items-center justify-between gap-gutter-xs">
-          <div
-            className="flex items-center gap-gutter-xs overflow-x-auto"
-            role="tablist"
-            aria-label="Stream library filters"
-          >
-            {(
-              [
-                { id: 'all', label: 'All Streams', icon: 'live_tv', color: '' },
-                { id: 'live', label: 'Live Now', icon: 'sensors', color: 'text-dark-tertiary' },
-                { id: 'replay', label: 'Saved Replays', icon: 'replay', color: 'text-dark-secondary' },
-                { id: 'highlight', label: 'Highlights', icon: 'bolt', color: 'text-dark-primary' },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setFilter(tab.id)}
-                className={`inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-full shrink-0 whitespace-nowrap transition-colors ${
-                  filter === tab.id
-                    ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
-                    : 'bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface'
-                }`}
-              >
+        {/* Top Toolbar */}
+        <header className="sticky top-0 z-10 border-b border-dark-outline-variant/20 bg-dark-surface-container-lowest/95 backdrop-blur-sm">
+          <div className="mx-auto w-full max-w-7xl px-4 py-2.5 sm:px-6 lg:px-8">
+
+            {/* Search and Go Live */}
+            <div className="flex w-full items-center gap-4">
+
+              {/* Search Bar */}
+              <div className="relative flex min-w-0 flex-1 items-center">
                 <Icon
-                  name={tab.icon}
-                  size={13}
-                  className={filter === tab.id ? '' : tab.color}
+                  name="search"
+                  size={16}
+                  className="pointer-events-none absolute left-3 text-dark-on-surface-variant"
                 />
-                <span className="font-label text-label-sm">{tab.label}</span>
-              </button>
-            ))}
-          </div>
 
-          <button
-            type="button"
-            onClick={onStartMeeting}
-            className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-lg bg-dark-secondary-container text-dark-on-secondary-container clay-pill hover:opacity-90 transition-opacity shrink-0 whitespace-nowrap"
-          >
-            <Icon name="cast" size={14} />
-            <span className="font-label text-label-sm">Go Live</span>
-          </button>
-        </div>
+                <input
+                  type="text"
+                  value={searchQuery}
+                  placeholder="Search streams, replays, or players..."
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  className="h-10 w-full rounded-2xl border border-dark-outline-variant/20 bg-dark-surface-container-high py-2 pl-10 pr-4 text-sm text-dark-on-surface outline-none transition-all placeholder:text-dark-on-surface-variant focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20"
+                />
+              </div>
 
-        {/* Main Stream Library & Replays Content - tighter */}
-        <section
-          aria-label="Featured stream and replay library"
-          className="flex-1 min-h-0 flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
-        >
-          {/* Featured Live Stream Hero - tighter */}
-          <article className="relative rounded-xl bg-dark-surface-container-lowest clay-card overflow-hidden">
-            <SafeImage
-              src={resolveCustomImage(featuredStreamImage, IMAGES.streamFeaturedCyber)}
-              alt="Cyber-Arena Pro Scrim live stream"
-              fallbackIcon="live_tv"
-              className="w-full h-48 object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-dark-surface-container-lowest via-dark-surface-container-lowest/85 to-transparent" />
-
-            <div className="absolute top-2 left-2 flex items-center gap-gutter-xs">
-              <span className="inline-flex items-center gap-1 px-gutter-xs py-0.5 rounded-full bg-dark-error-container text-dark-on-error-container clay-pill">
-                <Icon name="sensors" size={11} filled />
-                <span className="font-label text-label-sm">LIVE</span>
-              </span>
-              <span className="inline-flex items-center gap-1 px-gutter-xs py-0.5 rounded-full bg-dark-surface-container-lowest/90 text-dark-secondary clay-pill">
-                <Icon name="visibility" size={11} />
-                <span className="font-mono text-mono-sm tabular-nums">
-                  1,428 Watching
-                </span>
-              </span>
-            </div>
-
-            <div className="absolute top-2 right-2 z-20 flex items-center gap-gutter-xs">
-              <span className="px-gutter-xs py-0.5 rounded-full bg-dark-surface-container-lowest/90 text-dark-on-surface clay-pill">
-                <span className="font-mono text-mono-sm tabular-nums">
-                  1080p Â· 60fps
-                </span>
-              </span>
+              {/* Purple Go Live Button */}
               <button
                 type="button"
-                onClick={onChangeFeaturedStreamImage}
-                aria-label="Change featured stream cover"
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-dark-surface-container-lowest/90 text-dark-on-surface hover:bg-dark-primary-container hover:text-dark-on-primary-container clay-pill border border-dark-outline-variant/50 transition-colors"
+                onClick={onStartMeeting}
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-purple-700 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-purple-500/20 transition-all hover:from-purple-500 hover:to-purple-600 active:scale-95 sm:px-5"
+                aria-label="Go Live"
               >
-                <Icon name="photo_camera" size={12} />
-                <span className="font-label text-label-sm">Change</span>
+                <Icon name="cast" size={15} />
+                <span>Go Live</span>
               </button>
             </div>
 
-            <div className="absolute bottom-0 inset-x-0 p-gutter-md pt-gutter-lg bg-gradient-to-t from-dark-surface-container-lowest via-dark-surface-container-lowest/90 to-transparent flex flex-wrap items-end justify-between gap-gutter-sm">
-              <div className="flex items-center gap-gutter-sm min-w-0">
-                <SafeImage
-                  src={userAvatar || IMAGES.avatarDefault}
-                  alt="Stream host"
-                  fallbackText="YOU"
-                  className="w-9 h-9 rounded-full object-cover ring-2 ring-online shrink-0"
-                />
-                <div className="flex flex-col min-w-0">
-                  <span className="font-label text-label-sm text-dark-secondary uppercase tracking-wider">
-                    Featured Stream Â· Gaming Zone
-                  </span>
-                  <h1 className="font-headline text-headline-md text-dark-on-surface text-balance">
-                    Cyber-Arena Finals â€” Squad Scrim
-                  </h1>
-                  <p className="font-body text-body-sm text-dark-on-surface-variant">
-                    Your squad Â· Ranked 4v4 Â· Started 24m ago
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-gutter-xs shrink-0">
-                <button
-                  type="button"
-                  onClick={() => onShowToast('Clipped last 30s at 1080p60 to Replay Vault!')}
-                  className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container text-dark-on-surface clay-pill hover:bg-dark-surface-container-high transition-colors"
-                >
-                  <Icon name="content_cut" size={14} className="text-dark-secondary" />
-                  <span className="font-label text-label-sm whitespace-nowrap">
-                    Clip Moment
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onStartMeeting}
-                  className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:opacity-95 transition-opacity"
-                >
-                  <Icon name="play_arrow" size={16} filled />
-                  <span className="font-label text-label-md whitespace-nowrap">
-                    Watch Stream
-                  </span>
-                </button>
-              </div>
-            </div>
-          </article>
-
-          {/* Section Header - tighter */}
-          <div className="flex items-center justify-between pt-1">
-            <div className="flex items-center gap-gutter-xs">
-              <h2 className="font-headline text-headline-sm text-dark-on-surface">
-                Recent Replays & VODs
-              </h2>
-              <span className="px-gutter-xs py-0.5 rounded-full bg-dark-surface-container clay-pill">
-                <span className="font-mono text-mono-sm text-dark-secondary tabular-nums">
-                  {filteredReplays.length} Clips
-                </span>
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSortBy((prev) => (prev === 'latest' ? 'views' : 'latest'))}
-              className="inline-flex items-center gap-gutter-xs text-dark-secondary hover:underline"
+            {/* Horizontally Centered Navigation */}
+            <nav
+              aria-label="Streams navigation"
+              className="mt-2 flex w-full items-center justify-center gap-2 overflow-x-auto"
             >
-              <span className="font-label text-label-sm">
-                Sort: {sortBy === 'latest' ? 'Latest' : 'Most Viewed'}
-              </span>
-              <Icon name="expand_more" size={14} />
-            </button>
-          </div>
-
-          {/* 2x2 Replays Grid - tighter */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm items-stretch">
-            {filteredReplays.map((clip) => (
-              <article
-                key={clip.id}
-                onClick={() => onOpenReplay(clip.id)}
-                className="h-full rounded-xl bg-dark-surface-container clay-card overflow-hidden flex flex-col justify-between cursor-pointer hover:ring-2 hover:ring-dark-primary/50 transition-all"
-              >
-                <div className="relative">
-                  <ChangeableImage
-                    src={clip.thumbnail}
-                    alt={`${clip.title} replay thumbnail`}
-                    fallbackIcon="movie"
-                    editLabel={`Change ${clip.title} thumbnail`}
-                    buttonPosition="top-right"
-                    compact
-                    className="w-full h-28 object-cover"
-                    onEdit={() => onChangeReplayThumbnail(clip.id)}
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilter(tab.id)}
+                  aria-pressed={filter === tab.id}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                    filter === tab.id
+                      ? 'bg-purple-500/15 text-purple-300'
+                      : 'text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface'
+                  }`}
+                >
+                  <Icon
+                    name={tab.icon}
+                    size={13}
+                    className={
+                      filter === tab.id
+                        ? 'text-purple-400'
+                        : 'text-dark-secondary'
+                    }
                   />
-                  <span
-                    className={`absolute top-2 left-2 px-gutter-xs py-0.5 rounded-full ${clip.badgeStyleClass}`}
-                  >
-                    <span className="font-label text-label-sm">{clip.badgeLabel}</span>
-                  </span>
-                  <span className="absolute bottom-2 right-2 px-gutter-xs py-0.5 rounded bg-dark-surface-container-lowest/90 text-dark-on-surface">
-                    <span className="font-mono text-mono-sm tabular-nums">
-                      {clip.durationLabel}
-                    </span>
-                  </span>
-                </div>
+                  <span>{tab.label}</span>
+                </button>
+              ))}
+            </nav>
 
-                <div className="p-3 flex items-center justify-between gap-gutter-sm">
-                  <div className="flex items-center gap-gutter-sm min-w-0">
-                    {clip.authorAvatar ? (
-                      <SafeImage
-                        src={clip.authorAvatar}
-                        alt={clip.authorName}
-                        fallbackText={clip.authorName.slice(0, 2).toUpperCase()}
-                        className="w-8 h-8 rounded-full object-cover ring-2 ring-dark-primary/50 shrink-0"
-                      />
-                    ) : (
-                      <div className="w-8 h-8 rounded-full bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center shrink-0">
-                        <span className="font-label text-label-sm">
-                          {clip.authorInitials || 'MN'}
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <div className="mx-auto w-full max-w-7xl flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+
+          {/* Live Streams */}
+          <section className="mb-7">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-headline text-headline-sm text-dark-on-surface">
+                Live Streams
+              </h2>
+
+              {liveStreams.length > 0 && (
+                <span className="font-mono text-mono-xs tabular-nums text-dark-secondary">
+                  {liveStreams.length} Live
+                </span>
+              )}
+            </div>
+
+            {liveStreams.length > 0 ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {liveStreams.map((stream) => (
+                  <article
+                    key={stream.id}
+                    className="group cursor-pointer overflow-hidden rounded-2xl bg-dark-surface-container transition-shadow hover:shadow-lg"
+                    onClick={() => onOpenReplay(stream.id)}
+                  >
+                    <SafeImage
+                      src={stream.thumbnail}
+                      alt={stream.title}
+                      fallbackIcon="live_tv"
+                      className="h-48 w-full rounded-t-2xl object-cover transition-opacity group-hover:opacity-80"
+                    />
+
+                    <div className="flex flex-col gap-2 p-3">
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center gap-1 rounded bg-dark-surface-container-lowest px-2 py-1 text-xs text-dark-secondary">
+                          <Icon name="sensors" size={10} />
+                          {liveCount} Watching
+                        </span>
+
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-red-400">
+                          LIVE
                         </span>
                       </div>
-                    )}
-                    <div className="flex flex-col min-w-0">
-                      <h3 className="font-title text-title-sm text-dark-on-surface truncate">
+
+                      <h3 className="truncate font-title text-title-sm text-dark-on-surface">
+                        {stream.title}
+                      </h3>
+
+                      <p className="font-body text-body-xxs text-dark-on-surface-variant">
+                        {stream.authorName} · {stream.zoneName}
+                      </p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                icon="live_tv"
+                heading="No Live Streams"
+                description="Nobody is streaming right now. Check back later when your squad goes live."
+              />
+            )}
+          </section>
+
+          {/* Recent Replays */}
+          <section className="mb-7">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-headline text-headline-sm text-dark-on-surface">
+                Recent Replays &amp; VODs
+              </h2>
+
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-mono-xs tabular-nums text-dark-secondary">
+                  {replayClips.length} Clips
+                </span>
+
+                <select
+                  value={sortBy}
+                  onChange={(e) =>
+                    setSortBy(e.target.value as 'latest' | 'views')
+                  }
+                  className="rounded-lg bg-dark-surface-container-high px-2.5 py-1.5 text-xs text-dark-on-surface outline-none focus:ring-2 focus:ring-purple-500/40"
+                  aria-label="Sort replays"
+                >
+                  <option value="latest">Latest</option>
+                  <option value="views">Most Viewed</option>
+                </select>
+              </div>
+            </div>
+
+            {replayClips.length > 0 ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {replayClips.map((clip) => (
+                  <article
+                    key={clip.id}
+                    className="group cursor-pointer overflow-hidden rounded-2xl bg-dark-surface-container transition-shadow hover:shadow-lg"
+                    onClick={() => onOpenReplay(clip.id)}
+                  >
+                    <SafeImage
+                      src={clip.thumbnail}
+                      alt={clip.title}
+                      fallbackIcon="movie"
+                      className="h-48 w-full rounded-t-2xl object-cover transition-opacity group-hover:opacity-80"
+                    />
+
+                    <div className="flex flex-col gap-2 p-3">
+                      <h3 className="truncate font-title text-title-sm text-dark-on-surface">
                         {clip.title}
                       </h3>
-                      <span className="font-body text-body-sm text-dark-on-surface-variant tabular-nums truncate">
-                        {clip.authorName} Â· {clip.viewsLabel} Â· {clip.ageLabel}
-                      </span>
+
+                      <p className="font-body text-body-xxs text-dark-on-surface-variant">
+                        {clip.authorName} · {clip.ageLabel}
+                      </p>
+
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-mono-xxs text-dark-secondary">
+                          {clip.durationLabel}
+                        </span>
+
+                        <span className="text-[10px] text-dark-on-surface-variant">
+                          {clip.viewsLabel} Views
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label={`Play ${clip.title}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onOpenReplay(clip.id);
-                    }}
-                    className="w-8 h-8 rounded-lg bg-dark-surface-container-high clay-pill text-dark-secondary hover:bg-dark-primary-container hover:text-dark-on-primary-container flex items-center justify-center shrink-0 transition-colors"
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                icon="movie"
+                heading="No Replays Yet"
+                description="Your saved recordings will appear here after your streams."
+              />
+            )}
+          </section>
+
+          {/* Highlights */}
+          <section>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-headline text-headline-sm text-dark-on-surface">
+                Highlights
+              </h2>
+
+              {highlightClips.length > 0 && (
+                <span className="font-mono text-mono-xs tabular-nums text-dark-secondary">
+                  {highlightClips.length} Highlights
+                </span>
+              )}
+            </div>
+
+            {highlightClips.length > 0 ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {highlightClips.map((clip) => (
+                  <article
+                    key={clip.id}
+                    className="group cursor-pointer overflow-hidden rounded-2xl bg-dark-surface-container transition-shadow hover:shadow-lg"
+                    onClick={() => onOpenReplay(clip.id)}
                   >
-                    <Icon name="play_arrow" size={16} filled />
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
+                    <SafeImage
+                      src={clip.thumbnail}
+                      alt={clip.title}
+                      fallbackIcon="medal"
+                      className="h-48 w-full rounded-t-2xl object-cover transition-opacity group-hover:opacity-80"
+                    />
+
+                    <div className="flex flex-col gap-2 p-3">
+                      <h3 className="truncate font-title text-title-sm text-dark-on-surface">
+                        {clip.title}
+                      </h3>
+
+                      <p className="font-body text-body-xxs text-dark-on-surface-variant">
+                        {clip.authorName} · Highlight
+                      </p>
+
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-mono-xxs text-dark-secondary">
+                          {clip.durationLabel}
+                        </span>
+
+                        <span className="text-[10px] text-dark-on-surface-variant">
+                          {clip.viewsLabel} Views
+                        </span>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                icon="bolt"
+                heading="No Highlights Yet"
+                description="Capture your best moments and turn them into shareable clips."
+              />
+            )}
+          </section>
+
+        </div>
       </MotionMain>
 
-      {/* 3. RIGHT SIDEBAR â€” STREAM QUEUE & CREATORS - tighter */}
+      {/* Right-Side Replay Vault */}
       <MotionAside
         aria-label="Stream queue and active streamers"
-        className="h-full flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
+        className="flex w-80 max-w-full shrink-0 flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low p-4"
       >
-        <div className="flex flex-col gap-gutter-sm">
-          <div className="flex items-center justify-between">
-            <h2 className="font-headline text-headline-sm text-dark-on-surface">
-              Replay Vault
-            </h2>
-            <button
-              type="button"
-              onClick={() => setFilter('all')}
-              className="px-gutter-xs py-1 rounded bg-dark-surface-container clay-pill text-dark-secondary hover:bg-dark-surface-container-high transition-colors"
-            >
-              <span className="font-label text-label-sm">See All</span>
-            </button>
-          </div>
+        <div className="flex flex-col gap-3">
 
-          <article className="p-3 rounded-xl bg-dark-surface-container clay-card flex flex-col gap-gutter-xs">
-            <div className="flex items-center justify-between">
-              <span className="font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant">
+          {/* Capture Stats */}
+          <article className="rounded-xl bg-dark-surface-container p-3">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="text-sm font-medium text-dark-on-surface">
                 Capture Stats
               </span>
-              <span className="px-gutter-xs py-0.5 rounded-full bg-dark-tertiary-container text-dark-on-tertiary-container">
-                <span className="font-label text-label-sm">60fps Ready</span>
+
+              <span className="cursor-pointer text-xs text-purple-400 hover:text-purple-300">
+                See All
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-gutter-xs">
-              <div className="p-2.5 rounded-lg bg-dark-surface-container-lowest clay-inset flex flex-col">
-                <span className="font-headline text-headline-sm text-dark-secondary tabular-nums">
-                  18.4h
+            <div className="grid grid-cols-2 gap-4 border-t border-dark-outline-variant/20 pt-3">
+
+              {/* Hours Streamed */}
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="whitespace-nowrap text-2xl font-bold leading-tight text-cyan-400">
+                  {totalStreamedHours}h
                 </span>
-                <span className="font-body text-body-sm text-dark-on-surface-variant">
-                  Streamed
+
+                <span className="text-xs leading-snug text-cyan-300">
+                  Hours Streamed
                 </span>
               </div>
-              <div className="p-2.5 rounded-lg bg-dark-surface-container-lowest clay-inset flex flex-col">
-                <span className="font-headline text-headline-sm text-dark-primary tabular-nums">
-                  42
+
+              {/* Saved Clips */}
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="whitespace-nowrap text-2xl font-bold leading-tight text-purple-400">
+                  {savedClipsCount}
                 </span>
-                <span className="font-body text-body-sm text-dark-on-surface-variant">
+
+                <span className="text-xs leading-snug text-purple-300">
                   Saved Clips
                 </span>
               </div>
+
             </div>
           </article>
 
-          <div className="flex flex-col gap-gutter-xs">
-            <div className="flex items-center justify-between">
-              <h3 className="font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant">
-                Up Next
-              </h3>
-              <span className="font-mono text-mono-sm text-dark-secondary tabular-nums">
-                3 Queued
-              </span>
-            </div>
-
-            <p className="p-2.5 rounded-lg bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant">
-              No clips queued yet.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-gutter-xs pt-2 border-t border-dark-outline-variant/50">
-          <div className="flex items-center justify-between">
-            <h3 className="font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant">
-              Squad Streamers
-            </h3>
-            <span className="font-label text-label-sm text-dark-tertiary tabular-nums">
-              0 Live
+          {/* Up Next */}
+          <article className="flex flex-col gap-2 rounded-xl bg-dark-surface-container p-3">
+            <span className="text-xs font-medium text-dark-on-surface-variant">
+              Up Next
             </span>
-          </div>
-          <p className="p-2.5 rounded-lg bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant">
-            No squad streamers are live right now.
-          </p>
+
+            {queuedCount > 0 ? (
+              <span className="font-mono text-mono-xxs text-dark-secondary">
+                {queuedCount} Queued
+              </span>
+            ) : (
+              <span className="font-body text-body-xxs text-dark-on-surface-variant">
+                No clips queued yet
+              </span>
+            )}
+          </article>
+
+          {/* Squad Streamers */}
+          <article className="flex flex-col gap-2 rounded-xl bg-dark-surface-container p-3">
+            <span className="text-xs font-medium text-dark-on-surface-variant">
+              Squad Streamers
+            </span>
+
+            {liveCount > 0 ? (
+              <span className="font-mono text-mono-xxs text-dark-secondary">
+                {liveCount} Live
+              </span>
+            ) : (
+              <span className="font-body text-body-xxs text-dark-on-surface-variant">
+                No squad streamers are live right now
+              </span>
+            )}
+          </article>
+
         </div>
       </MotionAside>
     </>
