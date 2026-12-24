@@ -25,6 +25,7 @@ interface SystemMonitorAppProps {
   onMaximize?: () => void;
   onClose?: () => void;
 }
+import { Icon } from '../../../../components/Icon';
 
 interface MonitorProcessRow {
   pid: number;
@@ -329,9 +330,7 @@ export const SystemMonitorApp: React.FC<SystemMonitorAppProps> = ({
       <article className="w-full max-w-4xl rounded-lg bg-dark-surface-container-low/95 backdrop-blur-xl border border-dark-outline-variant/60 shadow-2xl flex flex-col overflow-hidden">
         <header className="px-gutter-md py-gutter-sm bg-dark-surface-container-high/90 border-b border-dark-outline-variant/40 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-gutter-sm">
-            <span className="material-symbols-outlined text-body-md text-dark-tertiary" aria-hidden="true">
-              monitoring
-            </span>
+            <Icon name="monitoring" size={14} className="text-dark-tertiary" aria-hidden="true" />
             <span className="font-title text-title-sm text-dark-on-surface">
               System Monitor — {hostLive ? `Ubuntu (${linuxEnv?.distro}) Live Telemetry` : 'WryxOS Runtime Telemetry'}
             </span>

@@ -24,6 +24,7 @@ function InfoRow({ label, children }: { label: string; children: React.ReactNode
     </div>
   );
 }
+import { Icon } from '../../../../components/Icon';
 
 function isSafeHomepage(homepage: string | undefined): homepage is string {
   return typeof homepage === 'string' && /^https?:\/\//i.test(homepage);
@@ -75,15 +76,11 @@ export const DetailsView: React.FC<{ pkg: WryxPkgController }> = ({ pkg }) => {
       <div className="flex flex-col gap-gutter-sm pb-gutter-sm" data-permission-revision={pkg.permissionRevision}>
         <div className="flex items-center gap-gutter-sm flex-wrap">
           <PkgButton small onClick={pkg.closeDetail}>
-            <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
-              arrow_back
-            </span>
+            <Icon name="arrow_back" size={14} aria-hidden="true" />
             Back
           </PkgButton>
           <div className="w-10 h-10 rounded-md bg-dark-primary-container/25 border border-dark-primary/40 text-dark-primary flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-headline-sm" aria-hidden="true">
-              {metadata.icon}
-            </span>
+            <Icon name={metadata.icon} size={20} aria-hidden="true" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-gutter-xs flex-wrap">
@@ -267,9 +264,7 @@ export const DetailsView: React.FC<{ pkg: WryxPkgController }> = ({ pkg }) => {
                             : 'bg-dark-surface-container-high text-dark-on-surface-variant border-dark-outline-variant/50'
                         }`}
                       >
-                        <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
-                          {granted ? 'check_circle' : 'block'}
-                        </span>
+                        <Icon name={granted ? 'check_circle' : 'block'} size={14} aria-hidden="true" />
                         {granted ? 'Granted' : 'Revoked'}
                       </button>
                     ) : (
@@ -302,15 +297,11 @@ export const DetailsView: React.FC<{ pkg: WryxPkgController }> = ({ pkg }) => {
     <div className="flex flex-col gap-gutter-sm pb-gutter-sm">
       <div className="flex items-center gap-gutter-sm flex-wrap">
         <PkgButton small onClick={pkg.closeDetail}>
-          <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
-            arrow_back
-          </span>
+          <Icon name="arrow_back" size={14} aria-hidden="true" />
           Back
         </PkgButton>
         <div className="w-10 h-10 rounded-md bg-warning/10 border border-warning/35 text-warning flex items-center justify-center shrink-0">
-          <span className="material-symbols-outlined text-headline-sm" aria-hidden="true">
-            terminal
-          </span>
+          <Icon name="terminal" size={20} aria-hidden="true" />
         </div>
         <div className="min-w-0">
           <div className="flex items-center gap-gutter-xs flex-wrap">

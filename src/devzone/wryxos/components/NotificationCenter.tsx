@@ -16,6 +16,7 @@ interface NotificationCenterProps {
   onClose: () => void;
   position?: 'top-right' | 'bottom-right';
 }
+import { Icon } from '../../../components/Icon';
 
 /** Only http(s) URLs are safe to hand to window.open or Audio. */
 export function isSafeNotificationUrl(value: unknown): value is string {
@@ -147,9 +148,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
       {/* Header */}
       <div className="flex items-center justify-between px-gutter-md py-gutter-sm border-b border-dark-outline-variant/40 bg-dark-surface-container-low/50">
         <div className="flex items-center gap-gutter-sm">
-          <span className="material-symbols-outlined text-body-md text-dark-primary" aria-hidden="true">
-            notifications
-          </span>
+          <Icon name="notifications" size={14} className="text-dark-primary" aria-hidden="true" />
           <span className="font-title text-title-sm text-dark-on-surface">Notifications</span>
           {getUnreadCount() > 0 && (
             <span className="px-1.5 py-0.5 text-xs rounded-full bg-danger text-white font-mono">
@@ -182,7 +181,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
             className="p-1 rounded hover:bg-dark-surface-container-high text-dark-on-surface"
             aria-label="Close notifications"
           >
-            <span className="material-symbols-outlined text-body-md">close</span>
+            <Icon name="close" size={14} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -191,7 +190,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
       <div className="flex-1 overflow-auto">
         {filteredNotifications.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-8 text-dark-on-surface-variant">
-            <span className="material-symbols-outlined text-headline-md mb-2">notifications_off</span>
+            <Icon name="notifications_off" className="mb-2" aria-hidden="true" />
             <span className="font-body text-body-sm">
               {filter === 'unread'
                 ? 'All caught up! No unread notifications.'
@@ -269,12 +268,7 @@ function NotificationItem({
         onClick={onToggleExpand}
       >
         <div className="flex items-start gap-gutter-sm flex-1 min-w-0">
-          <span
-            className={`material-symbols-outlined text-body-md shrink-0 ${getPriorityColor(notification.priority)}`}
-            aria-hidden="true"
-          >
-            {getCategoryIcon(notification.category)}
-          </span>
+          <Icon name={getCategoryIcon(notification.category)} size={14} className="shrink-0 ${'getPriorityColor(notification.priority)'}" aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-gutter-xs">
               <span className={`font-title text-title-xs text-dark-on-surface ${isUnread ? 'font-semibold' : ''} truncate`}>
@@ -314,9 +308,7 @@ function NotificationItem({
             title={isUnread ? 'Mark as read' : 'Already read'}
             aria-label={isUnread ? 'Mark as read' : 'Already read'}
           >
-            <span className="material-symbols-outlined text-body-sm">
-              {isUnread ? 'mark_email_read' : 'mark_email_unread'}
-            </span>
+            <Icon name={isUnread ? 'mark_email_read' : 'mark_email_unread'} size={14} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -325,9 +317,7 @@ function NotificationItem({
             title={notification.archived ? 'Unarchive' : 'Archive'}
             aria-label={notification.archived ? 'Unarchive' : 'Archive'}
           >
-            <span className="material-symbols-outlined text-body-sm">
-              {notification.archived ? 'unarchive' : 'archive'}
-            </span>
+            <Icon name={notification.archived ? 'unarchive' : 'archive'} size={14} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -336,7 +326,7 @@ function NotificationItem({
             title="Dismiss"
             aria-label="Dismiss"
           >
-            <span className="material-symbols-outlined text-body-sm">close</span>
+            <Icon name="close" size={14} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -407,15 +397,10 @@ export const Toast: React.FC<ToastProps> = ({ notification, onDismiss, onAction,
       aria-live="polite"
     >
       <div className="flex items-start gap-gutter-sm">
-        <span
-          className="material-symbols-outlined text-body-md shrink-0 mt-0.5"
-          aria-hidden="true"
-        >
-          {notification.category === 'security' ? 'shield' :
+        <Icon name={notification.category === 'security' ? 'shield' :
            notification.category === 'package' ? 'extension' :
            notification.category === 'update' ? 'system_update' :
-           'notifications'}
-        </span>
+           'notifications'} size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
         <div className="flex-1 min-w-0">
           <div className="font-title text-title-xs text-white truncate">
             {notification.title}
@@ -444,7 +429,7 @@ export const Toast: React.FC<ToastProps> = ({ notification, onDismiss, onAction,
           className="p-1 rounded hover:bg-white/10 text-white/70 shrink-0"
           aria-label="Dismiss"
         >
-          <span className="material-symbols-outlined text-body-sm">close</span>
+          <Icon name="close" size={14} aria-hidden="true" />
         </button>
       </div>
     </div>

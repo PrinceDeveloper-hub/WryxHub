@@ -16,10 +16,6 @@
   font-family: "Space Mono", "Reddit Mono", monospace;
 }
 
-.study-zone .material-symbols-filled {
-  font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24;
-}
-
 .study-zone.study-theme-dark .v4-workspace-bg {
   background-color: #07090e;
   background-image:

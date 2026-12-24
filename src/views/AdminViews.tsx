@@ -12,6 +12,7 @@ import {
 import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
 import { SafeImage } from '../components/SafeImage';
+import { AdminStreamsScreen } from './AdminStreamsScreen';
 
 interface AdminViewsProps {
   screen: 'admin-overview' | 'admin-users' | 'admin-moderation' | 'admin-streams';

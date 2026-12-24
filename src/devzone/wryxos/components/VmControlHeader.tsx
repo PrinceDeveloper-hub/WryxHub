@@ -1,5 +1,6 @@
 import React from 'react';
 import { TelemetrySnapshot, VmStatus, WindowLayoutMode } from '../types/wryxos';
+import { Icon } from '../../../components/Icon';
 
 interface VmControlHeaderProps {
   vmStatus: VmStatus;
@@ -107,9 +108,7 @@ export const VmControlHeader: React.FC<VmControlHeaderProps> = ({
             onClick={onSaveAll}
             className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-bright transition-colors duration-state-change whitespace-nowrap shrink-0"
           >
-            <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-              save
-            </span>
+            <Icon name="save" size={14} aria-hidden="true" />
             <span className="font-label text-label-lg">
               {hasUnsavedFiles ? 'Save All*' : 'Save All'}
             </span>
@@ -122,9 +121,7 @@ export const VmControlHeader: React.FC<VmControlHeaderProps> = ({
             onClick={onRefreshStats}
             className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-bright transition-colors duration-state-change whitespace-nowrap shrink-0"
           >
-            <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-              refresh
-            </span>
+            <Icon name="refresh" size={14} aria-hidden="true" />
             <span className="font-label text-label-lg">Refresh Stats</span>
           </button>
         )}
@@ -135,9 +132,7 @@ export const VmControlHeader: React.FC<VmControlHeaderProps> = ({
           disabled={vmStatus === 'restarting'}
           className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-bright disabled:opacity-50 transition-colors duration-state-change whitespace-nowrap shrink-0"
         >
-          <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-            restart_alt
-          </span>
+          <Icon name="restart_alt" size={14} aria-hidden="true" />
           <span className="font-label text-label-lg">Restart</span>
         </button>
 
@@ -148,9 +143,7 @@ export const VmControlHeader: React.FC<VmControlHeaderProps> = ({
           aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
           title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
         >
-          <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-            {isFullscreen ? 'fullscreen_exit' : 'fullscreen'}
-          </span>
+          <Icon name={isFullscreen ? 'fullscreen_exit' : 'fullscreen'} size={14} aria-hidden="true" />
           <span className="font-label text-label-lg">{isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</span>
         </button>
         <button
@@ -164,9 +157,7 @@ export const VmControlHeader: React.FC<VmControlHeaderProps> = ({
               : 'bg-dark-error-container text-dark-on-error-container hover:bg-danger hover:text-on-danger'
           }`}
         >
-          <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-            power_settings_new
-          </span>
+          <Icon name="power_settings_new" size={14} aria-hidden="true" />
           <span className="font-label text-label-lg">
             {vmStatus === 'stopped' ? 'Start WryxOS' : 'Power Off'}
           </span>

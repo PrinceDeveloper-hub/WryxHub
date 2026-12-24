@@ -3,6 +3,7 @@ import { DESIGN_IMAGES, inferStudySubject } from './studyData';
 import { ChatMessage, MissionTask, ScreenId, StudyFileRecord, TutorMode } from './types';
 import { SmartImage } from './SmartImage';
 import { WorkspaceShell } from './WorkspaceShell';
+import { Icon } from '../Icon';
 
 interface AiTutorScreenProps {
   isDark: boolean;
@@ -210,9 +211,7 @@ export function AiTutorScreen({
           aria-label="Toggle theme"
           className="inline-flex items-center justify-center w-9 h-9 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] hover:border-light-primary [.study-theme-dark_&]:hover:border-white/25 transition-colors cursor-pointer"
         >
-          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-            {isDark ? 'light_mode' : 'dark_mode'}
-          </span>
+          <Icon name={isDark ? 'light_mode' : 'dark_mode'} aria-hidden="true" />
         </button>
 
         <SmartImage
@@ -265,9 +264,7 @@ export function AiTutorScreen({
                           : 'text-left px-3.5 py-2.5 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] text-light-on-surface-variant [.study-theme-dark_&]:text-[#7f8ea3] hover:text-light-on-surface [.study-theme-dark_&]:hover:text-[#f0f4fc] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] flex items-center gap-2.5 transition-colors cursor-pointer text-[0.82rem]'
                       }
                     >
-                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                        {mode.icon}
-                      </span>
+                      <Icon name={mode.icon} aria-hidden="true" />
                       <span>{mode.label}</span>
                     </button>
                   );
@@ -340,12 +337,7 @@ export function AiTutorScreen({
                             : 'text-left p-3 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] hover:border-light-primary/60 [.study-theme-dark_&]:hover:border-[#00f5d4]/50 flex items-center gap-2.5 cursor-pointer transition-colors'
                         }
                       >
-                        <span
-                          className="material-symbols-outlined text-[20px] text-light-primary [.study-theme-dark_&]:text-[#00f5d4] shrink-0"
-                          aria-hidden="true"
-                        >
-                          description
-                        </span>
+                        <Icon name="description" size={20} className="text-dark-primary shrink-0" aria-hidden="true" />
                         <span className="flex flex-col min-w-0">
                           <span className="text-[0.8rem] font-semibold text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] truncate">
                             {file.fileName}
@@ -379,9 +371,7 @@ export function AiTutorScreen({
             }}
             className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[6px] bg-gradient-to-r from-[#9d4edd] to-[#3b82f6] text-white font-bold text-[0.82rem] hover:brightness-110 transition-all cursor-pointer whitespace-nowrap"
           >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              quiz
-            </span>
+            <Icon name="quiz" aria-hidden="true" />
             <span>Test This Topic with Quick Quiz</span>
           </button>
         </section>
@@ -393,9 +383,7 @@ export function AiTutorScreen({
               role="status"
               className="p-3 rounded-[6px] bg-[#9F6607]/10 [.study-theme-dark_&]:bg-[#ffb703]/10 border border-[#9F6607]/30 [.study-theme-dark_&]:border-[#ffb703]/30 text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] flex items-start gap-2.5 text-xs leading-relaxed"
             >
-              <span className="material-symbols-outlined text-[18px] text-[#9F6607] [.study-theme-dark_&]:text-[#ffb703] mt-0.5 shrink-0" aria-hidden="true">
-                cloud_off
-              </span>
+              <Icon name="cloud_off" className="text-dark-primary mt-0.5 shrink-0" aria-hidden="true" />
               <span>
                 AI Tutor is not connected yet. Curated Quick Quizzes, Focus Sessions, and local
                 Analytics work without the backend.
@@ -528,9 +516,7 @@ export function AiTutorScreen({
               role="status"
               className="p-3 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] flex items-center gap-2 text-xs text-light-on-surface-variant [.study-theme-dark_&]:text-[#7f8ea3]"
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                info
-              </span>
+              <Icon name="info" aria-hidden="true" />
               <span>{notice}</span>
             </div>
           ) : null}
@@ -540,9 +526,7 @@ export function AiTutorScreen({
               role="alert"
               className="p-3 rounded-[6px] bg-light-error-container [.study-theme-dark_&]:bg-dark-error-container text-light-on-error-container [.study-theme-dark_&]:text-dark-on-error-container flex items-center gap-2 text-xs"
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                error
-              </span>
+              <Icon name="error" aria-hidden="true" />
               <span>{errorMsg}</span>
             </div>
           ) : null}
@@ -563,9 +547,7 @@ export function AiTutorScreen({
               title="Uploads need backend support"
               className="inline-flex items-center justify-center w-9 h-9 rounded-[6px] text-light-on-surface-variant [.study-theme-dark_&]:text-[#7f8ea3] hover:text-light-on-surface [.study-theme-dark_&]:hover:text-[#f0f4fc] transition-colors shrink-0 cursor-pointer"
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                attach_file
-              </span>
+              <Icon name="attach_file" aria-hidden="true" />
             </button>
             <input
               type="text"
@@ -586,9 +568,7 @@ export function AiTutorScreen({
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[4px] bg-light-primary text-white [.study-theme-dark_&]:bg-[#00f5d4] [.study-theme-dark_&]:text-black font-bold font-v4-mono text-[0.75rem] hover:opacity-95 transition-opacity shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
             >
               <span>{isSending ? 'Sending...' : 'Send'}</span>
-              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                send
-              </span>
+              <Icon name="send" size={15} aria-hidden="true" />
             </button>
           </form>
         </section>
@@ -596,3 +576,4 @@ export function AiTutorScreen({
     </WorkspaceShell>
   );
 }
+

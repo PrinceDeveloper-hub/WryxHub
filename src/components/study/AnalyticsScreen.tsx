@@ -8,6 +8,7 @@ import {
 } from './types';
 import { SmartImage } from './SmartImage';
 import { WorkspaceShell } from './WorkspaceShell';
+import { Icon } from '../Icon';
 
 interface AnalyticsScreenProps {
   isDark: boolean;
@@ -68,9 +69,7 @@ export function AnalyticsScreen({
         aria-label="Toggle theme"
         className="inline-flex items-center justify-center w-9 h-9 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] hover:border-light-primary [.study-theme-dark_&]:hover:border-white/25 transition-colors cursor-pointer shrink-0"
       >
-        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-          {isDark ? 'light_mode' : 'dark_mode'}
-        </span>
+        <Icon name={isDark ? 'light_mode' : 'dark_mode'} aria-hidden="true" />
       </button>
     </header>
   );
@@ -97,12 +96,7 @@ export function AnalyticsScreen({
                 {totalQuizzes > 0 ? 'From your local quiz attempts' : 'No quiz attempts yet'}
               </div>
             </div>
-            <span
-              className="material-symbols-outlined text-[22px] text-light-on-surface-variant [.study-theme-dark_&]:text-[#7f8ea3] opacity-50 shrink-0"
-              aria-hidden="true"
-            >
-              verified
-            </span>
+            <Icon name="verified" size={22} className="text-dark-on-surface-variant opacity-50 shrink-0" aria-hidden="true" />
           </article>
 
           <article className="bg-light-surface-container-lowest [.study-theme-dark_&]:bg-[#0d121c] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] rounded-[8px] px-[1.15rem] py-4 flex justify-between items-start gap-3">
@@ -117,12 +111,7 @@ export function AnalyticsScreen({
                 {totalQuestionsAnswered} questions answered
               </div>
             </div>
-            <span
-              className="material-symbols-outlined text-[22px] text-light-on-surface-variant [.study-theme-dark_&]:text-[#7f8ea3] opacity-50 shrink-0"
-              aria-hidden="true"
-            >
-              task_alt
-            </span>
+            <Icon name="task_alt" size={22} className="text-dark-on-surface-variant opacity-50 shrink-0" aria-hidden="true" />
           </article>
 
           <article className="bg-light-surface-container-lowest [.study-theme-dark_&]:bg-[#0d121c] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] rounded-[8px] px-[1.15rem] py-4 flex justify-between items-start gap-3">
@@ -137,12 +126,7 @@ export function AnalyticsScreen({
                 From this local session
               </div>
             </div>
-            <span
-              className="material-symbols-outlined text-[22px] text-light-on-surface-variant [.study-theme-dark_&]:text-[#7f8ea3] opacity-50 shrink-0"
-              aria-hidden="true"
-            >
-              schedule
-            </span>
+            <Icon name="schedule" size={22} className="text-dark-on-surface-variant opacity-50 shrink-0" aria-hidden="true" />
           </article>
 
           <article className="bg-light-surface-container-lowest [.study-theme-dark_&]:bg-[#0d121c] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] rounded-[8px] px-[1.15rem] py-4 flex justify-between items-start gap-3">
@@ -157,12 +141,7 @@ export function AnalyticsScreen({
                 {reviewCount} subjects need review
               </div>
             </div>
-            <span
-              className="material-symbols-outlined text-[22px] text-light-on-surface-variant [.study-theme-dark_&]:text-[#7f8ea3] opacity-50 shrink-0"
-              aria-hidden="true"
-            >
-              psychology
-            </span>
+            <Icon name="psychology" size={22} className="text-dark-on-surface-variant opacity-50 shrink-0" aria-hidden="true" />
           </article>
         </section>
 
@@ -186,12 +165,7 @@ export function AnalyticsScreen({
 
             {!hasTrendData ? (
               <div className="flex-1 flex flex-col items-center justify-center gap-3 py-8 px-4 rounded-[8px] border border-dashed border-light-outline-variant [.study-theme-dark_&]:border-white/[0.12] bg-light-surface-container-low/60 [.study-theme-dark_&]:bg-white/[0.02] text-center">
-                <span
-                  className="material-symbols-outlined text-[30px] text-light-on-surface-variant [.study-theme-dark_&]:text-[#7f8ea3]"
-                  aria-hidden="true"
-                >
-                  insights
-                </span>
+                <Icon name="insights" size={30} className="text-dark-on-surface-variant" aria-hidden="true" />
                 <div className="flex flex-col gap-1">
                   <span className="text-[0.86rem] font-semibold text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc]">
                     No quiz accuracy data yet
@@ -206,9 +180,7 @@ export function AnalyticsScreen({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[6px] bg-light-primary text-white [.study-theme-dark_&]:bg-[#00f5d4] [.study-theme-dark_&]:text-black font-v4-mono text-[0.72rem] font-bold uppercase tracking-[0.06em] cursor-pointer hover:opacity-95 transition-opacity"
                 >
                   <span>Open Quick Quiz</span>
-                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                    arrow_forward
-                  </span>
+                  <Icon name="arrow_forward" size={15} aria-hidden="true" />
                 </button>
               </div>
             ) : (
@@ -297,12 +269,7 @@ export function AnalyticsScreen({
 
             <div className="p-3 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-white/[0.02] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] flex flex-col gap-2">
               <div className="flex items-start gap-2">
-                <span
-                  className="material-symbols-outlined text-[16px] text-light-primary [.study-theme-dark_&]:text-[#00f5d4] mt-0.5 shrink-0"
-                  aria-hidden="true"
-                >
-                  auto_awesome
-                </span>
+                <Icon name="auto_awesome" size={16} className="text-dark-primary mt-0.5 shrink-0" aria-hidden="true" />
                 <p className="text-[0.74rem] text-light-on-surface-variant [.study-theme-dark_&]:text-[#7f8ea3] leading-relaxed text-balance">
                   {aiInsight}
                 </p>
@@ -319,3 +286,4 @@ export function AnalyticsScreen({
     </WorkspaceShell>
   );
 }
+

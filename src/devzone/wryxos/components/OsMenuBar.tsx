@@ -27,6 +27,7 @@ interface OsMenuBarProps {
   onExitFullscreen: () => void;
   onResetWindows: () => void;
 }
+import { Icon } from '../../../components/Icon';
 
 type MenuKey = 'apps' | 'file' | 'view' | 'window' | 'help' | null;
 
@@ -124,9 +125,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
           onClick={(e) => toggleMenu(e, 'apps')}
           className="flex items-center gap-1.5 px-2.5 py-1 rounded hover:bg-dark-surface-container-high text-dark-on-surface transition-colors duration-state-change whitespace-nowrap shrink-0"
         >
-          <span className="material-symbols-outlined text-body-md text-dark-primary" aria-hidden="true">
-            {isFullscreen ? 'deployed_code' : 'terminal'}
-          </span>
+          <Icon name={isFullscreen ? 'deployed_code' : 'terminal'} size={14} className="text-dark-primary" aria-hidden="true" />
           <span className="font-title text-title-sm">WryxOS</span>
         </button>
 
@@ -195,9 +194,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
                 }}
                 className="flex items-center gap-2.5 px-3 py-1.5 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
               >
-                <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                  public
-                </span>
+                <Icon name="public" size={14} aria-hidden="true" />
                 <span className="font-body text-body-sm">Chromium (WryxOS Browser)</span>
               </li>
             )}
@@ -209,9 +206,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
               }}
               className="flex items-center gap-2.5 px-3 py-1.5 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
             >
-              <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                terminal
-              </span>
+              <Icon name="terminal" size={14} aria-hidden="true" />
               <span className="font-body text-body-sm">Wryxterm (KERNEXT)</span>
             </li>
             <li
@@ -222,9 +217,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
               }}
               className="flex items-center gap-2.5 px-3 py-1.5 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
             >
-              <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                folder
-              </span>
+              <Icon name="folder" size={14} aria-hidden="true" />
               <span className="font-body text-body-sm">File Manager</span>
             </li>
             <li
@@ -235,9 +228,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
               }}
               className="flex items-center gap-2.5 px-3 py-1.5 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
             >
-              <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                code
-              </span>
+              <Icon name="code" size={14} aria-hidden="true" />
               <span className="font-body text-body-sm">Code Editor</span>
             </li>
             <li
@@ -248,9 +239,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
               }}
               className="flex items-center gap-2.5 px-3 py-1.5 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
             >
-              <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                monitoring
-              </span>
+              <Icon name="monitoring" size={14} aria-hidden="true" />
               <span className="font-body text-body-sm">System Monitor</span>
             </li>
             <li
@@ -261,9 +250,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
               }}
               className="flex items-center gap-2.5 px-3 py-1.5 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
             >
-              <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                deployed_code
-              </span>
+              <Icon name="deployed_code" size={14} aria-hidden="true" />
               <span className="font-body text-body-sm">WryxPKG Application Manager</span>
             </li>
             {!isFullscreen && (
@@ -275,9 +262,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
                 }}
                 className="flex items-center gap-2.5 px-3 py-1.5 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
               >
-                <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                  public
-                </span>
+                <Icon name="public" size={14} aria-hidden="true" />
                 <span className="font-body text-body-sm">Chromium (WryxOS Browser)</span>
               </li>
             )}
@@ -290,9 +275,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
               }}
               className="flex items-center gap-2.5 px-3 py-1.5 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
             >
-              <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                tune
-              </span>
+              <Icon name="tune" size={14} aria-hidden="true" />
               <span className="font-body text-body-sm">OS Settings</span>
             </li>
           </ul>
@@ -356,7 +339,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
             >
               <span className="font-body text-body-sm">Desktop Multi-Window</span>
               {layoutMode === 'desktop' && !isFullscreen && (
-                <span className="material-symbols-outlined text-body-sm text-success">check</span>
+                <Icon name="check" size={14} className="text-dark-primary" aria-hidden="true" />
               )}
             </li>
             <li
@@ -369,7 +352,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
             >
               <span className="font-body text-body-sm">Focus: Wryxterm</span>
               {layoutMode === 'focused-terminal' && (
-                <span className="material-symbols-outlined text-body-sm text-success">check</span>
+                <Icon name="check" size={14} className="text-dark-primary" aria-hidden="true" />
               )}
             </li>
             <li
@@ -382,7 +365,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
             >
               <span className="font-body text-body-sm">Focus: Code Editor</span>
               {layoutMode === 'focused-editor' && (
-                <span className="material-symbols-outlined text-body-sm text-success">check</span>
+                <Icon name="check" size={14} className="text-dark-primary" aria-hidden="true" />
               )}
             </li>
             <li
@@ -395,7 +378,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
             >
               <span className="font-body text-body-sm">Focus: System Monitor</span>
               {layoutMode === 'focused-monitor' && (
-                <span className="material-symbols-outlined text-body-sm text-success">check</span>
+                <Icon name="check" size={14} className="text-dark-primary" aria-hidden="true" />
               )}
             </li>
             <li role="separator" className="my-1 border-t border-dark-outline-variant/40" />
@@ -431,7 +414,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
               }}
               className="flex items-center gap-2 px-3 py-1.5 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
             >
-              <span className="material-symbols-outlined text-body-md">grid_view</span>
+              <Icon name="grid_view" size={14} aria-hidden="true" />
               <span className="font-body text-body-sm">Reset Window Positions</span>
             </li>
           </ul>
@@ -492,18 +475,8 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
       {/* Right System Tray */}
       <div className="flex items-center gap-gutter-md text-dark-on-surface shrink-0">
         <div className="hidden sm:flex items-center gap-gutter-sm text-dark-on-surface-variant">
-          <span
-            className="material-symbols-outlined text-body-md"
-            title={typeof navigator !== 'undefined' && navigator.onLine ? 'Browser network online' : 'Browser network offline'}
-          >
-            wifi
-          </span>
-          <span
-            className="material-symbols-outlined text-body-md"
-            title="Browser audio output"
-          >
-            volume_up
-          </span>
+          <Icon name="wifi" title={typeof navigator !== 'undefined' && navigator.onLine ? 'Browser network online' : 'Browser network offline'} aria-hidden="true" />
+          <Icon name="volume_up" title="Browser audio output" aria-hidden="true" />
           {/* Notification Bell */}
           <button
             type="button"
@@ -511,9 +484,7 @@ export const OsMenuBar: React.FC<OsMenuBarProps> = ({
             className="relative p-1.5 rounded hover:bg-dark-surface-container-high text-dark-on-surface transition-colors"
             aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
           >
-            <span className="material-symbols-outlined text-body-md">
-              {unreadCount > 0 ? 'notifications_active' : 'notifications_none'}
-            </span>
+            <Icon name="0 ? 'notifications_active' : 'notifications_none'}" size={14} aria-hidden="true" />
             {unreadCount > 0 && (
               <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-danger text-white text-[10px] font-mono flex items-center justify-center">
                 {unreadCount > 9 ? '9+' : unreadCount}

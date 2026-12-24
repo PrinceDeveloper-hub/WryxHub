@@ -35,7 +35,7 @@ supabase functions deploy api jamendo study-files
 ```
 
 - No lint script; do not invent `pnpm lint`. Verify with `pnpm typecheck` + `pnpm test`.
-- `pnpm test` only globs `src/utils/*.test.ts`. Put pure-logic tests there (no DOM/Vitest). `wryxBridgeLinux.test.ts` imports companion TS validators directly; `wryxosSystem.test.ts` intentionally logs `[Lifecycle] boot hook failed` — 202 passing is green.
+- `pnpm test` only globs `src/utils/*.test.ts`. Put pure-logic tests there (no DOM/Vitest). `wryxBridgeLinux.test.ts` imports companion TS validators directly; `wryxosSystem.test.ts` intentionally logs `[Lifecycle] boot hook failed` — that line is expected, not a failure.
 - `tsc -b` is project-wide and incremental (`node_modules/.tmp`); no single-file check. Strict flags `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch` are on, so unused imports/params fail the build.
 - Copy `.env.example` to `.env.local`; never commit `.env.local`. Only `VITE_*` reaches the browser.
 - **Env precedence gotcha:** Vite loads `.env.development.local` over `.env.local` in dev. An empty `VITE_CLERK_PUBLISHABLE_KEY=` there disables Clerk and therefore also the Supabase live backend (silent local-only mode).
@@ -63,12 +63,11 @@ src/
   index.css             Tailwind tokens and clay-* utilities
 shared/                 pure rules shared with Edge Functions (mirrored in superseded copies under supabase/functions/_shared/)
 supabase/
-  migrations/           schema + RLS/storage/realtime (73 tables)
+  migrations/           schema + RLS/storage/realtime (73 tables) + streams schema
   functions/api/        one router Edge Function; modules in core/
   functions/jamendo/    Jamendo proxy
   functions/study-files/ Study file list + signed URLs
   functions/_shared/    db.ts, schemaMap.ts, mirrored shared rules
-scripts/migrate-convex-to-supabase.mjs  data import script
 nginx.conf, vercel.json static deploy config
 ```
 
@@ -76,7 +75,7 @@ nginx.conf, vercel.json static deploy config
 
 ## Routing and navigation
 
-- URLs are the source of truth. `src/routes/paths.ts` maps screens to paths (`/overview`, `/inbox`, `/friends`, `/discover`, `/crew`, `/streams`, `/music`, `/dev-zone`, `/design-zone`, `/settings`, `/call`, `/call/direct`, `/zones/<slug>`, `/streams/<id>`, `/admin/*`).
+- URLs are the source of truth. `src/routes/paths.ts` maps screens to paths (`/overview`, `/inbox`, `/friends`, `/discover`, `/crew`, `/streams`, `/streams/setup`, `/music`, `/dev-zone`, `/design-zone`, `/settings`, `/call`, `/call/direct`, `/zones/<slug>`, `/streams/live/<externalId>`, `/streams/<replayId>`, `/admin/*`).
 - `src/main.tsx` has one `WorkspaceRoute` catch-all so the workspace never remounts. `src/App.tsx` syncs `activeScreen` from the pathname in an effect via `resolveRoute`. Switch screens by navigating with `screenPath` / `zonePath`, never by setting `activeScreen` alone.
 - Public guest pages from `src/pages/guest/*` render under `GuestLayout` (`/`, `/manifesto`, `/arsenal`, `/signal`). Auth pages: `/login`, `/signup`, `/admin/login`. Legacy `/app` redirects.
 - `/zones/<slug>` opens `dashboard`, unless the zone is `dev` (`id` or name) → `dev-zone`, or `design` → `design-zone`. A zone with `slug === 'study'` renders `StudyZoneView`; study tabs are query params (`/zones/study?tab=...`), not `/zones/study/<tab>`.
@@ -85,7 +84,7 @@ nginx.conf, vercel.json static deploy config
 
 ## Supabase backend
 
-- `supabase/functions/api` is one Edge Function router: POST `{ fn: "module.action", args }`. Modules are registered in `index.ts`: `users`, `friends`, `inbox`, `chat`, `calls`, `signaling`, `voiceChannels`, `watchParty`, `music`, `parties`, `admin`, `study`, `files`, `workspace`, `emails`. It uses the service-role client server-side; clients never choose their own user id and never hold service keys.
+- `supabase/functions/api` is one Edge Function router: POST `{ fn: "module.action", args }`. Modules are registered in `index.ts`: `users`, `friends`, `inbox`, `chat`, `calls`, `signaling`, `voiceChannels`, `watchParty`, `music`, `parties`, `admin`, `study`, `files`, `workspace`, `emails`, `streams`. It uses the service-role client server-side; clients never choose their own user id and never hold service keys.
 - Clients have SELECT-only RLS; all writes go through the `api` function. RLS helpers in the migration: `app_clerk_sub`, `app_user_id`, crew/party membership, `app_call_participates`. RLS expects Clerk session tokens with `role: "authenticated"` and `sub` = Clerk user id.
 - 73 normalized tables, UUID primary keys, snake_case columns mapped to camelCase fields via `supabase/functions/_shared/schemaMap.ts`. Cross-record references stay text natural keys (no FK constraints), resolved through `entity_registry`.
 - `src/lib/backend.ts` defines the UI↔backend bridge (`BackendActions`) plus a no-op fallback. `src/lib/backendSupabase.tsx` implements it (`SupabaseBackendProviders`), wraps errors in a boundary that falls back to the local demo, and logs failures via `fire()`. Backend data overrides demo state when present (`backendInbox ?? state.inbox`).
@@ -107,7 +106,12 @@ nginx.conf, vercel.json static deploy config
 - Voice channels reuse the same rooms (`clientKey` `voice-<zone externalId>`, scope `voice-channel`) with `voice_channel_presence` heartbeats (60s TTL).
 - Calls use public STUN (`src/lib/webrtc/iceServers.ts`). TURN credentials are minted server-side by `signaling.getTurnCredentials` when `TURN_URLS`/`TURN_USERNAME`/`TURN_CREDENTIAL` or `TURN_SECRET`/`TURN_DOMAIN` are set. Without TURN, callers behind restrictive NAT/CGNAT may fail.
 - `useWebRTC` logs ICE/connection transitions (`[webrtc] …`) — check the console when diagnosing one-way/no audio.
-- Data import from Convex: `scripts/migrate-convex-to-supabase.mjs` (needs `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`, optional `--storage-map`).
+
+## Streams & Replays
+
+- Client helpers: `src/utils/streams.ts` (status, room shape, capacity, readable error mapping) with tests in `src/utils/streams.test.ts`. Views: `StreamsLibraryView`, `StreamSetupView`, `LiveWatchView`, `ReplayPlayerView`, admin `AdminStreamsScreen`.
+- Server: `supabase/functions/api/core/streams.ts` is the authority for capacity and state transitions (`listLiveStreams`, `getStream`, `createStream`, `endStream`, `joinStream`, `leaveStream`, `sendStreamSignal`, `processClip`, `createClip`). Tables in `20261222000002_streams_schema.sql`: `stream_rooms`, `stream_viewers`, `stream_signals`, `stream_clips`, `stream_recordings`, `stream_rate_limits`. `DEFAULT_MAX_VIEWERS = 20`; WebRTC P2P signaling reuses `stream_signals`.
+- The UI must never offer actions the backend will reject; keep client and server checks in sync.
 
 ## Auth
 

@@ -1,28 +1,37 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
-    <meta name="theme-color" content="#0E1225" />
+    <meta name="theme-color" content="#111210" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('wryxhub-theme') || localStorage.getItem('freebuff-theme');
+          var sys = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          var theme = saved === 'light' || saved === 'dark' ? saved : sys;
+          var root = document.documentElement;
+          root.setAttribute('data-theme', theme);
+          root.classList.toggle('dark', theme === 'dark');
+          root.style.colorScheme = theme;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#111210' : '#EDEAE2');
+        } catch (e) {}
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/favicon.svg" />
-    <title>WryxHub — Community & Communication Workspace</title>
-    <meta name="description" content="Community, gaming squad, 60fps stream library, and low-latency voice & video workspace." />
-    <meta property="og:title" content="WryxHub — Community & Communication Workspace" />
-    <meta property="og:description" content="Community, gaming squad, 60fps stream library, and low-latency voice & video workspace." />
+    <title>WryxHub — Squad Voice, Streams &amp; WryxOS</title>
+    <meta name="description" content="Voice rooms, 60fps screen sharing, and WryxOS Linux workspaces for squads and builders." />
+    <meta property="og:title" content="WryxHub — Squad Voice, Streams & WryxOS" />
+    <meta property="og:description" content="Voice rooms, 60fps screen sharing, and WryxOS Linux workspaces for squads and builders." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700&family=Raleway:wght@600;700;800&family=Reddit+Mono:wght@500&display=swap" rel="stylesheet" />
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Ubuntu:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
   </head>
-  <body class="min-h-screen bg-gradient-to-br from-sky-pastel via-dark-background to-lilac-pastel text-dark-on-surface font-body antialiased selection:bg-dark-primary-container selection:text-dark-on-primary-container">
+  <body class="min-h-screen antialiased">
     <div id="root"></div>
     <!-- Load wryxos WebAssembly module early so DevZone can mount it -->
     <script type="module" src="/wryxos_web.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

@@ -16,11 +16,6 @@ html { font-size: var(--app-font-size); }
 
 #wryxos-root ::selection { background: #7C3AED; color: #FFFFFF; }
 
-#wryxos-root .material-symbols-outlined {
-  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-  line-height: 1;
-}
-
 /* WryxPKG: indeterminate progress for operations without real percentages. */
 @keyframes wryxos-indeterminate-bar {
   0% {

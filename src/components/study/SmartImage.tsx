@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Icon } from '../Icon';
 
 interface SmartImageProps {
   src: string;
@@ -24,9 +25,7 @@ export function SmartImage({
         aria-label={alt}
         className={`flex flex-col items-center justify-center gap-1 bg-gradient-to-br from-[#9d4edd]/20 via-[#3b82f6]/15 to-[#00f5d4]/20 text-light-primary [.study-theme-dark_&]:text-dark-tertiary border border-light-outline-variant [.study-theme-dark_&]:border-dark-outline-variant ${className}`}
       >
-        <span className="material-symbols-outlined text-2xl" aria-hidden="true">
-          {fallbackIcon}
-        </span>
+        <Icon name={fallbackIcon} size={24} aria-hidden="true" />
         {fallbackLabel ? (
           <span className="font-label text-label-sm px-2 text-center truncate max-w-full">
             {fallbackLabel}
@@ -46,3 +45,4 @@ export function SmartImage({
     />
   );
 }
+

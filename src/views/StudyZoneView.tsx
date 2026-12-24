@@ -42,6 +42,7 @@ import {
   study as studyApi,
 } from '@/api/client';
 import '@/components/study/study.css';
+import { Icon } from '../components/Icon';
 
 const STUDY_THEME_KEY = 'wryxhub-study-theme';
 const FOCUS_SETTINGS_KEY = 'wryxhub-study-focus-settings';
@@ -957,9 +958,7 @@ export function StudyZoneView({ userName, userAvatar }: StudyZoneViewProps) {
             onClick={() => void exitFullscreen()}
             className="absolute bottom-4 right-4 z-[95] inline-flex items-center gap-2 rounded-[8px] border border-light-primary/30 [.study-theme-dark_&]:border-[#00f5d4]/35 bg-light-surface-container-lowest/95 [.study-theme-dark_&]:bg-[#0d121c]/95 px-3 py-2 text-[0.75rem] font-semibold text-light-primary [.study-theme-dark_&]:text-[#00f5d4] shadow-lg backdrop-blur-md hover:border-light-primary [.study-theme-dark_&]:hover:border-[#00f5d4] transition-colors cursor-pointer"
           >
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-              fullscreen_exit
-            </span>
+            <Icon name="fullscreen_exit" size={16} aria-hidden="true" />
             <span>Exit Fullscreen</span>
             <kbd className="ml-0.5 rounded-[4px] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.12] px-1.5 py-0.5 font-v4-mono text-[0.62rem] uppercase leading-none tracking-[0.08em] text-light-on-surface-variant [.study-theme-dark_&]:text-[#7f8ea3]">
               Esc

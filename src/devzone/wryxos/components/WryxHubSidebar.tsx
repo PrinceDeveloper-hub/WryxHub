@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AVATAR_ALEX_SRC } from '../data/initialFs';
 import { HubSection } from '../types/wryxos';
+import { Icon } from '../../../components/Icon';
 
 interface WryxHubSidebarProps {
   activeSection: HubSection;
@@ -73,9 +74,7 @@ export const WryxHubSidebar: React.FC<WryxHubSidebarProps> = ({
             className="flex items-center gap-gutter-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary rounded"
           >
             <div className="w-8 h-8 rounded bg-dark-primary-container flex items-center justify-center text-dark-on-primary-container shadow-md">
-              <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                deployed_code
-              </span>
+              <Icon name="deployed_code" aria-hidden="true" />
             </div>
             <div className="flex flex-col">
               <span className="font-headline text-headline-md text-dark-on-surface leading-none">
@@ -109,9 +108,7 @@ export const WryxHubSidebar: React.FC<WryxHubSidebarProps> = ({
                   }`}
                 >
                   <span className="flex items-center gap-gutter-sm min-w-0">
-                    <span className="material-symbols-outlined text-headline-md shrink-0" aria-hidden="true">
-                      {item.icon}
-                    </span>
+                    <Icon name={item.icon} className="shrink-0" aria-hidden="true" />
                     <span className="font-label text-label-lg whitespace-nowrap truncate">
                       {item.label}
                     </span>
@@ -164,9 +161,7 @@ export const WryxHubSidebar: React.FC<WryxHubSidebarProps> = ({
                   }`}
                 >
                   <span className="flex items-center gap-gutter-sm min-w-0">
-                    <span className="material-symbols-outlined text-headline-md shrink-0" aria-hidden="true">
-                      {item.icon}
-                    </span>
+                    <Icon name={item.icon} className="shrink-0" aria-hidden="true" />
                     <span className="font-label text-label-lg whitespace-nowrap truncate">
                       {item.label}
                     </span>
@@ -192,9 +187,7 @@ export const WryxHubSidebar: React.FC<WryxHubSidebarProps> = ({
         <div className="rounded-md bg-dark-surface-container p-gutter-sm border border-dark-outline-variant/40 flex items-center justify-between gap-gutter-sm">
           <div className="flex items-center gap-gutter-sm min-w-0">
             <div className="w-8 h-8 rounded bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center shrink-0">
-              <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                {isPlaying ? 'graphic_eq' : 'music_note'}
-              </span>
+              <Icon name={isPlaying ? 'graphic_eq' : 'music_note'} size={14} aria-hidden="true" />
             </div>
             <div className="flex flex-col min-w-0">
               <span className="font-label text-label-sm text-dark-on-surface truncate">
@@ -211,9 +204,7 @@ export const WryxHubSidebar: React.FC<WryxHubSidebarProps> = ({
             aria-label={isPlaying ? 'Pause music' : 'Play music'}
             className="w-7 h-7 rounded-full bg-dark-surface-container-high text-dark-on-surface hover:bg-dark-surface-bright flex items-center justify-center shrink-0 transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary"
           >
-            <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-              {isPlaying ? 'pause' : 'play_arrow'}
-            </span>
+            <Icon name={isPlaying ? 'pause' : 'play_arrow'} size={14} aria-hidden="true" />
           </button>
         </div>
 
@@ -252,9 +243,7 @@ export const WryxHubSidebar: React.FC<WryxHubSidebarProps> = ({
                 : 'text-dark-on-surface-variant hover:text-dark-on-surface'
             }`}
           >
-            <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-              settings
-            </span>
+            <Icon name="settings" size={14} aria-hidden="true" />
           </button>
         </div>
       </div>

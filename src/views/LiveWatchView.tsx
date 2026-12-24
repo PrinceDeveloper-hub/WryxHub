@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useBackend } from '../lib/backend';
 import { useAuth } from '../lib/auth';
-import { useStream } from '../hooks/useStream';
 import { canJoinStream, describeStreamError, formatDurationLabel } from '../utils/streams';
 import { Icon } from '../components/Icon';
 import { TopHeader } from '../components/TopHeader';
@@ -79,11 +78,6 @@ export const LiveWatchView: React.FC<LiveWatchViewProps> = ({
       setStreamError(describeStreamError(err));
     }
   }, [stream, backend, user, onShowToast]);
-
-  const handleStartAsStreamer = useCallback(async () => {
-    setJoined(true);
-    onShowToast('Streaming as host.');
-  }, [onShowToast]);
 
   return (
     <MotionMain className="h-full flex flex-col min-w-0 overflow-hidden">
@@ -177,7 +171,8 @@ export const LiveWatchView: React.FC<LiveWatchViewProps> = ({
                       autoPlay
                       playsInline
                       className="w-full h-full object-cover bg-black"
-                    )}
+                    />
+                  )}
                   <div className="absolute inset-0 flex items-center justify-center bg-black/40">
                     <span className="font-body text-body-sm text-dark-on-surface-variant">
                       {role === 'streamer'

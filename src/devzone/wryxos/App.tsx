@@ -151,6 +151,7 @@ function createInitialWindows(mode: BootMode = 'normal'): Record<AppId, WindowSt
       height: 520,
     },
   };
+import { Icon } from '../../components/Icon';
 
   // Start from a clean desktop. The selected boot mode decides whether any
   // application window opens at login; quitting never leaves windows behind.
@@ -1070,9 +1071,7 @@ export default function App({
                         : 'bg-danger/20 text-danger'
                     }`}
                   >
-                    <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
-                      {vmStatus === 'restarting' ? 'restart_alt' : 'power_settings_new'}
-                    </span>
+                    <Icon name={vmStatus === 'restarting' ? 'restart_alt' : 'power_settings_new'} size={24} aria-hidden="true" />
                   </div>
                   <div>
                     <h2 className="font-headline text-headline-md text-dark-on-surface">
@@ -1188,14 +1187,7 @@ export default function App({
                             desktopIconSize === 'large' ? 'w-13 h-13' : 'w-11 h-11'
                           } rounded-md bg-dark-surface-container/85 backdrop-blur-md border border-dark-outline-variant/50 flex items-center justify-center shadow-md ${shortcut.color}`}
                         >
-                          <span
-                            className={`material-symbols-outlined ${
-                              desktopIconSize === 'small' ? 'text-title-lg' :
-                              desktopIconSize === 'large' ? 'text-headline-md' : 'text-headline-lg'
-                            }`} aria-hidden="true"
-                          >
-                            {shortcut.icon}
-                          </span>
+                          <Icon name={shortcut.icon} size={desktopIconSize === 'small' ? 22 : desktopIconSize === 'large' ? 18 : 24} aria-hidden="true" />
                         </div>
                         <span
                           className={`${
@@ -1422,9 +1414,7 @@ export default function App({
                       }}
                       className="flex items-center gap-2.5 px-3 py-1.5 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
                     >
-                      <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                        terminal
-                      </span>
+                      <Icon name="terminal" size={14} aria-hidden="true" />
                       <span className="font-body text-body-sm">Open Terminal Here</span>
                     </li>
                     <li
@@ -1435,9 +1425,7 @@ export default function App({
                       }}
                       className="flex items-center gap-2.5 px-3 py-1.5 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
                     >
-                      <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                        create_new_folder
-                      </span>
+                      <Icon name="create_new_folder" size={14} aria-hidden="true" />
                       <span className="font-body text-body-sm">New Folder</span>
                     </li>
                     <li role="separator" className="my-1 border-t border-dark-outline-variant/40" />
@@ -1449,9 +1437,7 @@ export default function App({
                       }}
                       className="flex items-center gap-2.5 px-3 py-1.5 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
                     >
-                      <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                        wallpaper
-                      </span>
+                      <Icon name="wallpaper" size={14} aria-hidden="true" />
                       <span className="font-body text-body-sm">Personalize Desktop</span>
                     </li>
                   </ul>

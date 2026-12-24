@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Icon } from './Icon';
+import { ThemeTogglePill } from './guest/ThemeTogglePill';
 import { silk } from '@/lib/motion';
 
 interface TopHeaderProps {
@@ -69,6 +70,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             </span>
           </div>
         )}
+
+        {/* Shared Light / Dark theme toggle next to the notification bell */}
+        <ThemeTogglePill layoutId="workspace-theme-thumb" />
 
         {/* Notification Bell */}
         <div className="relative">

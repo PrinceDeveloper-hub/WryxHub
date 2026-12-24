@@ -1,36 +1,80 @@
-import { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  ArrowUpRight,
+  Compass,
+  LayoutDashboard,
+  LogIn,
+  LogOut,
+  Menu,
+  Package,
+  Radio,
+  Rocket,
+  ScrollText,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../../lib/auth';
 import { useTheme } from '../../hooks/useTheme';
-import { silk } from '../../lib/motion';
+import { useLenisScroll, type MotionSpeedMode, type WorkstationConfigId } from '../../three';
+import { ClayCursor, PerfOverlay, RouteTransitionWipe } from './ClayMotion';
+import { ThemeTogglePill } from './ThemeTogglePill';
 
-const GUEST_NAV_ITEMS: { path: string; label: string }[] = [
-  { path: '/', label: 'Launchpad' },
-  { path: '/manifesto', label: 'Manifesto' },
-  { path: '/arsenal', label: 'Arsenal' },
-  { path: '/signal', label: 'Signal' },
-];
+const LazyWryxSceneCanvas = React.lazy(() =>
+  import('../../three/components/WryxSceneCanvas').then((m) => ({ default: m.WryxSceneCanvas }))
+);
+
+export interface GuestOutletContext {
+  sceneConfig: WorkstationConfigId;
+  setSceneConfig: (config: WorkstationConfigId) => void;
+  motionSpeed: MotionSpeedMode;
+  setMotionSpeed: (speed: MotionSpeedMode) => void;
+}
+
+const GUEST_NAV_ITEMS = [
+  { path: '/', label: 'Launchpad', Icon: Rocket },
+  { path: '/manifesto', label: 'Manifesto', Icon: ScrollText },
+  { path: '/arsenal', label: 'Arsenal', Icon: Package },
+  { path: '/signal', label: 'Signal', Icon: Radio },
+] as const;
+
+const ROUTE_TO_CONFIG: Record<string, WorkstationConfigId> = {
+  '/': 'studio',
+  '/manifesto': 'workbench',
+  '/arsenal': 'display',
+  '/signal': 'audio',
+};
 
 /**
- * Public (guest) shell: header, theme switch, footer and <Outlet />.
- * Signed-in visitors get "Open Workspace"; guests get Sign In / Join.
+ * Tactile 3D claymorphism public shell:
+ * - Single raised clay pill nav container (no nested sunken nav pill).
+ * - Right side contains ONLY Theme toggle, Sign In/Out, and Open Workspace.
+ * - Motion speed control lives ONLY inside the Live Spaces section header.
  */
 export function GuestLayout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const { theme, isDark, setTheme } = useTheme();
+  const { isDark, setTheme } = useTheme();
   const { isSignedIn, signOut } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sceneConfig, setSceneConfig] = useState<WorkstationConfigId>(
+    () => ROUTE_TO_CONFIG[pathname] ?? 'studio'
+  );
+  const [motionSpeed, setMotionSpeed] = useState<MotionSpeedMode>('normal');
+
+  useLenisScroll();
 
   useEffect(() => {
     setMobileMenuOpen(false);
+    const mapped = ROUTE_TO_CONFIG[pathname];
+    if (mapped) setSceneConfig(mapped);
   }, [pathname]);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMobileMenuOpen(false);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -49,370 +93,377 @@ export function GuestLayout() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="wryx-canvas min-h-screen w-full flex flex-col">
-      <div className="wryx-guest w-full max-w-7xl mx-auto px-gutter-md sm:px-page-margin py-gutter-sm sm:py-gutter-lg flex-1 flex flex-col gap-gutter-lg sm:gap-section">
-        <header className="rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low clay-panel px-gutter-md lg:px-gutter-lg py-gutter-sm lg:py-gutter-md flex items-center justify-between gap-gutter-sm lg:gap-gutter-md transition-colors duration-200">
-          <button
-            type="button"
-            onClick={() => handleNavigate('/')}
-            className="flex items-center gap-gutter-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary rounded-xl shrink-0"
+      <div className="wryx-workshop wryx-grain relative min-h-screen w-full flex flex-col">
+        <ClayCursor />
+        <RouteTransitionWipe pathname={pathname} />
+        <PerfOverlay />
+
+        {/* Persistent 6-layer Three.js scene — lazy-loaded */}
+        <Suspense
+          fallback={
+            <div
+              aria-hidden="true"
+              className="fixed inset-0 z-0 pointer-events-none"
+              style={{ backgroundColor: 'var(--bg)' }}
+            />
+          }
+        >
+          <LazyWryxSceneCanvas
+            configId={sceneConfig}
+            motionSpeed={motionSpeed}
+            onConfigChange={setSceneConfig}
+          />
+        </Suspense>
+
+        {/* Left-50% readability scrim (--bg 80% -> transparent) */}
+        <div
+          aria-hidden="true"
+          className="clay-scrim-left pointer-events-none fixed inset-y-0 left-0 w-1/2 z-[1]"
+        />
+
+        {/* Single raised clay pill navigation bar */}
+        <header className="sticky top-0 z-40 w-full px-3 sm:px-6 lg:px-10 pt-3">
+          <div
+            className="clay-surface-raised w-full max-w-[1440px] mx-auto h-16 px-4 sm:px-5 flex items-center justify-between gap-4"
+            style={{ borderRadius: 'var(--r-chip)' }}
           >
-            <span className="w-9 h-9 lg:w-10 lg:h-10 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center clay-btn-primary shrink-0">
+            <button
+              type="button"
+              data-cursor="Home"
+              onClick={() => handleNavigate('/')}
+              className="flex items-center gap-2.5 shrink-0 wryx-focus rounded-full"
+            >
               <span
-                className="material-symbols-outlined material-symbols-filled text-[20px] lg:text-[22px]"
+                className="clay-surface-lime w-8 h-8 rounded-full flex items-center justify-center shrink-0 font-bold text-[13px]"
+                style={{ fontFamily: 'var(--font-mono)' }}
                 aria-hidden="true"
               >
-                hub
+                W
               </span>
-            </span>
-            <span className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tracking-tight whitespace-nowrap shrink-0">
-              WryxHub
-            </span>
-          </button>
-
-          {/* Desktop navigation */}
-          <nav aria-label="Guest navigation" className="hidden lg:flex items-center gap-gutter-sm">
-            {GUEST_NAV_ITEMS.map((item) => {
-              const isActive = pathname === item.path;
-              return (
-                <button
-                  key={item.path}
-                  type="button"
-                  aria-current={isActive ? 'page' : undefined}
-                  onClick={() => handleNavigate(item.path)}
-                  className={`px-gutter-sm py-gutter-sm rounded-xl transition-colors duration-state-change ease-state-change whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary ${
-                    isActive
-                      ? 'bg-light-primary-container hover:bg-light-primary dark:bg-dark-primary-container dark:hover:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container clay-btn-primary'
-                      : 'bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-background hover:text-light-on-surface dark:hover:bg-dark-surface-container dark:hover:text-dark-on-surface clay-pill'
-                  }`}
-                >
-                  <span className="font-label text-label-lg">{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Desktop theme & auth controls */}
-          <div className="hidden lg:flex items-center gap-gutter-xs min-w-0 shrink-0">
-            <div
-              role="group"
-              aria-label="Color theme"
-              className="inline-flex items-center gap-1 p-1 rounded-xl bg-light-surface-container dark:bg-dark-surface-container clay-inset shrink-0"
-            >
-              <button
-                type="button"
-                onClick={() => setTheme('light')}
-                aria-pressed={theme === 'light'}
-                aria-label="Switch to Light Mode"
-                className={`px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1 transition-[background-color,color,box-shadow] duration-state-change ease-state-change whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary ${
-                  !isDark
-                    ? 'bg-light-surface-container-lowest text-light-primary clay-pill'
-                    : 'text-dark-on-surface-variant hover:text-dark-on-surface'
-                }`}
+              <span
+                className="text-[17px] font-semibold tracking-tight whitespace-nowrap"
+                style={{ color: 'var(--ink)', fontFamily: 'var(--font-display)' }}
               >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  light_mode
-                </span>
-                <span className="font-label text-label-md">Light</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTheme('dark')}
-                aria-pressed={isDark}
-                aria-label="Switch to Dark Mode"
-                className={`px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1 transition-[background-color,color,box-shadow] duration-state-change ease-state-change whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary ${
-                  isDark
-                    ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
-                    : 'text-light-on-surface-variant hover:text-light-on-surface'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  dark_mode
-                </span>
-                <span className="font-label text-label-md">Dark</span>
-              </button>
+                WryxHub
+              </span>
+            </button>
+
+            <nav aria-label="Guest navigation" className="hidden lg:flex items-center gap-1.5">
+              {GUEST_NAV_ITEMS.map(({ path, label, Icon }) => {
+                const active = pathname === path;
+                return (
+                  <button
+                    key={path}
+                    type="button"
+                    data-nav-link
+                    data-active={active ? 'true' : 'false'}
+                    data-cursor="Open"
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => handleNavigate(path)}
+                    className="relative px-4 py-1.5 rounded-full text-[14px] font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap wryx-focus"
+                    style={{ color: active ? 'var(--on-accent)' : 'var(--ink-2)' }}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="nav-active-pill"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="clay-surface-lime absolute inset-0 rounded-full -z-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <Icon className="relative z-10 w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span className="relative z-10">{label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            {/* Right side: ONLY Theme toggle, Sign In / Sign Out, and Open Workspace */}
+            <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+              <ThemeTogglePill layoutId="nav-theme-thumb" />
+
+              {isSignedIn ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="clay-surface-raised clay-surface-raised-hover h-9 px-3.5 rounded-full text-[13px] font-medium inline-flex items-center gap-1.5 wryx-focus"
+                    style={{ borderRadius: 'var(--r-chip)', color: 'var(--ink)' }}
+                  >
+                    <LogOut className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Sign Out</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-cursor="Open"
+                    onClick={() => handleNavigate('/app')}
+                    className="clay-surface-lime h-9 px-4 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 wryx-focus"
+                    style={{ borderRadius: 'var(--r-chip)' }}
+                  >
+                    <span>Open Workspace</span>
+                    <ArrowUpRight className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    data-cursor="Open"
+                    onClick={() => handleNavigate('/login')}
+                    className="clay-surface-raised clay-surface-raised-hover h-9 px-3.5 rounded-full text-[13px] font-medium inline-flex items-center gap-1.5 wryx-focus"
+                    style={{ borderRadius: 'var(--r-chip)', color: 'var(--ink)' }}
+                  >
+                    <LogIn className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Sign In</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-cursor="Open"
+                    onClick={() => handleNavigate('/login?mode=signup')}
+                    className="clay-surface-lime h-9 px-4 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 wryx-focus"
+                    style={{ borderRadius: 'var(--r-chip)' }}
+                  >
+                    <span>Open Workspace</span>
+                    <ArrowUpRight className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                </>
+              )}
             </div>
 
-            {isSignedIn ? (
-              <>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="px-gutter-md py-gutter-sm rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface clay-pill hover:bg-light-background dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
-                >
-                  <span className="font-label text-label-lg">Sign Out</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleNavigate('/app')}
-                  className="px-gutter-lg py-gutter-sm rounded-xl bg-light-primary-container hover:bg-light-primary dark:bg-dark-primary-container dark:hover:bg-dark-primary-container dark:hover:opacity-95 text-light-on-primary-container dark:text-dark-on-primary-container clay-btn-primary inline-flex items-center gap-gutter-xs transition-[background-color,opacity] duration-state-change ease-state-change whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
-                >
-                  <span className="font-label text-label-lg">Open Workspace</span>
-                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                    arrow_forward
-                  </span>
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleNavigate('/login')}
-                  className={`px-gutter-md py-gutter-sm rounded-xl transition-colors duration-state-change ease-state-change whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary ${
-                    pathname === '/login'
-                      ? 'bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container clay-pill'
-                      : 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface clay-pill hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                  }`}
-                >
-                  <span className="font-label text-label-lg">Sign In</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleNavigate('/login?mode=signup')}
-                  className="px-gutter-lg py-gutter-sm rounded-xl bg-light-primary-container hover:bg-light-primary dark:bg-dark-primary-container dark:hover:bg-dark-primary-container dark:hover:opacity-95 text-light-on-primary-container dark:text-dark-on-primary-container clay-btn-primary inline-flex items-center gap-gutter-xs transition-[background-color,opacity] duration-state-change ease-state-change whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
-                >
-                  <span className="font-label text-label-lg">Join WryxHub</span>
-                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                    arrow_forward
-                  </span>
-                </button>
-              </>
-            )}
-          </div>
-
-          {/* Mobile compact controls: primary CTA + hamburger menu trigger */}
-          <div className="flex lg:hidden items-center gap-gutter-xs shrink-0">
-            <button
-              type="button"
-              onClick={() => handleNavigate(isSignedIn ? '/app' : '/login?mode=signup')}
-              className="px-gutter-md py-gutter-sm rounded-xl bg-light-primary-container hover:bg-light-primary dark:bg-dark-primary-container dark:hover:bg-dark-primary-container dark:hover:opacity-95 text-light-on-primary-container dark:text-dark-on-primary-container clay-btn-primary inline-flex items-center gap-gutter-xs transition-[background-color,opacity] duration-state-change ease-state-change whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
-            >
-              <span className="font-label text-label-md">
-                {isSignedIn ? 'Open Workspace' : 'Join WryxHub'}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((open) => !open)}
-              aria-expanded={mobileMenuOpen}
-              aria-controls="guest-mobile-menu"
-              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
-              className="w-10 h-10 rounded-xl bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface clay-pill inline-flex items-center justify-center shrink-0 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
-            >
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                {mobileMenuOpen ? 'close' : 'menu'}
-              </span>
-            </button>
+            <div className="flex lg:hidden items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleNavigate(isSignedIn ? '/app' : '/login?mode=signup')}
+                className="clay-surface-lime h-9 px-3.5 rounded-full text-[13px] font-semibold inline-flex items-center gap-1 wryx-focus"
+                style={{ borderRadius: 'var(--r-chip)' }}
+              >
+                <span>{isSignedIn ? 'Workspace' : 'Join'}</span>
+                <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen((o) => !o)}
+                aria-expanded={mobileMenuOpen}
+                aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+                className="clay-surface-raised w-9 h-9 rounded-full inline-flex items-center justify-center wryx-focus"
+                style={{ borderRadius: 'var(--r-chip)', color: 'var(--ink)' }}
+              >
+                {mobileMenuOpen ? <X className="w-4 h-4" strokeWidth={1.75} /> : <Menu className="w-4 h-4" strokeWidth={1.75} />}
+              </button>
+            </div>
           </div>
         </header>
 
-        {/* Mobile slide-over menu drawer */}
+        {/* Mobile slide-over drawer (no motion toggle in nav/drawer) */}
         <AnimatePresence>
           {mobileMenuOpen && (
-            <div
-              id="guest-mobile-menu"
-              className="fixed inset-0 z-50 lg:hidden flex justify-end"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Guest menu"
-            >
+            <div className="fixed inset-0 z-50 lg:hidden flex justify-end" role="dialog" aria-modal="true" aria-label="Menu">
               <motion.div
-                {...silk.backdrop}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
                 onClick={() => setMobileMenuOpen(false)}
-                className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+                className="fixed inset-0 bg-black/55"
               />
               <motion.aside
-                {...silk.drawerRight}
-                className="relative z-10 h-full w-[min(300px,86vw)] p-gutter-sm flex flex-col"
+                data-lenis-prevent
+                initial={{ x: '100%' }}
+                animate={{ x: 0 }}
+                exit={{ x: '100%' }}
+                transition={{ duration: 0.28 }}
+                className="clay-surface-raised relative z-10 h-full w-[min(300px,86vw)] p-5 flex flex-col gap-6 overflow-y-auto"
+                style={{ borderRadius: '28px 0 0 28px' }}
               >
-                <div className="flex-1 min-h-0 overflow-y-auto rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low clay-panel p-gutter-lg flex flex-col gap-gutter-lg">
-                  <div className="flex items-center justify-between gap-gutter-sm">
-                    <span className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-                      Menu
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setMobileMenuOpen(false)}
-                      aria-label="Close menu"
-                      className="w-9 h-9 rounded-xl bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface clay-pill inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
-                    >
-                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                        close
-                      </span>
-                    </button>
-                  </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[16px] font-semibold" style={{ color: 'var(--ink)' }}>Menu</span>
+                  <button
+                    type="button"
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-label="Close menu"
+                    className="clay-surface-sunken w-9 h-9 rounded-full inline-flex items-center justify-center wryx-focus"
+                    style={{ color: 'var(--ink)' }}
+                  >
+                    <X className="w-4 h-4" strokeWidth={1.75} />
+                  </button>
+                </div>
 
-                  <nav aria-label="Mobile guest navigation" className="flex flex-col gap-gutter-xs">
-                    {GUEST_NAV_ITEMS.map((item) => {
-                      const isActive = pathname === item.path;
+                <nav className="flex flex-col gap-2">
+                  {GUEST_NAV_ITEMS.map(({ path, label, Icon }) => {
+                    const active = pathname === path;
+                    return (
+                      <button
+                        key={path}
+                        type="button"
+                        onClick={() => handleNavigate(path)}
+                        className={`${active ? 'clay-surface-lime' : 'clay-surface-sunken'} w-full px-4 py-2.5 rounded-full text-left text-[15px] font-medium inline-flex items-center gap-2 wryx-focus`}
+                        style={{ borderRadius: 'var(--r-chip)', color: active ? 'var(--on-accent)' : 'var(--ink-2)' }}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+                </nav>
+
+                <div className="flex flex-col gap-2 pt-4" style={{ borderTop: '1px solid var(--line)' }}>
+                  <span className="text-[11px] uppercase tracking-wider" style={{ color: 'var(--ink-3)', fontFamily: 'var(--font-mono)' }}>
+                    Theme
+                  </span>
+                  <div className="clay-toggle-track grid grid-cols-2 gap-1 p-1 rounded-full">
+                    {(['light', 'dark'] as const).map((t) => {
+                      const active = (t === 'dark') === isDark;
                       return (
                         <button
-                          key={item.path}
+                          key={t}
                           type="button"
-                          aria-current={isActive ? 'page' : undefined}
-                          onClick={() => handleNavigate(item.path)}
-                          className={`w-full px-gutter-md py-gutter-sm rounded-xl text-left transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary ${
-                            isActive
-                              ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container clay-btn-primary'
-                              : 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface clay-pill'
-                          }`}
+                          onClick={() => setTheme(t)}
+                          className={`${active ? 'clay-thumb-active' : ''} py-2 rounded-full text-[13px] font-semibold capitalize wryx-focus`}
+                          style={{ color: active ? 'var(--thumb-ink)' : 'var(--ink-2)' }}
                         >
-                          <span className="font-label text-label-lg">{item.label}</span>
+                          {t}
                         </button>
                       );
                     })}
-                  </nav>
+                  </div>
+                </div>
 
-                  <div className="pt-gutter-md border-t border-light-outline-variant/50 dark:border-dark-outline-variant/40 flex flex-col gap-gutter-sm">
-                    <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      Theme
-                    </span>
-                    <div
-                      role="group"
-                      aria-label="Color theme"
-                      className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-light-surface-container dark:bg-dark-surface-container clay-inset"
+                <div className="mt-auto pt-4 flex flex-col gap-2" style={{ borderTop: '1px solid var(--line)' }}>
+                  {isSignedIn ? (
+                    <button
+                      type="button"
+                      onClick={handleSignOut}
+                      className="clay-surface-raised w-full py-2.5 rounded-full text-[14px] font-medium inline-flex items-center justify-center gap-2 wryx-focus"
+                      style={{ borderRadius: 'var(--r-chip)', color: 'var(--ink)' }}
                     >
-                      <button
-                        type="button"
-                        onClick={() => setTheme('light')}
-                        aria-pressed={theme === 'light'}
-                        aria-label="Switch to Light Mode"
-                        className={`px-2.5 py-2 rounded-lg inline-flex items-center justify-center gap-1 transition-[background-color,color,box-shadow] duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary ${
-                          !isDark
-                            ? 'bg-light-surface-container-lowest text-light-primary clay-pill'
-                            : 'text-dark-on-surface-variant hover:text-dark-on-surface'
-                        }`}
-                      >
-                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                          light_mode
-                        </span>
-                        <span className="font-label text-label-md">Light</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setTheme('dark')}
-                        aria-pressed={isDark}
-                        aria-label="Switch to Dark Mode"
-                        className={`px-2.5 py-2 rounded-lg inline-flex items-center justify-center gap-1 transition-[background-color,color,box-shadow] duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary ${
-                          isDark
-                            ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
-                            : 'text-light-on-surface-variant hover:text-light-on-surface'
-                        }`}
-                      >
-                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                          dark_mode
-                        </span>
-                        <span className="font-label text-label-md">Dark</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="mt-auto pt-gutter-md border-t border-light-outline-variant/50 dark:border-dark-outline-variant/40 flex flex-col gap-gutter-xs">
-                    {isSignedIn ? (
-                      <button
-                        type="button"
-                        onClick={handleSignOut}
-                        className="w-full px-gutter-md py-gutter-sm rounded-xl bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface clay-pill hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
-                      >
-                        <span className="font-label text-label-lg">Sign Out</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleNavigate('/login')}
-                        className="w-full px-gutter-md py-gutter-sm rounded-xl bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface clay-pill hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
-                      >
-                        <span className="font-label text-label-lg">Sign In</span>
-                      </button>
-                    )}
-                  </div>
+                      <LogOut className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Sign Out</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate('/login')}
+                      className="clay-surface-raised w-full py-2.5 rounded-full text-[14px] font-medium inline-flex items-center justify-center gap-2 wryx-focus"
+                      style={{ borderRadius: 'var(--r-chip)', color: 'var(--ink)' }}
+                    >
+                      <LogIn className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Sign In</span>
+                    </button>
+                  )}
                 </div>
               </motion.aside>
             </div>
           )}
         </AnimatePresence>
 
-        <div className="flex-1 flex flex-col">
-          <Outlet />
+        {/* Main content floating cleanly over the always-alive 6-layer Three.js scene */}
+        <div className="relative z-10 flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10">
+          <Outlet
+            context={
+              {
+                sceneConfig,
+                setSceneConfig,
+                motionSpeed,
+                setMotionSpeed,
+              } satisfies GuestOutletContext
+            }
+          />
         </div>
 
-        <footer className="rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low clay-panel p-gutter-xl grid grid-cols-1 md:grid-cols-12 gap-gutter-xl transition-colors duration-200">
-          <div className="md:col-span-6 flex flex-col gap-gutter-sm">
-            <div className="flex items-center gap-gutter-sm">
-              <span className="w-8 h-8 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center">
+        {/* Raised clay footer */}
+        <footer className="relative z-10 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pb-8 mt-20">
+          <div className="clay-surface-raised p-8 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-8">
+            <div className="md:col-span-6 flex flex-col gap-2.5">
+              <div className="flex items-center gap-2.5">
                 <span
-                  className="material-symbols-outlined material-symbols-filled text-[18px]"
+                  className="clay-surface-lime w-7 h-7 rounded-full flex items-center justify-center text-[12px] font-bold"
+                  style={{ fontFamily: 'var(--font-mono)' }}
                   aria-hidden="true"
                 >
-                  hub
+                  W
                 </span>
-              </span>
-              <span className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-                WryxHub
-              </span>
+                <span className="text-[16px] font-semibold" style={{ color: 'var(--ink)', fontFamily: 'var(--font-display)' }}>
+                  WryxHub
+                </span>
+              </div>
+              <p className="text-[14px] max-w-md" style={{ color: 'var(--ink-2)' }}>
+                Voice rooms, screen sharing, and WryxOS developer shells in one tactile workspace.
+              </p>
+              <p className="text-[12px] pt-1" style={{ color: 'var(--ink-3)', fontFamily: 'var(--font-mono)' }}>
+                Built by the WryxHub team. {/* Confirm final attribution wording with owner */}
+              </p>
             </div>
-            <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-prose">
-              Tactile 3D communication, live parties, and WryxOS developer workspaces built for
-              high-velocity squads.
-            </p>
-          </div>
 
-          <div className="md:col-span-3 flex flex-col gap-gutter-sm">
-            <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-              Explore
-            </span>
-            <ul className="flex flex-col gap-gutter-xs">
-              {GUEST_NAV_ITEMS.map((item) => (
-                <li key={item.path}>
+            <div className="md:col-span-3 flex flex-col gap-2">
+              <span
+                className="text-[12px] uppercase tracking-wider inline-flex items-center gap-1.5"
+                style={{ color: 'var(--ink-3)', fontFamily: 'var(--font-mono)' }}
+              >
+                <Compass className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                Explore
+              </span>
+              <ul className="flex flex-col gap-1.5">
+                {GUEST_NAV_ITEMS.map(({ path, label, Icon }) => (
+                  <li key={path}>
+                    <button
+                      type="button"
+                      onClick={() => navigate(path)}
+                      className="text-[14px] hover:underline inline-flex items-center gap-1.5 wryx-focus rounded-[4px]"
+                      style={{ color: 'var(--ink-2)' }}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span>{label}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="md:col-span-3 flex flex-col gap-2">
+              <span
+                className="text-[12px] uppercase tracking-wider"
+                style={{ color: 'var(--ink-3)', fontFamily: 'var(--font-mono)' }}
+              >
+                Access
+              </span>
+              <ul className="flex flex-col gap-1.5">
+                <li>
                   <button
                     type="button"
-                    onClick={() => navigate(item.path)}
-                    className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
+                    onClick={() => navigate('/login')}
+                    className="text-[14px] hover:underline inline-flex items-center gap-1.5 wryx-focus rounded-[4px]"
+                    style={{ color: 'var(--ink-2)' }}
                   >
-                    {item.label}
+                    <LogIn className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Sign In</span>
                   </button>
                 </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="md:col-span-3 flex flex-col gap-gutter-sm">
-            <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-              Access
-            </span>
-            <ul className="flex flex-col gap-gutter-xs">
-              <li>
-                <button
-                  type="button"
-                  onClick={() => navigate('/login')}
-                  className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
-                >
-                  Sign In
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => navigate('/login?mode=signup')}
-                  className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
-                >
-                  Join WryxHub
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => navigate(isSignedIn ? '/app' : '/login')}
-                  className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
-                >
-                  Workspace
-                </button>
-              </li>
-            </ul>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/login?mode=signup')}
+                    className="text-[14px] hover:underline inline-flex items-center gap-1.5 wryx-focus rounded-[4px]"
+                    style={{ color: 'var(--ink-2)' }}
+                  >
+                    <UserPlus className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Join WryxHub</span>
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => navigate(isSignedIn ? '/app' : '/login')}
+                    className="text-[14px] hover:underline inline-flex items-center gap-1.5 wryx-focus rounded-[4px]"
+                    style={{ color: 'var(--ink-2)' }}
+                  >
+                    <LayoutDashboard className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Workspace</span>
+                  </button>
+                </li>
+              </ul>
+            </div>
           </div>
         </footer>
       </div>
-    </div>
     </MotionConfig>
   );
 }

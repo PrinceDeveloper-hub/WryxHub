@@ -1,318 +1,741 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { useNavigate, useOutletContext } from 'react-router-dom';
+import { useAutoAnimate } from '@formkit/auto-animate/react';
+import {
+  Activity,
+  ArrowRight,
+  Building2,
+  Camera,
+  Cast,
+  Check,
+  CircleHelp,
+  Hash,
+  Headphones,
+  Layers,
+  LayoutDashboard,
+  Monitor,
+  Rocket,
+  Scissors,
+  Shapes,
+  ShieldCheck,
+  SquareTerminal,
+  Tent,
+  Users,
+  Wrench,
+  Zap,
+} from 'lucide-react';
+import { motion } from 'framer-motion';
 import {
   AUTOSCROLL_SHOWCASE_ITEMS,
-  HERO_CAROUSEL_SLIDES,
-  SMART_MODES,
-  type SmartModeKey,
-  WRYX_IMAGES,
+  type BillingInterval,
+  SQUAD_SIZE_CONFIG,
+  type SquadSizeKey,
 } from '../../data/guestData';
-import { Tilt3D } from '../../components/guest/Tilt3D';
-import { SmartImage } from '../../components/guest/SmartImage';
-import { AvatarBadge } from '../../components/guest/AvatarBadge';
-import { AutoCarousel } from '../../components/guest/AutoCarousel';
+import type { GuestOutletContext } from '../../components/guest/GuestLayout';
 import { AutoScrollReel } from '../../components/guest/AutoScrollReel';
+import { HandDrawnUnderline, TerminalSnippet, VoiceWaveformBars } from '../../components/guest/WorkshopMarks';
+import {
+  KineticHeadline,
+  MagneticButton,
+  SectionIconChip,
+  StackedPrinciples,
+  TiltClayCard,
+  ZoneMarqueeBand,
+  useScrollBatchReveal,
+} from '../../components/guest/ClayMotion';
+import {
+  getWorkstationConfig,
+  WORKSTATION_CONFIGS,
+  type WorkstationConfigId,
+} from '../../three';
 
-const MODE_TO_SLIDE_INDEX: Record<SmartModeKey, number> = {
-  squad: 0,
-  dev: 1,
-  study: 2,
+const LIVE_NOW_SAMPLE = [
+  { id: 'z1', name: 'late-night-build', note: 'Sample voice room' },
+  { id: 'z2', name: 'wryxos-kernel', note: 'Sample shell session' },
+  { id: 'z3', name: 'design-crit', note: 'Sample screen share' },
+  { id: 'z4', name: 'quiet-focus', note: 'Sample study timer' },
+];
+
+const PLAIN_PRINCIPLES = [
+  {
+    tag: 'Presence',
+    icon: <Zap className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden="true" />,
+    title: "Voice that doesn't lag behind you.",
+    body: 'Direct peer audio routing keeps conversations crisp without robotic delay or drop-outs.',
+  },
+  {
+    tag: 'Craft',
+    icon: <Shapes className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden="true" />,
+    title: 'One calm place instead of six tabs.',
+    body: 'Rooms, channels, clips, and code live together with soft clay surfaces that stay readable.',
+  },
+  {
+    tag: 'Ownership',
+    icon: <ShieldCheck className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden="true" />,
+    title: 'You decide who runs the room.',
+    body: 'Simple zone roles and clear moderation tools keep squads in charge of their own spaces.',
+  },
+  {
+    tag: 'WryxOS',
+    icon: <SquareTerminal className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden="true" />,
+    title: 'A real shell beside your chat.',
+    body: 'Open WryxOS whenever you need to test code, check packets, or share terminal output.',
+  },
+];
+
+const PRICING_FAQ = [
+  {
+    q: 'Does the free Scout tier expire?',
+    a: 'No. Scout stays free with up to 3 active zones and the WryxOS sandbox.',
+  },
+  {
+    q: 'Can we self-host WryxOS runners?',
+    a: 'Yes. Command includes support for running private Linux nodes inside your own network.',
+  },
+  {
+    q: 'Are the numbers in the preview real?',
+    a: 'Sample zones and preview readouts on this page are clearly labeled "demo" until you sign in.',
+  },
+];
+
+const MODE_ICONS: Record<WorkstationConfigId, typeof Monitor> = {
+  studio: Monitor,
+  display: LayoutDashboard,
+  audio: Headphones,
+  workbench: Wrench,
 };
+
+const TIER_ICONS = {
+  scout: Tent,
+  squadron: Users,
+  command: Building2,
+} as const;
 
 export function LaunchpadPage() {
   const navigate = useNavigate();
-  const [smartMode, setSmartMode] = useState<SmartModeKey>('squad');
-  const [heroSlideIndex, setHeroSlideIndex] = useState<number>(0);
-  const activeCfg = SMART_MODES[smartMode];
+  const outletCtx = useOutletContext<GuestOutletContext | undefined>();
+  const [localConfig, setLocalConfig] = useState<WorkstationConfigId>('studio');
+  const activeConfig = outletCtx?.sceneConfig ?? localConfig;
+  const setConfig = outletCtx?.setSceneConfig ?? setLocalConfig;
 
-  const handleSelectSmartMode = (key: SmartModeKey) => {
-    setSmartMode(key);
-    setHeroSlideIndex(MODE_TO_SLIDE_INDEX[key]);
-  };
+  const [squadSize, setSquadSize] = useState<SquadSizeKey>('mid');
+  const [billing, setBilling] = useState<BillingInterval>('monthly');
+  const [liveListRef] = useAutoAnimate<HTMLDivElement>();
+  const heroRef = useRef<HTMLElement | null>(null);
+  const pageRef = useRef<HTMLElement | null>(null);
 
-  const handleHeroSlideChange = (idx: number) => {
-    setHeroSlideIndex(idx);
-    const matchedMode = HERO_CAROUSEL_SLIDES[idx]?.modeKey;
-    if (matchedMode) {
-      setSmartMode(matchedMode);
-    }
+  useScrollBatchReveal('[data-reveal]', pageRef);
+
+  const activeSpec = getWorkstationConfig(activeConfig);
+  const tierMatch = SQUAD_SIZE_CONFIG[squadSize];
+  const squadronPrice = billing === 'monthly' ? '$9' : '$7';
+  const commandPrice = billing === 'monthly' ? '$24' : '$19';
+
+  const focusAndScroll = (cfg: WorkstationConfigId) => {
+    setConfig(cfg);
+    heroRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   return (
-    <main className="flex flex-col gap-gutter-xl sm:gap-section">
-      {/* Hero Section */}
-      <section className="rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low clay-panel p-gutter-lg sm:p-gutter-xl lg:p-section grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg lg:gap-gutter-xl items-center perspective-stage transition-colors duration-200">
-        <div className="lg:col-span-7 flex flex-col gap-gutter-md lg:gap-gutter-lg">
-          {/* Human Presence Strip */}
-          <div className="inline-flex flex-wrap items-center gap-gutter-sm self-start px-gutter-md py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container clay-pill">
-            <div className="flex items-center -space-x-2">
-              <AvatarBadge
-                name="Member 1"
-                size="sm"
-                className="border border-light-surface-container-lowest dark:border-dark-surface-container-lowest"
+    <main ref={pageRef} className="flex flex-col gap-20 pb-8">
+      {/* HERO — Left 45% column (max-width 560px), 3D clay scene owns the right half */}
+      <section
+        id="hero"
+        ref={heroRef}
+        className="min-h-[calc(100vh-88px)] flex flex-col justify-between pt-8 lg:pt-12 pb-6 gap-8"
+      >
+        <div className="flex-1 flex items-center">
+          <div className="w-full max-w-[560px] lg:w-[45%] flex flex-col">
+            {/* Hero badge ("Sample room · demo") with Users 14px */}
+            <div
+              className="clay-surface-sunken h-9 px-3.5 self-start rounded-full inline-flex items-center gap-2 mb-6"
+              style={{ borderRadius: 'var(--r-chip)' }}
+            >
+              <Users
+                className="w-3.5 h-3.5 shrink-0"
+                strokeWidth={1.75}
+                style={{ color: 'var(--accent-text)' }}
+                aria-hidden="true"
               />
-              <AvatarBadge
-                name="Member 2"
-                size="sm"
-                className="border border-light-surface-container-lowest dark:border-dark-surface-container-lowest"
-              />
-              <AvatarBadge
-                name="Member 3"
-                size="sm"
-                className="border border-light-surface-container-lowest dark:border-dark-surface-container-lowest"
-              />
+              <span
+                className="text-[12px] whitespace-nowrap"
+                style={{ color: 'var(--ink-2)', fontFamily: 'var(--font-mono)' }}
+              >
+                Sample room · demo
+              </span>
             </div>
-            <span className="w-2 h-2 rounded-full bg-online" aria-hidden="true" />
-            <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-              Member 1, Member 2 &amp; 18 builders live in #late-night-build
+
+            <KineticHeadline
+              lines={['Where squads,', 'builders, and friends', 'actually hang out.']}
+              accentLineIndex={2}
+              accentSuffix={<HandDrawnUnderline className="absolute -bottom-2 left-0" />}
+              className="font-semibold tracking-[-0.025em] leading-[1.04] mb-6"
+              style={{
+                fontSize: 'clamp(40px, 5vw, 72px)',
+                color: 'var(--ink)',
+                fontFamily: 'var(--font-display)',
+              }}
+            />
+
+            <motion.p
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
+              className="mb-8 max-w-[48ch]"
+              style={{
+                fontSize: 'clamp(17px, 1.35vw, 20px)',
+                lineHeight: 1.6,
+                color: 'var(--ink-2)',
+              }}
+            >
+              Drop into voice rooms that feel like sitting at the same desk, share your screen
+              without fussing, or open WryxOS to code together.
+            </motion.p>
+
+            {/* Magnetic clay CTAs */}
+            <div className="flex flex-wrap items-center gap-3.5">
+              <MagneticButton
+                variant="lime"
+                cursorLabel="Join"
+                onClick={() => navigate('/login?mode=signup')}
+                className="group h-12 px-7 inline-flex items-center gap-2 text-[15px] font-semibold whitespace-nowrap"
+              >
+                <span>Start Your Zone</span>
+                <ArrowRight
+                  className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              </MagneticButton>
+              <MagneticButton
+                variant="graphite"
+                cursorLabel="Open"
+                onClick={() => navigate('/arsenal')}
+                className="h-12 px-7 inline-flex items-center gap-2 text-[15px] font-medium whitespace-nowrap"
+              >
+                <Layers className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>Explore Arsenal</span>
+              </MagneticButton>
+            </div>
+          </div>
+        </div>
+
+        {/* Smart Zone Preview header + sunken clay bottom mode bar */}
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-3">
+            <SectionIconChip>
+              <Camera className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden="true" />
+            </SectionIconChip>
+            <span
+              className="text-[13px] font-semibold uppercase tracking-[0.04em]"
+              style={{ color: 'var(--ink-2)', fontFamily: 'var(--font-mono)' }}
+            >
+              Smart Zone Preview
             </span>
           </div>
 
-          <h1 className="font-display text-display-lg-mobile md:text-display-lg text-light-on-surface dark:text-dark-on-surface text-balance">
-            Where squads, builders, and friends actually hang out.
-          </h1>
+          <div
+            className="clay-surface-sunken w-full min-h-[60px] px-3 py-2 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+            style={{ borderRadius: 'var(--r-tile)' }}
+          >
+            <div
+              role="tablist"
+              aria-label="Smart Zone Preview modes"
+              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar"
+            >
+              {WORKSTATION_CONFIGS.map((cfg) => {
+                const active = cfg.id === activeConfig;
+                const ModeIcon = MODE_ICONS[cfg.id];
+                return (
+                  <button
+                    key={cfg.id}
+                    type="button"
+                    role="tab"
+                    data-tab-btn
+                    data-active={active ? 'true' : 'false'}
+                    data-cursor="View"
+                    aria-selected={active}
+                    onClick={() => setConfig(cfg.id)}
+                    className="relative px-4 py-2 rounded-full text-[14px] font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 wryx-focus"
+                    style={{ color: active ? 'var(--on-accent)' : 'var(--ink-2)' }}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="smart-zone-pill"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="clay-surface-lime absolute inset-0 rounded-full"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <ModeIcon className="relative z-10 w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span className="relative z-10">{cfg.label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-          <p className="font-body text-body-lg text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-prose text-pretty">
-            Drop into voice parties that feel like sitting at the same desk, share 60fps screens, or
-            boot straight into WryxOS Linux to code together.
-          </p>
-
-          {/* Smart System: Adaptive Zone Preview Switcher */}
-          <div className="rounded-2xl bg-light-surface-container dark:bg-dark-surface-container clay-card p-gutter-md flex flex-col gap-gutter-sm">
-            <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-              <span className="font-label text-label-sm text-light-primary dark:text-dark-secondary uppercase tracking-wider">
-                Smart Zone Preview
-              </span>
-              <span className="font-mono text-mono-sm text-light-outline dark:text-dark-on-surface-variant tabular-nums">
-                {activeCfg.tag}
+            <div className="flex flex-wrap items-center gap-3 px-2 min-w-0">
+              <p className="text-[14px] leading-[1.5] max-w-[420px]" style={{ color: 'var(--ink-2)' }}>
+                {activeSpec.caption}
+              </p>
+              <span
+                className="text-[11px] tracking-[0.04em] uppercase whitespace-nowrap shrink-0"
+                style={{ color: 'var(--ink-3)', fontFamily: 'var(--font-mono)' }}
+              >
+                {activeSpec.metric}
               </span>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Scroll-velocity clay pill marquee band (demo zones) */}
+      <ZoneMarqueeBand />
+
+      {/* "Live now" strip (clearly labeled demo data) with Auto Animate + TiltClayCard */}
+      <section className="flex flex-col gap-4">
+        <div className="flex items-center gap-2">
+          <Activity
+            className="w-4 h-4 shrink-0"
+            strokeWidth={1.75}
+            style={{ color: 'var(--accent-text)' }}
+            aria-hidden="true"
+          />
+          <span
+            className="text-[12px] uppercase tracking-[0.04em]"
+            style={{ color: 'var(--ink-3)', fontFamily: 'var(--font-mono)' }}
+          >
+            Live now — sample channels (demo)
+          </span>
+        </div>
+        <div ref={liveListRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {LIVE_NOW_SAMPLE.map((room) => (
+            <div key={room.id} data-reveal>
+              <TiltClayCard
+                tiltMax={7}
+                cursorLabel="Join"
+                onClick={() => navigate('/login')}
+                className="p-5 cursor-pointer h-full"
+                style={{ borderRadius: 'var(--r-tile)' }}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <Hash
+                      className="w-4 h-4 shrink-0 mt-0.5"
+                      strokeWidth={1.75}
+                      style={{ color: 'var(--accent-text)' }}
+                      aria-hidden="true"
+                    />
+                    <div className="flex flex-col min-w-0">
+                      <span
+                        className="text-[15px] font-semibold truncate"
+                        style={{ color: 'var(--ink)', fontFamily: 'var(--font-mono)' }}
+                      >
+                        {room.name}
+                      </span>
+                      <span className="text-[12px] mt-0.5" style={{ color: 'var(--ink-3)' }}>
+                        {room.note}
+                      </span>
+                    </div>
+                  </div>
+                  <span
+                    className="w-3 h-3 rounded-full shrink-0"
+                    style={{
+                      backgroundImage: 'var(--clay-bg-lime)',
+                      boxShadow: '0 0 10px rgba(183,243,74,0.55)',
+                    }}
+                    aria-hidden="true"
+                  />
+                </div>
+              </TiltClayCard>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Live Spaces Carousel — ONLY place with Calm / Normal / Brisk motion control */}
+      <div id="live-spaces">
+        <AutoScrollReel
+          title="Live Spaces in Motion"
+          subtitle="Sample views of the workspace. Click any card to inspect it full-size."
+          items={AUTOSCROLL_SHOWCASE_ITEMS}
+          initialDirection="left"
+          initialSpeed="normal"
+          motionSpeed={outletCtx?.motionSpeed}
+          onMotionSpeedChange={outletCtx?.setMotionSpeed}
+        />
+      </div>
+
+      {/* Core Product Cards: Voice + Lime Quick Note (-1.5deg) + WryxOS sunken terminal */}
+      <section id="voice" className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <TiltClayCard
+          tiltMax={5}
+          cursorLabel="Zoom"
+          onClick={() => focusAndScroll('audio')}
+          className="lg:col-span-7 p-7 sm:p-8 cursor-pointer"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-3">
+                <SectionIconChip>
+                  <Headphones className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden="true" />
+                </SectionIconChip>
+                <span className="text-[12px] uppercase tracking-wider" style={{ color: 'var(--ink-3)', fontFamily: 'var(--font-mono)' }}>
+                  Voice
+                </span>
+              </div>
+              <h2 className="text-[26px] font-semibold tracking-tight" style={{ color: 'var(--ink)', fontFamily: 'var(--font-display)' }}>
+                Voice rooms you just drop into.
+              </h2>
+              <p className="text-[15px] max-w-prose" style={{ color: 'var(--ink-2)' }}>
+                No scheduling links or waiting lobbies. Hop into a channel, talk while you work, and
+                keep audio running beside your screen share.
+              </p>
+            </div>
+            <VoiceWaveformBars />
+          </div>
+          <span className="mt-6 text-[13px] font-medium inline-flex items-center gap-1.5" style={{ color: 'var(--accent-text)', fontFamily: 'var(--font-mono)' }}>
+            Move camera to headset <ArrowRight className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+          </span>
+        </TiltClayCard>
+
+        {/* Tactile lime clay sticky-note rotated -1.5deg */}
+        <TiltClayCard
+          variant="lime"
+          tiltMax={7}
+          className="lg:col-span-5 p-7 sm:p-8 lg:rotate-[-1.5deg]"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[12px] uppercase tracking-wider font-semibold inline-flex items-center gap-1.5" style={{ fontFamily: 'var(--font-mono)' }}>
+              <Cast className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              Quick note
+            </span>
+            <Scissors className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+          </div>
+          <p className="text-[20px] font-semibold leading-snug my-5" style={{ fontFamily: 'var(--font-display)' }}>
+            Share your screen, clip the good part, and drop it straight into your zone&apos;s replay
+            folder.
+          </p>
+          <button
+            type="button"
+            data-cursor="View"
+            onClick={() => focusAndScroll('display')}
+            className="self-start text-[13px] font-semibold underline underline-offset-4 wryx-focus rounded-[4px]"
+          >
+            Jump to Command Display
+          </button>
+        </TiltClayCard>
+
+        {/* WryxOS Dev Environment + sunken clay terminal block */}
+        <div id="wryxos" className="lg:col-span-12">
+          <TiltClayCard tiltMax={3} className="p-7 sm:p-9">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
+              <div className="lg:col-span-5 flex flex-col gap-3">
+                <div className="flex items-center gap-3">
+                  <SectionIconChip>
+                    <SquareTerminal className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden="true" />
+                  </SectionIconChip>
+                  <span className="text-[12px] uppercase tracking-wider" style={{ color: 'var(--ink-3)', fontFamily: 'var(--font-mono)' }}>
+                    WryxOS
+                  </span>
+                </div>
+                <h2 className="text-[26px] font-semibold tracking-tight" style={{ color: 'var(--ink)', fontFamily: 'var(--font-display)' }}>
+                  A Linux shell right inside your zone.
+                </h2>
+                <p className="text-[15px]" style={{ color: 'var(--ink-2)' }}>
+                  Switch into Dev Mode to run checks, read logs, or tinker without jumping to another
+                  app window.
+                </p>
+                <button
+                  type="button"
+                  data-cursor="View"
+                  onClick={() => focusAndScroll('workbench')}
+                  className="self-start mt-1 text-[13px] font-medium inline-flex items-center gap-1.5 wryx-focus rounded-[4px]"
+                  style={{ color: 'var(--accent-text)', fontFamily: 'var(--font-mono)' }}
+                >
+                  View Workbench angle <ArrowRight className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              </div>
+              <div className="lg:col-span-7 clay-surface-sunken p-2.5" style={{ borderRadius: '22px' }}>
+                <TerminalSnippet />
+              </div>
+            </div>
+          </TiltClayCard>
+        </div>
+      </section>
+
+      {/* Stacked sticky deck for Four Core Principles */}
+      <section className="flex flex-col gap-6">
+        <div className="flex items-center gap-3.5">
+          <SectionIconChip>
+            <Hash className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden="true" />
+          </SectionIconChip>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-[12px] uppercase tracking-wider" style={{ color: 'var(--accent-text)', fontFamily: 'var(--font-mono)' }}>
+              Structured Zones &amp; Principles
+            </span>
+            <h2 className="text-[30px] sm:text-[36px] font-semibold tracking-tight" style={{ color: 'var(--ink)', fontFamily: 'var(--font-display)' }}>
+              Why we built it this way
+            </h2>
+          </div>
+        </div>
+        <StackedPrinciples items={PLAIN_PRINCIPLES} />
+      </section>
+
+      {/* Pricing with raised clay cards, tier icons above name & FAQ header icon */}
+      <section id="pricing" className="clay-surface-raised wryx-dot-pattern p-6 sm:p-10 flex flex-col gap-7">
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-[30px] font-semibold tracking-tight" style={{ color: 'var(--ink)', fontFamily: 'var(--font-display)' }}>
+              Pricing
+            </h2>
+            <p className="text-[14px]" style={{ color: 'var(--ink-2)' }}>
+              {tierMatch.msg}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
             <div
-              className="flex flex-nowrap items-center gap-gutter-xs sm:gap-gutter-sm overflow-x-auto py-1 px-0.5"
               role="group"
-              aria-label="Smart Zone mode selector"
+              aria-label="Squad size"
+              className="clay-surface-sunken inline-flex p-1 rounded-full"
             >
-              {(Object.keys(SMART_MODES) as SmartModeKey[]).map((key) => {
-                const isSelected = smartMode === key;
+              {(Object.keys(SQUAD_SIZE_CONFIG) as SquadSizeKey[]).map((key) => {
+                const active = squadSize === key;
                 return (
                   <button
                     key={key}
                     type="button"
-                    onClick={() => handleSelectSmartMode(key)}
-                    aria-pressed={isSelected}
-                    className={`px-gutter-sm sm:px-gutter-md py-gutter-xs rounded-xl transition-[background-color,color,box-shadow] duration-state-change ease-state-change whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary ${
-                      isSelected
-                        ? 'bg-light-primary-container hover:bg-light-primary dark:bg-dark-primary-container dark:hover:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container clay-btn-primary'
-                        : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface clay-pill hover:bg-light-background dark:hover:bg-dark-surface-container-high'
-                    }`}
+                    onClick={() => setSquadSize(key)}
+                    aria-pressed={active}
+                    className={`${active ? 'clay-surface-graphite' : ''} px-3 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap wryx-focus`}
+                    style={{
+                      borderRadius: 'var(--r-chip)',
+                      color: active ? '#EDEAE2' : 'var(--ink-2)',
+                      fontFamily: 'var(--font-mono)',
+                    }}
                   >
-                    <span className="font-label text-label-md">{SMART_MODES[key].label}</span>
+                    {SQUAD_SIZE_CONFIG[key].label}
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              role="group"
+              aria-label="Billing interval"
+              className="clay-surface-sunken inline-flex p-1 rounded-full"
+            >
+              {(['monthly', 'annual'] as BillingInterval[]).map((iv) => {
+                const active = billing === iv;
+                return (
+                  <button
+                    key={iv}
+                    type="button"
+                    onClick={() => setBilling(iv)}
+                    aria-pressed={active}
+                    className={`${active ? 'clay-surface-lime' : ''} px-3 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap wryx-focus`}
+                    style={{
+                      borderRadius: 'var(--r-chip)',
+                      color: active ? 'var(--on-accent)' : 'var(--ink-2)',
+                      fontFamily: 'var(--font-mono)',
+                    }}
+                  >
+                    {iv === 'monthly' ? 'Monthly' : 'Annual (-20%)'}
                   </button>
                 );
               })}
             </div>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap items-center gap-gutter-sm sm:gap-gutter-md">
-            <button
-              type="button"
-              onClick={() => navigate('/login?mode=signup')}
-              className="w-full lg:w-auto px-gutter-xl py-gutter-md rounded-xl bg-light-primary-container hover:bg-light-primary dark:bg-dark-primary-container dark:hover:bg-dark-primary-container dark:hover:opacity-95 text-light-on-primary-container dark:text-dark-on-primary-container clay-btn-primary inline-flex items-center justify-center gap-gutter-sm active:translate-y-[2px] transition-[background-color,transform,opacity] duration-state-change ease-state-change whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
-            >
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                rocket_launch
-              </span>
-              <span className="font-label text-label-lg">Start Your Zone</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/arsenal')}
-              className="w-full lg:w-auto px-gutter-xl py-gutter-md rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface clay-pill inline-flex items-center justify-center gap-gutter-sm hover:bg-light-background dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
-            >
-              <span
-                className="material-symbols-outlined text-[20px] text-light-secondary dark:text-dark-secondary"
-                aria-hidden="true"
-              >
-                layers
-              </span>
-              <span className="font-label text-label-lg">Explore Arsenal</span>
-            </button>
-          </div>
         </div>
 
-        {/* 3D Animated Auto-Scrolling Carousel Showcase */}
-        <Tilt3D className="lg:col-span-5 rounded-2xl bg-light-surface-container dark:bg-dark-surface-container clay-card p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md overflow-hidden">
-          <AutoCarousel
-            slides={HERO_CAROUSEL_SLIDES}
-            activeIndex={heroSlideIndex}
-            onSlideChange={handleHeroSlideChange}
-            intervalMs={3500}
-            aspectClass="aspect-[4/3] lg:aspect-[16/10]"
-            label="WryxHub live zone preview carousel"
-          />
-          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-gutter-sm">
-            <div className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest clay-pill px-gutter-md py-gutter-sm flex items-center gap-gutter-sm min-w-0">
-              <span
-                className="material-symbols-outlined text-[20px] text-light-primary dark:text-dark-primary shrink-0"
-                aria-hidden="true"
-              >
-                terminal
-              </span>
-              <div className="flex flex-col min-w-0">
-                <span className="font-label text-label-md leading-snug text-light-on-surface dark:text-dark-on-surface tabular-nums truncate">
-                  {activeCfg.c1Title}
-                </span>
-                <span className="font-body text-body-sm leading-snug text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                  {activeCfg.c1Sub}
-                </span>
-              </div>
-            </div>
-            <div className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest clay-pill px-gutter-md py-gutter-sm flex items-center gap-gutter-sm min-w-0">
-              <span
-                className="material-symbols-outlined text-[20px] text-light-secondary dark:text-dark-secondary shrink-0"
-                aria-hidden="true"
-              >
-                cast
-              </span>
-              <div className="flex flex-col min-w-0">
-                <span className="font-label text-label-md leading-snug text-light-on-surface dark:text-dark-on-surface tabular-nums truncate">
-                  {activeCfg.c2Title}
-                </span>
-                <span className="font-body text-body-sm leading-snug text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                  {activeCfg.c2Sub}
-                </span>
-              </div>
-            </div>
-          </div>
-        </Tilt3D>
-      </section>
-
-      {/* Auto-Scrolling Live Spaces Visual Reel */}
-      <AutoScrollReel
-        title="Live Spaces in Motion"
-        subtitle="A continuous look at every live space. Click a card to inspect it full-size."
-        items={AUTOSCROLL_SHOWCASE_ITEMS}
-        initialDirection="left"
-        initialSpeed="normal"
-      />
-
-      {/* Core Zones Showcase */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-stretch">
-        <article className="lg:col-span-7 rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low clay-panel p-gutter-xl flex flex-col justify-between gap-gutter-lg h-full">
-          <div className="flex flex-col gap-gutter-sm">
-            <div className="flex items-center gap-gutter-sm">
-              <span
-                className="material-symbols-outlined text-[22px] text-light-secondary dark:text-dark-secondary"
-                aria-hidden="true"
-              >
-                groups
-              </span>
-              <h2 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-                Drop-In Voice Parties &amp; Live Replays
-              </h2>
-            </div>
-            <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-prose">
-              Spin up a room in one click, stream your screen at 60fps, and archive every clutch
-              moment into your squad&apos;s searchable replay vault.
-            </p>
-          </div>
-          <div className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest clay-inset p-gutter-sm overflow-hidden">
-            <SmartImage
-              src={WRYX_IMAGES.parties3d}
-              alt="3D tactile party room and voice lounge illustration"
-              fallbackIcon="graphic_eq"
-              fallbackLabel="Drop-In Spatial Party Lounge"
-              className="w-full h-64 object-cover rounded-lg"
-            />
-          </div>
-        </article>
-
-        <div className="lg:col-span-5 flex flex-col gap-gutter-xl">
-          <article className="rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low clay-panel p-gutter-xl flex flex-col gap-gutter-md flex-1">
-            <div className="flex items-center gap-gutter-sm">
-              <span
-                className="material-symbols-outlined text-[22px] text-light-primary dark:text-dark-primary"
-                aria-hidden="true"
-              >
-                tag
-              </span>
-              <h3 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-                Structured Zones &amp; Channels
-              </h3>
-            </div>
-            <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Keep General, Strategy, Dev, and Off-Topic neatly separated with instant channel
-              switching and pinned meeting cards.
-            </p>
-            <div className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest clay-inset p-gutter-xs overflow-hidden mt-auto">
-              <SmartImage
-                src={WRYX_IMAGES.hashtag3d}
-                alt="3D sculpted channel hashtag badge"
-                fallbackIcon="tag"
-                fallbackLabel="Structured Channels"
-                className="w-full h-32 object-cover rounded-lg"
-              />
-            </div>
-          </article>
-
-          <article
-            onClick={() => navigate('/login')}
-            className="rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low clay-panel p-gutter-xl flex flex-col gap-gutter-sm cursor-pointer hover:border-light-secondary/40 dark:hover:border-dark-secondary/40 transition-colors"
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-gutter-sm">
-                <span
-                  className="material-symbols-outlined text-[22px] text-light-tertiary dark:text-dark-tertiary"
-                  aria-hidden="true"
+        <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
+          {[
+            {
+              id: 'scout' as const,
+              name: 'Scout',
+              price: '$0',
+              unit: '/ month',
+              badge: 'Free forever',
+              features: ['Up to 3 active Zones', '720p screen sharing', 'WryxOS sandbox access'],
+              cta: 'Start Free',
+              to: '/login?mode=signup&plan=Scout',
+            },
+            {
+              id: 'squadron' as const,
+              name: 'Squadron',
+              price: squadronPrice,
+              unit: '/ member / mo',
+              badge: 'Recommended',
+              features: ['Unlimited Zones & Channels', '1080p 60fps + Replay Vault', 'All 12 WryxOS compilers'],
+              cta: 'Choose Squadron',
+              to: '/login?mode=signup&plan=Squadron',
+            },
+            {
+              id: 'command' as const,
+              name: 'Command',
+              price: commandPrice,
+              unit: '/ member / mo',
+              badge: 'Enterprise',
+              features: ['Dedicated voice mesh', 'Audit logs & SAML SSO', 'Custom runner images'],
+              cta: 'Talk to us',
+              to: '/signal?topic=enterprise',
+            },
+          ].map((tier) => {
+            const isSquadron = tier.id === 'squadron';
+            const highlighted = tierMatch.tierId === tier.id;
+            const TierIcon = TIER_ICONS[tier.id];
+            return (
+              <div key={tier.id} data-reveal className="h-full">
+                <TiltClayCard
+                  variant={isSquadron ? 'lime' : 'raised'}
+                  tiltMax={6}
+                  className="p-7 h-full flex flex-col justify-between gap-6"
                 >
-                  security
-                </span>
-                <h3 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-                  WryxOS Dev &amp; Sec-Lab
-                </h3>
+                  <div className="flex flex-col gap-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-col gap-2">
+                        <TierIcon
+                          className="w-5 h-5"
+                          strokeWidth={1.75}
+                          style={{ color: isSquadron ? 'var(--on-accent)' : 'var(--accent-text)' }}
+                          aria-hidden="true"
+                        />
+                        <h3
+                          className="text-[22px] font-semibold"
+                          style={{
+                            color: isSquadron ? 'var(--on-accent)' : 'var(--ink)',
+                            fontFamily: 'var(--font-display)',
+                          }}
+                        >
+                          {tier.name}
+                        </h3>
+                      </div>
+                      <span
+                        className="text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-full"
+                        style={{
+                          backgroundColor: isSquadron
+                            ? 'rgba(14,18,4,0.14)'
+                            : highlighted
+                            ? 'var(--accent-fill)'
+                            : 'var(--surface-2)',
+                          color: isSquadron || highlighted ? 'var(--on-accent)' : 'var(--ink-2)',
+                          fontFamily: 'var(--font-mono)',
+                        }}
+                      >
+                        {tier.badge}
+                      </span>
+                    </div>
+                    <div className="flex items-baseline gap-1.5">
+                      <span
+                        className="text-[44px] font-semibold tracking-tight tabular-nums"
+                        style={{
+                          color: isSquadron ? 'var(--on-accent)' : 'var(--ink)',
+                          fontFamily: 'var(--font-display)',
+                        }}
+                      >
+                        {tier.price}
+                      </span>
+                      <span
+                        className="text-[13px]"
+                        style={{ color: isSquadron ? 'rgba(14,18,4,0.72)' : 'var(--ink-3)' }}
+                      >
+                        {tier.unit}
+                      </span>
+                    </div>
+                    <ul className="flex flex-col gap-2.5">
+                      {tier.features.map((f) => (
+                        <li
+                          key={f}
+                          className="flex items-center gap-2 text-[14px]"
+                          style={{ color: isSquadron ? 'var(--on-accent)' : 'var(--ink-2)' }}
+                        >
+                          <Check
+                            className="w-4 h-4 shrink-0"
+                            strokeWidth={1.75}
+                            style={{ color: isSquadron ? 'var(--on-accent)' : 'var(--accent-text)' }}
+                            aria-hidden="true"
+                          />
+                          <span>{f}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <button
+                    type="button"
+                    data-cursor="Join"
+                    onClick={() => navigate(tier.to)}
+                    className={`${isSquadron ? 'clay-surface-graphite' : 'clay-surface-lime'} w-full h-11 rounded-full text-[14px] font-semibold wryx-focus`}
+                    style={{ borderRadius: 'var(--r-chip)' }}
+                  >
+                    {tier.cta}
+                  </button>
+                </TiltClayCard>
               </div>
-              <span className="font-mono text-mono-sm px-gutter-sm py-gutter-xs rounded-md bg-light-surface-container dark:bg-dark-surface-container text-light-secondary dark:text-dark-secondary">
-                LINUX
-              </span>
-            </div>
-            <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Switch into full-screen Linux OS mode with a polyglot compiler, live packet sniffer,
-              and payload workbench.
-            </p>
-          </article>
+            );
+          })}
+        </div>
+
+        {/* FAQ header with CircleHelp icon chip */}
+        <div
+          className="relative z-10 pt-6 flex flex-col gap-4"
+          style={{ borderTop: '1px solid var(--line)' }}
+        >
+          <div className="flex items-center gap-3">
+            <SectionIconChip>
+              <CircleHelp className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden="true" />
+            </SectionIconChip>
+            <h3 className="text-[18px] font-semibold" style={{ color: 'var(--ink)', fontFamily: 'var(--font-display)' }}>
+              FAQ
+            </h3>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {PRICING_FAQ.map((item) => (
+              <div key={item.q} className="clay-surface-sunken p-4 flex flex-col gap-1.5">
+                <span className="text-[14px] font-semibold" style={{ color: 'var(--ink)' }}>{item.q}</span>
+                <p className="text-[13px] leading-relaxed" style={{ color: 'var(--ink-2)' }}>{item.a}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* Bottom Callout */}
-      <section className="rounded-2xl bg-light-surface-container dark:bg-dark-surface-container clay-card p-gutter-xl flex flex-wrap items-center justify-between gap-gutter-lg">
-        <div className="flex flex-col gap-gutter-xs">
-          <h2 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            Ready to spin up your zone?
-          </h2>
-          <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Create a free squad workspace in under 30 seconds or reach out for custom deployments.
-          </p>
+      {/* Final Callout with Rocket icon chip */}
+      <TiltClayCard tiltMax={2} className="p-7 sm:p-9">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <SectionIconChip>
+              <Rocket className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden="true" />
+            </SectionIconChip>
+            <div className="flex flex-col gap-1">
+              <h2 className="text-[26px] font-semibold" style={{ color: 'var(--ink)', fontFamily: 'var(--font-display)' }}>
+                Ready to spin up your zone?
+              </h2>
+              <p className="text-[14px]" style={{ color: 'var(--ink-2)' }}>
+                Spin up a free zone or send us a note if you need custom runners.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <MagneticButton
+              variant="raised"
+              cursorLabel="Open"
+              onClick={() => navigate('/signal')}
+              className="h-11 px-6 text-[14px] font-medium"
+              style={{ color: 'var(--ink)' }}
+            >
+              Send a Signal
+            </MagneticButton>
+            <MagneticButton
+              variant="lime"
+              cursorLabel="Join"
+              onClick={() => navigate('/login?mode=signup')}
+              className="h-11 px-6 text-[14px] font-semibold inline-flex items-center gap-1.5"
+            >
+              <span>Create Account</span>
+              <ArrowRight className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+            </MagneticButton>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-gutter-md">
-          <button
-            type="button"
-            onClick={() => navigate('/signal')}
-            className="px-gutter-lg py-gutter-sm rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface clay-pill hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors whitespace-nowrap shrink-0"
-          >
-            <span className="font-label text-label-lg">Send a Signal</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/login?mode=signup')}
-            className="px-gutter-xl py-gutter-sm rounded-xl bg-navy-action text-on-navy-action clay-pill inline-flex items-center gap-gutter-xs hover:opacity-95 transition-opacity whitespace-nowrap shrink-0"
-          >
-            <span className="font-label text-label-lg">Create Account</span>
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              arrow_forward
-            </span>
-          </button>
-        </div>
-      </section>
+      </TiltClayCard>
     </main>
   );
 }

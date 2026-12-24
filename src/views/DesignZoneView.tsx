@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { WryxStudio } from '@/devzone/wryxstudio/WryxStudio';
 import { silk, silkTransition } from '@/lib/motion';
+import { Icon } from '../components/Icon';
 
 type Stage = 'confirm' | 'booting' | 'ready';
 
@@ -101,7 +102,7 @@ export function DesignZoneView({ onClose }: { onClose?: () => void }) {
               className="relative z-10 w-full max-w-md max-h-[90dvh] overflow-y-auto p-gutter-lg sm:p-gutter-xl rounded-2xl bg-dark-surface-container-high clay-panel flex flex-col gap-gutter-md text-center"
             >
               <span className="mx-auto w-12 h-12 rounded-2xl bg-dark-primary-container text-dark-on-primary-container flex items-center justify-center">
-                <span className="material-symbols-outlined text-[24px]">palette</span>
+                <Icon name="palette" size={24} aria-hidden="true" />
               </span>
               <div className="flex flex-col gap-gutter-xs">
                 <h2 className="font-headline text-headline-md text-dark-on-surface">
@@ -174,9 +175,7 @@ export function DesignZoneView({ onClose }: { onClose?: () => void }) {
           title={isFullscreen ? 'Exit fullscreen (F11)' : 'Fullscreen (F11)'}
           className="w-7 h-7 rounded-full flex items-center justify-center text-dark-on-surface-variant hover:text-dark-on-surface"
         >
-          <span className="material-symbols-outlined text-[16px]">
-            {isFullscreen ? 'fullscreen_exit' : 'fullscreen'}
-          </span>
+          <Icon name={isFullscreen ? 'fullscreen_exit' : 'fullscreen'} size={16} aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -185,7 +184,7 @@ export function DesignZoneView({ onClose }: { onClose?: () => void }) {
           title="Close WryxStudio"
           className="w-7 h-7 rounded-full flex items-center justify-center text-dark-on-surface-variant hover:text-dark-on-surface"
         >
-          <span className="material-symbols-outlined text-[16px]">close</span>
+          <Icon name="close" size={16} aria-hidden="true" />
         </button>
       </div>
     </motion.div>

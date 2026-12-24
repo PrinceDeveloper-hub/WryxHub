@@ -2,6 +2,7 @@ import { DESIGN_IMAGES } from './studyData';
 import { MissionTask, QuizResultSummary, ScreenId } from './types';
 import { SmartImage } from './SmartImage';
 import { WorkspaceShell } from './WorkspaceShell';
+import { Icon } from '../Icon';
 
 interface QuizResultsScreenProps {
   isDark: boolean;
@@ -71,9 +72,7 @@ export function QuizResultsScreen({
           aria-label="Back to Quick Quiz"
           className="inline-flex items-center justify-center w-9 h-9 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] hover:border-light-primary [.study-theme-dark_&]:hover:border-white/25 transition-colors cursor-pointer shrink-0"
         >
-          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-            arrow_back
-          </span>
+          <Icon name="arrow_back" aria-hidden="true" />
         </button>
         <div className="flex flex-col min-w-0">
           <span className="text-base font-bold tracking-[-0.01em] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] truncate">
@@ -91,9 +90,7 @@ export function QuizResultsScreen({
         aria-label="Toggle theme"
         className="inline-flex items-center justify-center w-9 h-9 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] hover:border-light-primary [.study-theme-dark_&]:hover:border-white/25 transition-colors cursor-pointer shrink-0"
       >
-        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-          {isDark ? 'light_mode' : 'dark_mode'}
-        </span>
+        <Icon name={isDark ? 'light_mode' : 'dark_mode'} aria-hidden="true" />
       </button>
     </header>
   );
@@ -135,9 +132,7 @@ export function QuizResultsScreen({
                 title={tutorAvailable ? undefined : 'AI Tutor is not connected yet.'}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[6px] bg-light-primary text-white [.study-theme-dark_&]:bg-[#00f5d4] [.study-theme-dark_&]:text-black font-bold font-v4-mono text-xs hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
               >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  {tutorAvailable ? 'auto_awesome' : 'cloud_off'}
-                </span>
+                <Icon name={tutorAvailable ? 'auto_awesome' : 'cloud_off'} size={16} aria-hidden="true" />
                 <span>
                   {!tutorAvailable
                     ? 'AI Tutor Not Connected'
@@ -231,12 +226,7 @@ export function QuizResultsScreen({
 
             {result.missedQuestions.length === 0 ? (
               <div className="p-5 rounded-[8px] bg-light-surface-container-low [.study-theme-dark_&]:bg-white/[0.02] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] flex items-center gap-3.5">
-                <span
-                  className="material-symbols-outlined text-[#0B825B] [.study-theme-dark_&]:text-[#06d6a0] text-3xl"
-                  aria-hidden="true"
-                >
-                  verified
-                </span>
+                <Icon name="verified" size={30} className="text-dark-primary" aria-hidden="true" />
                 <div className="flex flex-col gap-1">
                   <span className="text-sm font-bold text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc]">
                     Flawless Run — 100% Accuracy!
@@ -255,12 +245,7 @@ export function QuizResultsScreen({
                     className="p-4 rounded-[8px] bg-light-surface-container-low [.study-theme-dark_&]:bg-white/[0.02] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] flex items-start justify-between gap-3"
                   >
                     <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                      <span
-                        className="material-symbols-outlined text-[18px] text-light-error [.study-theme-dark_&]:text-dark-error mt-0.5 shrink-0"
-                        aria-hidden="true"
-                      >
-                        cancel
-                      </span>
+                      <Icon name="cancel" className="text-dark-error mt-0.5 shrink-0" aria-hidden="true" />
                       <div className="flex min-w-0 flex-col gap-1">
                         <span className="break-words text-[0.82rem] font-semibold text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc]">
                           Q{item.questionNumber}: {item.question}
@@ -283,3 +268,4 @@ export function QuizResultsScreen({
     </WorkspaceShell>
   );
 }
+

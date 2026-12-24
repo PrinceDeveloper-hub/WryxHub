@@ -1,5 +1,6 @@
 import React from 'react';
 import { AppId, WindowLayoutMode, WindowState } from '../types/wryxos';
+import { Icon } from '../../../components/Icon';
 
 interface OsDockProps {
   windows: Record<AppId, WindowState>;
@@ -122,9 +123,7 @@ export const OsDock: React.FC<OsDockProps> = ({
                   minHeight: iconBoxSize,
                 }}
               >
-                <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: iconFontSize }}>
-                  {item.icon}
-                </span>
+                <Icon name={item.icon} size={iconFontSize} aria-hidden="true" />
               </div>
               <span
                 className={`w-1.5 h-1.5 rounded-full bg-dark-primary transition-opacity ${
@@ -159,9 +158,7 @@ export const OsDock: React.FC<OsDockProps> = ({
               minHeight: iconBoxSize,
             }}
           >
-            <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: iconFontSize }}>
-              tune
-            </span>
+            <Icon name={item.icon} size={iconFontSize} aria-hidden="true" />
           </div>
           <span
             className={`w-1.5 h-1.5 rounded-full bg-dark-primary transition-opacity ${

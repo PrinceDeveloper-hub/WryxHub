@@ -59,6 +59,7 @@ import {
   type KeyboardShortcut,
 } from '../../system';
 import * as offline from '../../system/offline';
+import { Icon } from '../../../../components/Icon';
 
 interface SettingsAppProps {
   scrimLevel: 'subtle' | 'deep';
@@ -603,7 +604,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
           : 'bg-dark-surface-container-high text-dark-on-surface border-dark-outline-variant/40 hover:bg-dark-surface-bright'
       }`}
     >
-      <span className="material-symbols-outlined text-body-sm">{icon}</span>
+      <Icon name={icon} size={14} aria-hidden="true" />
       {label}
     </button>
   );
@@ -761,9 +762,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
             checked ? 'translate-x-4' : 'translate-x-0'
           }`}
         >
-          <span className="material-symbols-outlined text-body-xs text-dark-primary">
-            {checked ? 'check' : 'close'}
-          </span>
+          <Icon name={checked ? 'check' : 'close'} size={12} className="text-dark-primary" aria-hidden="true" />
         </span>
       </button>
     </div>
@@ -1572,7 +1571,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
               <div key={pkg.manifest.id} className="p-gutter-sm flex flex-col gap-gutter-xs">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-gutter-sm">
-                    <span className="material-symbols-outlined text-body-md text-dark-secondary">extension</span>
+                    <Icon name="extension" size={14} className="text-dark-secondary" aria-hidden="true" />
                     <div>
                       <span className="font-title text-title-xs text-dark-on-surface">{pkg.manifest.name}</span>
                       <span className="font-mono text-mono-xs text-dark-on-surface-variant ml-1">v{pkg.manifest.version}</span>

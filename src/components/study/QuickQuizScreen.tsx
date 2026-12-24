@@ -3,6 +3,7 @@ import { SUBJECT_OPTIONS } from './studyData';
 import { ActiveQuizConfig, MissionTask, QuizResultSummary, ScreenId } from './types';
 import { SmartImage } from './SmartImage';
 import { WorkspaceShell } from './WorkspaceShell';
+import { Icon } from '../Icon';
 
 interface QuickQuizScreenProps {
   isDark: boolean;
@@ -160,12 +161,7 @@ export function QuickQuizScreen({
 
       <div className="flex items-center gap-3 shrink-0">
         <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-light-primary/10 [.study-theme-dark_&]:bg-[#00f5d4]/10 border border-light-primary/30 [.study-theme-dark_&]:border-[#00f5d4]/30">
-          <span
-            className="material-symbols-outlined text-[16px] text-light-primary [.study-theme-dark_&]:text-[#00f5d4]"
-            aria-hidden="true"
-          >
-            timer
-          </span>
+          <Icon name="timer" size={16} className="text-dark-primary" aria-hidden="true" />
           <span className="font-v4-mono text-[0.78rem] font-bold text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] tabular-nums">
             {minsStr}:{secsStr}
           </span>
@@ -177,9 +173,7 @@ export function QuickQuizScreen({
           aria-label="Toggle theme"
           className="inline-flex items-center justify-center w-9 h-9 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] hover:border-light-primary [.study-theme-dark_&]:hover:border-white/25 transition-colors cursor-pointer"
         >
-          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-            {isDark ? 'light_mode' : 'dark_mode'}
-          </span>
+          <Icon name={isDark ? 'light_mode' : 'dark_mode'} aria-hidden="true" />
         </button>
       </div>
     </header>
@@ -228,9 +222,7 @@ export function QuickQuizScreen({
             title="AI quiz generation is not connected to the Study Zone backend yet."
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-transparent border border-light-primary/40 [.study-theme-dark_&]:border-[#00f5d4]/40 text-light-primary [.study-theme-dark_&]:text-[#00f5d4] transition-colors opacity-50 cursor-not-allowed whitespace-nowrap font-v4-mono text-[0.72rem]"
           >
-            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-              auto_awesome
-            </span>
+            <Icon name="auto_awesome" size={15} aria-hidden="true" />
             <span>New AI Quiz</span>
           </button>
         </div>
@@ -240,9 +232,7 @@ export function QuickQuizScreen({
             role="alert"
             className="p-3.5 rounded-[8px] bg-light-error-container [.study-theme-dark_&]:bg-dark-error-container text-light-on-error-container [.study-theme-dark_&]:text-dark-on-error-container flex items-center gap-2 text-xs"
           >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              error
-            </span>
+            <Icon name="error" aria-hidden="true" />
             <span>{quizError}</span>
           </div>
         ) : null}
@@ -264,9 +254,7 @@ export function QuickQuizScreen({
               aria-expanded={showHint}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] text-light-primary [.study-theme-dark_&]:text-[#00f5d4] hover:border-light-primary [.study-theme-dark_&]:hover:border-[#00f5d4]/50 transition-colors cursor-pointer whitespace-nowrap font-v4-mono text-[0.72rem]"
             >
-              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                lightbulb
-              </span>
+              <Icon name="lightbulb" size={15} aria-hidden="true" />
               <span>Hint</span>
             </button>
           </div>
@@ -289,12 +277,7 @@ export function QuickQuizScreen({
           {/* Collapsible Hint */}
           {showHint ? (
             <div className="p-3.5 rounded-[6px] bg-light-primary/5 [.study-theme-dark_&]:bg-[#00f5d4]/[0.06] border border-light-primary/30 [.study-theme-dark_&]:border-[#00f5d4]/35 flex items-start gap-2.5">
-              <span
-                className="material-symbols-outlined text-[18px] text-light-primary [.study-theme-dark_&]:text-[#00f5d4] mt-0.5 shrink-0"
-                aria-hidden="true"
-              >
-                auto_awesome
-              </span>
+              <Icon name="auto_awesome" className="text-dark-primary mt-0.5 shrink-0" aria-hidden="true" />
               <p className="text-[0.82rem] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] leading-relaxed">
                 {currentQuestion.hint}
               </p>
@@ -345,9 +328,7 @@ export function QuickQuizScreen({
               }}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] hover:border-light-primary [.study-theme-dark_&]:hover:border-white/25 transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap text-xs font-semibold"
             >
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                arrow_back
-              </span>
+              <Icon name="arrow_back" size={16} aria-hidden="true" />
               <span>Previous</span>
             </button>
 
@@ -372,9 +353,7 @@ export function QuickQuizScreen({
                   className="inline-flex items-center gap-1.5 px-5 py-2 rounded-[6px] bg-gradient-to-r from-[#9d4edd] to-[#3b82f6] text-white font-bold text-xs hover:brightness-110 transition-all cursor-pointer whitespace-nowrap"
                 >
                   <span>Next Question</span>
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                    arrow_forward
-                  </span>
+                  <Icon name="arrow_forward" size={16} aria-hidden="true" />
                 </button>
               ) : (
                 <button
@@ -385,9 +364,7 @@ export function QuickQuizScreen({
                   className="inline-flex items-center gap-1.5 px-5 py-2 rounded-[6px] bg-light-primary text-white [.study-theme-dark_&]:bg-[#00f5d4] [.study-theme-dark_&]:text-black font-bold font-v4-mono text-xs hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
                 >
                   <span>Submit &amp; View Results</span>
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                    check_circle
-                  </span>
+                  <Icon name="check_circle" size={16} aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -407,12 +384,7 @@ export function QuickQuizScreen({
             className="w-full max-w-sm rounded-[10px] bg-light-surface-container-lowest [.study-theme-dark_&]:bg-[#0d121c] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.12] shadow-2xl p-5 flex flex-col gap-4"
           >
             <div className="flex items-start gap-3">
-              <span
-                className="material-symbols-outlined text-[22px] text-[#9F6607] [.study-theme-dark_&]:text-[#ffb703] shrink-0"
-                aria-hidden="true"
-              >
-                help
-              </span>
+              <Icon name="help" size={22} className="text-dark-primary shrink-0" aria-hidden="true" />
               <div className="flex flex-col gap-1">
                 <h2
                   id="finish-quiz-title"
@@ -453,3 +425,4 @@ export function QuickQuizScreen({
     </WorkspaceShell>
   );
 }
+

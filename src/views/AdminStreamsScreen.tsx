@@ -1,15 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import {
-  ActiveStreamRelay,
-  AdminUser,
-  AuditLogEntry,
-  ModerationReport,
-  SafetyQueueItem,
-  UserSettings,
-  WorkspaceScreen,
-} from '../types';
+import React, { useState } from 'react';
+import { ActiveStreamRelay, WorkspaceScreen } from '../types';
 import { Icon } from '../components/Icon';
-import { MotionAside, MotionMain } from '../components/MotionShell';
+import { MotionMain } from '../components/MotionShell';
 import { SafeImage } from '../components/SafeImage';
 import { TopHeader } from '../components/TopHeader';
 
@@ -23,15 +15,12 @@ export const AdminStreamsScreen: React.FC<AdminStreamsScreenProps> = ({
   onShowToast,
 }) => {
   const [streams, setStreams] = useState<ActiveStreamRelay[]>([]);
-const filterTabs = [
-  { id: 'all', label: 'All Streams' },
-  { id: 'live', label: 'Live Now' },
-  { id: 'ended', label: 'Ended' },
-];
-
-  const handleFilterChange = (filter: 'all' | 'live' | 'ended') => {
-    setFilter(filter);
-  };
+  const [filter, setFilter] = useState<'all' | 'live' | 'ended'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedStream, setSelectedStream] = useState<ActiveStreamRelay | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [loading] = useState(false);
+  const [error] = useState<string | null>(null);
 
   const handleSearchChange = (query: string) => {
     setSearchQuery(query);
@@ -41,8 +30,8 @@ const filterTabs = [
     setSelectedStream(stream);
   };
 
-  const handleEndStream = async (externalId: string) => {
-    setDeleting(externalId);
+  const handleEndStream = async (externalId?: string) => {
+    setDeleting(externalId ?? null);
     try {
       // In real deployment: await backend.actions.endStream(externalId, caller);
       onShowToast(`Stream ${externalId} ended.`);
@@ -78,12 +67,11 @@ const filterTabs = [
         {/* Streams Filter Bar */}
         <div className="rounded-xl bg-dark-surface-container-low clay-card px-gutter-md py-2 flex flex-wrap items-center justify-between gap-gutter-xs">
           <div className="flex items-center gap-gutter-xs overflow-x-auto">
-            {[
-
+            {([
               { id: 'all', label: 'All Streams' },
               { id: 'live', label: 'Live Now' },
               { id: 'ended', label: 'Ended' },
-            ].map((tab) => (
+            ] as const).map((tab) => (
               <button
                 key={tab.id}
                 type="button"
@@ -182,6 +170,7 @@ const filterTabs = [
                         {stream.active && (
                           <button
                             type="button"
+                            disabled={deleting === stream.externalId}
                             onClick={() => handleEndStream(stream.externalId)}
                             className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-dark-error-container text-dark-on-error clay-pill text-[10px] uppercase tracking-wider"
                           >

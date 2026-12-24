@@ -9,6 +9,7 @@ import {
 import { AnimatePresence, motion } from 'framer-motion';
 import { silk } from '@/lib/motion';
 import { MissionTask, ScreenId } from './types';
+import { Icon } from '../Icon';
 
 export interface StudyFullscreenControl {
   isFullscreen: boolean;
@@ -161,16 +162,7 @@ export function WorkspaceShell({
       <ul className="flex flex-col gap-2">
         {missions.map((task) => (
           <li key={task.id} className="flex items-start gap-2 text-[0.74rem] leading-snug">
-            <span
-              className={`material-symbols-outlined text-[16px] shrink-0 mt-[1px] ${
-                task.completed
-                  ? 'text-[#0B825B] [.study-theme-dark_&]:text-[#06d6a0]'
-                  : 'text-light-outline [.study-theme-dark_&]:text-[#7f8ea3]'
-              }`}
-              aria-hidden="true"
-            >
-              {task.completed ? 'check_circle' : 'radio_button_unchecked'}
-            </span>
+            <Icon name={task.completed ? 'check_circle' : 'radio_button_unchecked'} size={16} className="shrink-0 mt-[1px] ${task.completed ? 'text-dark-primary' : 'text-dark-outline'}" aria-hidden="true" />
             <span
               className={
                 task.completed
@@ -189,9 +181,7 @@ export function WorkspaceShell({
         </span>
         <span className="inline-flex items-center gap-1 font-v4-mono font-bold text-amber-600 [.study-theme-dark_&]:text-[#ffb703] tabular-nums">
           {allMissionsComplete ? (
-            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-              check_circle
-            </span>
+            <Icon name="check_circle" size={14} aria-hidden="true" />
           ) : null}
           <span>+150 XP</span>
         </span>
@@ -210,9 +200,7 @@ export function WorkspaceShell({
             title="Go to Study Overview"
           >
             <div className="w-10 h-10 rounded-[8px] bg-gradient-to-br from-[#9d4edd] to-[#00f5d4] flex items-center justify-center text-black shadow-[0_0_15px_rgba(0,245,212,0.3)] shrink-0">
-              <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
-                neurology
-              </span>
+              <Icon name="neurology" size={22} aria-hidden="true" />
             </div>
             <div className="flex flex-col min-w-0">
               <span className="text-[1.05rem] font-bold tracking-[-0.02em] leading-[1.1] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] whitespace-nowrap">
@@ -231,9 +219,7 @@ export function WorkspaceShell({
               aria-label="Close Study Zone navigation"
               className="inline-flex items-center justify-center w-8 h-8 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] hover:border-light-primary [.study-theme-dark_&]:hover:border-white/25 transition-colors cursor-pointer shrink-0"
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                close
-              </span>
+              <Icon name="close" aria-hidden="true" />
             </button>
           ) : (
             <button
@@ -247,9 +233,7 @@ export function WorkspaceShell({
                   : 'bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] hover:border-light-primary [.study-theme-dark_&]:hover:border-[#00f5d4]/50'
               }`}
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                {isFullscreen ? 'fullscreen_exit' : 'fullscreen'}
-              </span>
+              <Icon name={isFullscreen ? 'fullscreen_exit' : 'fullscreen'} aria-hidden="true" />
             </button>
           )}
         </div>
@@ -270,23 +254,11 @@ export function WorkspaceShell({
                 }
               >
                 <span className="flex items-center gap-3 min-w-0">
-                  <span
-                    className={`material-symbols-outlined text-[20px] shrink-0 ${
-                      isActive ? 'material-symbols-filled' : ''
-                    }`}
-                    aria-hidden="true"
-                  >
-                    {item.icon}
-                  </span>
+                  <Icon name={item.icon} size={20} className="shrink-0" filled={isActive} aria-hidden="true" />
                   <span className="whitespace-nowrap">{item.label}</span>
                 </span>
                 {isActive ? (
-                  <span
-                    className="material-symbols-outlined text-[17px] shrink-0"
-                    aria-hidden="true"
-                  >
-                    chevron_right
-                  </span>
+                  <Icon name="chevron_right" size={17} className="shrink-0" aria-hidden="true" />
                 ) : null}
               </button>
             );
@@ -302,9 +274,7 @@ export function WorkspaceShell({
             className="group flex w-full items-center justify-between gap-2 rounded-[8px] border border-light-primary/25 [.study-theme-dark_&]:border-[#00f5d4]/25 bg-light-primary/[0.06] [.study-theme-dark_&]:bg-[#00f5d4]/[0.06] px-3 py-2 text-left text-[0.72rem] font-semibold text-light-primary [.study-theme-dark_&]:text-[#00f5d4] hover:bg-light-primary/10 [.study-theme-dark_&]:hover:bg-[#00f5d4]/10 hover:border-light-primary/50 [.study-theme-dark_&]:hover:border-[#00f5d4]/50 transition-colors cursor-pointer"
           >
             <span className="flex min-w-0 items-center gap-2">
-              <span className="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">
-                fullscreen_exit
-              </span>
+              <Icon name="fullscreen_exit" size={16} className="shrink-0" aria-hidden="true" />
               <span className="truncate">Exit Fullscreen</span>
             </span>
             <kbd className="shrink-0 rounded-[4px] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.12] px-1.5 py-0.5 font-v4-mono text-[0.62rem] uppercase leading-none tracking-[0.08em] text-light-on-surface-variant [.study-theme-dark_&]:text-[#7f8ea3]">
@@ -317,9 +287,7 @@ export function WorkspaceShell({
           onClick={() => handleNavigate('entry')}
           className="flex w-full items-center gap-2 rounded-[8px] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] px-3 py-2 text-left text-[0.74rem] font-semibold text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] hover:border-light-primary [.study-theme-dark_&]:hover:border-[#00f5d4]/50 transition-colors cursor-pointer"
         >
-          <span className="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">
-            arrow_back
-          </span>
+          <Icon name="arrow_back" size={16} className="shrink-0" aria-hidden="true" />
           <span>Back to Study Home</span>
         </button>
         {missionCard}
@@ -350,15 +318,11 @@ export function WorkspaceShell({
               aria-controls="study-mobile-navigation"
               className="inline-flex items-center justify-center w-8 h-8 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] hover:border-light-primary [.study-theme-dark_&]:hover:border-[#00f5d4]/50 transition-colors cursor-pointer shrink-0"
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                menu
-              </span>
+              <Icon name="menu" aria-hidden="true" />
             </button>
             <span className="flex items-center gap-2 min-w-0">
               <span className="w-7 h-7 rounded-[7px] bg-gradient-to-br from-[#9d4edd] to-[#00f5d4] flex items-center justify-center text-black shrink-0">
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  neurology
-                </span>
+                <Icon name="neurology" size={16} aria-hidden="true" />
               </span>
               <span className="flex flex-col min-w-0">
                 <span className="text-[0.82rem] font-bold tracking-[-0.02em] leading-[1.1] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] truncate">
@@ -382,9 +346,7 @@ export function WorkspaceShell({
                 : 'bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] hover:border-light-primary [.study-theme-dark_&]:hover:border-[#00f5d4]/50'
             }`}
           >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              {isFullscreen ? 'fullscreen_exit' : 'fullscreen'}
-            </span>
+            <Icon name={isFullscreen ? 'fullscreen_exit' : 'fullscreen'} aria-hidden="true" />
           </button>
         </div>
 

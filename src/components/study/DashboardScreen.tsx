@@ -10,6 +10,7 @@ import {
 } from './types';
 import { SmartImage } from './SmartImage';
 import { WorkspaceShell } from './WorkspaceShell';
+import { Icon } from '../Icon';
 
 interface DashboardScreenProps {
   isDark: boolean;
@@ -172,9 +173,7 @@ export function DashboardScreen({
     <header className="sticky top-0 z-20 min-h-[70px] border-b border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] bg-light-surface-container-lowest/85 [.study-theme-dark_&]:bg-[#0d121c]/60 backdrop-blur-md flex items-center justify-between px-4 md:px-8 py-3 gap-4 shrink-0">
       <div className="flex items-center gap-3 min-w-0">
         <div className="lg:hidden w-8 h-8 rounded-[8px] bg-gradient-to-br from-[#9d4edd] to-[#00f5d4] flex items-center justify-center text-black shrink-0">
-          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-            neurology
-          </span>
+          <Icon name="neurology" aria-hidden="true" />
         </div>
         <div className="flex flex-col min-w-0">
           <span className="text-base font-bold tracking-[-0.01em] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] truncate">
@@ -202,9 +201,7 @@ export function DashboardScreen({
           title={roleLabel}
           className="inline-flex items-center justify-center w-9 h-9 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] hover:border-light-primary [.study-theme-dark_&]:hover:border-white/25 transition-colors cursor-pointer"
         >
-          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-            {isDark ? 'light_mode' : 'dark_mode'}
-          </span>
+          <Icon name={isDark ? 'light_mode' : 'dark_mode'} aria-hidden="true" />
         </button>
 
         <div className="relative" ref={notificationsRef}>
@@ -218,9 +215,7 @@ export function DashboardScreen({
             title={`Notifications (${unreadCount} unread)`}
             className="relative inline-flex items-center justify-center w-9 h-9 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] hover:border-light-primary [.study-theme-dark_&]:hover:border-white/25 transition-colors cursor-pointer"
           >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              notifications
-            </span>
+            <Icon name="notifications" aria-hidden="true" />
             {unreadCount > 0 ? (
               <span
                 aria-hidden="true"
@@ -256,9 +251,7 @@ export function DashboardScreen({
                     aria-label="Close notifications"
                     className="inline-flex items-center justify-center w-6 h-6 rounded-[4px] text-light-on-surface-variant [.study-theme-dark_&]:text-[#7f8ea3] hover:text-light-on-surface [.study-theme-dark_&]:hover:text-[#f0f4fc] cursor-pointer"
                   >
-                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                      close
-                    </span>
+                    <Icon name="close" size={16} aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -334,12 +327,7 @@ export function DashboardScreen({
         <section className="rounded-[12px] overflow-hidden bg-light-surface-container-lowest [.study-theme-dark_&]:bg-gradient-to-br [.study-theme-dark_&]:from-[#0d121c] [.study-theme-dark_&]:to-[#131b29] border border-light-primary/25 [.study-theme-dark_&]:border-[#00f5d4]/30 shadow-md [.study-theme-dark_&]:shadow-[inset_0_0_24px_rgba(0,245,212,0.05)] grid grid-cols-1 lg:grid-cols-12 items-center">
           <div className="lg:col-span-7 p-5 md:p-6 flex flex-col gap-4">
             <div className="inline-flex items-center gap-2 self-start px-2.5 py-1 rounded-[4px] bg-light-primary/10 [.study-theme-dark_&]:bg-[#00f5d4]/10 border border-light-primary/25 [.study-theme-dark_&]:border-[#00f5d4]/30">
-              <span
-                className="material-symbols-outlined text-[15px] text-light-primary [.study-theme-dark_&]:text-[#00f5d4]"
-                aria-hidden="true"
-              >
-                {dayPhase.icon}
-              </span>
+              <Icon name={dayPhase.icon} size={15} className="text-dark-primary" aria-hidden="true" />
               <span className="font-v4-mono text-[0.66rem] uppercase tracking-[0.1em] text-light-primary [.study-theme-dark_&]:text-[#00f5d4]">
                 {dayPhase.badge}
               </span>
@@ -362,9 +350,7 @@ export function DashboardScreen({
                 onClick={() => onNavigate('focus')}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[6px] bg-light-primary text-white [.study-theme-dark_&]:bg-[#00f5d4] [.study-theme-dark_&]:text-black font-bold font-v4-mono text-xs uppercase tracking-[0.06em] hover:opacity-95 transition-opacity cursor-pointer whitespace-nowrap"
               >
-                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
-                  play_circle
-                </span>
+                <Icon name="play_circle" size={17} aria-hidden="true" />
                 <span>{dayPhase.focusLabel}</span>
               </button>
 
@@ -374,9 +360,7 @@ export function DashboardScreen({
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-white/[0.04] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.1] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] hover:border-light-primary [.study-theme-dark_&]:hover:border-[#00f5d4]/50 transition-colors font-v4-mono text-xs uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap"
               >
                 <span>Open AI Tutor</span>
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  arrow_forward
-                </span>
+                <Icon name="arrow_forward" size={16} aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -417,12 +401,7 @@ export function DashboardScreen({
                 {formatDurationHm(todayStudyMinutes)}
               </div>
             </div>
-            <span
-              className="material-symbols-outlined text-[20px] text-light-primary [.study-theme-dark_&]:text-[#00f5d4]"
-              aria-hidden="true"
-            >
-              schedule
-            </span>
+            <Icon name="schedule" size={20} className="text-dark-primary" aria-hidden="true" />
           </article>
 
           <article className="bg-light-surface-container-lowest [.study-theme-dark_&]:bg-[#0d121c] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] rounded-[8px] px-4 py-3.5 flex justify-between items-center gap-3">
@@ -434,12 +413,7 @@ export function DashboardScreen({
                 {quizzesCompletedToday}
               </div>
             </div>
-            <span
-              className="material-symbols-outlined text-[20px] text-[#0B825B] [.study-theme-dark_&]:text-[#06d6a0]"
-              aria-hidden="true"
-            >
-              task_alt
-            </span>
+            <Icon name="task_alt" size={20} className="text-dark-primary" aria-hidden="true" />
           </article>
 
           <article className="bg-light-surface-container-lowest [.study-theme-dark_&]:bg-[#0d121c] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] rounded-[8px] px-4 py-3.5 flex justify-between items-center gap-3">
@@ -451,12 +425,7 @@ export function DashboardScreen({
                 {avgAccuracy}%
               </div>
             </div>
-            <span
-              className="material-symbols-outlined text-[20px] text-[#3b82f6] [.study-theme-dark_&]:text-[#3b82f6]"
-              aria-hidden="true"
-            >
-              insights
-            </span>
+            <Icon name="insights" size={20} aria-hidden="true" />
           </article>
 
           <article className="bg-light-surface-container-lowest [.study-theme-dark_&]:bg-[#0d121c] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] rounded-[8px] px-4 py-3.5 flex justify-between items-center gap-3">
@@ -468,12 +437,7 @@ export function DashboardScreen({
                 {totalXp}
               </div>
             </div>
-            <span
-              className="material-symbols-outlined text-[20px] text-[#9F6607] [.study-theme-dark_&]:text-[#ffb703]"
-              aria-hidden="true"
-            >
-              emoji_events
-            </span>
+            <Icon name="emoji_events" size={20} className="text-dark-primary" aria-hidden="true" />
           </article>
         </section>
 
@@ -513,9 +477,7 @@ export function DashboardScreen({
                 aria-label="Open AI Tutor page"
                 className="w-9 h-9 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] hover:border-light-primary [.study-theme-dark_&]:hover:border-[#00f5d4] flex items-center justify-center text-light-primary [.study-theme-dark_&]:text-[#00f5d4] transition-colors cursor-pointer shrink-0"
               >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  arrow_forward
-                </span>
+                <Icon name="arrow_forward" aria-hidden="true" />
               </button>
             </div>
 
@@ -540,9 +502,7 @@ export function DashboardScreen({
                 className="bg-light-primary text-white [.study-theme-dark_&]:bg-[#00f5d4] [.study-theme-dark_&]:text-black font-bold font-v4-mono text-[0.72rem] px-3 py-1.5 rounded-[4px] inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <span>Ask</span>
-                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                  send
-                </span>
+                <Icon name="send" size={14} aria-hidden="true" />
               </button>
             </form>
           </div>
@@ -576,9 +536,7 @@ export function DashboardScreen({
                 aria-label="Open Quick Quiz page"
                 className="w-9 h-9 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] hover:border-light-primary [.study-theme-dark_&]:hover:border-[#00f5d4] flex items-center justify-center text-light-primary [.study-theme-dark_&]:text-[#00f5d4] transition-colors cursor-pointer shrink-0"
               >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  arrow_forward
-                </span>
+                <Icon name="arrow_forward" aria-hidden="true" />
               </button>
             </div>
 
@@ -596,9 +554,7 @@ export function DashboardScreen({
                 }
                 className="flex-1 bg-gradient-to-r from-[#9d4edd] to-[#3b82f6] rounded-[6px] text-white font-bold text-xs py-2.5 px-4 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap hover:brightness-110 transition-all disabled:opacity-60"
               >
-                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
-                  play_arrow
-                </span>
+                <Icon name="play_arrow" size={17} aria-hidden="true" />
                 <span>Start Quick Quiz</span>
               </button>
               <button
@@ -607,9 +563,7 @@ export function DashboardScreen({
                 title="AI quiz generation is not connected to a backend yet."
                 className="px-3.5 py-2.5 rounded-[6px] bg-transparent border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] text-light-primary [.study-theme-dark_&]:text-[#00f5d4] font-v4-mono text-xs flex items-center gap-1.5 cursor-not-allowed whitespace-nowrap opacity-50"
               >
-                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                  auto_awesome
-                </span>
+                <Icon name="auto_awesome" size={15} aria-hidden="true" />
                 <span>AI Quiz</span>
               </button>
             </div>
@@ -641,12 +595,7 @@ export function DashboardScreen({
                   {avgAccuracy}% accuracy • {totalQuizzes} quizzes
                 </div>
               </div>
-              <span
-                className="material-symbols-outlined text-[18px] text-light-primary [.study-theme-dark_&]:text-[#00f5d4] shrink-0"
-                aria-hidden="true"
-              >
-                arrow_forward
-              </span>
+              <Icon name="arrow_forward" className="text-dark-primary shrink-0" aria-hidden="true" />
             </div>
           </button>
 
@@ -688,12 +637,7 @@ export function DashboardScreen({
                   {leaderboard.length > 0 ? `${streakDays}d active streak` : 'Rankings need backend data'}
                 </div>
               </div>
-              <span
-                className="material-symbols-outlined text-[18px] text-[#9F6607] [.study-theme-dark_&]:text-[#ffb703] shrink-0"
-                aria-hidden="true"
-              >
-                arrow_forward
-              </span>
+              <Icon name="arrow_forward" className="text-dark-primary shrink-0" aria-hidden="true" />
             </div>
           </button>
 
@@ -720,12 +664,7 @@ export function DashboardScreen({
                   {formatTimerLength(focusSecs)} focus • {formatTimerLength(breakSecs)} break • {formatDurationHm(todayFocusMinutes)} today
                 </div>
               </div>
-              <span
-                className="material-symbols-outlined text-[18px] text-light-primary [.study-theme-dark_&]:text-[#00f5d4] shrink-0"
-                aria-hidden="true"
-              >
-                arrow_forward
-              </span>
+              <Icon name="arrow_forward" className="text-dark-primary shrink-0" aria-hidden="true" />
             </div>
           </button>
         </section>
@@ -733,3 +672,4 @@ export function DashboardScreen({
     </WorkspaceShell>
   );
 }
+

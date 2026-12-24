@@ -122,6 +122,7 @@ interface TabDefinition {
   label: string;
   icon: string;
 }
+import { Icon } from '../../../../components/Icon';
 
 const TABS: readonly TabDefinition[] = [
   { id: 'discover', label: 'Discover', icon: 'explore' },
@@ -277,9 +278,7 @@ const PasswordDialog: React.FC<{
         className="w-full max-w-md rounded-lg bg-dark-surface-container border border-dark-outline-variant/60 shadow-2xl p-gutter-md flex flex-col gap-gutter-sm"
       >
         <div className="flex items-start gap-gutter-sm">
-          <span className="material-symbols-outlined text-headline-sm text-warning shrink-0" aria-hidden="true">
-            admin_panel_settings
-          </span>
+          <Icon name="admin_panel_settings" size={20} className="text-dark-primary shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <h2 id="wryxpkg-password-title" className="font-title text-title-sm text-dark-on-surface">
               Administrator authorization required
@@ -2074,9 +2073,7 @@ export const WryxPkgApp: React.FC = () => {
       <div className="shrink-0 px-gutter-sm pt-gutter-sm pb-gutter-xs border-b border-dark-outline-variant/40 bg-dark-surface-container/60 flex flex-col gap-gutter-xs">
         <div className="flex items-center justify-between gap-gutter-sm flex-wrap">
           <div className="flex items-center gap-gutter-xs min-w-0">
-            <span className="material-symbols-outlined text-headline-sm text-dark-primary shrink-0" aria-hidden="true">
-              deployed_code
-            </span>
+            <Icon name="deployed_code" size={20} className="text-dark-primary shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <h1 className="font-headline text-headline-sm text-dark-on-surface leading-tight">WryxPKG</h1>
               <p className="font-body text-body-xs text-dark-on-surface-variant truncate">
@@ -2110,9 +2107,7 @@ export const WryxPkgApp: React.FC = () => {
                     : 'border-transparent text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high/60'
                 }`}
               >
-                <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
-                  {tab.icon}
-                </span>
+                <Icon name={tab.icon} size={14} aria-hidden="true" />
                 {tab.label}
                 {tab.id === 'queue' && activeQueueCount > 0 && (
                   <span className="ml-0.5 px-1 rounded-full bg-warning/20 text-warning font-mono text-mono-xs">
@@ -2143,9 +2138,7 @@ export const WryxPkgApp: React.FC = () => {
         >
           <div className="shrink-0 flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-xs border-b border-dark-outline-variant/50 bg-dark-surface-container">
             <div className="flex items-center gap-gutter-xs min-w-0 flex-wrap">
-              <span className="material-symbols-outlined text-body-md text-dark-primary shrink-0" aria-hidden="true">
-                deployed_code
-              </span>
+              <Icon name="deployed_code" size={14} className="text-dark-primary shrink-0" aria-hidden="true" />
               <span className="font-title text-title-xs text-dark-on-surface truncate">{runningApp.name}</span>
               <OriginBadge origin="wryxos" />
               <StatusPill
@@ -2192,9 +2185,7 @@ export const WryxPkgApp: React.FC = () => {
         >
           <div className="shrink-0 flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-xs border-b border-dark-outline-variant/50 bg-dark-surface-container">
             <div className="flex items-center gap-gutter-xs min-w-0 flex-wrap">
-              <span className="material-symbols-outlined text-body-md text-success shrink-0" aria-hidden="true">
-                terminal
-              </span>
+              <Icon name="terminal" size={14} className="text-dark-primary shrink-0" aria-hidden="true" />
               <span className="font-title text-title-xs text-dark-on-surface truncate">{cliSession.name}</span>
               <OriginBadge origin="linux" />
               <span className="font-mono text-mono-xs text-dark-on-surface-variant truncate">
@@ -2302,14 +2293,7 @@ export const WryxPkgApp: React.FC = () => {
             className="w-full max-w-md rounded-lg bg-dark-surface-container border border-dark-outline-variant/60 shadow-2xl p-gutter-md flex flex-col gap-gutter-sm"
           >
             <div className="flex items-start gap-gutter-sm">
-              <span
-                className={`material-symbols-outlined text-headline-sm shrink-0 ${
-                  confirmModal.danger ? 'text-danger' : 'text-dark-primary'
-                }`}
-                aria-hidden="true"
-              >
-                {confirmModal.danger ? 'warning' : 'help'}
-              </span>
+              <Icon name={confirmModal.danger ? 'warning' : 'help'} size={14} className="shrink-0 ${confirmModal.danger ? 'text-dark-error' : 'text-dark-primary'}" aria-hidden="true" />
               <div className="min-w-0">
                 <h2 id="wryxpkg-confirm-title" className="font-title text-title-sm text-dark-on-surface">
                   {confirmModal.title}

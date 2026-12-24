@@ -12,6 +12,8 @@ import {
   OAuthLoadingOverlay,
   type OAuthProvider,
 } from '../components/auth/OAuthLoadingOverlay';
+import { AuthBackdrop } from '../components/auth/AuthBackdrop';
+import { ThemeTogglePill } from '../components/guest/ThemeTogglePill';
 
 export interface AuthSubmitResult {
   fullName: string;
@@ -682,7 +684,12 @@ export const AuthView: React.FC<AuthViewProps> = ({
 
   if (mode === 'sign-up') {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center p-gutter-xl">
+      <div className="wryx-workshop auth-theme-scope relative min-h-screen w-full flex flex-col p-gutter-md sm:p-gutter-xl">
+        <AuthBackdrop />
+        <div className="relative z-20 flex justify-end mb-4">
+          <ThemeTogglePill layoutId="auth-view-theme-thumb" />
+        </div>
+        <div className="relative z-10 flex-1 flex items-center justify-center">
         <motion.main
           initial={{ opacity: 0, y: 14, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -989,13 +996,19 @@ export const AuthView: React.FC<AuthViewProps> = ({
             )}
           </section>
         </motion.main>
+        </div>
         {oauthBusy && <OAuthLoadingOverlay provider={oauthBusy} phase="connect" />}
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-gutter-xl">
+    <div className="wryx-workshop auth-theme-scope relative min-h-screen w-full flex flex-col p-gutter-md sm:p-gutter-xl">
+      <AuthBackdrop />
+      <div className="relative z-20 flex justify-end mb-4">
+        <ThemeTogglePill layoutId="auth-view-theme-thumb" />
+      </div>
+      <div className="relative z-10 flex-1 flex items-center justify-center">
       <motion.main
         initial={{ opacity: 0, y: 14, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -1229,6 +1242,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
           )}
         </section>
       </motion.main>
+      </div>
       {oauthBusy && <OAuthLoadingOverlay provider={oauthBusy} phase="connect" />}
     </div>
   );

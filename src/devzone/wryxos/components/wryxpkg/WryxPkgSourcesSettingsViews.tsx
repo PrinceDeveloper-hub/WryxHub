@@ -17,6 +17,7 @@ import {
   PkgButton,
   StatusPill,
 } from './PkgUi';
+import { Icon } from '../../../../components/Icon';
 
 function ToggleRow({
   label,
@@ -450,9 +451,7 @@ export const SettingsView: React.FC<{ pkg: WryxPkgController }> = ({ pkg }) => {
                                 : 'bg-dark-surface-container-high text-dark-on-surface-variant border-dark-outline-variant/50 line-through'
                             }`}
                           >
-                            <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
-                              {granted ? 'check_circle' : 'block'}
-                            </span>
+                            <Icon name={granted ? 'check_circle' : 'block'} size={14} aria-hidden="true" />
                             {permission}
                           </button>
                         );

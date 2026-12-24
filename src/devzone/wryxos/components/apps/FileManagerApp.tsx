@@ -30,6 +30,7 @@ function linuxEntryToFsEntry(entry: LinuxFsEntry): FsEntry {
     modified: new Date(entry.mtime || Date.now()).toISOString(),
     permissions: entry.kind === 'directory' ? 'drwxr-xr-x' : '-rw-r--r--',
   };
+import { Icon } from '../../../../components/Icon';
 }
 
 interface FileManagerAppProps {
@@ -685,9 +686,7 @@ export const FileManagerApp: React.FC<FileManagerAppProps> = ({
             aria-label="Go up one directory"
             className="p-1 rounded hover:bg-dark-surface-container-high disabled:opacity-40 text-dark-on-surface"
           >
-            <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-              arrow_upward
-            </span>
+            <Icon name="arrow_upward" size={14} aria-hidden="true" />
           </button>
           <span className="font-mono text-mono-sm text-dark-on-surface-variant truncate">
             {displayPath}
@@ -712,7 +711,7 @@ export const FileManagerApp: React.FC<FileManagerAppProps> = ({
               aria-label="Grid view"
               title="Grid view"
             >
-              <span className="material-symbols-outlined text-body-sm">grid_view</span>
+              <Icon name="grid_view" size={14} aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -721,7 +720,7 @@ export const FileManagerApp: React.FC<FileManagerAppProps> = ({
               aria-label="List view"
               title="List view"
             >
-              <span className="material-symbols-outlined text-body-sm">view_list</span>
+              <Icon name="view_list" size={14} aria-hidden="true" />
             </button>
           </div>
 
@@ -752,7 +751,7 @@ export const FileManagerApp: React.FC<FileManagerAppProps> = ({
               onChange={(e) => setShowHidden(e.target.checked)}
               className="sr-only peer"
             />
-            <span className="material-symbols-outlined text-body-sm peer-checked:text-dark-primary">visibility</span>
+            <Icon name="visibility" size={14} className="peer-checked:text-dark-primary" aria-hidden="true" />
             <span>Hidden</span>
           </label>
 
@@ -761,14 +760,12 @@ export const FileManagerApp: React.FC<FileManagerAppProps> = ({
             onClick={() => setShowNewFolderInput((v) => !v)}
             className="inline-flex items-center gap-1 px-2 py-1 rounded bg-dark-surface-container-high hover:bg-dark-surface-bright text-dark-on-surface font-label text-label-sm shrink-0"
           >
-            <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
-              create_new_folder
-            </span>
+            <Icon name="create_new_folder" size={14} aria-hidden="true" />
             <span>New Folder</span>
           </button>
 
           <label className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-dark-surface-container-high text-dark-on-surface font-label text-label-sm cursor-pointer">
-            <span className="material-symbols-outlined text-body-sm">upload</span>
+            <Icon name="upload" size={14} aria-hidden="true" />
             <span>Upload</span>
             <input
               type="file"
@@ -817,14 +814,14 @@ export const FileManagerApp: React.FC<FileManagerAppProps> = ({
               onClick={() => handleCopy(Array.from(selectedPaths))}
               className="px-2 py-1 rounded bg-dark-surface-container-high text-dark-on-surface font-label text-label-sm hover:bg-dark-surface-bright"
             >
-              <span className="material-symbols-outlined text-body-xs">content_copy</span> Copy
+              <Icon name="content_copy" size={12} aria-hidden="true" /> Copy
             </button>
             <button
               type="button"
               onClick={() => setOperationStatus({ type: 'move', paths: Array.from(selectedPaths) })}
               className="px-2 py-1 rounded bg-dark-surface-container-high text-dark-on-surface font-label text-label-sm hover:bg-dark-surface-bright"
             >
-              <span className="material-symbols-outlined text-body-xs">content_cut</span> Cut
+              <Icon name="content_cut" size={12} aria-hidden="true" /> Cut
             </button>
             {operationStatus && (
               <button
@@ -832,7 +829,7 @@ export const FileManagerApp: React.FC<FileManagerAppProps> = ({
                 onClick={handlePaste}
                 className="px-2 py-1 rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm"
               >
-                <span className="material-symbols-outlined text-body-xs">content_paste</span> Paste
+                <Icon name="content_paste" size={12} aria-hidden="true" /> Paste
               </button>
             )}
             <button
@@ -840,7 +837,7 @@ export const FileManagerApp: React.FC<FileManagerAppProps> = ({
               onClick={() => handleDelete(Array.from(selectedPaths))}
               className="px-2 py-1 rounded bg-danger/10 border border-danger/30 text-danger font-label text-label-sm hover:bg-danger/20"
             >
-              <span className="material-symbols-outlined text-body-xs">delete</span> Delete
+              <Icon name="delete" size={12} aria-hidden="true" /> Delete
             </button>
             <button
               type="button"
@@ -1034,14 +1031,7 @@ function FileGridItem({
         selected ? 'ring-2 ring-dark-primary ring-offset-2 ring-offset-dark-surface-container' : ''
       }`}
     >
-      <span
-        className={`material-symbols-outlined text-headline-md shrink-0 ${
-          entry.type === 'dir' ? 'text-dark-primary' : 'text-dark-secondary'
-        }`}
-        aria-hidden="true"
-      >
-        {entry.type === 'dir' ? 'folder' : 'description'}
-      </span>
+      <Icon name={entry.type === 'dir' ? 'folder' : 'description'} size={14} className="shrink-0 text-dark-primary" aria-hidden="true" />
       <span className="font-body text-body-sm text-dark-on-surface truncate max-w-[120px]">
         {displayName}
       </span>
@@ -1068,9 +1058,7 @@ function FileListHeader({
       <div className="flex items-center gap-1">
         {children}
         {field === sortField && (
-          <span className="material-symbols-outlined text-body-xs">
-            {sortDirection === 'asc' ? 'arrow_upward' : 'arrow_downward'}
-          </span>
+          <Icon name={sortDirection === 'asc' ? 'arrow_upward' : 'arrow_downward'} size={12} aria-hidden="true" />
         )}
       </div>
     </div>
@@ -1132,14 +1120,7 @@ function FileListItem({
       }`}
     >
       <div className="flex items-center gap-gutter-sm truncate min-w-0">
-        <span
-          className={`material-symbols-outlined text-body-md shrink-0 ${
-            entry.type === 'dir' ? 'text-dark-primary' : 'text-dark-secondary'
-          }`}
-          aria-hidden="true"
-        >
-          {entry.type === 'dir' ? 'folder' : 'description'}
-        </span>
+        <Icon name={entry.type === 'dir' ? 'folder' : 'description'} size={14} className="shrink-0 text-dark-primary" aria-hidden="true" />
         <span className="font-body text-body-sm text-dark-on-surface truncate">
           {displayName}
         </span>
@@ -1203,7 +1184,7 @@ function ContextMenu({
         onClick={(e) => { e.stopPropagation(); onOpen(); onClose(); }}
         className="w-full px-gutter-md py-1.5 text-left flex items-center gap-2 text-dark-on-surface hover:bg-dark-surface-container-high"
       >
-        <span className="material-symbols-outlined text-body-sm">{entry.type === 'dir' ? 'folder_open' : 'open_in_new'}</span>
+        <Icon name={entry.type === 'dir' ? 'folder_open' : 'open_in_new'} size={14} aria-hidden="true" />
         <span>Open</span>
       </button>
       <button
@@ -1211,7 +1192,7 @@ function ContextMenu({
         onClick={(e) => { e.stopPropagation(); onRename(); onClose(); }}
         className="w-full px-gutter-md py-1.5 text-left flex items-center gap-2 text-dark-on-surface hover:bg-dark-surface-container-high"
       >
-        <span className="material-symbols-outlined text-body-sm">edit</span>
+        <Icon name="edit" size={14} aria-hidden="true" />
         <span>Rename</span>
         <span className="ml-auto font-mono text-mono-xs text-dark-on-surface-variant">F2</span>
       </button>
@@ -1220,7 +1201,7 @@ function ContextMenu({
         onClick={(e) => { e.stopPropagation(); onCopy(); onClose(); }}
         className="w-full px-gutter-md py-1.5 text-left flex items-center gap-2 text-dark-on-surface hover:bg-dark-surface-container-high"
       >
-        <span className="material-symbols-outlined text-body-sm">content_copy</span>
+        <Icon name="content_copy" size={14} aria-hidden="true" />
         <span>Copy</span>
         <span className="ml-auto font-mono text-mono-xs text-dark-on-surface-variant">Ctrl+C</span>
       </button>
@@ -1229,7 +1210,7 @@ function ContextMenu({
         onClick={(e) => { e.stopPropagation(); onCut(); onClose(); }}
         className="w-full px-gutter-md py-1.5 text-left flex items-center gap-2 text-dark-on-surface hover:bg-dark-surface-container-high"
       >
-        <span className="material-symbols-outlined text-body-sm">content_cut</span>
+        <Icon name="content_cut" size={14} aria-hidden="true" />
         <span>Cut</span>
         <span className="ml-auto font-mono text-mono-xs text-dark-on-surface-variant">Ctrl+X</span>
       </button>
@@ -1239,7 +1220,7 @@ function ContextMenu({
           onClick={(e) => { e.stopPropagation(); onPaste(); onClose(); }}
           className="w-full px-gutter-md py-1.5 text-left flex items-center gap-2 text-dark-on-surface hover:bg-dark-surface-container-high"
         >
-          <span className="material-symbols-outlined text-body-sm">content_paste</span>
+          <Icon name="content_paste" size={14} aria-hidden="true" />
           <span>Paste</span>
           <span className="ml-auto font-mono text-mono-xs text-dark-on-surface-variant">Ctrl+V</span>
         </button>
@@ -1250,7 +1231,7 @@ function ContextMenu({
         onClick={(e) => { e.stopPropagation(); onDelete(); onClose(); }}
         className="w-full px-gutter-md py-1.5 text-left flex items-center gap-2 text-danger hover:bg-danger/10"
       >
-        <span className="material-symbols-outlined text-body-sm">delete</span>
+        <Icon name="delete" size={14} aria-hidden="true" />
         <span>Delete</span>
         <span className="ml-auto font-mono text-mono-xs text-danger">Del</span>
       </button>
@@ -1262,7 +1243,7 @@ function ContextMenu({
             onClick={(e) => { e.stopPropagation(); onProperties(); onClose(); }}
             className="w-full px-gutter-md py-1.5 text-left flex items-center gap-2 text-dark-on-surface hover:bg-dark-surface-container-high"
           >
-            <span className="material-symbols-outlined text-body-sm">info</span>
+            <Icon name="info" size={14} aria-hidden="true" />
             <span>Properties</span>
           </button>
         </>
@@ -1341,11 +1322,11 @@ function PreviewModal({
       <div className="bg-dark-surface-container border border-dark-outline-variant/40 rounded w-full max-w-3xl max-h-[80vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-gutter-md py-gutter-sm border-b border-dark-outline-variant/40">
           <div className="flex items-center gap-gutter-sm">
-            <span className="material-symbols-outlined text-body-md">{entry.type === 'dir' ? 'folder' : 'description'}</span>
+            <Icon name={entry.type === 'dir' ? 'folder' : 'description'} size={14} aria-hidden="true" />
             <span className="font-title text-title-sm text-dark-on-surface truncate">{entry.name}</span>
           </div>
           <button type="button" onClick={onClose} className="p-1 rounded hover:bg-dark-surface-container-high text-dark-on-surface">
-            <span className="material-symbols-outlined text-body-md">close</span>
+            <Icon name="close" size={14} aria-hidden="true" />
           </button>
         </div>
         <div className="flex-1 overflow-auto p-gutter-md font-mono text-mono-sm">

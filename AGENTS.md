@@ -9,7 +9,7 @@ Single-package Vite 7 + React 19 + TypeScript SPA (pnpm; `pnpm-workspace.yaml` o
 ```bash
 pnpm dev          # Vite dev server
 pnpm typecheck    # tsc -b — main gate (tsconfig.app.json + tsconfig.node.json)
-pnpm test         # tsx --test src/utils/*.test.ts (node:test; only globs src/utils/*.test.ts; 202 passing = green)
+pnpm test         # tsx --test src/utils/*.test.ts (node:test; only globs src/utils/*.test.ts; currently 214 tests: 213 pass, 1 fail from committed src/utils/webrtc-signaling.test.ts importing missing 'vitest'/'wryxhub')
 pnpm build        # tsc -b && vite build
 supabase db push  # apply supabase/migrations
 supabase functions deploy api jamendo study-files
@@ -58,8 +58,8 @@ Adding a screen: `WorkspaceScreen` in `src/types.ts` → `PAGE_PATHS` + `PATH_TO
 
 ## Supabase backend
 
-- `supabase/migrations/` — schema + RLS/storage/realtime. Current files: `20261221160906_wryxhub_schema.sql`, `20261221161106_rls_storage_realtime.sql`, `20261222000001_fix_realtime_messages_parties.sql`.
-- `supabase/functions/api` is one Edge Function router: POST `{ fn: "module.action", args }`; modules in `index.ts` (`users`, `friends`, `inbox`, `chat`, `calls`, `signaling`, `voiceChannels`, `watchParty`, `music`, `parties`, `admin`, `study`, `files`, `workspace`, `emails`). Uses service-role client server-side; clients never choose own user id or hold service keys.
+- `supabase/migrations/` — schema + RLS/storage/realtime. Current files: `20261221160906_wryxhub_schema.sql`, `20261221161106_rls_storage_realtime.sql`, `20261222000001_fix_realtime_messages_parties.sql`, `20261222000002_streams_schema.sql`.
+- `supabase/functions/api` is one Edge Function router: POST `{ fn: "module.action", args }`; modules in `index.ts` (`users`, `friends`, `inbox`, `chat`, `calls`, `signaling`, `voiceChannels`, `watchParty`, `music`, `parties`, `streams`, `admin`, `study`, `files`, `workspace`, `emails`). Uses service-role client server-side; clients never choose own user id or hold service keys.
 - Clients have SELECT-only RLS; **all writes go through the `api` function**.
 - Edge Function secrets (`supabase secrets set ...`, never `VITE_*`): `AUTH_THIRD_PARTY_CLERK_DOMAIN`, `CLERK_SECRET_KEY`, `RESEND_API_KEY`, `JAMENDO_CLIENT_ID`, optional `TURN_*`, `APP_SITE_URL`. `SUPABASE_SERVICE_ROLE_KEY` injected by Supabase.
 - `supabase/functions/jamendo` proxies Jamendo (`JAMENDO_CLIENT_ID`); `supabase/functions/study-files` serves Study file list with signed URLs.
@@ -80,11 +80,17 @@ Study Zone is the exception: `src/views/StudyZoneView.tsx` calls the HTTP client
 
 Native browser P2P mesh (2–8 people); one `RTCPeerConnection` per remote participant (`src/lib/webrtc/*` + `src/hooks/useWebRTC.ts`). `src/lib/webrtc/signaling.ts` stores SDP/ICE rows in `call_signals`; address participants by participant document id, never client-supplied user ids. `src/lib/pip/callPip.ts` = call PiP; `src/components/calling/CallEngineProvider.tsx` owns the call engine. `useWebRTC` logs ICE/connection transitions (`[webrtc] …`) — check console for one-way/no audio. Voice channels reuse rooms (`clientKey` `voice-<zone externalId>`, scope `voice-channel`) with `voice_channel_presence` heartbeats (60s TTL). Public STUN (`src/lib/webrtc/iceServers.ts`); TURN credentials minted server-side by `signaling.getTurnCredentials` when `TURN_*` set.
 
+## Streams & Replays
+
+Native WebRTC livestreaming, separate from Party/call signaling. `src/utils/streams.ts` caps rooms at `DEFAULT_MAX_VIEWERS = 20` (recording peer excluded). Migration `20261222000002_streams_schema.sql` owns `stream_rooms`, `stream_viewers`, `stream_signals`, `stream_clips`, `stream_recordings`, `stream_rate_limits`; `supabase/functions/api/core/streams.ts` is the `streams` API module. Realtime/signaling scope is `stream-<external_id>` (room name `wryxhub-stream-<sanitized clientKey>`); never touch Party tables or `call_signals`. `src/lib/webrtc/streamSignaling.ts` retries signaling with delays `[250, 750]` (hangup/media-update non-retryable).
+
+Routes: `/streams` → `StreamsLibraryView`, `/streams/setup` → `StreamSetupView`, `/streams/live/<externalId>` → `LiveWatchView`, `/streams/<replayId>` → `ReplayPlayerView`, `/admin/streams` → `AdminStreamsScreen`. Stream engine is `src/hooks/useStream.ts`.
+
 ## Styling & icons
 
-Tailwind 4 with repo tokens in `src/index.css` (`--color-dark-*`, `--font-*`, `gutter-*`) and `@utility` classes: `clay-panel|clay-card|clay-pill|clay-inset|clay-btn-primary` (plus `clay-btn-teal|clay-btn-danger`). Reuse them; no raw hex or arbitrary spacing. Scoped cinematic CSS (`boot.css`, `study.css`) uses literal colors — exception.
+Tailwind 4; `src/index.css` imports `./tokens.css`. Repo tokens: `src/index.css` (`--color-dark-*`, `--font-*`, `--spacing-gutter-*`) and `src/tokens.css` (clay surface/shadow vars, `.clay-surface-*`, `.auth-theme-scope`/`.workspace-theme-scope` overrides). `@utility` classes in `src/index.css`: `duration-state-change`, `no-scrollbar`, `clay-panel|clay-card|clay-pill|clay-inset|clay-btn-primary|clay-btn-teal|clay-btn-danger`. Reuse them; no raw hex or arbitrary spacing. Scoped cinematic CSS (`boot.css`, `study.css`) uses literal colors — exception.
 
-Icons: Material Symbols ligatures via `src/components/Icon.tsx` (render name as text; lucide installed but secondary). Shared class strings in `src/lib/ui.ts`.
+Icons: `src/components/Icon.tsx` renders Lucide SVGs (Material Symbols ligatures removed). Shared class strings in `src/lib/ui.ts`.
 
 ## Presence
 
@@ -98,8 +104,8 @@ One source of truth: `resolvePresence` / `isUserOnline` / `presenceLabel` in `sr
 
 - Workspace state stored per account under `wryxhub_workspace_v6:<accountId>` (accountId = Clerk `user_…` or local email); a new account never loads the previous one's workspace. Older buckets (`wryxhub_workspace_v4`, every `wryxhub_workspace_v5:*`) deleted on load, not migrated. A bad shape sticks — clear that account's key to reset. Blob URLs stripped on save. Helpers: `src/utils/workspaceStorage.ts`.
 - Brand-new account starts from `createFreshState()` in `App.tsx`: own profile, default zone catalog (`ownDefaultZones` in `src/utils/freshWorkspace.ts`), no history. Backend rows keyed by `ownerKey` keep accounts isolated.
-- `src/main.tsx` reloads once on `vite:preloadError` and in dev self-heals a stale Clerk dev-browser token; keep the reload throttles.
+- `src/main.tsx` reloads once on `vite:preloadError` (throttle key `wryxhub:preload-reload-at`) and in dev self-heals a stale Clerk dev-browser token; keep the reload throttles.
 - Vite dev: `Cache-Control: no-store`; watcher ignores `.tmp-chrome/` and `.tmp-*` (Windows-locked headless Chrome); startup unregisters stale service workers and clears `wryxos-cache-*` — keep all of it.
-- Deploy is static: `pnpm build` → copy `dist/` to `/var/www/wryxhub` with root `nginx.conf` (SPA fallback, `/healthz`). `vercel.json` runs `pnpm build` and rewrites all paths to `/index.html`; set `VITE_*` vars in Vercel project env. Supabase migrations/functions deploy separately.
-- `wryxosSystem.test.ts` intentionally logs `[Lifecycle] boot hook failed` — expected, green.
+- Deploy is static: `pnpm build` → copy `dist/` to `/var/www/wryxhub` with root `nginx.conf` (SPA fallback `try_files $uri $uri/ /index.html`, `/healthz`, 25m upload limit, immutable `/assets/`); `vercel.json` uses Vite, runs `pnpm build`, outputs `dist`, and rewrites all paths to `/index.html`; set `VITE_*` vars in Vercel project env. Supabase migrations/functions deploy separately.
+- `wryxosSystem.test.ts` intentionally logs `[Lifecycle] boot hook failed` — expected, green. Note the overall `pnpm test` suite is currently red only because of the committed `webrtc-signaling.test.ts` import failure above.
 - `wryxBridgeLinux.test.ts` imports companion TS validators directly.

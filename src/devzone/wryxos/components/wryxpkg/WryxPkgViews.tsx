@@ -16,6 +16,7 @@ import {
   StageBadge,
   StatusPill,
 } from './PkgUi';
+import { Icon } from '../../../../components/Icon';
 
 export const DiscoverView: React.FC<{ pkg: WryxPkgController }> = ({ pkg }) => {
   const installedIds = useMemo(
@@ -42,9 +43,7 @@ export const DiscoverView: React.FC<{ pkg: WryxPkgController }> = ({ pkg }) => {
         <div className="flex items-start justify-between gap-gutter-xs">
           <div className="flex items-center gap-gutter-xs min-w-0">
             <div className="w-9 h-9 rounded bg-dark-surface-container-high border border-dark-outline-variant/40 flex items-center justify-center text-dark-primary shrink-0">
-              <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
-                {metadata.icon}
-              </span>
+              <Icon name={metadata.icon} size={15} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="font-title text-title-xs text-dark-on-surface truncate">{metadata.name}</div>
@@ -102,9 +101,7 @@ export const DiscoverView: React.FC<{ pkg: WryxPkgController }> = ({ pkg }) => {
         <div className="flex items-start justify-between gap-gutter-md flex-wrap">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-dark-primary" aria-hidden="true">
-                deployed_code
-              </span>
+              <Icon name="deployed_code" size={null} className="text-dark-primary" aria-hidden="true" />
               <h2 className="font-headline text-headline-sm text-dark-on-surface">WryxPKG</h2>
             </div>
             <p className="font-body text-body-sm text-dark-on-surface-variant mt-1 max-w-xl">
@@ -114,15 +111,11 @@ export const DiscoverView: React.FC<{ pkg: WryxPkgController }> = ({ pkg }) => {
           </div>
           <div className="flex items-center gap-gutter-xs flex-wrap">
             <PkgButton variant="primary" onClick={() => pkg.refreshCatalog(true)} disabled={pkg.catalogLoading}>
-              <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
-                refresh
-              </span>
+              <Icon name="refresh" size={14} aria-hidden="true" />
               {pkg.catalogLoading ? 'Refreshing…' : 'Refresh catalog'}
             </PkgButton>
             <PkgButton onClick={() => pkg.refreshLinuxEnvironment()} disabled={pkg.linuxLoading}>
-              <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
-                computer
-              </span>
+              <Icon name="computer" size={14} aria-hidden="true" />
               {pkg.linuxLoading ? 'Checking Ubuntu…' : linuxReady ? 'Re-detect Ubuntu' : 'Check Ubuntu integration'}
             </PkgButton>
           </div>
@@ -302,9 +295,7 @@ export const WryxosCatalogView: React.FC<{ pkg: WryxPkgController }> = ({ pkg })
       >
         <div className="flex flex-col gap-gutter-xs">
           <div className="flex gap-gutter-xs items-center">
-            <span className="material-symbols-outlined text-body-md text-dark-on-surface-variant" aria-hidden="true">
-              search
-            </span>
+            <Icon name="search" size={14} className="text-dark-on-surface-variant" aria-hidden="true" />
             <input
               type="text"
               value={pkg.wryxosQuery}
@@ -359,9 +350,7 @@ export const WryxosCatalogView: React.FC<{ pkg: WryxPkgController }> = ({ pkg })
               >
                 <div className="flex items-start gap-gutter-sm min-w-0">
                   <div className="w-11 h-11 rounded-md bg-dark-surface-container-high border border-dark-outline-variant/40 flex items-center justify-center text-dark-primary shrink-0">
-                    <span className="material-symbols-outlined text-headline-sm" aria-hidden="true">
-                      {metadata.icon}
-                    </span>
+                    <Icon name={metadata.icon} size={20} aria-hidden="true" />
                   </div>
                   <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                     <div className="flex items-center gap-gutter-xs flex-wrap">
@@ -866,9 +855,7 @@ export const InstalledView: React.FC<{ pkg: WryxPkgController }> = ({ pkg }) => 
                         : 'bg-warning/10 border-warning/35 text-warning'
                     }`}
                   >
-                    <span className="material-symbols-outlined text-headline-sm" aria-hidden="true">
-                      {item.icon}
-                    </span>
+                    <Icon name={item.icon} size={20} aria-hidden="true" />
                   </div>
                   <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                     <div className="flex items-center gap-gutter-xs flex-wrap">

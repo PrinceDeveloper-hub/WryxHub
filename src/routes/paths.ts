@@ -114,6 +114,8 @@ export interface RouteTarget {
   artistId?: string;
   /** Jamendo album id for the music album screen. */
   albumId?: string;
+  /** Stream external id resolved from /streams/live/<externalId>. */
+  externalId?: string;
 }
 
 const PATH_TO_SCREEN: Record<string, WorkspaceScreen> = {

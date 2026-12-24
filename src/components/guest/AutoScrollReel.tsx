@@ -1,10 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
+import { animated, useSpring } from '@react-spring/web';
+import {
+  ArrowLeftRight,
+  ChevronLeft,
+  ChevronRight,
+  Headphones,
+  LayoutGrid,
+  MonitorPlay,
+  Terminal,
+  Users,
+  X,
+} from 'lucide-react';
 import type { GallerySlideItem } from '../../data/guestData';
+import type { MotionSpeedMode } from '../../three';
 import {
   calculateMarqueeDuration,
   getNextSlideIndex,
   type MarqueeSpeed,
 } from '../../utils/galleryLogic';
+import { SectionIconChip } from './ClayMotion';
 import { SmartImage } from './SmartImage';
 
 interface AutoScrollReelProps {
@@ -13,13 +27,123 @@ interface AutoScrollReelProps {
   items: GallerySlideItem[];
   initialDirection?: 'left' | 'right';
   initialSpeed?: MarqueeSpeed;
+  /** Optional wiring so the Live Spaces motion control also drives the 3D scene speed & GSAP timeScale. */
+  motionSpeed?: MotionSpeedMode;
+  onMotionSpeedChange?: (speed: MotionSpeedMode) => void;
+}
+
+const REEL_TO_SCENE: Record<MarqueeSpeed, MotionSpeedMode> = {
+  slow: 'calm',
+  normal: 'normal',
+  fast: 'brisk',
+};
+
+const SCENE_TO_REEL: Record<MotionSpeedMode, MarqueeSpeed> = {
+  calm: 'slow',
+  normal: 'normal',
+  brisk: 'fast',
+};
+
+function getReelCardIcon(id: string) {
+  if (id.includes('voice')) return Headphones;
+  if (id.includes('linux') || id.includes('workbench')) return Terminal;
+  if (id.includes('screen') || id.includes('replay')) return MonitorPlay;
+  return Users;
+}
+
+/** Individual raised clay Live Space card using React Spring for drag/tilt physics only. */
+function ReelCard({
+  item,
+  tabIndex,
+  onClick,
+}: {
+  item: GallerySlideItem;
+  tabIndex: number;
+  onClick: () => void;
+}) {
+  const [springs, api] = useSpring(() => ({
+    rotateX: 0,
+    rotateY: 0,
+    y: 0,
+    config: { tension: 260, friction: 24 },
+  }));
+
+  const handleMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType !== 'mouse') return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const nx = (e.clientX - r.left) / r.width - 0.5;
+    const ny = (e.clientY - r.top) / r.height - 0.5;
+    api.start({ rotateY: nx * 6, rotateX: -ny * 5, y: -4 });
+  };
+
+  const reset = () => api.start({ rotateX: 0, rotateY: 0, y: 0 });
+
+  return (
+    <animated.button
+      type="button"
+      data-cursor="Open"
+      tabIndex={tabIndex}
+      onClick={onClick}
+      onPointerMove={handleMove}
+      onPointerLeave={reset}
+      aria-label={`Inspect ${item.title}`}
+      style={{
+        transform: springs.y.to(
+          (y) =>
+            `perspective(900px) translateY(${y}px) rotateX(${springs.rotateX.get()}deg) rotateY(${springs.rotateY.get()}deg)`
+        ),
+        borderRadius: 'var(--r-tile)',
+      }}
+      className="clay-surface-raised clay-surface-raised-hover w-[280px] sm:w-[340px] lg:w-[380px] shrink-0 text-left p-3.5 flex flex-col gap-3 wryx-focus"
+    >
+      <div
+        className="clay-surface-sunken overflow-hidden p-1"
+        style={{ borderRadius: '16px' }}
+      >
+        <SmartImage
+          src={item.src}
+          alt={item.alt}
+          fallbackIcon={item.icon}
+          fallbackLabel={item.title}
+          className="w-full aspect-video object-cover rounded-[12px] pointer-events-none"
+        />
+      </div>
+      <div className="flex flex-col gap-1 px-1 min-w-0">
+        <div className="flex items-center justify-between gap-2">
+          <span
+            className="text-[15px] font-semibold leading-snug inline-flex items-center gap-1.5 min-w-0"
+            style={{ color: 'var(--ink)', fontFamily: 'var(--font-display)' }}
+          >
+            {(() => {
+              const CardIcon = getReelCardIcon(item.id);
+              return (
+                <CardIcon
+                  className="w-4 h-4 shrink-0"
+                  strokeWidth={1.75}
+                  style={{ color: 'var(--accent-text)' }}
+                  aria-hidden="true"
+                />
+              );
+            })()}
+            <span className="truncate">{item.title}</span>
+          </span>
+          <span
+            className="clay-surface-sunken px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wider shrink-0"
+            style={{ color: 'var(--accent-text)', fontFamily: 'var(--font-mono)' }}
+          >
+            demo
+          </span>
+        </div>
+        <p className="text-[13px] leading-snug" style={{ color: 'var(--ink-2)' }}>
+          {item.subtitle}
+        </p>
+      </div>
+    </animated.button>
+  );
 }
 
 /**
- * Continuously auto-scrolling horizontal marquee powered by a GPU-accelerated
- * translate3d requestAnimationFrame loop across 3 duplicated track copies.
- * Pauses only while actively hovered (mouse) or dragged/touched, and resumes
- * smoothly on release.
+ * Raised clay Live Spaces marquee preserving Calm/Normal/Brisk, Flip, drag, and lightbox.
  */
 export function AutoScrollReel({
   title,
@@ -27,8 +151,15 @@ export function AutoScrollReel({
   items,
   initialDirection = 'left',
   initialSpeed = 'normal',
+  motionSpeed,
+  onMotionSpeedChange,
 }: AutoScrollReelProps) {
-  const [speed, setSpeed] = useState<MarqueeSpeed>(initialSpeed);
+  const [localSpeed, setLocalSpeed] = useState<MarqueeSpeed>(initialSpeed);
+  const speed = motionSpeed ? SCENE_TO_REEL[motionSpeed] : localSpeed;
+  const setSpeed = (next: MarqueeSpeed) => {
+    setLocalSpeed(next);
+    onMotionSpeedChange?.(REEL_TO_SCENE[next]);
+  };
   const [direction, setDirection] = useState<'left' | 'right'>(initialDirection);
   const [activeLightboxIndex, setActiveLightboxIndex] = useState<number | null>(null);
 
@@ -39,72 +170,45 @@ export function AutoScrollReel({
   const speedRef = useRef(speed);
   const directionRef = useRef(direction);
   const lightboxOpenRef = useRef(false);
-
-  const dragRef = useRef<{
-    active: boolean;
-    pointerId: number | null;
-    startX: number;
-    startPos: number;
-    moved: boolean;
-  }>({
-    active: false,
-    pointerId: null,
-    startX: 0,
-    startPos: 0,
-    moved: false,
-  });
+  const dragRef = useRef({ active: false, pointerId: null as number | null, startX: 0, startPos: 0, moved: false });
 
   const durationSec = calculateMarqueeDuration(items.length, speed);
 
-  useEffect(() => {
-    speedRef.current = speed;
-  }, [speed]);
+  useEffect(() => { speedRef.current = speed; }, [speed]);
+  useEffect(() => { directionRef.current = direction; }, [direction]);
+  useEffect(() => { lightboxOpenRef.current = activeLightboxIndex !== null; }, [activeLightboxIndex]);
 
-  useEffect(() => {
-    directionRef.current = direction;
-  }, [direction]);
-
-  useEffect(() => {
-    lightboxOpenRef.current = activeLightboxIndex !== null;
-  }, [activeLightboxIndex]);
-
-  // Continuous GPU-accelerated translate3d loop (zero integer scrollLeft rounding).
   useEffect(() => {
     const track = trackRef.current;
     if (!track || items.length === 0) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     let rafId = 0;
     let lastTime = performance.now();
 
-    const applyTransform = (x: number) => {
-      track.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0)`;
-    };
-
-    const wrapPos = (value: number, setWidth: number) => {
-      let next = value;
-      while (next <= -setWidth) next += setWidth;
-      while (next > 0) next -= setWidth;
+    const wrap = (val: number, w: number) => {
+      let next = val;
+      while (next <= -w) next += w;
+      while (next > 0) next -= w;
       return next;
     };
 
     const step = (now: number) => {
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
-
       const setWidth = firstSetRef.current?.offsetWidth ?? 0;
       if (setWidth > 0) {
         if (!hoverPausedRef.current && !dragRef.current.active && !lightboxOpenRef.current) {
           const dur = calculateMarqueeDuration(items.length, speedRef.current);
           const pxPerSec = setWidth / Math.max(dur, 1);
           const delta = directionRef.current === 'left' ? -pxPerSec * dt : pxPerSec * dt;
-          posRef.current = wrapPos(posRef.current + delta, setWidth);
-          applyTransform(posRef.current);
+          posRef.current = wrap(posRef.current + delta, setWidth);
+          track.style.transform = `translate3d(${posRef.current.toFixed(2)}px, 0, 0)`;
         } else if (dragRef.current.active) {
-          posRef.current = wrapPos(posRef.current, setWidth);
-          applyTransform(posRef.current);
+          posRef.current = wrap(posRef.current, setWidth);
+          track.style.transform = `translate3d(${posRef.current.toFixed(2)}px, 0, 0)`;
         }
       }
-
       rafId = window.requestAnimationFrame(step);
     };
 
@@ -114,51 +218,16 @@ export function AutoScrollReel({
 
   useEffect(() => {
     if (activeLightboxIndex === null) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setActiveLightboxIndex(null);
-      } else if (e.key === 'ArrowRight') {
-        setActiveLightboxIndex((prev) =>
-          prev === null ? null : getNextSlideIndex(prev, items.length, 1)
-        );
-      } else if (e.key === 'ArrowLeft') {
-        setActiveLightboxIndex((prev) =>
-          prev === null ? null : getNextSlideIndex(prev, items.length, -1)
-        );
-      }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActiveLightboxIndex(null);
+      else if (e.key === 'ArrowRight')
+        setActiveLightboxIndex((p) => (p === null ? null : getNextSlideIndex(p, items.length, 1)));
+      else if (e.key === 'ArrowLeft')
+        setActiveLightboxIndex((p) => (p === null ? null : getNextSlideIndex(p, items.length, -1)));
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, [activeLightboxIndex, items.length]);
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    dragRef.current = {
-      active: true,
-      pointerId: e.pointerId,
-      startX: e.clientX,
-      startPos: posRef.current,
-      moved: false,
-    };
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const drag = dragRef.current;
-    if (!drag.active || (drag.pointerId !== null && drag.pointerId !== e.pointerId)) return;
-    const dx = e.clientX - drag.startX;
-    if (Math.abs(dx) > 6) drag.moved = true;
-    posRef.current = drag.startPos + dx;
-  };
-
-  const endDrag = () => {
-    const wasMoved = dragRef.current.moved;
-    dragRef.current.active = false;
-    dragRef.current.pointerId = null;
-    if (wasMoved) {
-      window.setTimeout(() => {
-        dragRef.current.moved = false;
-      }, 0);
-    }
-  };
 
   const activeItem = activeLightboxIndex !== null ? items[activeLightboxIndex] : null;
 
@@ -166,21 +235,29 @@ export function AutoScrollReel({
     <section
       aria-label={title}
       data-testid="autoscroll-reel"
-      className="rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low clay-panel p-gutter-lg sm:p-gutter-xl flex flex-col gap-gutter-md sm:gap-gutter-lg overflow-hidden"
+      className="clay-surface-raised p-6 sm:p-8 flex flex-col gap-5 overflow-hidden"
     >
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div className="flex flex-col gap-gutter-xs">
-          <h2 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            {title}
-          </h2>
-          <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            {subtitle}
-          </p>
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <SectionIconChip>
+            <LayoutGrid className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden="true" />
+          </SectionIconChip>
+          <div className="flex flex-col gap-0.5">
+            <h2
+              className="text-[22px] sm:text-[26px] font-semibold tracking-tight"
+              style={{ color: 'var(--ink)', fontFamily: 'var(--font-display)' }}
+            >
+              {title}
+            </h2>
+            <p className="text-[14px]" style={{ color: 'var(--ink-2)' }}>
+              {subtitle}
+            </p>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-gutter-sm">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div
-            className="inline-flex items-center gap-gutter-xs p-gutter-xs rounded-xl bg-light-surface-container dark:bg-dark-surface-container clay-inset"
+            className="clay-surface-sunken inline-flex items-center gap-1 p-1 rounded-full"
             role="group"
             aria-label="Auto-scroll speed"
           >
@@ -193,11 +270,12 @@ export function AutoScrollReel({
                   type="button"
                   onClick={() => setSpeed(spd)}
                   aria-pressed={selected}
-                  className={`px-gutter-sm py-gutter-xs rounded-lg font-label text-label-sm transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary ${
-                    selected
-                      ? 'bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container'
-                      : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
-                  }`}
+                  className={`${selected ? 'clay-surface-lime' : ''} px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors whitespace-nowrap wryx-focus`}
+                  style={{
+                    borderRadius: 'var(--r-chip)',
+                    color: selected ? 'var(--on-accent)' : 'var(--ink-2)',
+                    fontFamily: 'var(--font-mono)',
+                  }}
                 >
                   {label}
                 </button>
@@ -207,42 +285,43 @@ export function AutoScrollReel({
 
           <button
             type="button"
+            data-cursor="Flip"
             onClick={() => setDirection((d) => (d === 'left' ? 'right' : 'left'))}
             aria-label={`Reverse scroll direction (currently ${direction})`}
-            className="px-gutter-md py-gutter-xs rounded-xl bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface clay-pill inline-flex items-center gap-gutter-xs hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
+            className="clay-surface-raised clay-surface-raised-hover px-4 py-2 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium whitespace-nowrap wryx-focus"
+            style={{
+              borderRadius: 'var(--r-chip)',
+              color: 'var(--ink)',
+              fontFamily: 'var(--font-mono)',
+            }}
           >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              {direction === 'left' ? 'west' : 'east'}
-            </span>
-            <span className="font-label text-label-md">Flip</span>
+            <ArrowLeftRight className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>Flip</span>
           </button>
         </div>
       </div>
 
       <div
-        onPointerEnter={(e) => {
-          if (e.pointerType === 'mouse') hoverPausedRef.current = true;
+        onPointerEnter={(e) => { if (e.pointerType === 'mouse') hoverPausedRef.current = true; }}
+        onPointerLeave={(e) => { if (e.pointerType === 'mouse') hoverPausedRef.current = false; dragRef.current.active = false; }}
+        onPointerDown={(e) => {
+          dragRef.current = { active: true, pointerId: e.pointerId, startX: e.clientX, startPos: posRef.current, moved: false };
         }}
-        onPointerLeave={(e) => {
-          if (e.pointerType === 'mouse') hoverPausedRef.current = false;
-          endDrag();
+        onPointerMove={(e) => {
+          const d = dragRef.current;
+          if (!d.active || (d.pointerId !== null && d.pointerId !== e.pointerId)) return;
+          const dx = e.clientX - d.startX;
+          if (Math.abs(dx) > 6) d.moved = true;
+          posRef.current = d.startPos + dx;
         }}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-        className="relative overflow-hidden rounded-2xl py-gutter-sm touch-pan-y select-none cursor-grab active:cursor-grabbing"
+        onPointerUp={() => {
+          const was = dragRef.current.moved;
+          dragRef.current.active = false;
+          dragRef.current.pointerId = null;
+          if (was) window.setTimeout(() => { dragRef.current.moved = false; }, 0);
+        }}
+        className="relative z-10 overflow-hidden py-4 touch-pan-y select-none cursor-grab active:cursor-grabbing"
       >
-        {/* Subtle left/right edge fade masks */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 sm:w-12 md:w-16 bg-gradient-to-r from-light-surface-container-low dark:from-dark-surface-container-low to-transparent"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 sm:w-12 md:w-16 bg-gradient-to-l from-light-surface-container-low dark:from-dark-surface-container-low to-transparent"
-        />
-
         <div
           ref={trackRef}
           data-testid="autoscroll-track"
@@ -250,48 +329,22 @@ export function AutoScrollReel({
           data-duration-sec={durationSec}
           className="flex w-max items-stretch will-change-transform"
         >
-          {[0, 1, 2].map((dupIndex) => (
+          {[0, 1, 2].map((dup) => (
             <div
-              key={dupIndex}
-              ref={dupIndex === 0 ? firstSetRef : undefined}
-              aria-hidden={dupIndex > 0}
-              className="flex items-stretch gap-gutter-md sm:gap-gutter-lg pr-gutter-md sm:pr-gutter-lg shrink-0"
+              key={dup}
+              ref={dup === 0 ? firstSetRef : undefined}
+              aria-hidden={dup > 0}
+              className="flex items-stretch gap-5 pr-5 shrink-0"
             >
               {items.map((item, idx) => (
-                <button
-                  key={`${dupIndex}-${item.id}`}
-                  type="button"
-                  tabIndex={dupIndex > 0 ? -1 : 0}
+                <ReelCard
+                  key={`${dup}-${item.id}`}
+                  item={item}
+                  tabIndex={dup > 0 ? -1 : 0}
                   onClick={() => {
-                    if (dragRef.current.moved) return;
-                    setActiveLightboxIndex(idx);
+                    if (!dragRef.current.moved) setActiveLightboxIndex(idx);
                   }}
-                  aria-label={`Inspect ${item.title}`}
-                  className="group w-[280px] sm:w-[340px] lg:w-[400px] shrink-0 text-left rounded-2xl bg-light-surface-container dark:bg-dark-surface-container clay-card p-gutter-md flex flex-col gap-gutter-sm hover:-translate-y-1 transition-transform duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
-                >
-                  <div className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest clay-inset p-gutter-xs overflow-hidden">
-                    <SmartImage
-                      src={item.src}
-                      alt={item.alt}
-                      fallbackIcon={item.icon}
-                      fallbackLabel={item.title}
-                      className="w-full aspect-video object-cover rounded-lg pointer-events-none group-hover:scale-[1.03] transition-transform duration-300"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1 px-gutter-xs min-w-0">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                      <span className="font-headline text-title-md leading-snug text-light-on-surface dark:text-dark-on-surface">
-                        {item.title}
-                      </span>
-                      <span className="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary whitespace-nowrap shrink-0 tabular-nums">
-                        {item.metric}
-                      </span>
-                    </div>
-                    <p className="font-body text-body-sm leading-snug text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {item.subtitle}
-                    </p>
-                  </div>
-                </button>
+                />
               ))}
             </div>
           ))}
@@ -304,84 +357,59 @@ export function AutoScrollReel({
           aria-modal="true"
           aria-label={activeItem.title}
           onClick={() => setActiveLightboxIndex(null)}
-          className="fixed inset-0 z-50 bg-light-on-background/60 dark:bg-dark-surface-container-lowest/80 backdrop-blur-sm flex items-center justify-center p-gutter-md sm:p-gutter-lg"
+          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
         >
           <div
+            data-lenis-prevent
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl max-h-[90dvh] overflow-y-auto rounded-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low clay-panel p-gutter-lg sm:p-gutter-xl flex flex-col gap-gutter-md"
+            className="clay-surface-raised w-full max-w-3xl max-h-[90dvh] overflow-y-auto p-6 flex flex-col gap-4"
           >
-            <div className="flex items-center justify-between gap-gutter-md">
-              <div className="flex items-center gap-gutter-sm min-w-0">
-                <span className="w-9 h-9 rounded-xl bg-light-surface-container dark:bg-dark-surface-container clay-pill flex items-center justify-center text-light-primary dark:text-dark-primary shrink-0">
-                  <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                    {activeItem.icon}
-                  </span>
+            <div className="relative z-10 flex items-center justify-between gap-4">
+              <div>
+                <h3 className="text-[20px] font-semibold" style={{ color: 'var(--ink)', fontFamily: 'var(--font-display)' }}>
+                  {activeItem.title}
+                </h3>
+                <span className="text-[12px]" style={{ color: 'var(--accent-text)', fontFamily: 'var(--font-mono)' }}>
+                  demo preview
                 </span>
-                <div className="flex flex-col min-w-0">
-                  <h3 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-                    {activeItem.title}
-                  </h3>
-                  <span className="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary">
-                    {activeItem.metric}
-                  </span>
-                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveLightboxIndex(null)}
-                aria-label="Close image preview"
-                className="w-10 h-10 rounded-xl bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface clay-pill inline-flex items-center justify-center hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
+                aria-label="Close preview"
+                className="clay-surface-sunken w-10 h-10 rounded-full inline-flex items-center justify-center wryx-focus"
+                style={{ color: 'var(--ink)' }}
               >
-                <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                  close
-                </span>
+                <X className="w-4 h-4" />
               </button>
             </div>
-
-            <div className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest clay-inset p-gutter-sm overflow-hidden">
+            <div className="clay-surface-sunken p-1.5 relative z-10" style={{ borderRadius: '20px' }}>
               <SmartImage
                 src={activeItem.src}
                 alt={activeItem.alt}
                 fallbackIcon={activeItem.icon}
                 fallbackLabel={activeItem.title}
-                className="w-full aspect-video object-cover rounded-lg"
+                className="w-full aspect-video object-cover rounded-[14px]"
               />
             </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-              <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {activeItem.subtitle}
-              </p>
-              <div className="flex items-center gap-gutter-sm shrink-0">
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[14px]" style={{ color: 'var(--ink-2)' }}>{activeItem.subtitle}</p>
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() =>
-                    setActiveLightboxIndex((prev) =>
-                      prev === null ? 0 : getNextSlideIndex(prev, items.length, -1)
-                    )
-                  }
-                  aria-label="Previous gallery item"
-                  className="px-gutter-md py-gutter-xs rounded-xl bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface clay-pill inline-flex items-center gap-gutter-xs hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
+                  onClick={() => setActiveLightboxIndex((p) => (p === null ? 0 : getNextSlideIndex(p, items.length, -1)))}
+                  className="clay-surface-raised clay-surface-raised-hover px-4 py-2 rounded-full inline-flex items-center gap-1 text-[13px] wryx-focus"
+                  style={{ borderRadius: 'var(--r-chip)', color: 'var(--ink)' }}
                 >
-                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                    chevron_left
-                  </span>
-                  <span className="font-label text-label-md">Prev</span>
+                  <ChevronLeft className="w-4 h-4" /> Prev
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    setActiveLightboxIndex((prev) =>
-                      prev === null ? 0 : getNextSlideIndex(prev, items.length, 1)
-                    )
-                  }
-                  aria-label="Next gallery item"
-                  className="px-gutter-md py-gutter-xs rounded-xl bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container clay-btn-primary inline-flex items-center gap-gutter-xs hover:opacity-95 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary"
+                  onClick={() => setActiveLightboxIndex((p) => (p === null ? 0 : getNextSlideIndex(p, items.length, 1)))}
+                  className="clay-surface-lime px-4 py-2 rounded-full inline-flex items-center gap-1 text-[13px] font-semibold wryx-focus"
+                  style={{ borderRadius: 'var(--r-chip)' }}
                 >
-                  <span className="font-label text-label-md">Next</span>
-                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                    chevron_right
-                  </span>
+                  Next <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
             </div>

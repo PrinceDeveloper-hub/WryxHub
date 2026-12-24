@@ -3,6 +3,7 @@
 import React from 'react';
 import type { PackageLifecycleStage, PkgOrigin, PkgQueueTask } from '../../system';
 import { formatPkgBytes } from '../../system';
+import { Icon } from '../../../../components/Icon';
 
 export const OriginBadge: React.FC<{ origin: PkgOrigin }> = ({ origin }) => {
   const isWryxos = origin === 'wryxos';
@@ -14,9 +15,7 @@ export const OriginBadge: React.FC<{ origin: PkgOrigin }> = ({ origin }) => {
           : 'bg-warning/15 border-warning/40 text-warning'
       }`}
     >
-      <span className="material-symbols-outlined text-[12px]" aria-hidden="true">
-        {isWryxos ? 'deployed_code' : 'terminal'}
-      </span>
+      <Icon name={isWryxos ? 'deployed_code' : 'terminal'} size={12} aria-hidden="true" />
       {isWryxos ? 'WryxOS' : 'Linux / Ubuntu'}
     </span>
   );
@@ -125,9 +124,7 @@ export const EmptyState: React.FC<{ icon?: string; title: string; body?: React.R
   body,
 }) => (
   <div className="flex flex-col items-center justify-center text-center gap-1.5 py-8 px-gutter-md">
-    <span className="material-symbols-outlined text-headline-lg text-dark-on-surface-variant/70" aria-hidden="true">
-      {icon}
-    </span>
+    <Icon name={icon} size={24} className="text-dark-on-surface-variant/70" aria-hidden="true" />
     <span className="font-title text-title-xs text-dark-on-surface">{title}</span>
     {body && <div className="font-body text-body-xs text-dark-on-surface-variant max-w-md">{body}</div>}
   </div>
@@ -138,9 +135,7 @@ export const ErrorNotice: React.FC<{ message: string; onDismiss?: () => void }> 
     role="alert"
     className="flex items-start gap-gutter-sm rounded bg-danger/10 border border-danger/35 px-gutter-sm py-1.5"
   >
-    <span className="material-symbols-outlined text-body-md text-danger shrink-0" aria-hidden="true">
-      error
-    </span>
+    <Icon name="error" size={14} className="text-dark-error shrink-0" aria-hidden="true" />
     <span className="font-body text-body-xs text-danger whitespace-pre-wrap break-words flex-1 min-w-0">{message}</span>
     {onDismiss && (
       <button
@@ -149,9 +144,7 @@ export const ErrorNotice: React.FC<{ message: string; onDismiss?: () => void }> 
         aria-label="Dismiss error"
         className="text-danger/80 hover:text-danger shrink-0"
       >
-        <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
-          close
-        </span>
+        <Icon name="close" size={14} aria-hidden="true" />
       </button>
     )}
   </div>
@@ -168,9 +161,7 @@ export const Notice: React.FC<{ tone?: 'info' | 'warning'; children: React.React
         : 'bg-dark-surface-container-high/70 border-dark-outline-variant/40 text-dark-on-surface-variant'
     }`}
   >
-    <span className="material-symbols-outlined text-body-md shrink-0" aria-hidden="true">
-      {tone === 'warning' ? 'warning' : 'info'}
-    </span>
+    <Icon name={tone === 'warning' ? 'warning' : 'info'} size={14} className="shrink-0" aria-hidden="true" />
     <div className="min-w-0 break-words">{children}</div>
   </div>
 );

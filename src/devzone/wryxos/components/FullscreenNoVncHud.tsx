@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { TelemetrySnapshot } from '../types/wryxos';
+import { Icon } from '../../../components/Icon';
 
 interface FullscreenNoVncHudProps {
   telemetry: TelemetrySnapshot;
@@ -59,9 +60,7 @@ export const FullscreenNoVncHud: React.FC<FullscreenNoVncHudProps> = ({
     >
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="material-symbols-outlined text-body-md text-dark-primary" aria-hidden="true">
-            desktop_windows
-          </span>
+          <Icon name="desktop_windows" size={14} className="text-dark-primary" aria-hidden="true" />
           <span className="font-title text-title-sm text-dark-on-surface">WryxOS Session</span>
         </div>
         <span className="font-mono text-mono-sm text-success tabular-nums">
@@ -92,9 +91,7 @@ export const FullscreenNoVncHud: React.FC<FullscreenNoVncHudProps> = ({
           onClick={() => void handleCopyUser()}
           className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant/60 hover:bg-dark-surface-bright font-label text-label-sm transition-colors duration-state-change"
         >
-          <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
-            content_paste
-          </span>
+          <Icon name="content_paste" size={14} aria-hidden="true" />
           <span className="truncate">Copy User</span>
         </button>
 
@@ -103,9 +100,7 @@ export const FullscreenNoVncHud: React.FC<FullscreenNoVncHudProps> = ({
           onClick={() => void handleCopyTelemetry()}
           className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant/60 hover:bg-dark-surface-bright font-label text-label-sm transition-colors duration-state-change"
         >
-          <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
-            monitor_heart
-          </span>
+          <Icon name="monitor_heart" size={14} aria-hidden="true" />
           <span className="truncate">Telemetry</span>
         </button>
 

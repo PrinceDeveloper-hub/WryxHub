@@ -1,6 +1,7 @@
 import { DESIGN_IMAGES } from './studyData';
 import { ScreenId } from './types';
 import { SmartImage } from './SmartImage';
+import { Icon } from '../Icon';
 
 interface EntryLaunchScreenProps {
   isDark: boolean;
@@ -39,9 +40,7 @@ export function EntryLaunchScreen({
         <div className="w-full max-w-[1440px] mx-auto px-4 md:px-8 py-3 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="w-[38px] h-[38px] rounded-[8px] bg-gradient-to-br from-[#9d4edd] to-[#00f5d4] flex items-center justify-center text-black shadow-[0_0_15px_rgba(0,245,212,0.3)] shrink-0">
-              <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
-                neurology
-              </span>
+              <Icon name="neurology" size={22} aria-hidden="true" />
             </div>
             <div className="flex flex-col">
               <span className="text-[1.15rem] font-bold tracking-[-0.02em] leading-[1.1] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] whitespace-nowrap">
@@ -68,9 +67,7 @@ export function EntryLaunchScreen({
               aria-label="Toggle dark and light theme"
               className="inline-flex items-center justify-center w-9 h-9 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] hover:border-light-primary [.study-theme-dark_&]:hover:border-white/25 transition-colors cursor-pointer"
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                {isDark ? 'light_mode' : 'dark_mode'}
-              </span>
+              <Icon name={isDark ? 'light_mode' : 'dark_mode'} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -82,12 +79,7 @@ export function EntryLaunchScreen({
           {/* Left Column: Narrative & Primary Launch Actions */}
           <div className="lg:col-span-6 flex flex-col gap-5">
             <div className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-[4px] bg-light-primary/10 [.study-theme-dark_&]:bg-[#00f5d4]/12 border border-light-primary/30 [.study-theme-dark_&]:border-[#00f5d4]/30">
-              <span
-                className="material-symbols-outlined text-[15px] text-light-primary [.study-theme-dark_&]:text-[#00f5d4]"
-                aria-hidden="true"
-              >
-                auto_awesome
-              </span>
+              <Icon name="auto_awesome" size={15} className="text-dark-primary" aria-hidden="true" />
               <span className="font-v4-mono text-[0.7rem] uppercase tracking-[0.08em] text-light-primary [.study-theme-dark_&]:text-[#00f5d4] whitespace-nowrap">
                 {aiAvailable ? 'Personal AI Learning Environment' : 'Personal Learning Environment'}
               </span>
@@ -109,9 +101,7 @@ export function EntryLaunchScreen({
                 onClick={() => onLaunch('dashboard')}
                 className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-[6px] bg-light-primary text-white [.study-theme-dark_&]:bg-[#00f5d4] [.study-theme-dark_&]:text-black font-bold font-v4-mono text-[0.8rem] uppercase tracking-[0.06em] [.study-theme-dark_&]:shadow-[0_0_24px_rgba(0,245,212,0.28)] hover:opacity-95 active:scale-95 transition-all cursor-pointer whitespace-nowrap shrink-0"
               >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  rocket_launch
-                </span>
+                <Icon name="rocket_launch" aria-hidden="true" />
                 <span>Launch Study Zone</span>
               </button>
 
@@ -121,9 +111,7 @@ export function EntryLaunchScreen({
                 className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-[6px] bg-light-surface-container-lowest [.study-theme-dark_&]:bg-[#0d121c] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] hover:border-light-primary [.study-theme-dark_&]:hover:border-[#00f5d4]/50 active:scale-95 transition-all font-v4-mono text-[0.8rem] uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap shrink-0"
               >
                 <span>Explore Features</span>
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  arrow_downward
-                </span>
+                <Icon name="arrow_downward" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -142,12 +130,7 @@ export function EntryLaunchScreen({
               </div>
               <div className="mt-3.5 flex items-center justify-between gap-4 px-3.5 py-2.5 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#090c13] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08]">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span
-                    className="material-symbols-outlined text-[18px] text-light-primary [.study-theme-dark_&]:text-[#00f5d4] shrink-0"
-                    aria-hidden="true"
-                  >
-                    bolt
-                  </span>
+                  <Icon name="bolt" className="text-dark-primary shrink-0" aria-hidden="true" />
                   <span className="font-v4-mono text-[0.75rem] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] truncate">
                     WRYX-OS v4.2 // STUDY KERNEL
                   </span>
@@ -171,9 +154,7 @@ export function EntryLaunchScreen({
             className="text-left h-full p-5 rounded-[10px] bg-light-surface-container-lowest [.study-theme-dark_&]:bg-[#0d121c] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] hover:border-light-primary [.study-theme-dark_&]:hover:border-[#00f5d4]/50 transition-colors flex flex-col gap-3 cursor-pointer"
           >
             <div className="w-10 h-10 rounded-[8px] bg-light-primary/10 [.study-theme-dark_&]:bg-[#00f5d4]/12 border border-light-primary/20 [.study-theme-dark_&]:border-[#00f5d4]/25 flex items-center justify-center text-light-primary [.study-theme-dark_&]:text-[#00f5d4]">
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                auto_awesome
-              </span>
+              <Icon name="auto_awesome" size={20} aria-hidden="true" />
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-bold text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc]">
@@ -198,9 +179,7 @@ export function EntryLaunchScreen({
             className="text-left h-full p-5 rounded-[10px] bg-light-surface-container-lowest [.study-theme-dark_&]:bg-[#0d121c] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] hover:border-light-primary [.study-theme-dark_&]:hover:border-[#00f5d4]/50 transition-colors flex flex-col gap-3 cursor-pointer"
           >
             <div className="w-10 h-10 rounded-[8px] bg-[#3b82f6]/10 [.study-theme-dark_&]:bg-[#3b82f6]/15 border border-[#3b82f6]/25 flex items-center justify-center text-[#3b82f6] [.study-theme-dark_&]:text-[#3b82f6]">
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                analytics
-              </span>
+              <Icon name="analytics" size={20} aria-hidden="true" />
             </div>
             <h2 className="text-base font-bold text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc]">
               Quiz Analytics
@@ -216,9 +195,7 @@ export function EntryLaunchScreen({
             className="text-left h-full p-5 rounded-[10px] bg-light-surface-container-lowest [.study-theme-dark_&]:bg-[#0d121c] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] hover:border-light-primary [.study-theme-dark_&]:hover:border-[#00f5d4]/50 transition-colors flex flex-col gap-3 cursor-pointer"
           >
             <div className="w-10 h-10 rounded-[8px] bg-[#9d4edd]/10 [.study-theme-dark_&]:bg-[#9d4edd]/15 border border-[#9d4edd]/25 flex items-center justify-center text-[#9d4edd] [.study-theme-dark_&]:text-[#9d4edd]">
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                timer
-              </span>
+              <Icon name="timer" size={20} aria-hidden="true" />
             </div>
             <h2 className="text-base font-bold text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc]">
               Focus Sessions
@@ -234,9 +211,7 @@ export function EntryLaunchScreen({
             className="text-left h-full p-5 rounded-[10px] bg-light-surface-container-lowest [.study-theme-dark_&]:bg-[#0d121c] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] hover:border-light-primary [.study-theme-dark_&]:hover:border-[#00f5d4]/50 transition-colors flex flex-col gap-3 cursor-pointer"
           >
             <div className="w-10 h-10 rounded-[8px] bg-[#9F6607]/10 [.study-theme-dark_&]:bg-[#ffb703]/12 border border-[#9F6607]/25 [.study-theme-dark_&]:border-[#ffb703]/30 flex items-center justify-center text-[#9F6607] [.study-theme-dark_&]:text-[#ffb703]">
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                emoji_events
-              </span>
+              <Icon name="emoji_events" size={20} aria-hidden="true" />
             </div>
             <h2 className="text-base font-bold text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc]">
               Leaderboard
@@ -262,3 +237,4 @@ export function EntryLaunchScreen({
     </div>
   );
 }
+

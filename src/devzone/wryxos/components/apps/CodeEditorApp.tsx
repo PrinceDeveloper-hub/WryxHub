@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CodeFile } from '../../types/wryxos';
 import { fs } from '../../system';
+import { Icon } from '../../../../components/Icon';
 
 interface CodeEditorAppProps {
   variant: 'windowed' | 'focused';
@@ -178,9 +179,7 @@ export const CodeEditorApp: React.FC<CodeEditorAppProps> = ({
                       : 'text-dark-on-surface-variant hover:bg-dark-surface-container-high'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-body-sm shrink-0" aria-hidden="true">
-                    {file.id === 'package-json' ? 'settings' : 'description'}
-                  </span>
+                  <Icon name={file.id === 'package-json' ? 'settings' : 'description'} size={14} className="shrink-0" aria-hidden="true" />
                   <span className="truncate">{file.name}</span>
                   {file.dirty && <span className="w-1.5 h-1.5 rounded-full bg-warning shrink-0" />}
                 </button>
@@ -259,9 +258,7 @@ export const CodeEditorApp: React.FC<CodeEditorAppProps> = ({
         {/* Window Titlebar */}
         <header className="px-gutter-md py-gutter-sm bg-dark-surface-container-high/90 border-b border-dark-outline-variant/40 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-gutter-sm">
-            <span className="material-symbols-outlined text-body-md text-dark-secondary" aria-hidden="true">
-              code
-            </span>
+            <Icon name="code" size={14} className="text-dark-secondary" aria-hidden="true" />
             <span className="font-title text-title-sm text-dark-on-surface">
               WryxCode (Monaco) — wryxhub
             </span>
@@ -309,9 +306,7 @@ export const CodeEditorApp: React.FC<CodeEditorAppProps> = ({
                   activityTab === btn.id ? 'text-dark-primary bg-dark-primary-container/20' : 'hover:text-dark-on-surface'
                 }`}
               >
-                <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                  {btn.icon}
-                </span>
+                <Icon name={btn.icon} aria-hidden="true" />
               </button>
             ))}
           </div>
@@ -326,12 +321,7 @@ export const CodeEditorApp: React.FC<CodeEditorAppProps> = ({
                 {folders.map((folder, folderIndex) => (
                   <div key={folder} className={folderIndex === 0 ? '' : 'mt-1'}>
                     <div className="px-1.5 py-1 font-mono text-mono-sm text-dark-on-surface flex items-center gap-1.5">
-                      <span
-                        className={`material-symbols-outlined text-body-sm ${folderIndex === 0 ? 'text-dark-primary' : 'text-dark-secondary'}`}
-                        aria-hidden="true"
-                      >
-                        folder_open
-                      </span>
+                      <Icon name="folder_open" size={14} className="shrink-0 text-dark-primary" aria-hidden="true" />
                       <span className="truncate" title={folder}>{folder}/</span>
                     </div>
                     {files
@@ -348,9 +338,7 @@ export const CodeEditorApp: React.FC<CodeEditorAppProps> = ({
                           }`}
                         >
                           <span className="flex items-center gap-1.5 truncate">
-                            <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
-                              description
-                            </span>
+                            <Icon name="description" size={14} aria-hidden="true" />
                             <span className="truncate">{file.name}</span>
                           </span>
                           {file.dirty && <span className="w-1.5 h-1.5 rounded-full bg-warning shrink-0" />}
@@ -372,9 +360,7 @@ export const CodeEditorApp: React.FC<CodeEditorAppProps> = ({
                           : 'hover:bg-dark-surface-container-high text-dark-on-surface-variant'
                       }`}
                     >
-                      <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
-                        data_object
-                      </span>
+                      <Icon name="data_object" size={14} aria-hidden="true" />
                       <span className="truncate">{file.name}</span>
                     </button>
                   ))}

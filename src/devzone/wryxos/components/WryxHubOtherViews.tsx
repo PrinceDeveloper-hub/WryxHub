@@ -1,5 +1,6 @@
 import React from 'react';
 import { HubSection } from '../types/wryxos';
+import { Icon } from '../../../components/Icon';
 
 interface WryxHubOtherViewsProps {
   section: HubSection;
@@ -119,9 +120,7 @@ export const WryxHubOtherViews: React.FC<WryxHubOtherViewsProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-gutter-md pb-gutter-md border-b border-dark-outline-variant/40">
           <div className="flex items-center gap-gutter-md">
             <div className="w-11 h-11 rounded-md bg-dark-primary-container/25 border border-dark-primary/40 flex items-center justify-center text-dark-primary">
-              <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
-                {info.icon}
-              </span>
+              <Icon name={info.icon} size={24} aria-hidden="true" />
             </div>
             <div>
               <h1 className="font-headline text-headline-lg text-dark-on-surface">{info.title}</h1>
@@ -144,9 +143,7 @@ export const WryxHubOtherViews: React.FC<WryxHubOtherViewsProps> = ({
               onClick={onReturnToDevZone}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-dark-primary-container text-dark-on-primary-container hover:bg-dark-primary hover:text-dark-on-primary font-label text-label-lg transition-colors"
             >
-              <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                desktop_windows
-              </span>
+              <Icon name="desktop_windows" size={14} aria-hidden="true" />
               <span>Open WryxOS Dev Zone</span>
             </button>
           </div>

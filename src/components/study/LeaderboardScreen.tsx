@@ -1,6 +1,7 @@
 import { LeaderboardEntry, MissionTask, ScreenId } from './types';
 import { SmartImage } from './SmartImage';
 import { WorkspaceShell } from './WorkspaceShell';
+import { Icon } from '../Icon';
 
 interface LeaderboardScreenProps {
   isDark: boolean;
@@ -48,9 +49,7 @@ export function LeaderboardScreen({
         aria-label="Toggle theme"
         className="inline-flex items-center justify-center w-9 h-9 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] hover:border-light-primary [.study-theme-dark_&]:hover:border-white/25 transition-colors cursor-pointer shrink-0"
       >
-        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-          {isDark ? 'light_mode' : 'dark_mode'}
-        </span>
+        <Icon name={isDark ? 'light_mode' : 'dark_mode'} aria-hidden="true" />
       </button>
     </header>
   );
@@ -67,9 +66,7 @@ export function LeaderboardScreen({
           <>
             <section className="rounded-[10px] p-6 md:p-8 bg-light-surface-container-lowest [.study-theme-dark_&]:bg-gradient-to-br [.study-theme-dark_&]:from-[#0d121c]/95 [.study-theme-dark_&]:to-[#131b29]/95 border border-light-primary/30 [.study-theme-dark_&]:border-[#00f5d4]/35 [.study-theme-dark_&]:shadow-[inset_0_0_20px_rgba(0,245,212,0.05)] flex flex-col items-center text-center gap-4">
               <div className="w-14 h-14 rounded-[10px] bg-light-primary/10 [.study-theme-dark_&]:bg-[#00f5d4]/12 border border-light-primary/30 [.study-theme-dark_&]:border-[#00f5d4]/30 flex items-center justify-center text-light-primary [.study-theme-dark_&]:text-[#00f5d4]">
-                <span className="material-symbols-outlined text-[26px]" aria-hidden="true">
-                  leaderboard
-                </span>
+                <Icon name="leaderboard" size={26} aria-hidden="true" />
               </div>
               <div className="flex flex-col gap-1.5 max-w-lg">
                 <h1 className="text-[1.05rem] font-bold tracking-[-0.01em] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc]">
@@ -280,3 +277,4 @@ export function LeaderboardScreen({
     </WorkspaceShell>
   );
 }
+

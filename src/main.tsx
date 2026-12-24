@@ -17,6 +17,8 @@ import { CallEngineProvider } from "@/components/calling/CallEngineProvider";
 import { SupabaseBackendProviders } from "@/lib/backendSupabase";
 import { PostHogWrapper } from "@/lib/posthog";
 import { initTheme } from "@/lib/theme";
+import { useTheme } from "@/hooks/useTheme";
+import { darkClerkAppearance, lightClerkAppearance } from "@/lib/clerkAppearance";
 import { useAuth } from "@/lib/auth";
 import {
   registerSupabaseTokenProvider,
@@ -167,26 +169,38 @@ function SupabaseBackendGate({ children }: { children: React.ReactNode }) {
   return <SupabaseBackendProviders>{children}</SupabaseBackendProviders>;
 }
 
+function ThemedClerkProvider({ children }: { children: React.ReactNode }) {
+  const { isDark } = useTheme();
+  return (
+    <ClerkProvider
+      publishableKey={clerkPublishableKey}
+      appearance={isDark ? darkClerkAppearance : lightClerkAppearance}
+    >
+      {children}
+    </ClerkProvider>
+  );
+}
+
 function AppProviders({ children }: { children: React.ReactNode }) {
   // Clerk is the source of truth whenever a publishable key exists. Supabase is
   // enabled when VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY are set.
   if (clerkPublishableKey && supabaseConfigured && supabase) {
     return (
-      <ClerkProvider publishableKey={clerkPublishableKey}>
+      <ThemedClerkProvider>
         <SupabaseAuthBridge>
           <SupabaseBackendGate>
             <PostHogWrapper>{children}</PostHogWrapper>
           </SupabaseBackendGate>
         </SupabaseAuthBridge>
-      </ClerkProvider>
+      </ThemedClerkProvider>
     );
   }
 
   if (clerkPublishableKey) {
     return (
-      <ClerkProvider publishableKey={clerkPublishableKey}>
+      <ThemedClerkProvider>
         <PostHogWrapper>{children}</PostHogWrapper>
-      </ClerkProvider>
+      </ThemedClerkProvider>
     );
   }
 
@@ -283,6 +297,8 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           {/* Auth pages */}
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Login />} />
+          <Route path="/sign-in" element={<Navigate to="/login" replace />} />
+          <Route path="/sign-up" element={<Navigate to="/signup" replace />} />
           <Route path="/sso-callback" element={<SSOCallback />} />
           <Route path="/admin/login" element={<AdminLogin />} />
 

@@ -14,6 +14,8 @@ import {
 import { MIN_PASSWORD_LENGTH, useLocalAuth } from "@/components/LocalAuthProvider";
 import { IMAGES, INITIAL_ZONES } from "@/data/mockData";
 import { Icon } from "@/components/Icon";
+import { AuthBackdrop } from "@/components/auth/AuthBackdrop";
+import { ThemeTogglePill } from "@/components/guest/ThemeTogglePill";
 import {
   clearRememberedOAuthProvider,
   rememberOAuthProvider,
@@ -698,10 +700,15 @@ function ClerkLogin() {
 
   if (resetStep) {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center p-gutter-xl bg-dark-surface text-dark-on-surface">
+      <div className="wryx-workshop auth-theme-scope relative min-h-screen w-full flex flex-col p-gutter-md sm:p-gutter-xl">
+        <AuthBackdrop />
+        <div className="relative z-20 flex justify-end mb-4">
+          <ThemeTogglePill layoutId="auth-reset-theme-thumb" />
+        </div>
+        <div className="relative z-10 flex-1 flex items-center justify-center">
         <form
           onSubmit={resetStep === "code" ? handleResetVerify : handleResetSubmitPassword}
-          className="w-full max-w-md rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-xl flex flex-col gap-gutter-md"
+          className="w-full max-w-[420px] rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-xl flex flex-col gap-gutter-md"
         >
           <div className="flex items-center gap-gutter-sm">
             <span className="w-10 h-10 rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary flex items-center justify-center shrink-0">
@@ -821,16 +828,22 @@ function ClerkLogin() {
             </button>
           </div>
         </form>
+        </div>
       </div>
     );
   }
 
   if (pendingOAuthSignUp) {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center p-gutter-xl bg-dark-surface text-dark-on-surface">
+      <div className="wryx-workshop auth-theme-scope relative min-h-screen w-full flex flex-col p-gutter-md sm:p-gutter-xl">
+        <AuthBackdrop />
+        <div className="relative z-20 flex justify-end mb-4">
+          <ThemeTogglePill layoutId="auth-oauth-theme-thumb" />
+        </div>
+        <div className="relative z-10 flex-1 flex items-center justify-center">
         <form
           onSubmit={completeOAuthSignUp}
-          className="w-full max-w-md rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-xl flex flex-col gap-gutter-md"
+          className="w-full max-w-[420px] rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-xl flex flex-col gap-gutter-md"
         >
           <div className="flex items-center gap-gutter-sm">
             <span className="w-10 h-10 rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary flex items-center justify-center shrink-0">
@@ -937,6 +950,7 @@ function ClerkLogin() {
             Use another account
           </button>
         </form>
+        </div>
       </div>
     );
   }

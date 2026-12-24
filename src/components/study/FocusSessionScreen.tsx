@@ -3,6 +3,7 @@ import { DESIGN_IMAGES } from './studyData';
 import { FocusSessionLog, FocusTimerState, MissionTask, ScreenId } from './types';
 import { SmartImage } from './SmartImage';
 import { WorkspaceShell } from './WorkspaceShell';
+import { Icon } from '../Icon';
 
 interface FocusSessionScreenProps {
   isDark: boolean;
@@ -343,9 +344,7 @@ export function FocusSessionScreen({
         aria-label="Toggle theme"
         className="inline-flex items-center justify-center w-9 h-9 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] hover:border-light-primary [.study-theme-dark_&]:hover:border-white/25 transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary [.study-theme-dark_&]:focus-visible:outline-[#00f5d4]"
       >
-        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-          {isDark ? 'light_mode' : 'dark_mode'}
-        </span>
+        <Icon name={isDark ? 'light_mode' : 'dark_mode'} aria-hidden="true" />
       </button>
     </header>
   );
@@ -449,9 +448,7 @@ export function FocusSessionScreen({
                 </span>
                 <span className="font-v4-mono text-[0.68rem] uppercase tracking-[0.05em] text-light-on-surface-variant [.study-theme-dark_&]:text-[#7f8ea3] mt-1 inline-flex items-center gap-1 max-w-[11.5rem]">
                   <span className="truncate">{statusLabel}</span>
-                  <span className="material-symbols-outlined text-[12px] shrink-0" aria-hidden="true">
-                    edit
-                  </span>
+                  <Icon name="edit" size={12} className="shrink-0" aria-hidden="true" />
                 </span>
               </button>
             )}
@@ -535,9 +532,7 @@ export function FocusSessionScreen({
                 type="submit"
                 className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-[6px] bg-light-surface-container-lowest [.study-theme-dark_&]:bg-[#131b29] border border-light-primary/40 [.study-theme-dark_&]:border-[#00f5d4]/40 text-light-primary [.study-theme-dark_&]:text-[#00f5d4] font-v4-mono text-[0.72rem] font-bold whitespace-nowrap cursor-pointer hover:border-light-primary [.study-theme-dark_&]:hover:border-[#00f5d4] transition-colors"
               >
-                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                  save
-                </span>
+                <Icon name="save" size={15} aria-hidden="true" />
                 <span>Apply &amp; Reset</span>
               </button>
             </div>
@@ -564,9 +559,7 @@ export function FocusSessionScreen({
                   : 'bg-light-primary text-white [.study-theme-dark_&]:bg-[#00f5d4] [.study-theme-dark_&]:text-black'
               }`}
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                {isRunning ? 'pause' : 'play_arrow'}
-              </span>
+              <Icon name={isRunning ? 'pause' : 'play_arrow'} aria-hidden="true" />
               <span>
                 {isRunning ? 'Pause Session' : isBreak ? 'Start Break' : 'Start Focus Session'}
               </span>
@@ -578,9 +571,7 @@ export function FocusSessionScreen({
               aria-label="Reset timer"
               className="inline-flex items-center justify-center w-10 h-10 rounded-[6px] bg-light-surface-container-low [.study-theme-dark_&]:bg-[#131b29] border border-light-outline-variant [.study-theme-dark_&]:border-white/[0.08] text-light-on-surface [.study-theme-dark_&]:text-[#f0f4fc] hover:border-light-primary [.study-theme-dark_&]:hover:border-white/25 transition-colors cursor-pointer"
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                replay
-              </span>
+              <Icon name="replay" aria-hidden="true" />
             </button>
 
             {remainingSecs < totalSecs && !justCompleted ? (
@@ -589,9 +580,7 @@ export function FocusSessionScreen({
                 onClick={onCompleteEarly}
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[6px] bg-[#0B825B]/10 [.study-theme-dark_&]:bg-[#06d6a0]/10 border border-[#0B825B]/30 [.study-theme-dark_&]:border-[#06d6a0]/30 text-[#0B825B] [.study-theme-dark_&]:text-[#06d6a0] font-v4-mono text-xs font-bold cursor-pointer whitespace-nowrap"
               >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  check_circle
-                </span>
+                <Icon name="check_circle" size={16} aria-hidden="true" />
                 <span>{isBreak ? 'End Break' : 'Complete & Log'}</span>
               </button>
             ) : null}
@@ -680,3 +669,4 @@ export function FocusSessionScreen({
     </WorkspaceShell>
   );
 }
+

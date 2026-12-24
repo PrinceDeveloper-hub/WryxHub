@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Icon } from '../../../../components/Icon';
 
 interface BrowserAppProps {
   onOpenEditor?: () => void;
@@ -44,9 +45,7 @@ export const BrowserApp: React.FC<BrowserAppProps> = ({ onOpenEditor, onOpenMoni
             aria-label="Back"
             className="p-0.5 rounded hover:bg-dark-surface-container-high hover:text-dark-on-surface"
           >
-            <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-              arrow_back
-            </span>
+            <Icon name="arrow_back" size={14} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -54,17 +53,13 @@ export const BrowserApp: React.FC<BrowserAppProps> = ({ onOpenEditor, onOpenMoni
             aria-label="Refresh"
             className="p-0.5 rounded hover:bg-dark-surface-container-high hover:text-dark-on-surface"
           >
-            <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-              refresh
-            </span>
+            <Icon name="refresh" size={14} aria-hidden="true" />
           </button>
         </div>
 
         <div className="flex-1 px-3 py-1 rounded bg-dark-surface-container-lowest border border-dark-outline-variant/40 flex items-center justify-between gap-2 font-mono text-mono-sm text-dark-on-surface min-w-0">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="material-symbols-outlined text-body-sm text-success shrink-0" aria-hidden="true">
-              lock
-            </span>
+            <Icon name="lock" size={14} className="text-dark-primary shrink-0" aria-hidden="true" />
             <span className="truncate">{page.url}</span>
           </div>
           {refreshCount > 0 && (

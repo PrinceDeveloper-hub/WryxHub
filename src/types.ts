@@ -559,11 +559,13 @@ export interface AuditLogEntry {
 
 export interface ActiveStreamRelay {
   id: string;
+  externalId?: string;
   title: string;
   host: string;
   specs: string;
   viewers: number;
   active: boolean;
+  thumbnail?: string;
 }
 
 export interface UserSettings {

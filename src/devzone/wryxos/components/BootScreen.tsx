@@ -26,6 +26,7 @@ import {
 import { BootCinematic, BootFailureScreen } from './BootCinematic';
 import { startBootAudio, stopBootAudio } from '../system/bootAudio';
 import './boot.css';
+import { Icon } from '../../../components/Icon';
 
 type Phase = 'menu' | 'booting' | 'failed';
 
@@ -733,9 +734,7 @@ export function BootScreen({ onReady, onCancel }: BootScreenProps) {
                                 : 'bg-dark-surface-container-high text-dark-on-surface-variant'
                             }`}
                           >
-                            <span className="material-symbols-outlined" aria-hidden="true">
-                              {entry.icon}
-                            </span>
+                            <Icon name={entry.icon} size={null} aria-hidden="true" />
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="flex flex-wrap items-center gap-2">
@@ -755,12 +754,7 @@ export function BootScreen({ onReady, onCancel }: BootScreenProps) {
                             </span>
                           </span>
                           {isSelected && (
-                            <span
-                              className="material-symbols-outlined text-dark-primary shrink-0"
-                              aria-hidden="true"
-                            >
-                              chevron_right
-                            </span>
+                            <Icon name="chevron_right" size={null} className="text-dark-primary shrink-0" aria-hidden="true" />
                           )}
                         </button>
                       </li>

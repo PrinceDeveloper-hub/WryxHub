@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./tokens.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -12,67 +13,67 @@
   --color-lavender-glow: #171C33;
   --color-online: #10B981;
   --color-on-online: #090D1F;
-  --color-dark-primary: #D2BBFF;
-  --color-dark-on-primary: #3F008E;
-  --color-dark-primary-container: #7C3AED;
-  --color-dark-on-primary-container: #EDE0FF;
-  --color-dark-secondary: #4CD7F6;
-  --color-dark-on-secondary: #003640;
-  --color-dark-secondary-container: #03B5D3;
-  --color-dark-on-secondary-container: #001F26;
-  --color-dark-tertiary: #4EDEA3;
-  --color-dark-on-tertiary: #003824;
-  --color-dark-tertiary-container: #007650;
-  --color-dark-on-tertiary-container: #76FFC2;
-  --color-dark-error: #FFB3AD;
-  --color-dark-on-error: #68000A;
-  --color-dark-error-container: #930013;
-  --color-dark-on-error-container: #FFDAD7;
-  --color-dark-background: #0E1225;
-  --color-dark-on-background: #DEE1FB;
-  --color-dark-surface: #0E1225;
-  --color-dark-surface-container-lowest: #090D1F;
-  --color-dark-surface-container-low: #161B2D;
-  --color-dark-surface-container: #1B1F31;
-  --color-dark-surface-container-high: #25293C;
-  --color-dark-surface-container-highest: #303448;
-  --color-dark-on-surface: #DEE1FB;
-  --color-dark-on-surface-variant: #CCC3D8;
-  --color-dark-outline: #958DA1;
-  --color-dark-outline-variant: #4A4455;
-  --color-success: #4EDEA3;
-  --color-warning: #FBBF24;
-  --color-danger: #FFB3AD;
+  --color-dark-primary: #B7F34A;
+  --color-dark-on-primary: #0E1204;
+  --color-dark-primary-container: #B7F34A;
+  --color-dark-on-primary-container: #0E1204;
+  --color-dark-secondary: #B7F34A;
+  --color-dark-on-secondary: #0E1204;
+  --color-dark-secondary-container: #20221D;
+  --color-dark-on-secondary-container: #EDEAE2;
+  --color-dark-tertiary: #B7F34A;
+  --color-dark-on-tertiary: #0E1204;
+  --color-dark-tertiary-container: #20221D;
+  --color-dark-on-tertiary-container: #B7F34A;
+  --color-dark-error: #F26B5B;
+  --color-dark-on-error: #111210;
+  --color-dark-error-container: #381A16;
+  --color-dark-on-error-container: #FFDAD5;
+  --color-dark-background: #111210;
+  --color-dark-on-background: #EDEAE2;
+  --color-dark-surface: #111210;
+  --color-dark-surface-container-lowest: #0E0F0D;
+  --color-dark-surface-container-low: #181916;
+  --color-dark-surface-container: #1C1E1A;
+  --color-dark-surface-container-high: #232520;
+  --color-dark-surface-container-highest: #2B2E27;
+  --color-dark-on-surface: #EDEAE2;
+  --color-dark-on-surface-variant: #C2BFB6;
+  --color-dark-outline: #96948B;
+  --color-dark-outline-variant: #34372F;
+  --color-success: #B7F34A;
+  --color-warning: #E5A93A;
+  --color-danger: #F26B5B;
 
-  /* Light values. Crisp alabaster/slate palette with vibrant violet actions. */
-  --color-light-primary: #6D28D9;
-  --color-light-on-primary: #FFFFFF;
-  --color-light-primary-container: #7C3AED;
-  --color-light-on-primary-container: #FFFFFF;
-  --color-light-secondary: #00687A;
-  --color-light-on-secondary: #FFFFFF;
-  --color-light-secondary-container: #EDE9FE;
-  --color-light-on-secondary-container: #5B21B6;
-  --color-light-tertiary: #047857;
-  --color-light-on-tertiary: #FFFFFF;
-  --color-light-tertiary-container: #D1FAE5;
-  --color-light-on-tertiary-container: #065F46;
-  --color-light-error: #DC2626;
+  /* Light values. Warm bone matte base with graphite ink and acid green signal. */
+  --color-light-primary: #3E6F00;
+  --color-light-on-primary: #FBFAF7;
+  --color-light-primary-container: #B7F34A;
+  --color-light-on-primary-container: #0E1204;
+  --color-light-secondary: #3E6F00;
+  --color-light-on-secondary: #FBFAF7;
+  --color-light-secondary-container: #E4E0D6;
+  --color-light-on-secondary-container: #111210;
+  --color-light-tertiary: #3E6F00;
+  --color-light-on-tertiary: #FBFAF7;
+  --color-light-tertiary-container: #E4E0D6;
+  --color-light-on-tertiary-container: #111210;
+  --color-light-error: #B91C1C;
   --color-light-on-error: #FFFFFF;
   --color-light-error-container: #FEE2E2;
   --color-light-on-error-container: #991B1B;
-  --color-light-background: #F8FAFC;
-  --color-light-on-background: #0F172A;
-  --color-light-surface: #F8FAFC;
-  --color-light-surface-container-lowest: #FFFFFF;
-  --color-light-surface-container-low: #FFFFFF;
-  --color-light-surface-container: #F1F5F9;
-  --color-light-surface-container-high: #E2E8F0;
-  --color-light-surface-container-highest: #CBD5E1;
-  --color-light-on-surface: #0F172A;
-  --color-light-on-surface-variant: #475569;
-  --color-light-outline: #64748B;
-  --color-light-outline-variant: #CBD5E1;
+  --color-light-background: #EDEAE2;
+  --color-light-on-background: #111210;
+  --color-light-surface: #EDEAE2;
+  --color-light-surface-container-lowest: #FBFAF7;
+  --color-light-surface-container-low: #FBFAF7;
+  --color-light-surface-container: #E4E0D6;
+  --color-light-surface-container-high: #DAD5C9;
+  --color-light-surface-container-highest: #CEC8BA;
+  --color-light-on-surface: #111210;
+  --color-light-on-surface-variant: #3F423B;
+  --color-light-outline: #5E6258;
+  --color-light-outline-variant: #CEC8BA;
 
   --radius-sm: 6px;
   --radius-md: 12px;
@@ -89,13 +90,12 @@
   --spacing-section: 32px;
   --spacing-page-margin: 20px;
 
-  --font-display: "Raleway", sans-serif;
-  --font-headline: "Raleway", sans-serif;
-  --font-title: "Commissioner", sans-serif;
-  --font-body: "Commissioner", sans-serif;
-  --font-label: "Commissioner", sans-serif;
-  --font-mono: "Reddit Mono", monospace;
-  --font-material: "Material Symbols Outlined";
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-headline: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-title: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-label: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Code", Consolas, ui-monospace, monospace;
 
   --text-display-lg: 36px;
   --text-display-lg--line-height: 44px;
@@ -204,7 +204,9 @@
     -webkit-text-size-adjust: 100%;
   }
   body {
-    @apply bg-dark-background font-body text-dark-on-surface overflow-x-clip;
+    @apply font-body overflow-x-clip;
+    background-color: var(--bg);
+    color: var(--ink);
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   button,
@@ -235,135 +237,64 @@
   }
 }
 
-/* Clay surfaces. Defined as Tailwind utilities so variants such as
-   hover:clay-card work the same as any built-in utility. */
+/* Matte flat workshop surfaces (no purple glow, no heavy shadows). */
 @utility clay-panel {
-  border: 1px solid rgba(149, 141, 161, 0.16);
-  box-shadow: 0 18px 40px rgba(3, 5, 14, 0.72), inset 1px 1px 0 rgba(210, 187, 255, 0.16), inset -3px -4px 12px rgba(4, 6, 16, 0.75);
+  border: 1px solid var(--line);
 }
 
 @utility clay-card {
-  border: 1px solid rgba(149, 141, 161, 0.14);
-  box-shadow: 0 10px 24px rgba(3, 5, 14, 0.6), inset 1px 1px 0 rgba(210, 187, 255, 0.18), inset -2px -3px 8px rgba(4, 6, 16, 0.65);
+  border: 1px solid var(--line);
 }
 
 @utility clay-pill {
-  border: 1px solid rgba(149, 141, 161, 0.14);
-  box-shadow: 0 6px 14px rgba(3, 5, 14, 0.5), inset 1px 1px 0 rgba(255, 255, 255, 0.14), inset -2px -2px 6px rgba(4, 6, 16, 0.6);
+  border: 1px solid var(--line);
 }
 
 @utility clay-inset {
-  border: 1px solid rgba(74, 68, 85, 0.45);
-  box-shadow: inset 3px 4px 10px rgba(3, 5, 14, 0.85), inset -1px -1px 0 rgba(210, 187, 255, 0.1);
+  border: 1px solid var(--line-strong);
 }
 
 @utility clay-btn-primary {
-  box-shadow: 0 6px 18px rgba(124, 58, 237, 0.42), 0 3px 0 #4C1D95, inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  border: 1px solid var(--ink);
 }
 
 @utility clay-btn-teal {
-  box-shadow: 0 6px 18px rgba(0, 104, 122, 0.45), 0 3px 0 #003E4A, inset 0 1px 0 rgba(172, 237, 255, 0.35);
+  border: 1px solid var(--line-strong);
 }
 
 @utility clay-btn-danger {
-  box-shadow: 0 6px 18px rgba(147, 0, 19, 0.5), 0 3px 0 #5C000A, inset 0 1px 0 rgba(255, 179, 173, 0.3);
+  border: 1px solid var(--color-danger);
 }
 
-/* Material Symbols span used by the Dev Zone windows. Same font as Icon.tsx. */
-@utility material-symbols-outlined {
-  display: inline-block;
-  font-family: var(--font-material);
-  font-feature-settings: "liga";
-  font-weight: normal;
-  font-style: normal;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
-  white-space: nowrap;
-  direction: ltr;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-}
-
-/* Filled variant used by the guest marketing pages. */
-@utility material-symbols-filled {
-  font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24;
-}
+/* Icon-font ligatures removed — all icons now render via lucide-react SVGs in src/components/Icon.tsx. */
 
 /* ------------------------------------------------------------------ */
 /* Guest marketing pages (Launchpad, Manifesto, Arsenal, Signal)      */
 /* ------------------------------------------------------------------ */
 
-/* Dual-theme ambient canvas: crisp alabaster vs midnight slate. */
+/* Dual-theme flat workshop base: bone (#EDEAE2) vs graphite (#111210). */
 .wryx-canvas {
-  background-color: #f8fafc;
-  color: #0f172a;
-  background-image:
-    radial-gradient(960px circle at 12% -5%, rgba(124, 58, 237, 0.045), transparent 55%),
-    radial-gradient(800px circle at 88% 8%, rgba(56, 189, 248, 0.05), transparent 55%);
-  background-attachment: fixed;
+  background-color: var(--bg);
+  color: var(--ink);
 }
 
 .dark .wryx-canvas {
-  background-color: #0e1225;
-  color: #dee1fb;
-  background-image:
-    radial-gradient(900px circle at 12% -5%, rgba(124, 58, 237, 0.14), transparent 60%),
-    radial-gradient(760px circle at 88% 8%, rgba(76, 215, 246, 0.08), transparent 55%),
-    radial-gradient(840px circle at 50% 105%, rgba(78, 222, 163, 0.05), transparent 60%);
+  background-color: var(--bg);
+  color: var(--ink);
 }
 
-/* Light-theme clean elevated surfaces for the guest pages. */
-.wryx-guest .clay-panel {
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06), 0 2px 6px rgba(15, 23, 42, 0.03);
-}
-
-.dark .wryx-guest .clay-panel {
-  border: 1px solid rgba(149, 141, 161, 0.16);
-  box-shadow: 0 18px 40px rgba(3, 5, 14, 0.72), inset 1px 1px 0 rgba(210, 187, 255, 0.16),
-    inset -3px -4px 12px rgba(4, 6, 16, 0.75);
-}
-
-.wryx-guest .clay-card {
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.03);
-}
-
-.dark .wryx-guest .clay-card {
-  border: 1px solid rgba(149, 141, 161, 0.14);
-  box-shadow: 0 10px 24px rgba(3, 5, 14, 0.6), inset 1px 1px 0 rgba(210, 187, 255, 0.18),
-    inset -2px -3px 8px rgba(4, 6, 16, 0.65);
-}
-
-.wryx-guest .clay-pill {
-  border: 1px solid #cbd5e1;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
-}
-
-.dark .wryx-guest .clay-pill {
-  border: 1px solid rgba(149, 141, 161, 0.14);
-  box-shadow: 0 6px 14px rgba(3, 5, 14, 0.5), inset 1px 1px 0 rgba(255, 255, 255, 0.14),
-    inset -2px -2px 6px rgba(4, 6, 16, 0.6);
-}
-
-.wryx-guest .clay-inset {
-  border: 1px solid #e2e8f0;
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
-}
-
-.dark .wryx-guest .clay-inset {
-  border: 1px solid rgba(74, 68, 85, 0.45);
-  box-shadow: inset 3px 4px 10px rgba(3, 5, 14, 0.85), inset -1px -1px 0 rgba(210, 187, 255, 0.1);
-}
-
-.wryx-guest .clay-btn-primary {
-  box-shadow: 0 6px 16px rgba(124, 58, 237, 0.25), 0 2px 0 #5b21b6;
-}
-
+.wryx-guest .clay-panel,
+.dark .wryx-guest .clay-panel,
+.wryx-guest .clay-card,
+.dark .wryx-guest .clay-card,
+.wryx-guest .clay-pill,
+.dark .wryx-guest .clay-pill,
+.wryx-guest .clay-inset,
+.dark .wryx-guest .clay-inset,
+.wryx-guest .clay-btn-primary,
 .dark .wryx-guest .clay-btn-primary {
-  box-shadow: 0 6px 18px rgba(124, 58, 237, 0.42), 0 3px 0 #4c1d95,
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  border: 1px solid var(--line);
+  box-shadow: none;
 }
 
 .perspective-stage {

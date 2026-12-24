@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Icon } from '../Icon';
 
 interface SmartImageProps {
   src: string;
@@ -8,7 +9,7 @@ interface SmartImageProps {
   fallbackLabel?: string;
 }
 
-/** Image with a clay fallback tile when the file is missing. */
+/** Image with a clay fallback tile using SVG icons when the file is missing. */
 export function SmartImage({
   src,
   alt,
@@ -23,13 +24,11 @@ export function SmartImage({
       <div
         role="img"
         aria-label={alt}
-        className={`flex flex-col items-center justify-center gap-gutter-xs bg-gradient-to-br from-light-surface-container to-light-surface-container-high dark:from-dark-surface-container dark:to-dark-surface-container-highest text-light-on-surface-variant dark:text-dark-on-surface-variant ${className}`}
+        className={`flex flex-col items-center justify-center gap-gutter-xs clay-surface-sunken ${className}`}
+        style={{ color: 'var(--ink-2)' }}
       >
-        <span
-          className="material-symbols-outlined text-[28px] text-light-primary dark:text-dark-primary"
-          aria-hidden="true"
-        >
-          {fallbackIcon}
+        <span style={{ color: 'var(--accent-text)' }}>
+          <Icon name={fallbackIcon} size={28} />
         </span>
         {fallbackLabel && (
           <span className="font-label text-label-sm text-center px-2">{fallbackLabel}</span>

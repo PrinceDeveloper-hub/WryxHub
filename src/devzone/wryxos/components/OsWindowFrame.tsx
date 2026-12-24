@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { AppId, WindowState } from '../types/wryxos';
+import { Icon } from '../../../components/Icon';
 
 interface OsWindowFrameProps {
   win: WindowState;
@@ -153,9 +154,7 @@ export const OsWindowFrame: React.FC<OsWindowFrameProps> = ({
       >
         <div className="flex items-center justify-between px-gutter-md py-gutter-sm gap-gutter-sm">
           <div className="flex items-center gap-gutter-sm min-w-0">
-            <span className={`material-symbols-outlined text-body-md shrink-0 ${iconColorClass}`} aria-hidden="true">
-              {icon}
-            </span>
+            <Icon name={icon} size={14} className="shrink-0 ${'iconColorClass'}" aria-hidden="true" />
             <span className="font-title text-title-sm text-dark-on-surface truncate">
               {win.title}
             </span>

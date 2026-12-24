@@ -12,6 +12,7 @@ import {
 } from '../../system';
 import { formatElapsed, formatShortCwd, stripAnsi } from '../../system/terminalText';
 import { INITIAL_FS_ENTRIES } from '../../data/initialFs';
+import { Icon } from '../../../../components/Icon';
 
 interface TerminalLine {
   id: string;
@@ -634,11 +635,11 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
           <header className="bg-dark-surface-container-high/90 border-b border-dark-outline-variant/40 flex flex-col shrink-0">
             <div className="flex items-center justify-between px-gutter-md py-gutter-sm">
               <div className="flex items-center gap-gutter-sm">
-                <span className="material-symbols-outlined text-body-md text-success" aria-hidden="true">terminal</span>
+                <Icon name="terminal" size={14} className="text-dark-primary" aria-hidden="true" />
                 <span className="font-title text-title-sm text-dark-on-surface">{activeTab.linux ? 'Wryxterm — Linux (WSL)' : `${WRYXTERM_LABEL} — powered by KERNEXT (WryxOS)`}</span>
               </div>
               <div className="flex items-center gap-gutter-sm pr-1">
-                <button type="button" onClick={onFocusMode} className="text-dark-on-surface-variant hover:text-dark-on-surface mr-1" aria-label="Exit focused mode" title="Exit focused mode"><span className="material-symbols-outlined text-body-sm" aria-hidden="true">close_fullscreen</span></button>
+                <button type="button" onClick={onFocusMode} className="text-dark-on-surface-variant hover:text-dark-on-surface mr-1" aria-label="Exit focused mode" title="Exit focused mode"><Icon name="close_fullscreen" size={14} aria-hidden="true" /></button>
                 <div className="flex items-center" style={{ gap: '8px' }}>
                   <button type="button" onClick={onMaximize} aria-label="Maximize" title="Maximize" className="group rounded-full flex items-center justify-center hover:brightness-95" style={{ width: 12, height: 12, backgroundColor: '#28c840' }}><svg className="opacity-0 group-hover:opacity-100 transition-opacity" width="6" height="6" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 2h6v6H2z" fill="none" stroke="#0b4d12" strokeWidth="1.2" /></svg></button>
                   <button type="button" onClick={onMinimize} aria-label="Minimize" title="Minimize" className="group rounded-full flex items-center justify-center hover:brightness-95" style={{ width: 12, height: 12, backgroundColor: '#febc2e' }}><svg className="opacity-0 group-hover:opacity-100 transition-opacity" width="6" height="2" viewBox="0 0 10 2" aria-hidden="true"><path d="M1 1h8" fill="none" stroke="#6a4a00" strokeWidth="1.4" strokeLinecap="round" /></svg></button>
@@ -649,11 +650,11 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
             <div className="flex items-center bg-dark-surface-container-lowest/60 px-gutter-sm pt-1">
               {tabs.map((tab) => (
                 <button key={tab.id} type="button" onClick={() => setActiveTabId(tab.id)} className={`px-gutter-md py-gutter-xs text-label-md rounded-t flex items-center gap-gutter-xs border-t border-x ${activeTabId === tab.id ? 'bg-dark-surface-container-lowest/95 text-dark-on-surface border-dark-outline-variant/40 -mb-px' : 'bg-transparent text-dark-on-surface-variant border-transparent hover:bg-dark-surface-container-low/60'}`}>
-                  <span className="material-symbols-outlined text-body-xs" aria-hidden="true">terminal</span>
+                  <Icon name="terminal" size={12} aria-hidden="true" />
                   {tab.label}
                 </button>
               ))}
-              <button type="button" onClick={handleCreateTab} className="px-gutter-sm py-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface" aria-label="New terminal tab" title="New Wryxterm tab"><span className="material-symbols-outlined text-body-sm" aria-hidden="true">add</span></button>
+              <button type="button" onClick={handleCreateTab} className="px-gutter-sm py-gutter-xs text-dark-on-surface-variant hover:text-dark-on-surface" aria-label="New terminal tab" title="New Wryxterm tab"><Icon name="add" size={14} aria-hidden="true" /></button>
               <button
                 type="button"
                 onClick={() => void handleCreateLinuxTab()}
@@ -670,7 +671,7 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
                         : `Open a Linux shell in ${wslDistros.find((d) => d.isDefault)?.name ?? wslDistros[0].name}`
                 }
               >
-                <span className="material-symbols-outlined text-body-sm" aria-hidden="true">computer</span>
+                <Icon name="computer" size={14} aria-hidden="true" />
               </button>
               <div className="ml-auto flex items-center gap-gutter-md px-gutter-sm pb-1">
                 <span className="font-label text-label-sm text-dark-on-surface-variant flex items-center gap-1"><span className={`w-1.5 h-1.5 rounded-full ${activeTab.linux ? (activeTab.linux.status === 'open' ? 'bg-success' : 'bg-danger') : 'bg-dark-outline'}`}></span>{activeTab.linux ? activeTab.linux.distro : 'browser only'}</span>
@@ -689,7 +690,7 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
       <div className="w-full max-w-4xl h-72 rounded-lg bg-dark-surface-container-lowest/95 backdrop-blur-xl border border-dark-outline-variant/60 shadow-2xl flex flex-col overflow-hidden">
         <header className="flex items-center justify-between px-gutter-md py-gutter-sm bg-dark-surface-container-high/90 border-b border-dark-outline-variant/40 shrink-0">
           <div className="flex items-center gap-gutter-sm">
-            <span className="material-symbols-outlined text-body-sm text-success" aria-hidden="true">terminal</span>
+            <Icon name="terminal" size={14} className="text-dark-primary" aria-hidden="true" />
             <span className="font-title text-title-sm text-dark-on-surface">
               {WRYXTERM_NAME} {activeTab.linux ? `· Linux (${activeTab.linux.distro})` : '· browser shell'}
             </span>
@@ -708,7 +709,7 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
             {WRYXTERM_NAME} - {activeTab.linux ? `Linux (${activeTab.linux.distro})` : 'browser fallback (KERNEXT)'} - {formatShortCwd(activeTab.cwd)}
           </span>
           <div className="flex items-center gap-1">
-            <button type="button" onClick={handleCreateTab} className="text-dark-on-surface-variant hover:text-dark-on-surface" aria-label="New tab"><span className="material-symbols-outlined text-body-xs" aria-hidden="true">add</span></button>
+            <button type="button" onClick={handleCreateTab} className="text-dark-on-surface-variant hover:text-dark-on-surface" aria-label="New tab"><Icon name="add" size={12} aria-hidden="true" /></button>
             <button
               type="button"
               onClick={() => void handleCreateLinuxTab()}
@@ -725,7 +726,7 @@ export const LinuxTerminalApp: React.FC<LinuxTerminalAppProps> = ({
                       : 'Open a real Ubuntu (WSL) shell'
               }
             >
-              <span className="material-symbols-outlined text-body-xs" aria-hidden="true">computer</span>
+              <Icon name="computer" size={12} aria-hidden="true" />
               <span>Ubuntu (WSL)</span>
             </button>
           </div>
