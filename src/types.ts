@@ -509,6 +509,7 @@ export interface ReplayClip {
   fires: number;
   fired: boolean;
   saved: boolean;
+  status?: 'live' | 'queued' | 'saved' | 'idle';
   moments: ReplayMoment[];
   notes: ReplayTimestampNote[];
 }

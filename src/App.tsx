@@ -2457,7 +2457,7 @@ export function App() {
   const openReplayThumbnailPicker = (replayId: string) => {
     const clip = state.replays.find((r) => r.id === replayId);
     if (!clip) return;
-    const defaultClip = INITIAL_REPLAYS.find((r) => r.id === replayId);
+    const defaultClip = INITIAL_REPLAYS.find((r) => r.id === replayId) || { id: '', title: 'No clip', thumbnail: '/src/assets/images/avatar_default.jpg' };
     setImagePicker({
       title: `Change "${clip.title}" Cover`,
       currentSrc: clip.thumbnail,
