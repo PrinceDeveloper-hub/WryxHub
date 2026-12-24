@@ -58,6 +58,7 @@ import { lifecycleManager } from './system/lifecycle';
 import * as offline from './system/offline';
 import { persistSnapshot } from './storage';
 import { isValidImageSource } from '../../utils/imageLogic';
+import { Icon } from '../../components/Icon';
 import {
   initializeCompanion,
   getStatus,
@@ -151,7 +152,6 @@ function createInitialWindows(mode: BootMode = 'normal'): Record<AppId, WindowSt
       height: 520,
     },
   };
-import { Icon } from '../../components/Icon';
 
   // Start from a clean desktop. The selected boot mode decides whether any
   // application window opens at login; quitting never leaves windows behind.

@@ -268,7 +268,7 @@ function NotificationItem({
         onClick={onToggleExpand}
       >
         <div className="flex items-start gap-gutter-sm flex-1 min-w-0">
-          <Icon name={getCategoryIcon(notification.category)} size={14} className="shrink-0 ${'getPriorityColor(notification.priority)'}" aria-hidden="true" />
+          <Icon name={getCategoryIcon(notification.category)} size={14} className={`shrink-0 ${getPriorityColor(notification.priority)}`} aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-gutter-xs">
               <span className={`font-title text-title-xs text-dark-on-surface ${isUnread ? 'font-semibold' : ''} truncate`}>

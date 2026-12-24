@@ -101,7 +101,7 @@ export const DiscoverView: React.FC<{ pkg: WryxPkgController }> = ({ pkg }) => {
         <div className="flex items-start justify-between gap-gutter-md flex-wrap">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <Icon name="deployed_code" size={null} className="text-dark-primary" aria-hidden="true" />
+              <Icon name="deployed_code" size={20} className="text-dark-primary" aria-hidden="true" />
               <h2 className="font-headline text-headline-sm text-dark-on-surface">WryxPKG</h2>
             </div>
             <p className="font-body text-body-sm text-dark-on-surface-variant mt-1 max-w-xl">

@@ -158,7 +158,7 @@ export const OsDock: React.FC<OsDockProps> = ({
               minHeight: iconBoxSize,
             }}
           >
-            <Icon name={item.icon} size={iconFontSize} aria-hidden="true" />
+            <Icon name="settings" size={iconFontSize} aria-hidden="true" />
           </div>
           <span
             className={`w-1.5 h-1.5 rounded-full bg-dark-primary transition-opacity ${

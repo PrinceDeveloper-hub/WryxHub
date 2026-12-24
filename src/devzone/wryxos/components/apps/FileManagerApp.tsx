@@ -20,6 +20,7 @@ import {
   LinuxEnvironment,
   LinuxFsEntry,
 } from '../../system';
+import { Icon } from '../../../../components/Icon';
 
 function linuxEntryToFsEntry(entry: LinuxFsEntry): FsEntry {
   return {
@@ -30,7 +31,6 @@ function linuxEntryToFsEntry(entry: LinuxFsEntry): FsEntry {
     modified: new Date(entry.mtime || Date.now()).toISOString(),
     permissions: entry.kind === 'directory' ? 'drwxr-xr-x' : '-rw-r--r--',
   };
-import { Icon } from '../../../../components/Icon';
 }
 
 interface FileManagerAppProps {

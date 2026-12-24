@@ -2293,7 +2293,7 @@ export const WryxPkgApp: React.FC = () => {
             className="w-full max-w-md rounded-lg bg-dark-surface-container border border-dark-outline-variant/60 shadow-2xl p-gutter-md flex flex-col gap-gutter-sm"
           >
             <div className="flex items-start gap-gutter-sm">
-              <Icon name={confirmModal.danger ? 'warning' : 'help'} size={14} className="shrink-0 ${confirmModal.danger ? 'text-dark-error' : 'text-dark-primary'}" aria-hidden="true" />
+              <Icon name={confirmModal.danger ? 'warning' : 'help'} size={14} className={`shrink-0 ${confirmModal.danger ? 'text-dark-error' : 'text-dark-primary'}`} aria-hidden="true" />
               <div className="min-w-0">
                 <h2 id="wryxpkg-confirm-title" className="font-title text-title-sm text-dark-on-surface">
                   {confirmModal.title}
