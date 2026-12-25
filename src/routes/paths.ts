@@ -179,7 +179,7 @@ export function resolveRoute(
   if (partyMatch) {
     return { screen: 'party-room', partyId: decodeURIComponent(partyMatch[1]) };
   }
-  if (path === '/crew') return { screen: 'party' };
+  if (path === '/crew' || path === '/parties') return { screen: 'party' };
 
   // /zones/<slug>
   const zoneMatch = /^\/zones\/([^/]+)(?:\/([^/]+))?$/.exec(path);

@@ -10,7 +10,7 @@ import { silk, silkTransition } from '@/lib/motion';
 interface AdminLeftSidebarProps {
   activeScreen: WorkspaceScreen;
   openModCount: number;
-  membersCountLabel: string;
+  membersCountLabel?: string;
   userSettings: UserSettings;
   zones: ZoneItem[];
   activeZoneId: string;
@@ -23,7 +23,7 @@ interface AdminLeftSidebarProps {
 export const AdminLeftSidebar: React.FC<AdminLeftSidebarProps> = ({
   activeScreen,
   openModCount,
-  membersCountLabel,
+  membersCountLabel = '0',
   userSettings,
   zones,
   activeZoneId,
@@ -248,7 +248,14 @@ export const AdminLeftSidebar: React.FC<AdminLeftSidebarProps> = ({
               <SafeImage
                 src={resolveCustomImage(userSettings.avatarUrl, IMAGES.avatarDefault)}
                 alt={userSettings.displayName}
-                fallbackText="TK"
+                fallbackText={
+                  userSettings.displayName
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((p) => p[0]?.toUpperCase() ?? '')
+                    .join('') || 'U'
+                }
                 className="w-10 h-10 rounded-full object-cover ring-2 ring-dark-secondary/70"
               />
               <span

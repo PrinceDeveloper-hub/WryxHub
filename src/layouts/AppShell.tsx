@@ -19,6 +19,7 @@ interface AppShellProps {
   viewerUserId?: string;
   isAdminScreen: boolean;
   openModCount: number;
+  adminUsersCount?: number;
   mobileNavOpen: boolean;
   onToggleMobileNav: () => void;
   mobileZonesOpen: boolean;
@@ -52,6 +53,7 @@ export function AppShell({
   viewerUserId,
   isAdminScreen,
   openModCount,
+  adminUsersCount = 0,
   mobileNavOpen,
   onToggleMobileNav,
   mobileZonesOpen,
@@ -82,7 +84,7 @@ export function AppShell({
     <AdminLeftSidebar
       activeScreen={activeScreen}
       openModCount={openModCount}
-      membersCountLabel="14.8K"
+      membersCountLabel={String(adminUsersCount)}
       userSettings={settings}
       zones={zones}
       activeZoneId={activeZoneId}
@@ -118,10 +120,10 @@ export function AppShell({
     // bottom composers or controls. Desktop keeps the exact 3-column grid;
     // mobile stacks panes inside a smooth scrollable wrapper and floats the nav
     // sidebar as a slide-over drawer.
-    <div className="h-dvh max-h-dvh w-full overflow-hidden flex flex-col lg:grid lg:grid-cols-[276px_1fr_320px] lg:grid-rows-[minmax(0,1fr)] gap-gutter-sm lg:gap-gutter-md p-gutter-sm lg:p-gutter-md items-stretch min-h-0">
+    <div className="workspace-theme-scope h-dvh max-h-dvh w-full overflow-hidden flex flex-col lg:grid lg:grid-cols-[240px_1fr_280px] lg:grid-rows-[minmax(0,1fr)] gap-gutter-sm lg:gap-gutter-md p-gutter-sm lg:p-gutter-md items-stretch min-h-0 bg-[var(--bg)] text-[var(--ink)] transition-colors duration-200">
       {/* Mobile Header Bar for Small Viewports — Click WryxHub logo/text to toggle Zones */}
       <div className="lg:hidden shrink-0 flex flex-col gap-gutter-sm relative z-30">
-        <div className="flex items-center justify-between gap-gutter-sm rounded-2xl bg-dark-surface-container-low clay-panel px-gutter-md py-gutter-sm">
+        <div className="flex items-center justify-between gap-gutter-sm rounded-2xl bg-[var(--surface-solid)] border border-[var(--line)] shadow-xs px-gutter-md py-gutter-sm">
           <motion.button
             type="button"
             {...silk.press}
@@ -129,16 +131,16 @@ export function AppShell({
             aria-expanded={mobileZonesOpen}
             aria-controls="mobile-wryxhub-zones-panel"
             aria-label="WryxHub — Toggle zone options"
-            className="inline-flex items-center gap-gutter-sm min-w-0 text-dark-on-surface rounded-xl pr-2 py-1 hover:bg-dark-surface-container/70 transition-colors"
+            className="inline-flex items-center gap-gutter-sm min-w-0 text-[var(--ink)] rounded-xl pr-2 py-1 hover:bg-[var(--surface-hover)] transition-colors"
           >
-            <span className="w-8 h-8 rounded-md bg-dark-primary-container text-dark-on-primary-container flex items-center justify-center clay-btn-primary shrink-0">
-              <Icon name={isAdminScreen ? 'admin_panel_settings' : 'hub'} size={18} filled />
+            <span className="w-8 h-8 rounded-full bg-[var(--accent-fill)] text-[var(--on-accent)] flex items-center justify-center font-bold text-[13px] shrink-0">
+              {isAdminScreen ? <Icon name="admin_panel_settings" size={16} filled /> : 'W'}
             </span>
             <span className="font-headline text-headline-md truncate">WryxHub</span>
             <motion.span
               animate={{ rotate: mobileZonesOpen ? 180 : 0 }}
               transition={silkTransition.fast}
-              className="inline-flex text-dark-on-surface-variant shrink-0"
+              className="inline-flex text-[var(--ink-3)] shrink-0"
             >
               <Icon name="keyboard_arrow_down" size={18} />
             </motion.span>
@@ -149,7 +151,7 @@ export function AppShell({
             onClick={onToggleMobileNav}
             aria-expanded={mobileNavOpen}
             aria-label="Toggle workspace navigation"
-            className="shrink-0 px-gutter-md py-gutter-xs min-h-[38px] rounded-xl bg-dark-surface-container clay-pill text-dark-secondary font-label text-label-md flex items-center gap-gutter-xs"
+            className="shrink-0 px-gutter-md py-gutter-xs min-h-[38px] rounded-xl bg-[var(--surface-nested)] border border-[var(--line-strong)] text-[var(--ink)] font-label text-label-md flex items-center gap-gutter-xs hover:bg-[var(--surface-hover)] transition-colors"
           >
             <Icon name={mobileNavOpen ? 'close' : 'menu'} size={18} />
             <span>{mobileNavOpen ? 'Close' : 'Menu'}</span>

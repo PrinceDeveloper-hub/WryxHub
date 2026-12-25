@@ -8,64 +8,76 @@
  */
 
 :root {
-  /* Light mode — Warm alabaster #F5F5F0 + frosted crystal glass */
-  --bg: #F5F5F0;
-  --surface: rgba(255, 255, 255, 0.78);
-  --surface-solid: #FFFFFF;
-  --surface-raised: rgba(255, 255, 255, 0.82);
-  --surface-2: rgba(229, 229, 223, 0.72);
-  --surface-well: #E5E5DF;
-  --line: rgba(17, 24, 39, 0.09);
-  --line-strong: rgba(17, 24, 39, 0.18);
-  --ink: #111827;
-  --ink-2: #374151;
-  --ink-3: #6B7280;
+  /* Canonical semantic theme tokens (Light Mode default) */
+  --bg-canvas: #F4F6F9;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F8FAFC;
+  --bg-hover: #F1F5F9;
+  --border-subtle: #E2E8F0;
+  --text-primary: #0F172A;
+  --text-secondary: #64748B;
+  --accent-lime: #A3E635;
 
-  /* Light accents: #65A30D / #4D7C0F olive-lime + #0284C7 cerulean blue */
-  --accent-fill: #A3E635;
+  /* Light mode — Crisp cool canvas #F4F6F9 + white panels + lime accent */
+  --bg: var(--bg-canvas);
+  --surface: var(--bg-surface);
+  --surface-solid: var(--bg-surface);
+  --surface-raised: var(--bg-surface);
+  --surface-nested: var(--bg-subtle);
+  --surface-hover: var(--bg-hover);
+  --surface-highest: #E2E8F0;
+  --surface-2: var(--bg-subtle);
+  --surface-well: var(--bg-hover);
+  --line: var(--border-subtle);
+  --line-strong: #CBD5E1;
+  --ink: var(--text-primary);
+  --ink-2: #475569;
+  --ink-3: var(--text-secondary);
+
+  /* Light accents: #A3E635 lime (hover #84CC16) + #0284C7 link blue + #16A34A online */
+  --accent-fill: var(--accent-lime);
+  --accent-hover: #84CC16;
   --accent-text: #4D7C0F;
-  --on-accent: #0B0D12;
+  --accent-lime-soft: #ECFCCB;
+  --accent-lime-border: #BEF264;
+  --on-accent: #0F172A;
   --accent-cobalt: #0284C7;
   --accent-cobalt-soft: rgba(2, 132, 199, 0.10);
-  --accent-orange-soft: rgba(101, 163, 13, 0.16);
-  --status-live: #65A30D;
+  --accent-orange-soft: #ECFCCB;
+  --status-live: #4D7C0F;
+  --status-online: #16A34A;
+  --status-online-soft: #DCFCE7;
+  --status-online-border: #16A34A;
   --error-text: #DC2626;
+  --error-bg: #FEE2E2;
 
   /* Tactile hardware gradients & shadows */
-  --clay-graphite: #15191F;
-  --clay-lime: #B5F45C;
-  --clay-bone: #EFECE6;
+  --clay-graphite: #0F172A;
+  --clay-lime: #A3E635;
+  --clay-bone: #F8FAFC;
 
-  --clay-bg-raised: linear-gradient(180deg, #FAF8F4 0%, #F7F5F0 100%);
-  --clay-bg-sunken: linear-gradient(180deg, #E2DED5 0%, #EAE6DD 100%);
-  --clay-bg-lime: linear-gradient(180deg, #C2F77B 0%, #B4F461 100%);
-  --clay-bg-graphite: linear-gradient(180deg, #222220 0%, #141413 100%);
+  --clay-bg-raised: linear-gradient(180deg, #FFFFFF 0%, #FFFFFF 100%);
+  --clay-bg-sunken: linear-gradient(180deg, #F8FAFC 0%, #F8FAFC 100%);
+  --clay-bg-lime: linear-gradient(180deg, #A3E635 0%, #A3E635 100%);
+  --clay-bg-graphite: linear-gradient(180deg, #1E293B 0%, #0F172A 100%);
 
-  /* Toggle track & machined aluminum thumb */
-  --track-bg: linear-gradient(180deg, #DFDCD2 0%, #E9E7DF 100%);
-  --thumb-bg: linear-gradient(180deg, #FFFFFF 0%, #F4F3EF 100%);
-  --thumb-ink: #141413;
+  /* Toggle track & thumb */
+  --track-bg: linear-gradient(180deg, #F1F5F9 0%, #F1F5F9 100%);
+  --thumb-bg: linear-gradient(180deg, #FFFFFF 0%, #FFFFFF 100%);
+  --thumb-ink: #0F172A;
   --thumb-shadow:
-    0 1px 2px rgba(20, 20, 19, 0.14),
-    0 4px 10px -2px rgba(20, 20, 19, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    0 1px 2px rgba(15, 23, 42, 0.08),
+    0 1px 3px rgba(15, 23, 42, 0.06);
 
-  /* Specular hairline & machined shadow */
-  --clay-shadow-raised:
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 1px 2px rgba(20, 20, 19, 0.05),
-    0 12px 32px -12px rgba(20, 20, 19, 0.10);
+  /* Crisp panel & pill shadows */
+  --panel-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --pill-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  --clay-shadow-raised: 0 1px 2px rgba(15, 23, 42, 0.05);
   --clay-shadow-raised-hover:
-    inset 0 1px 0 rgba(255, 255, 255, 0.98),
-    0 4px 12px rgba(20, 20, 19, 0.08),
-    0 20px 44px -14px rgba(20, 20, 19, 0.14);
-  --clay-shadow-sunken:
-    inset 0 1px 3px rgba(20, 20, 19, 0.10),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.75);
-  --clay-shadow-lime:
-    inset 0 1px 0 rgba(255, 255, 255, 0.55),
-    0 1px 2px rgba(14, 18, 4, 0.14),
-    0 10px 24px -8px rgba(140, 224, 44, 0.42);
+    0 4px 12px rgba(15, 23, 42, 0.08),
+    0 1px 2px rgba(15, 23, 42, 0.04);
+  --clay-shadow-sunken: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+  --clay-shadow-lime: 0 1px 2px rgba(15, 23, 42, 0.06);
 
   /* Architectural Radii */
   --r-card: 16px;
@@ -97,27 +109,47 @@
 }
 
 .dark {
-  /* Dark mode — Deep obsidian #0B0D10 & restrained translucent glass #15191F */
-  --bg: #0B0D10;
-  --surface: rgba(21, 25, 31, 0.76);
-  --surface-solid: #15191F;
-  --surface-raised: rgba(21, 25, 31, 0.80);
-  --surface-2: rgba(14, 17, 22, 0.84);
-  --surface-well: #0E1116;
-  --line: rgba(255, 255, 255, 0.09);
-  --line-strong: rgba(255, 255, 255, 0.16);
-  --ink: #F5F6F7;
-  --ink-2: #A2A7AF;
-  --ink-3: #6E7480;
+  /* Canonical semantic theme tokens (Dark Mode) */
+  --bg-canvas: #090D12;
+  --bg-surface: #11161D;
+  --bg-subtle: #161C24;
+  --bg-hover: #1E2631;
+  --border-subtle: #1F2937;
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --accent-lime: #A3E635;
 
-  --accent-fill: #B5F45C;
-  --accent-text: #B5F45C;
-  --on-accent: #0B0D10;
+  /* Dark mode — Deep obsidian #090D12 & matte panels #11161D */
+  --bg: var(--bg-canvas);
+  --surface: var(--bg-surface);
+  --surface-solid: var(--bg-surface);
+  --surface-raised: var(--bg-surface);
+  --surface-nested: var(--bg-subtle);
+  --surface-hover: var(--bg-hover);
+  --surface-highest: #273140;
+  --surface-2: var(--bg-subtle);
+  --surface-well: var(--bg-canvas);
+  --line: var(--border-subtle);
+  --line-strong: #334155;
+  --ink: var(--text-primary);
+  --ink-2: #CBD5E1;
+  --ink-3: var(--text-secondary);
+
+  --accent-fill: var(--accent-lime);
+  --accent-hover: #84CC16;
+  --accent-text: #A3E635;
+  --accent-lime-soft: rgba(163, 230, 53, 0.14);
+  --accent-lime-border: rgba(163, 230, 53, 0.34);
+  --on-accent: #0F172A;
   --accent-cobalt: #45C9ED;
   --accent-cobalt-soft: rgba(69, 201, 237, 0.10);
   --accent-orange-soft: rgba(181, 244, 92, 0.14);
   --status-live: #B5F45C;
+  --status-online: #22C55E;
+  --status-online-soft: rgba(34, 197, 94, 0.14);
+  --status-online-border: rgba(34, 197, 94, 0.45);
   --error-text: #F87171;
+  --error-bg: rgba(248, 113, 113, 0.14);
 
   --clay-bg-raised: linear-gradient(180deg, rgba(23, 27, 34, 0.90) 0%, rgba(16, 19, 24, 0.88) 100%);
   --clay-bg-sunken: linear-gradient(180deg, #0D1014 0%, #12161C 100%);
@@ -129,6 +161,9 @@
   --thumb-shadow:
     0 2px 6px rgba(0, 0, 0, 0.6),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
+
+  --panel-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --pill-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
 
   --clay-shadow-raised:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
@@ -386,27 +421,98 @@
   animation: wryx-grain-shift 0.55s steps(4) infinite;
 }
 
-/* Dual dark/light bridge for auth & workspace shells using tokens.css vars only. */
+/* Dual dark/light bridge for auth & workspace shells using semantic tokens.
+ * Rebinding Tailwind v4's --color-dark-* variables inside .workspace-theme-scope
+ * ensures EVERY bg-dark-*, text-dark-*, border-dark-*, ring-dark-*, and opacity
+ * modifier (e.g. /80, /50, /40, /20) switches cleanly between Light and Dark mode.
+ */
 .auth-theme-scope,
 .workspace-theme-scope {
-  background-color: var(--bg);
-  color: var(--ink);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+
+  --color-dark-background: var(--bg-canvas);
+  --color-dark-surface: var(--bg-canvas);
+  --color-dark-surface-container-lowest: var(--bg-subtle);
+  --color-dark-surface-container-low: var(--bg-surface);
+  --color-dark-surface-container: var(--bg-subtle);
+  --color-dark-surface-container-high: var(--bg-hover);
+  --color-dark-surface-container-highest: var(--surface-highest);
+  --color-dark-on-background: var(--text-primary);
+  --color-dark-on-surface: var(--text-primary);
+  --color-dark-on-surface-variant: var(--text-secondary);
+  --color-dark-outline: var(--text-secondary);
+  --color-dark-outline-variant: var(--border-subtle);
+  --color-dark-primary: var(--accent-text);
+  --color-dark-on-primary: var(--on-accent);
+  --color-dark-primary-container: var(--accent-lime);
+  --color-dark-on-primary-container: var(--on-accent);
+  --color-dark-secondary: var(--accent-cobalt);
+  --color-dark-on-secondary: #FFFFFF;
+  --color-dark-secondary-container: var(--bg-hover);
+  --color-dark-on-secondary-container: var(--text-primary);
+  --color-dark-tertiary: var(--accent-text);
+  --color-dark-on-tertiary: var(--on-accent);
+  --color-dark-tertiary-container: var(--accent-lime-soft);
+  --color-dark-on-tertiary-container: var(--accent-text);
+  --color-dark-error: var(--error-text);
+  --color-dark-error-container: var(--error-bg);
+  --color-dark-on-error-container: var(--error-text);
+  --color-online: var(--status-online);
+}
+
+/* Preserve Study Zone dark styling when its internal dark theme class is active. */
+.workspace-theme-scope .study-theme-dark {
+  --color-dark-background: #090D12;
+  --color-dark-surface: #090D12;
+  --color-dark-surface-container-lowest: #090D12;
+  --color-dark-surface-container-low: #11161D;
+  --color-dark-surface-container: #161C24;
+  --color-dark-surface-container-high: #1E2631;
+  --color-dark-surface-container-highest: #273140;
+  --color-dark-on-surface: #F8FAFC;
+  --color-dark-on-surface-variant: #94A3B8;
+  --color-dark-outline-variant: #1F2937;
+  --color-dark-primary: #A3E635;
+  --color-dark-primary-container: #A3E635;
+  --color-dark-on-primary-container: #0F172A;
+  --color-dark-secondary: #45C9ED;
+  --color-dark-error: #F87171;
+  --color-dark-error-container: #381A16;
+  --color-dark-on-error-container: #FFDAD5;
 }
 
 .auth-theme-scope .clay-panel,
-.auth-theme-scope .clay-card,
-.workspace-theme-scope .clay-panel,
-.workspace-theme-scope .clay-card {
+.auth-theme-scope .clay-card {
   background-color: var(--surface-solid);
   box-shadow: var(--clay-shadow-raised);
   border-color: var(--line);
 }
 
-.auth-theme-scope .clay-inset,
-.workspace-theme-scope .clay-inset {
+.workspace-theme-scope .clay-panel {
+  background-color: var(--surface-solid);
+  box-shadow: var(--panel-shadow);
+  border: 1px solid var(--line);
+}
+
+.workspace-theme-scope .clay-card {
+  background-color: var(--surface-nested);
+  box-shadow: none;
+  border: 1px solid var(--line);
+}
+
+.auth-theme-scope .clay-inset {
   background-image: var(--clay-bg-sunken);
   background-color: var(--surface-2);
   box-shadow: var(--clay-shadow-sunken);
+  color: var(--ink);
+}
+
+.workspace-theme-scope .clay-inset {
+  background-image: none;
+  background-color: var(--surface-nested);
+  box-shadow: none;
+  border: 1px solid var(--line);
   color: var(--ink);
 }
 
@@ -415,10 +521,17 @@
   color: var(--ink-3);
 }
 
-.auth-theme-scope .clay-pill,
-.workspace-theme-scope .clay-pill {
+.auth-theme-scope .clay-pill {
   background-image: var(--clay-bg-raised);
   box-shadow: var(--clay-shadow-raised);
+  color: var(--ink);
+}
+
+.workspace-theme-scope .clay-pill {
+  background-image: none;
+  background-color: var(--surface-solid);
+  box-shadow: var(--pill-shadow);
+  border: 1px solid var(--line-strong);
   color: var(--ink);
 }
 
@@ -430,11 +543,42 @@
   border-radius: var(--r-chip);
 }
 
-.dark .auth-theme-scope .clay-btn-primary,
-.workspace-theme-scope .clay-btn-primary {
+.dark .auth-theme-scope .clay-btn-primary {
   background-image: var(--clay-bg-lime);
   color: var(--on-accent);
   box-shadow: var(--clay-shadow-lime);
+}
+
+.workspace-theme-scope .clay-btn-primary {
+  background-color: var(--accent-fill);
+  background-image: none;
+  color: var(--on-accent);
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+
+.workspace-theme-scope .clay-btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+}
+
+.workspace-theme-scope .clay-btn-danger {
+  background-color: var(--error-bg);
+  color: var(--error-text);
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+
+.workspace-theme-scope .clay-surface-lime {
+  background-color: var(--accent-fill);
+  background-image: none;
+  box-shadow: none;
+  color: var(--on-accent);
+  border: 1px solid transparent;
+}
+
+.workspace-theme-scope .clay-surface-lime:hover {
+  background-color: var(--accent-hover);
+  filter: none;
 }
 
 .auth-theme-scope input:focus-visible,
@@ -454,16 +598,29 @@
 
 .auth-theme-scope .bg-dark-surface-container-low,
 .auth-theme-scope .bg-dark-surface-container,
-.auth-theme-scope .bg-dark-surface-container-high,
-.workspace-theme-scope .bg-dark-surface-container-low,
-.workspace-theme-scope .bg-dark-surface-container,
-.workspace-theme-scope .bg-dark-surface-container-high {
+.auth-theme-scope .bg-dark-surface-container-high {
   background-color: var(--surface-solid);
+}
+
+.workspace-theme-scope .bg-dark-surface-container-low {
+  background-color: var(--surface-solid);
+}
+
+.workspace-theme-scope .bg-dark-surface-container {
+  background-color: var(--surface-nested);
+}
+
+.workspace-theme-scope .bg-dark-surface-container-high {
+  background-color: var(--surface-hover);
+}
+
+.workspace-theme-scope .bg-dark-surface-container-highest {
+  background-color: var(--surface-highest);
 }
 
 .auth-theme-scope .bg-dark-surface-container-lowest,
 .workspace-theme-scope .bg-dark-surface-container-lowest {
-  background-color: var(--surface-2);
+  background-color: var(--surface-nested);
 }
 
 .auth-theme-scope .text-dark-on-surface,
@@ -473,7 +630,7 @@
 
 .auth-theme-scope .text-dark-on-surface-variant,
 .workspace-theme-scope .text-dark-on-surface-variant {
-  color: var(--ink-2);
+  color: var(--ink-3);
 }
 
 .auth-theme-scope .text-dark-outline,
@@ -484,10 +641,17 @@
 .auth-theme-scope .text-dark-secondary,
 .auth-theme-scope .text-dark-primary,
 .auth-theme-scope .text-dark-tertiary,
-.workspace-theme-scope .text-dark-secondary,
 .workspace-theme-scope .text-dark-primary,
 .workspace-theme-scope .text-dark-tertiary {
   color: var(--accent-text);
+}
+
+.workspace-theme-scope .text-dark-secondary {
+  color: var(--accent-cobalt);
+}
+
+.workspace-theme-scope .text-dark-secondary\/90 {
+  color: var(--ink-3);
 }
 
 .auth-theme-scope .text-dark-error,
@@ -495,9 +659,175 @@
   color: var(--error-text);
 }
 
+.workspace-theme-scope .bg-dark-error-container {
+  background-color: var(--error-bg);
+}
+
+.workspace-theme-scope .text-dark-on-error-container {
+  color: var(--error-text);
+}
+
+.workspace-theme-scope .bg-dark-tertiary-container {
+  background-color: var(--accent-lime-soft);
+  border: 1px solid var(--accent-lime-border);
+}
+
+.workspace-theme-scope .text-dark-on-tertiary-container {
+  color: var(--accent-text);
+}
+
 .auth-theme-scope .border-dark-outline-variant,
 .workspace-theme-scope .border-dark-outline-variant {
   border-color: var(--line);
+}
+
+.workspace-theme-scope .border-dark-outline-variant\/50,
+.workspace-theme-scope .border-dark-outline-variant\/40 {
+  border-color: var(--line);
+}
+
+.workspace-theme-scope .ring-dark-surface-container,
+.workspace-theme-scope .ring-dark-surface-container-low {
+  --tw-ring-color: var(--surface-solid);
+}
+
+.workspace-theme-scope .ring-offset-dark-surface-container-low {
+  --tw-ring-offset-color: var(--surface-solid);
+}
+
+/* Extended auth/workspace theme bridge: accent containers, hovers, focus rings. */
+.auth-theme-scope .bg-dark-primary-container,
+.workspace-theme-scope .bg-dark-primary-container {
+  background-color: var(--accent-fill);
+}
+.auth-theme-scope .bg-dark-secondary-container,
+.workspace-theme-scope .bg-dark-secondary-container {
+  background-color: var(--surface-2);
+}
+.auth-theme-scope .bg-dark-outline-variant,
+.workspace-theme-scope .bg-dark-outline-variant {
+  background-color: var(--line);
+}
+.auth-theme-scope .bg-dark-outline-variant\/60,
+.workspace-theme-scope .bg-dark-outline-variant\/60 {
+  background-color: color-mix(in srgb, var(--line) 60%, transparent);
+}
+.auth-theme-scope .hover\:bg-dark-surface-container-high:hover,
+.workspace-theme-scope .hover\:bg-dark-surface-container-high:hover,
+.workspace-theme-scope .hover\:bg-dark-surface-container:hover {
+  background-color: var(--surface-hover);
+}
+.workspace-theme-scope .hover\:bg-dark-surface-container-highest:hover {
+  background-color: var(--surface-highest);
+}
+.auth-theme-scope .hover\:bg-dark-surface-container-high\/70:hover,
+.workspace-theme-scope .hover\:bg-dark-surface-container-high\/70:hover {
+  background-color: color-mix(in srgb, var(--surface-hover) 70%, transparent);
+}
+.workspace-theme-scope .placeholder\:text-dark-on-surface-variant::placeholder {
+  color: var(--ink-3);
+}
+.auth-theme-scope .text-dark-on-primary-container,
+.workspace-theme-scope .text-dark-on-primary-container {
+  color: var(--on-accent);
+}
+.auth-theme-scope .text-dark-on-secondary-container,
+.workspace-theme-scope .text-dark-on-secondary-container {
+  color: var(--ink);
+}
+.auth-theme-scope .text-dark-primary-container,
+.workspace-theme-scope .text-dark-primary-container {
+  color: var(--accent-text);
+}
+.auth-theme-scope .border-dark-primary,
+.workspace-theme-scope .border-dark-primary {
+  border-color: var(--accent-text);
+}
+.auth-theme-scope .focus\:border-dark-primary:focus,
+.workspace-theme-scope .focus\:border-dark-primary:focus {
+  border-color: var(--accent-text);
+}
+.auth-theme-scope .ring-dark-primary,
+.workspace-theme-scope .ring-dark-primary,
+.auth-theme-scope .ring-dark-secondary,
+.workspace-theme-scope .ring-dark-secondary {
+  --tw-ring-color: var(--accent-text);
+}
+.auth-theme-scope .focus\:ring-dark-primary\/50:focus,
+.workspace-theme-scope .focus\:ring-dark-primary\/50:focus,
+.auth-theme-scope .focus\:ring-dark-secondary\/50:focus,
+.workspace-theme-scope .focus\:ring-dark-secondary\/50:focus {
+  --tw-ring-color: color-mix(in srgb, var(--accent-text) 50%, transparent);
+}
+.auth-theme-scope .focus\:ring-dark-secondary\/60:focus,
+.workspace-theme-scope .focus\:ring-dark-secondary\/60:focus {
+  --tw-ring-color: color-mix(in srgb, var(--accent-text) 60%, transparent);
+}
+.auth-theme-scope .focus-visible\:ring-dark-secondary\/60:focus-visible,
+.workspace-theme-scope .focus-visible\:ring-dark-secondary\/60:focus-visible {
+  --tw-ring-color: color-mix(in srgb, var(--accent-text) 60%, transparent);
+}
+.auth-theme-scope .hover\:text-dark-on-surface:hover,
+.workspace-theme-scope .hover\:text-dark-on-surface:hover {
+  color: var(--ink);
+}
+.auth-theme-scope .hover\:text-dark-secondary:hover,
+.workspace-theme-scope .hover\:text-dark-secondary:hover {
+  color: var(--accent-text);
+}
+
+/* AuthToast + OAuthLoadingOverlay theme bridge */
+.auth-theme-scope .border-dark-secondary,
+.workspace-theme-scope .border-dark-secondary {
+  border-color: var(--accent-text);
+}
+.auth-theme-scope .border-dark-secondary\/40,
+.workspace-theme-scope .border-dark-secondary\/40 {
+  border-color: color-mix(in srgb, var(--accent-text) 40%, transparent);
+}
+.auth-theme-scope .bg-dark-surface\/95,
+.workspace-theme-scope .bg-dark-surface\/95 {
+  background-color: color-mix(in srgb, var(--bg) 95%, transparent);
+}
+.auth-theme-scope .bg-dark-primary\/30,
+.workspace-theme-scope .bg-dark-primary\/30 {
+  background-color: color-mix(in srgb, var(--accent-text) 30%, transparent);
+}
+.auth-theme-scope .bg-dark-tertiary\/25,
+.workspace-theme-scope .bg-dark-tertiary\/25 {
+  background-color: color-mix(in srgb, var(--accent-text) 25%, transparent);
+}
+.auth-theme-scope .bg-dark-on-surface\/20,
+.workspace-theme-scope .bg-dark-on-surface\/20 {
+  background-color: color-mix(in srgb, var(--ink) 20%, transparent);
+}
+.auth-theme-scope .bg-dark-secondary\/25,
+.workspace-theme-scope .bg-dark-secondary\/25 {
+  background-color: color-mix(in srgb, var(--accent-text) 25%, transparent);
+}
+.auth-theme-scope .border-dark-primary\/50,
+.workspace-theme-scope .border-dark-primary\/50 {
+  border-color: color-mix(in srgb, var(--accent-text) 50%, transparent);
+}
+.auth-theme-scope .border-dark-primary\/15,
+.workspace-theme-scope .border-dark-primary\/15 {
+  border-color: color-mix(in srgb, var(--accent-text) 15%, transparent);
+}
+.auth-theme-scope .border-t-dark-primary,
+.workspace-theme-scope .border-t-dark-primary {
+  border-top-color: var(--accent-text);
+}
+.auth-theme-scope .border-r-dark-secondary,
+.workspace-theme-scope .border-r-dark-secondary {
+  border-right-color: var(--accent-text);
+}
+.auth-theme-scope .border-b-dark-tertiary,
+.workspace-theme-scope .border-b-dark-tertiary {
+  border-bottom-color: var(--accent-text);
+}
+.auth-theme-scope .bg-dark-secondary,
+.workspace-theme-scope .bg-dark-secondary {
+  background-color: var(--accent-text);
 }
 
 /* Magic UI Border Beam & Shimmer Keyframes */

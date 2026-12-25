@@ -122,7 +122,7 @@ function MediaTile({
   return (
     <article
       className={`relative flex h-full min-h-[110px] items-center justify-center overflow-hidden rounded-xl bg-dark-surface-container clay-card transition-shadow ${
-        speaking ? 'ring-2 ring-purple-500/70' : ''
+        speaking ? 'ring-2 ring-[var(--accent-fill)]' : ''
       }`}
     >
       {showVideo && stream ? (
@@ -151,7 +151,7 @@ function MediaTile({
             <span
               aria-hidden="true"
               className={`pointer-events-none absolute inset-0 rounded-full ring-2 ${
-                speaking ? 'ring-purple-500 animate-pulse' : 'ring-purple-500/50'
+                speaking ? 'ring-[var(--accent-fill)] animate-pulse' : 'ring-[var(--line-strong)]'
               }`}
             />
           </span>

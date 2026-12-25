@@ -2511,7 +2511,7 @@ export function App() {
   };
 
   const openModCount =
-    state.safetyQueue.length + state.modReports.filter((r) => !r.resolved).length + 3;
+    state.safetyQueue.length + state.modReports.filter((r) => !r.resolved).length;
 
   const screenLabel =
     isAdminScreen
@@ -2533,6 +2533,7 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <AvatarDirectoryProvider profiles={avatarProfiles}>
+      <div className="workspace-theme-scope min-h-dvh bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <AppShell
         zones={state.zones}
         activeZoneId={state.activeZoneId}
@@ -2545,6 +2546,7 @@ export function App() {
         viewerUserId={backend.viewerProfile?.userId}
         isAdminScreen={isAdminScreen}
         openModCount={openModCount}
+        adminUsersCount={state.adminUsers.length}
         mobileNavOpen={mobileNavOpen}
         onToggleMobileNav={() => setMobileNavOpen((prev) => !prev)}
         mobileZonesOpen={mobileZonesOpen}
@@ -3550,10 +3552,10 @@ export function App() {
 
           {modal === 'meeting-details' && (
             <InfoActionModal
-              title="WryxHub Product & Design Sync"
-              body="Scheduled Today at 4:30 PM in General Room with 12 squad members attending. Agenda: Sprint kickoff, claymorphic UI polish, and live 60fps WebRTC relay check."
+              title={`${activeZone.name} Voice Room`}
+              body="Start or join a live WebRTC voice and screen-share room directly inside this zone."
               primaryLabel="Join Live Room"
-              onPrimary={() => handleStartCall('General Room · Product & Design Sync')}
+              onPrimary={() => handleStartCall(`${activeZone.name} · Voice Room`)}
               onClose={() => setModal(null)}
             />
           )}
@@ -3599,6 +3601,7 @@ export function App() {
         <AnimatePresence>
           {toast && <ToastBanner message={toast} onDismiss={() => setToast(null)} />}
         </AnimatePresence>
+      </div>
       </AvatarDirectoryProvider>
     </MotionConfig>
   );

@@ -26,8 +26,9 @@ export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
   searchQuery,
   onSearchChange,
   onOpenReplay,
-  onStartMeeting,
+  onStartMeeting: _onStartMeeting,
 }) => {
+  void _onStartMeeting;
   const [filter, setFilter] = useState<
     'all' | 'live' | 'replay' | 'highlight'
   >('all');
@@ -103,20 +104,20 @@ export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
     actionLabel?: string;
     onAction?: () => void;
   }) => (
-    <div className="w-full rounded-2xl border border-dark-outline-variant/20 bg-dark-surface-container-lowest/50 px-4 py-6 text-center">
-      <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-dark-surface-container-lowest/50">
+    <div className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-6 text-center">
+      <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
         <Icon
           name={icon}
           size={20}
-          className="text-dark-on-surface-variant"
+          className="text-[var(--text-secondary)]"
         />
       </div>
 
-      <h3 className="mb-1 font-title text-title-sm text-dark-on-surface">
+      <h3 className="mb-1 font-title text-title-sm text-[var(--text-primary)]">
         {heading}
       </h3>
 
-      <p className="font-body text-body-xs text-dark-on-surface-variant">
+      <p className="font-body text-body-xs text-[var(--text-secondary)]">
         {description}
       </p>
 
@@ -124,7 +125,7 @@ export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
         <button
           type="button"
           onClick={onAction}
-          className="mt-3 inline-flex items-center gap-1 rounded-lg bg-purple-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-purple-500"
+          className="mt-3 inline-flex items-center gap-1 rounded-lg bg-[#A3E635] px-3 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-[#84CC16]"
         >
           <Icon name="play_arrow" size={14} />
           <span>{actionLabel}</span>
@@ -145,10 +146,10 @@ export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
       <MotionMain className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
 
         {/* Top Toolbar */}
-        <header className="sticky top-0 z-10 border-b border-dark-outline-variant/20 bg-dark-surface-container-lowest/95 backdrop-blur-sm">
+        <header className="sticky top-0 z-10 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] backdrop-blur-sm">
           <div className="mx-auto w-full max-w-7xl px-4 py-2.5 sm:px-6 lg:px-8">
 
-            {/* Search and Go Live */}
+            {/* Search */}
             <div className="flex w-full items-center gap-4">
 
               {/* Search Bar */}
@@ -156,7 +157,7 @@ export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
                 <Icon
                   name="search"
                   size={16}
-                  className="pointer-events-none absolute left-3 text-dark-on-surface-variant"
+                  className="pointer-events-none absolute left-3 text-[var(--text-secondary)]"
                 />
 
                 <input
@@ -164,20 +165,9 @@ export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
                   value={searchQuery}
                   placeholder="Search streams, replays, or players..."
                   onChange={(e) => onSearchChange(e.target.value)}
-                  className="h-10 w-full rounded-2xl border border-dark-outline-variant/20 bg-dark-surface-container-high py-2 pl-10 pr-4 text-sm text-dark-on-surface outline-none transition-all placeholder:text-dark-on-surface-variant focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20"
+                  className="h-10 w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] py-2 pl-10 pr-4 text-sm text-[var(--text-primary)] outline-none transition-all placeholder:text-[var(--text-secondary)] focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/20"
                 />
               </div>
-
-              {/* Purple Go Live Button */}
-              <button
-                type="button"
-                onClick={onStartMeeting}
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-purple-700 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-purple-500/20 transition-all hover:from-purple-500 hover:to-purple-600 active:scale-95 sm:px-5"
-                aria-label="Go Live"
-              >
-                <Icon name="cast" size={15} />
-                <span>Go Live</span>
-              </button>
             </div>
 
             {/* Horizontally Centered Navigation */}
@@ -193,8 +183,8 @@ export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
                   aria-pressed={filter === tab.id}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
                     filter === tab.id
-                      ? 'bg-purple-500/15 text-purple-300'
-                      : 'text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface'
+                      ? 'bg-[#A3E635] text-[#0F172A] font-semibold'
+                      : 'bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   <Icon
@@ -202,8 +192,8 @@ export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
                     size={13}
                     className={
                       filter === tab.id
-                        ? 'text-purple-400'
-                        : 'text-dark-secondary'
+                        ? 'text-[#0F172A]'
+                        : 'text-[var(--text-secondary)]'
                     }
                   />
                   <span>{tab.label}</span>
@@ -295,7 +285,7 @@ export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
                   onChange={(e) =>
                     setSortBy(e.target.value as 'latest' | 'views')
                   }
-                  className="rounded-lg bg-dark-surface-container-high px-2.5 py-1.5 text-xs text-dark-on-surface outline-none focus:ring-2 focus:ring-purple-500/40"
+                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] outline-none focus:ring-2 focus:ring-[#0284C7]/30"
                   aria-label="Sort replays"
                 >
                   <option value="latest">Latest</option>
@@ -413,45 +403,45 @@ export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
         </div>
       </MotionMain>
 
-      {/* Right-Side Replay Vault */}
+      {/* Right-Side Capture Stats */}
       <MotionAside
         aria-label="Stream queue and active streamers"
-        className="flex w-80 max-w-full shrink-0 flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low p-4"
+        className="flex w-80 max-w-full shrink-0 flex-col overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
       >
         <div className="flex flex-col gap-3">
 
           {/* Capture Stats */}
-          <article className="rounded-xl bg-dark-surface-container p-3">
+          <article className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3">
             <div className="mb-3 flex items-center justify-between">
-              <span className="text-sm font-medium text-dark-on-surface">
+              <span className="text-sm font-medium text-[var(--text-primary)]">
                 Capture Stats
               </span>
 
-              <span className="cursor-pointer text-xs text-purple-400 hover:text-purple-300">
+              <span className="cursor-pointer text-xs text-[var(--accent-cobalt)] hover:underline">
                 See All
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 border-t border-dark-outline-variant/20 pt-3">
+            <div className="grid grid-cols-2 gap-4 border-t border-[var(--border-subtle)] pt-3">
 
               {/* Hours Streamed */}
               <div className="flex min-w-0 flex-col gap-1">
-                <span className="whitespace-nowrap text-2xl font-bold leading-tight text-cyan-400">
+                <span className="whitespace-nowrap text-2xl font-bold leading-tight text-[#0284C7] dark:text-[#45C9ED]">
                   {totalStreamedHours}h
                 </span>
 
-                <span className="text-xs leading-snug text-cyan-300">
+                <span className="text-xs leading-snug text-[var(--text-secondary)]">
                   Hours Streamed
                 </span>
               </div>
 
               {/* Saved Clips */}
               <div className="flex min-w-0 flex-col gap-1">
-                <span className="whitespace-nowrap text-2xl font-bold leading-tight text-purple-400">
+                <span className="whitespace-nowrap text-2xl font-bold leading-tight text-[#4D7C0F] dark:text-[#A3E635]">
                   {savedClipsCount}
                 </span>
 
-                <span className="text-xs leading-snug text-purple-300">
+                <span className="text-xs leading-snug text-[var(--text-secondary)]">
                   Saved Clips
                 </span>
               </div>
@@ -460,34 +450,34 @@ export const StreamsLibraryView: React.FC<StreamsLibraryViewProps> = ({
           </article>
 
           {/* Up Next */}
-          <article className="flex flex-col gap-2 rounded-xl bg-dark-surface-container p-3">
-            <span className="text-xs font-medium text-dark-on-surface-variant">
+          <article className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3">
+            <span className="text-xs font-medium text-[var(--text-secondary)]">
               Up Next
             </span>
 
             {queuedCount > 0 ? (
-              <span className="font-mono text-mono-xxs text-dark-secondary">
+              <span className="font-mono text-mono-xxs text-[var(--accent-cobalt)]">
                 {queuedCount} Queued
               </span>
             ) : (
-              <span className="font-body text-body-xxs text-dark-on-surface-variant">
+              <span className="font-body text-body-xxs text-[var(--text-secondary)]">
                 No clips queued yet
               </span>
             )}
           </article>
 
           {/* Squad Streamers */}
-          <article className="flex flex-col gap-2 rounded-xl bg-dark-surface-container p-3">
-            <span className="text-xs font-medium text-dark-on-surface-variant">
+          <article className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3">
+            <span className="text-xs font-medium text-[var(--text-secondary)]">
               Squad Streamers
             </span>
 
             {liveCount > 0 ? (
-              <span className="font-mono text-mono-xxs text-dark-secondary">
+              <span className="font-mono text-mono-xxs text-[var(--accent-cobalt)]">
                 {liveCount} Live
               </span>
             ) : (
-              <span className="font-body text-body-xxs text-dark-on-surface-variant">
+              <span className="font-body text-body-xxs text-[var(--text-secondary)]">
                 No squad streamers are live right now
               </span>
             )}

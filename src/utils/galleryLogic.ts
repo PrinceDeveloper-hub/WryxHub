@@ -16,9 +16,9 @@ export function getNextSlideIndex(
   return wrapIndex(current + step, length);
 }
 
-/** Resolves the initial theme from a saved value. Defaults to dark. */
+/** Resolves the initial theme from a saved value. Defaults to light. */
 export function resolveInitialTheme(saved: string | null): ThemeMode {
-  return saved === 'light' || saved === 'dark' ? saved : 'dark';
+  return saved === 'light' || saved === 'dark' ? saved : 'light';
 }
 
 /** Calculates the marquee loop duration in seconds (4 items → 45s / 25s / 12s). */

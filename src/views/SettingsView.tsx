@@ -2,6 +2,7 @@
 import { IMAGES } from '../data/mockData';
 import { UserSettings, WorkspaceScreen } from '../types';
 import { resolveCustomImage } from '../utils/imageLogic';
+import { initialsForName } from '../utils/avatar';
 import { ChangeableImage } from '../components/ChangeableImage';
 import { Icon } from '../components/Icon';
 import { MotionAside, MotionMain } from '../components/MotionShell';
@@ -52,7 +53,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   return (
     <>
-      {/* 2. CENTER MAIN WORKSPACE â€” SETTINGS */}
+      {/* 2. CENTER MAIN WORKSPACE — SETTINGS */}
       <MotionMain className="h-full flex flex-col min-w-0 overflow-hidden">
         <TopHeader
           searchPlaceholder="Search settings..."
@@ -88,7 +89,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <ChangeableImage
                   src={resolveCustomImage(settings.avatarUrl, IMAGES.avatarDefault)}
                   alt={settings.displayName}
-                  fallbackText="TK"
+                  fallbackText={initialsForName(settings.displayName)}
                   editLabel="Change profile avatar"
                   buttonPosition="avatar"
                   wrapperClassName="shrink-0"
@@ -118,7 +119,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       {settings.displayName}
                     </span>
                     <span className="font-mono text-mono-sm text-dark-secondary truncate">
-                      {settings.handle} Â· Pro Squad Host
+                      {settings.handle} · Pro Squad Host
                     </span>
                   </div>
                 )}
@@ -228,7 +229,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </section>
       </MotionMain>
 
-      {/* 3. FULL-HEIGHT RIGHT SIDEBAR â€” RIG DIAGNOSTICS */}
+      {/* 3. FULL-HEIGHT RIGHT SIDEBAR — RIG DIAGNOSTICS */}
       <MotionAside
         aria-label="Rig and network diagnostics"
         className="h-full flex flex-col overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"

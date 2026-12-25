@@ -110,6 +110,7 @@ function normalizeAlbum(raw: JamendoAlbumResponse): JamendoAlbumResponse {
 }
 
 function relativeUpdated(ts: number): string {
+  if (!Number.isFinite(ts) || ts <= 0) return '';
   const diff = Math.max(0, Date.now() - ts);
   if (diff < 60_000) return 'just now';
   const mins = Math.round(diff / 60_000);
@@ -596,8 +597,12 @@ export const MusicDiscoveryView: React.FC<MusicDiscoveryViewProps> = ({
                   Auto-populated discovery
                 </span>
                 <span className="font-body text-body-sm text-dark-on-surface-variant">
-                  Updated {relativeUpdated(feed.generatedAt)} · auto-refreshes every{' '}
-                  {Math.round(feed.cacheTtlMs / 60000)} min · source: Jamendo
+                  {Number.isFinite(feed.generatedAt) &&
+                  feed.generatedAt > 0 &&
+                  Number.isFinite(feed.cacheTtlMs) &&
+                  feed.cacheTtlMs > 0
+                    ? `Updated ${relativeUpdated(feed.generatedAt)} · auto-refreshes every ${Math.round(feed.cacheTtlMs / 60000)} min · source: Jamendo`
+                    : 'Just updated · Auto-refresh active'}
                 </span>
               </div>
               <button

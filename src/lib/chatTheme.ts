@@ -25,11 +25,11 @@ export interface ChatTheme {
 }
 
 export const DEFAULT_CHAT_THEME: ChatTheme = {
-  bubbleColor: '#6c4bf4',
+  bubbleColor: '#4F46E5',
   bgType: 'solid',
-  // Transparent keeps the default card look; a color makes the backdrop solid.
+  // Transparent keeps the default nested canvas look; a color makes the backdrop solid.
   bgColor1: 'transparent',
-  bgColor2: '#241f33',
+  bgColor2: '#0F172A',
   bgImage: '',
   overlayOpacity: 0,
   blur: 0,
@@ -66,15 +66,15 @@ const preset = (
 
 export const CHAT_THEME_PRESETS: ChatThemePreset[] = [
   {
-    id: 'default-violet',
-    name: 'Default Violet',
+    id: 'default-indigo',
+    name: 'Wryx Indigo',
     theme: { ...DEFAULT_CHAT_THEME },
   },
   preset('midnight-ocean', 'Midnight Ocean', '#1f6feb', '#080f1c', '#102a3d', 'dots'),
   preset('emerald-cyber', 'Emerald Cyber', '#10b981', '#04140f', '#062b22', 'grid'),
   preset('crimson-dusk', 'Crimson Dusk', '#e11d48', '#190610', '#2a0d18', 'diagonal'),
   preset('obsidian-minimal', 'Obsidian Minimal', '#3f3f46', '#0b0b0e', '#0b0b0e', 'none'),
-  preset('sunset-neon', 'Sunset Neon', '#f97316', '#1a0b1e', '#2b1030', 'dots'),
+  preset('slate-light', 'Crisp Slate', '#e2e8f0', '#f8fafc', '#f1f5f9', 'dots'),
 ];
 
 const STORAGE_PREFIX = 'wryxhub.chatTheme.';
@@ -191,13 +191,13 @@ export function saveChatTheme(conversationId: string, theme: ChatTheme): void {
 
 /** Curated swatches for the sent-bubble color picker. */
 export const BUBBLE_SWATCHES = [
-  '#6c4bf4',
-  '#1f6feb',
+  '#ecfccb',
+  '#a3e635',
   '#10b981',
-  '#e11d48',
+  '#0284c7',
+  '#1f6feb',
   '#f97316',
   '#eab308',
-  '#a855f7',
-  '#ec4899',
+  '#e11d48',
   '#3f3f46',
 ];

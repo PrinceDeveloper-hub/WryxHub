@@ -79,7 +79,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
     return matchesCat && matchesSearch;
   });
 
-  const trendingTopics = ['#CyberArena', '#60fpsReplays', '#RaidNight', '#ShaderDev'];
+  const trendingTopics: string[] = [];
 
   return (
     <>
@@ -397,24 +397,30 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
           <span className="font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant">
             Trending Topics
           </span>
-          <div className="flex flex-wrap gap-gutter-xs">
-            {trendingTopics.map((topic, idx) => (
-              <button
-                key={topic}
-                type="button"
-                onClick={() => onNavigate('streams')}
-                className={`px-gutter-xs py-0.5 rounded-full bg-dark-surface-container-lowest clay-inset font-mono text-mono-sm hover:bg-dark-surface-container-high transition-colors ${
-                  idx === 0 || idx === 3
-                    ? 'text-dark-secondary'
-                    : idx === 1
-                    ? 'text-dark-primary'
-                    : 'text-dark-tertiary'
-                }`}
-              >
-                {topic}
-              </button>
-            ))}
-          </div>
+          {trendingTopics.length === 0 ? (
+            <p className="font-body text-body-xs text-dark-on-surface-variant">
+              Trending topics appear as communities become active.
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-gutter-xs">
+              {trendingTopics.map((topic, idx) => (
+                <button
+                  key={topic}
+                  type="button"
+                  onClick={() => onNavigate('streams')}
+                  className={`px-gutter-xs py-0.5 rounded-full bg-dark-surface-container-lowest clay-inset font-mono text-mono-sm hover:bg-dark-surface-container-high transition-colors ${
+                    idx === 0 || idx === 3
+                      ? 'text-dark-secondary'
+                      : idx === 1
+                      ? 'text-dark-primary'
+                      : 'text-dark-tertiary'
+                  }`}
+                >
+                  {topic}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </MotionAside>
     </>

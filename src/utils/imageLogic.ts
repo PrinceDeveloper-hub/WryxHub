@@ -11,26 +11,26 @@ export interface ImagePreset {
 
 export const IMAGE_PRESETS: ImagePreset[] = [
   {
-    id: 'avatar-trishit',
-    label: 'Cyber Host',
+    id: 'avatar-1',
+    label: 'Avatar Preset 1',
     category: 'avatar',
     src: IMAGES.avatarDefault,
   },
   {
-    id: 'avatar-riya',
-    label: 'Neon Tactician',
+    id: 'avatar-2',
+    label: 'Avatar Preset 2',
     category: 'avatar',
     src: IMAGES.avatarSecondary,
   },
   {
-    id: 'avatar-aarav',
-    label: 'Apex Fragger',
+    id: 'avatar-3',
+    label: 'Avatar Preset 3',
     category: 'avatar',
     src: IMAGES.avatarTertiary,
   },
   {
-    id: 'avatar-meera',
-    label: 'Holo Analyst',
+    id: 'avatar-4',
+    label: 'Avatar Preset 4',
     category: 'avatar',
     src: IMAGES.avatarQuaternary,
   },

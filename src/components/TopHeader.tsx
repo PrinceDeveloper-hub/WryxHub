@@ -26,7 +26,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onClearNotifications,
   compact: _compact = false,
   inCall = false,
-  callTimer = '00:24:18',
+  callTimer = '00:00:00',
   onEndCall,
 }) => {
   void _compact;
@@ -42,13 +42,13 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   }, [notifOpen]);
 
   return (
-    <header className="shrink-0 rounded-2xl bg-dark-surface-container-low clay-panel px-gutter-md py-gutter-sm lg:px-gutter-lg lg:py-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm lg:gap-gutter-md relative z-20">
-      {/* Wide Search Bar */}
-      <div className="relative flex-1 min-w-[160px] max-w-2xl">
+    <header className="shrink-0 rounded-2xl bg-[var(--surface-solid)] border border-[var(--line)] shadow-xs px-gutter-md py-2.5 lg:px-gutter-lg flex flex-wrap items-center justify-between gap-gutter-sm lg:gap-gutter-md relative z-20 transition-colors duration-200">
+      {/* Rounded-full Search Bar */}
+      <div className="relative flex-1 min-w-[160px] max-w-xl">
         <Icon
           name="search"
-          size={20}
-          className="text-dark-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+          size={17}
+          className="text-slate-500 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
         />
         <input
           type="search"
@@ -56,16 +56,16 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder={searchPlaceholder}
           aria-label={searchPlaceholder}
-          className="w-full pl-10 pr-gutter-lg py-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset border-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus:ring-2 focus:ring-dark-secondary/50 transition-colors duration-150"
+          className="w-full pl-10 pr-4 py-2 rounded-full bg-[#F8FAFC] dark:bg-[#161C24] border border-slate-200 dark:border-slate-800 font-body text-body-md text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0284C7]/40 focus:border-[#0284C7] transition-colors duration-150"
         />
       </div>
 
       {/* Right Header Controls */}
       <div className="flex items-center gap-gutter-sm shrink-0">
         {inCall && (
-          <div className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-xl bg-dark-surface-container clay-pill">
-            <span className="w-2 h-2 rounded-full bg-online" aria-hidden="true" />
-            <span className="font-mono text-mono-sm text-dark-tertiary tabular-nums">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--status-online-soft)] border border-[var(--status-online-border)]/40">
+            <span className="w-2 h-2 rounded-full bg-[var(--status-online)]" aria-hidden="true" />
+            <span className="font-mono text-mono-sm text-[var(--status-online)] tabular-nums">
               {callTimer}
             </span>
           </div>
@@ -82,12 +82,12 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             aria-label={`Notifications, ${notificationCount} unread`}
             aria-expanded={notifOpen}
             aria-haspopup="dialog"
-            className="relative inline-flex items-center justify-center w-10 h-10 rounded-xl bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-secondary transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+            className="relative inline-flex items-center justify-center w-9 h-9 rounded-full bg-[var(--surface-solid)] border border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] transition-colors duration-150 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-cobalt)]"
           >
-            <Icon name="notifications" size={20} />
+            <Icon name="notifications" size={18} />
             {notificationCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-dark-error-container text-dark-on-error-container flex items-center justify-center tabular-nums">
-                <span className="font-label text-label-sm">{notificationCount}</span>
+              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[var(--error-bg)] text-[var(--error-text)] flex items-center justify-center tabular-nums font-bold">
+                <span className="font-label text-[10px]">{notificationCount}</span>
               </span>
             )}
           </button>
@@ -96,10 +96,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             {notifOpen && (
               <motion.div
                 {...silk.popover}
-                className="absolute right-0 top-12 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-dark-surface-container clay-panel p-gutter-md flex flex-col gap-gutter-sm z-40"
+                className="absolute right-0 top-12 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-lg p-gutter-md flex flex-col gap-gutter-sm z-40"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-headline text-title-md text-dark-on-surface">
+                  <span className="font-headline text-title-md text-[var(--text-primary)]">
                     Notifications
                   </span>
                   <button
@@ -108,14 +108,14 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                       onClearNotifications();
                       setNotifOpen(false);
                     }}
-                    className="font-label text-label-sm text-dark-secondary hover:underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+                    className="font-label text-label-sm text-[var(--accent-cobalt)] hover:underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-cobalt)]"
                   >
                     Clear all
                   </button>
                 </div>
                 <div className="flex flex-col gap-gutter-xs text-body-sm">
-                  <div className="p-gutter-sm rounded-xl bg-dark-surface-container-lowest clay-inset">
-                    <p className="text-dark-on-surface-variant">
+                  <div className="p-gutter-sm rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)]">
+                    <p className="text-[var(--text-secondary)]">
                       {notificationCount > 0
                         ? `You have ${notificationCount} unread notification${
                             notificationCount === 1 ? '' : 's'

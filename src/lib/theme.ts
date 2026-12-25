@@ -12,15 +12,10 @@ export const initTheme = () => {
     savedTheme = null;
   }
 
-  // Check for preferred color scheme
-  const systemTheme = window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
+  // Use saved theme if available; default to crisp Light Mode otherwise.
+  const theme = savedTheme === "light" || savedTheme === "dark" ? savedTheme : "light";
 
-  // Use saved theme if available, otherwise use system preference
-  const theme = savedTheme ? savedTheme : systemTheme;
-
-  // Apply theme to html element. The `dark` class drives the guest pages'
+  // Apply theme to html element. The `dark` class drives the workspace and guest
   // dark: variants, so it must match `data-theme` before the first paint.
   const htmlElement = document.documentElement;
   htmlElement.setAttribute("data-theme", theme);
@@ -35,6 +30,6 @@ export const initTheme = () => {
   // Update meta theme-color for mobile browsers
   const metaThemeColor = document.querySelector('meta[name="theme-color"]');
   if (metaThemeColor) {
-    metaThemeColor.setAttribute("content", theme === "dark" ? "#111210" : "#EDEAE2");
+    metaThemeColor.setAttribute("content", theme === "dark" ? "#090D12" : "#F4F6F9");
   }
 };

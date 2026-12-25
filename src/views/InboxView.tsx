@@ -423,8 +423,15 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
   const clans = items.filter((item) => item.isGroup);
   const directThreads = conversations.filter((item) => !item.isGroup);
-  const isCurrentUser = (author: string) =>
-    author.trim().toLocaleLowerCase() === currentUserName.trim().toLocaleLowerCase();
+  const isCurrentUser = (author: string, authorUserId?: string) => {
+    if (currentUserId && authorUserId) {
+      return authorUserId === currentUserId;
+    }
+    return (
+      Boolean(author) &&
+      author.trim().toLocaleLowerCase() === currentUserName.trim().toLocaleLowerCase()
+    );
+  };
 
   const friendForThread = (item: InboxMessage) => {
     const byId = item.senderUserId
@@ -747,13 +754,16 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
         <div className="relative max-w-[65%]">
           <div
-            className={`p-gutter-sm rounded-xl clay-inset flex flex-col gap-0.5 ${
-              mine ? '' : 'bg-dark-surface-container-lowest text-dark-on-surface'
+            className={`p-gutter-sm rounded-xl border flex flex-col gap-0.5 ${
+              mine
+                ? 'bg-[#4F46E5] border-[#4F46E5] text-white'
+                : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#0F172A] dark:bg-[#161C24] dark:border-[#1F2937] dark:text-[#F8FAFC]'
             }`}
             style={
-              mine
+              mine && theme.bubbleColor.toLowerCase() !== '#4f46e5'
                 ? {
                     backgroundColor: theme.bubbleColor,
+                    borderColor: theme.bubbleColor,
                     color: readableTextColor(theme.bubbleColor),
                   }
                 : undefined
@@ -809,7 +819,11 @@ export const InboxView: React.FC<InboxViewProps> = ({
                 <button
                   type="button"
                   onClick={() => data.replyTo && jumpToMessage(data.replyTo.id)}
-                  className="text-left rounded-md border-l-2 border-dark-secondary/70 pl-gutter-sm pr-gutter-xs py-0.5 bg-dark-surface-container-high/40"
+                  className={`text-left rounded-md border-l-2 pl-gutter-sm pr-gutter-xs py-0.5 ${
+                    mine
+                      ? 'border-white/70 bg-white/15'
+                      : 'border-dark-secondary/70 bg-dark-surface-container-high/40'
+                  }`}
                 >
                   <span className="block font-label text-label-sm text-dark-secondary truncate">
                     {data.replyTo.author}
@@ -1557,7 +1571,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
                       author: selectedItem.detailAuthor ?? selectedItem.senderName,
                       timestamp: selectedItem.timestamp,
                       text: selectedItem.detailText,
-                      mine: isCurrentUser(selectedItem.detailAuthor ?? selectedItem.senderName),
+                      mine: isCurrentUser(
+                        selectedItem.detailAuthor ?? selectedItem.senderName,
+                        selectedItem.detailUserId ?? selectedItem.senderUserId
+                      ),
                       avatar: selectedItem.detailAvatar ?? selectedItem.senderAvatar,
                       userId: selectedItem.detailUserId ?? selectedItem.senderUserId,
                       avatarUpdatedAt:
@@ -1577,7 +1594,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                         author: rep.author,
                         timestamp: rep.timestamp,
                         text: rep.text,
-                        mine: isCurrentUser(rep.author),
+                        mine: isCurrentUser(rep.author, rep.authorUserId),
                         avatar: rep.authorAvatar,
                         userId: rep.authorUserId,
                         avatarUpdatedAt: rep.authorAvatarUpdatedAt,

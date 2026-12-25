@@ -487,7 +487,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
           )}
 
           {/* Now Playing 3D Stage - tighter */}
-          <article className="rounded-xl bg-gradient-to-r from-sky-pastel via-lavender-glow to-lilac-pastel clay-card p-3.5 flex flex-col gap-gutter-sm">
+          <article className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] dark:bg-gradient-to-r dark:from-sky-pastel dark:via-lavender-glow dark:to-lilac-pastel clay-card p-3.5 flex flex-col gap-gutter-sm">
             <div className="flex flex-col md:flex-row items-start md:items-center gap-gutter-md">
               {/* Changeable Square Album Cover - smaller */}
               <ChangeableImage
@@ -739,7 +739,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
                   value={muted ? 0 : Math.round(volume * 100)}
                   onChange={(e) => onVolumeChange(Number(e.target.value) / 100)}
                   aria-label="Music volume"
-                  className="w-20 accent-violet-500 cursor-pointer"
+                  className="w-20 accent-[#84CC16] cursor-pointer"
                 />
               </div>
             </div>

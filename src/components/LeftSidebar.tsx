@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { MusicTrack, UserSettings, WorkspaceScreen, ZoneItem } from '../types';
 import { IMAGES } from '../data/mockData';
 import { resolveCustomImage } from '../utils/imageLogic';
+import { initialsForName } from '../utils/avatar';
 import { Icon } from './Icon';
 import { SafeImage } from './SafeImage';
 import { UserAvatar } from './UserAvatar';
@@ -51,6 +52,17 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
 }) => {
   const [zonesOpen, setZonesOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const isMusicRoute =
+    activeScreen === 'music' ||
+    activeScreen === 'music-discover' ||
+    activeScreen === 'music-artist' ||
+    activeScreen === 'music-album' ||
+    activeScreen === 'music-library';
+  const [musicOpen, setMusicOpen] = useState(isMusicRoute);
+
+  React.useEffect(() => {
+    if (isMusicRoute) setMusicOpen(true);
+  }, [isMusicRoute]);
 
   const isZoneView = activeScreen === 'dashboard';
   const activeZone = zones.find((z) => z.id === activeZoneId) || zones[0];
@@ -77,7 +89,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   return (
     <aside
       aria-label="Primary workspace navigation"
-      className="h-full min-h-0 flex flex-col justify-between overflow-hidden rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md relative"
+      className="h-full min-h-0 flex flex-col justify-between overflow-hidden rounded-2xl bg-[var(--surface-solid)] border border-[var(--line)] shadow-xs p-gutter-md relative transition-colors duration-200"
     >
       <div className="flex-1 min-h-0 flex flex-col gap-gutter-md overflow-y-auto overscroll-contain">
         {/* WryxHub Logo & Text — Clicking reveals Zone Options */}
@@ -91,29 +103,31 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             aria-controls="wryxhub-zones-panel"
             aria-label="WryxHub — Toggle zone options"
             title="Click WryxHub to show or hide your zones"
-            className="flex items-center gap-gutter-sm group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60 rounded-xl pr-2.5 py-1 text-left transition-colors hover:bg-dark-surface-container/80"
+            className="w-full flex items-center justify-between gap-gutter-sm group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-cobalt)] rounded-xl px-1 py-1 text-left transition-colors hover:bg-[var(--surface-hover)]"
           >
-            <span className="w-9 h-9 rounded-full clay-surface-lime flex items-center justify-center shrink-0" style={{ borderRadius: 'var(--r-chip)' }}>
-              <span className="text-[14px] font-bold leading-none" style={{ fontFamily: 'var(--font-mono)', color: 'var(--on-accent)' }} aria-hidden="true">
-                W
-              </span>
-            </span>
-            <span className="flex flex-col min-w-0">
-              <span className="font-headline text-headline-md text-dark-on-surface tracking-tight leading-none whitespace-nowrap">
-                WryxHub
-              </span>
-              {(activeZone || activeScreen === 'dev-zone') && (
-                <span className="font-label text-label-sm text-dark-secondary/90 leading-tight truncate mt-0.5">
-                  {activeScreen === 'dev-zone' ? 'WryxOS' : activeZone?.name}
+            <span className="flex items-center gap-2.5 min-w-0">
+              <span className="w-9 h-9 rounded-full bg-[var(--accent-fill)] hover:bg-[var(--accent-hover)] text-[var(--on-accent)] flex items-center justify-center shrink-0 transition-colors">
+                <span className="text-[14px] font-bold leading-none" aria-hidden="true">
+                  W
                 </span>
-              )}
+              </span>
+              <span className="flex flex-col min-w-0">
+                <span className="font-headline text-[16px] font-bold text-[var(--ink)] tracking-tight leading-none whitespace-nowrap">
+                  WryxHub
+                </span>
+                {(activeZone || activeScreen === 'dev-zone') && (
+                  <span className="font-label text-[11px] text-[var(--ink-3)] leading-tight truncate mt-0.5">
+                    {activeScreen === 'dev-zone' ? 'WryxOS' : activeZone?.name}
+                  </span>
+                )}
+              </span>
             </span>
             <motion.span
               animate={{ rotate: zonesOpen ? 180 : 0 }}
               transition={silkTransition.fast}
-              className="inline-flex items-center justify-center text-dark-on-surface-variant group-hover:text-dark-secondary"
+              className="inline-flex items-center justify-center text-[var(--ink-3)] group-hover:text-[var(--ink)] shrink-0"
             >
-              <Icon name="keyboard_arrow_down" size={18} />
+              <Icon name="keyboard_arrow_down" size={16} />
             </motion.span>
           </motion.button>
         </div>
@@ -132,7 +146,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               <div className="flex items-center justify-between pt-gutter-xs">
                 <h2
                   id="zones-heading"
-                  className="font-label text-label-md uppercase tracking-wider text-dark-on-surface-variant"
+                  className="font-label text-label-md uppercase tracking-wider text-[var(--text-secondary)]"
                 >
                   Your Zones
                 </h2>
@@ -141,7 +155,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   whileHover={{ scale: 1.03 }}
                   whileTap={{ scale: 0.96 }}
                   onClick={onOpenManageZones}
-                  className="px-gutter-sm py-gutter-xs rounded-md bg-dark-surface-container-high clay-pill hover:bg-dark-surface-container-highest text-dark-secondary transition-colors duration-150"
+                  className="px-gutter-sm py-gutter-xs rounded-md bg-[var(--bg-surface)] border border-[var(--line-strong)] hover:bg-[var(--bg-hover)] text-[var(--accent-cobalt)] transition-colors duration-150"
                 >
                   <span className="font-label text-label-sm">Manage</span>
                 </motion.button>
@@ -164,13 +178,12 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       onClick={() => onSelectZone(zone.id)}
                       className={`px-gutter-sm py-1.5 rounded-lg flex items-center gap-gutter-sm text-left transition-colors duration-150 ${
                         isActive
-                          ? 'clay-surface-lime text-[var(--on-accent)]'
-                          : 'bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-on-surface'
+                          ? 'bg-[var(--accent-lime)] text-[#0F172A] font-semibold'
+                          : 'bg-[var(--bg-subtle)] border border-[var(--border-subtle)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)]'
                       }`}
                     >
                       <span
-                        className="w-6 h-6 rounded-full clay-surface-lime inline-flex items-center justify-center shrink-0"
-                        style={{ borderRadius: 'var(--r-chip)', color: 'var(--on-accent)' }}
+                        className="w-6 h-6 rounded-full bg-[var(--accent-lime)] text-[#0F172A] inline-flex items-center justify-center shrink-0"
                       >
                         <Icon name={zone.icon} size={14} />
                       </span>
@@ -189,14 +202,14 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   onClick={() => onSelectScreen('dev-zone')}
                   className={`px-gutter-sm py-1.5 rounded-lg flex items-center gap-gutter-sm text-left transition-colors duration-150 ${
                     activeScreen === 'dev-zone'
-                      ? 'bg-dark-primary-container text-dark-on-primary-container clay-btn-primary'
-                      : 'bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-on-surface'
+                      ? 'bg-[var(--accent-lime)] text-[#0F172A] font-semibold'
+                      : 'bg-[var(--bg-subtle)] border border-[var(--border-subtle)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)]'
                   }`}
                 >
                   <Icon
                     name="desktop_windows"
                     size={18}
-                    className="shrink-0 text-dark-secondary"
+                    className={`shrink-0 ${activeScreen === 'dev-zone' ? 'text-[#0F172A]' : 'text-[var(--accent-cobalt)]'}`}
                   />
                   <span className="font-label text-label-md truncate">WryxOS</span>
                 </motion.button>
@@ -209,7 +222,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.96 }}
                   onClick={onOpenCreateZone}
-                  className="p-gutter-sm rounded-lg bg-dark-surface-container-lowest clay-inset border border-dashed border-dark-primary/45 hover:bg-dark-surface-container-high text-dark-primary flex items-center gap-gutter-xs text-left transition-colors duration-150"
+                  className="p-gutter-sm rounded-lg bg-[var(--bg-subtle)] border border-dashed border-[var(--accent-hover)] hover:bg-[var(--bg-hover)] text-[var(--accent-text)] flex items-center gap-gutter-xs text-left transition-colors duration-150"
                 >
                   <Icon name="add_circle" size={18} className="shrink-0" />
                   <span className="font-label text-label-sm whitespace-nowrap">Create Zone</span>
@@ -222,19 +235,18 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         {/* Vertical Navigation */}
         <nav
           aria-label="Workspace views"
-          className="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-dark-outline-variant/50"
+          className="flex flex-col gap-1 pt-gutter-sm border-t border-[var(--line)]"
         >
           <motion.button
             type="button"
             whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => onSelectScreen('overview')}
-            className={`flex items-center gap-gutter-md px-gutter-md py-1.5 rounded-full text-left transition-colors duration-150 ${
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left transition-colors duration-150 ${
               activeScreen === 'overview'
-                ? 'clay-surface-lime font-semibold'
-                : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
+                ? 'bg-[var(--accent-fill)] hover:bg-[var(--accent-hover)] text-[var(--on-accent)] font-bold'
+                : 'text-[var(--ink-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] font-medium'
             }`}
-            style={activeScreen === 'overview' ? { borderRadius: 'var(--r-chip)', color: 'var(--on-accent)' } : undefined}
           >
             <Icon name="dashboard" size={18} />
             <span className="font-label text-label-lg">Overview</span>
@@ -245,19 +257,18 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => onSelectScreen('inbox')}
-            className={`flex items-center justify-between gap-gutter-md px-gutter-md py-1.5 rounded-full text-left transition-colors duration-150 ${
+            className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left transition-colors duration-150 ${
               activeScreen === 'inbox'
-                ? 'clay-surface-lime font-semibold'
-                : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
+                ? 'bg-[var(--accent-fill)] hover:bg-[var(--accent-hover)] text-[var(--on-accent)] font-bold'
+                : 'text-[var(--ink-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] font-medium'
             }`}
-            style={activeScreen === 'inbox' ? { borderRadius: 'var(--r-chip)', color: 'var(--on-accent)' } : undefined}
           >
-            <span className="flex items-center gap-gutter-md">
+            <span className="flex items-center gap-2.5">
               <Icon name="inbox" size={18} />
               <span className="font-label text-label-lg">Inbox</span>
             </span>
             {unreadInboxCount > 0 && (
-              <span className="px-gutter-sm py-0.5 rounded-full bg-dark-primary-container text-dark-on-primary-container clay-btn-primary tabular-nums">
+              <span className="px-2 py-0.5 rounded-full bg-[var(--accent-fill)] text-[var(--on-accent)] font-semibold tabular-nums">
                 <span className="font-label text-label-sm">{unreadInboxCount}</span>
               </span>
             )}
@@ -268,19 +279,18 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => onSelectScreen('friends')}
-            className={`flex items-center justify-between gap-gutter-md px-gutter-md py-1.5 rounded-full text-left transition-colors duration-150 ${
+            className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left transition-colors duration-150 ${
               activeScreen === 'friends'
-                ? 'clay-surface-lime font-semibold'
-                : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
+                ? 'bg-[var(--accent-fill)] hover:bg-[var(--accent-hover)] text-[var(--on-accent)] font-bold'
+                : 'text-[var(--ink-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] font-medium'
             }`}
-            style={activeScreen === 'friends' ? { borderRadius: 'var(--r-chip)', color: 'var(--on-accent)' } : undefined}
           >
-            <span className="flex items-center gap-gutter-md">
+            <span className="flex items-center gap-2.5">
               <Icon name="group" size={18} />
               <span className="font-label text-label-lg">Friends</span>
             </span>
             {friendRequestCount > 0 && (
-              <span className="px-gutter-sm py-0.5 rounded-full bg-dark-primary-container text-dark-on-primary-container clay-btn-primary tabular-nums">
+              <span className="px-2 py-0.5 rounded-full bg-[var(--accent-fill)] text-[var(--on-accent)] font-semibold tabular-nums">
                 <span className="font-label text-label-sm">{friendRequestCount}</span>
               </span>
             )}
@@ -291,12 +301,11 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => onSelectScreen('discover')}
-            className={`flex items-center gap-gutter-md px-gutter-md py-1.5 rounded-full text-left transition-colors duration-150 ${
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left transition-colors duration-150 ${
               activeScreen === 'discover'
-                ? 'clay-surface-lime font-semibold'
-                : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
+                ? 'bg-[var(--accent-fill)] hover:bg-[var(--accent-hover)] text-[var(--on-accent)] font-bold'
+                : 'text-[var(--ink-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] font-medium'
             }`}
-            style={activeScreen === 'discover' ? { borderRadius: 'var(--r-chip)', color: 'var(--on-accent)' } : undefined}
           >
             <Icon name="explore" size={18} />
             <span className="font-label text-label-lg">Discover</span>
@@ -307,12 +316,11 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => onSelectScreen('party')}
-            className={`flex items-center gap-gutter-md px-gutter-md py-1.5 rounded-full text-left transition-colors duration-150 ${
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left transition-colors duration-150 ${
               activeScreen === 'party' || activeScreen === 'party-room'
-                ? 'clay-surface-lime font-semibold'
-                : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
+                ? 'bg-[var(--accent-fill)] hover:bg-[var(--accent-hover)] text-[var(--on-accent)] font-bold'
+                : 'text-[var(--ink-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] font-medium'
             }`}
-            style={activeScreen === 'party' || activeScreen === 'party-room' ? { borderRadius: 'var(--r-chip)', color: 'var(--on-accent)' } : undefined}
           >
             <Icon name="groups" size={18} />
             <span className="font-label text-label-lg">Parties</span>
@@ -323,99 +331,108 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => onSelectScreen('streams')}
-            className={`flex items-center gap-gutter-md px-gutter-md py-1.5 rounded-full text-left transition-colors duration-150 ${
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left transition-colors duration-150 ${
               activeScreen === 'streams' || activeScreen === 'replay-player'
-                ? 'clay-surface-lime font-semibold'
-                : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
+                ? 'bg-[var(--accent-fill)] hover:bg-[var(--accent-hover)] text-[var(--on-accent)] font-bold'
+                : 'text-[var(--ink-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] font-medium'
             }`}
-            style={activeScreen === 'streams' || activeScreen === 'replay-player' ? { borderRadius: 'var(--r-chip)', color: 'var(--on-accent)' } : undefined}
           >
             <Icon name="live_tv" size={18} />
-            <span className="font-label text-label-lg">Streams & Replays</span>
+            <span className="font-label text-label-lg">Streams &amp; Replays</span>
           </motion.button>
 
           <motion.button
             type="button"
             whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
-            onClick={() => onSelectScreen('music')}
-            className={`flex items-center justify-between gap-gutter-md px-gutter-md py-1.5 rounded-full text-left transition-colors duration-150 ${
+            aria-expanded={musicOpen}
+            aria-controls="sidebar-music-submenu"
+            onClick={() => {
+              if (!isMusicRoute) {
+                setMusicOpen(true);
+                onSelectScreen('music');
+              } else {
+                setMusicOpen((prev) => !prev);
+              }
+            }}
+            className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left transition-colors duration-150 ${
               activeScreen === 'music'
-                ? 'clay-surface-lime font-semibold'
-                : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
+                ? 'bg-[#A3E635] hover:bg-[#84CC16] text-[#0F172A] font-bold'
+                : 'text-[var(--ink-2)] hover:bg-[#F1F5F9] dark:hover:bg-[#1E2631] hover:text-[var(--ink)] font-medium'
             }`}
-            style={activeScreen === 'music' ? { borderRadius: 'var(--r-chip)', color: 'var(--on-accent)' } : undefined}
           >
-            <span className="flex items-center gap-gutter-md">
+            <span className="flex items-center gap-2.5 min-w-0">
               <Icon name="music_note" size={18} />
-              <span className="font-label text-label-lg">Music</span>
+              <span className="font-label text-label-lg truncate">Music</span>
             </span>
-            {isMusicPlaying && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-dark-tertiary-container text-dark-on-tertiary-container">
-                <Icon name="graphic_eq" size={13} />
-                <span className="font-label text-label-sm">Live</span>
-              </span>
-            )}
+            <span className="flex items-center gap-1.5 shrink-0">
+              {isMusicPlaying && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[var(--accent-lime-soft)] border border-[var(--accent-lime-border)] text-[var(--accent-text)]">
+                  <Icon name="graphic_eq" size={12} />
+                  <span className="font-label text-label-sm">Live</span>
+                </span>
+              )}
+              <motion.span
+                animate={{ rotate: musicOpen ? 0 : -90 }}
+                transition={silkTransition.fast}
+                className="inline-flex items-center justify-center"
+              >
+                <Icon name="keyboard_arrow_down" size={16} />
+              </motion.span>
+            </span>
           </motion.button>
 
-          <div className="flex flex-col gap-1 pl-4 ml-2 border-l border-dark-outline-variant/40">
-            <motion.button
-              type="button"
-              whileHover={{ x: 2 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => onSelectScreen('music-discover')}
-              className={`flex items-center gap-2 px-gutter-md py-1 rounded-lg text-left transition-colors duration-150 ${
-                activeScreen === 'music-discover' ||
-                activeScreen === 'music-artist' ||
-                activeScreen === 'music-album'
-                  ? 'bg-dark-surface-container text-dark-on-surface clay-pill'
-                  : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
-              }`}
-            >
-              <Icon
-                name="travel_explore"
-                size={16}
-                className={
-                  activeScreen === 'music-discover' ||
-                  activeScreen === 'music-artist' ||
-                  activeScreen === 'music-album'
-                    ? 'text-dark-secondary'
-                    : ''
-                }
-              />
-              <span className="font-label text-label-sm">Discover Music</span>
-            </motion.button>
-            <motion.button
-              type="button"
-              whileHover={{ x: 2 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => onSelectScreen('music-library')}
-              className={`flex items-center gap-2 px-gutter-md py-1 rounded-lg text-left transition-colors duration-150 ${
-                activeScreen === 'music-library'
-                  ? 'bg-dark-surface-container text-dark-on-surface clay-pill'
-                  : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
-              }`}
-            >
-              <Icon
-                name="library_music"
-                size={16}
-                className={activeScreen === 'music-library' ? 'text-dark-secondary' : ''}
-              />
-              <span className="font-label text-label-sm">Liked &amp; Playlists</span>
-            </motion.button>
-          </div>
+          <AnimatePresence initial={false}>
+            {musicOpen && (
+              <motion.div
+                id="sidebar-music-submenu"
+                {...silk.accordion}
+                className="overflow-hidden flex flex-col gap-0.5 pl-3.5 ml-3 border-l border-[var(--border-subtle)]"
+              >
+                <motion.button
+                  type="button"
+                  whileHover={{ x: 2 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => onSelectScreen('music-discover')}
+                  className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left transition-colors duration-150 ${
+                    activeScreen === 'music-discover' ||
+                    activeScreen === 'music-artist' ||
+                    activeScreen === 'music-album'
+                      ? 'bg-[#A3E635] text-[#0F172A] font-semibold'
+                      : 'text-[var(--ink-2)] hover:bg-[#F1F5F9] dark:hover:bg-[#1E2631] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  <Icon name="travel_explore" size={15} />
+                  <span className="font-label text-label-sm">Discover Music</span>
+                </motion.button>
+                <motion.button
+                  type="button"
+                  whileHover={{ x: 2 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => onSelectScreen('music-library')}
+                  className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left transition-colors duration-150 ${
+                    activeScreen === 'music-library'
+                      ? 'bg-[#A3E635] text-[#0F172A] font-semibold'
+                      : 'text-[var(--ink-2)] hover:bg-[#F1F5F9] dark:hover:bg-[#1E2631] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  <Icon name="library_music" size={15} />
+                  <span className="font-label text-label-sm">Liked &amp; Playlists</span>
+                </motion.button>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <motion.button
             type="button"
             whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => onSelectScreen('settings')}
-            className={`flex items-center gap-gutter-md px-gutter-md py-1.5 rounded-full text-left transition-colors duration-150 ${
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left transition-colors duration-150 ${
               activeScreen === 'settings'
-                ? 'clay-surface-lime font-semibold'
-                : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
+                ? 'bg-[var(--accent-fill)] hover:bg-[var(--accent-hover)] text-[var(--on-accent)] font-bold'
+                : 'text-[var(--ink-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] font-medium'
             }`}
-            style={activeScreen === 'settings' ? { borderRadius: 'var(--r-chip)', color: 'var(--on-accent)' } : undefined}
           >
             <Icon name="settings" size={18} />
             <span className="font-label text-label-lg">Settings</span>
@@ -424,7 +441,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       </div>
 
       {/* Bottom Now Playing Mini-Bar & User Profile Card */}
-      <div className="shrink-0 mt-gutter-xl pt-gutter-md border-t border-dark-outline-variant/50 flex flex-col gap-gutter-sm relative">
+      <div className="shrink-0 mt-gutter-xl pt-gutter-md border-t border-[var(--border-subtle)] flex flex-col gap-gutter-sm relative">
         <AnimatePresence>
           {activeTrack && activeScreen !== 'music' && (
             <motion.div
@@ -432,12 +449,12 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 8 }}
               transition={silkTransition.fast}
-              className="p-gutter-xs rounded-xl bg-dark-surface-container-lowest clay-inset flex items-center justify-between gap-gutter-xs border border-dark-secondary/25"
+              className="p-2 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] flex items-center justify-between gap-2"
             >
               <button
                 type="button"
                 onClick={() => onSelectScreen('music')}
-                className="flex items-center gap-gutter-xs min-w-0 flex-1 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+                className="flex items-center gap-2 min-w-0 flex-1 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-cobalt)]"
               >
                 <SafeImage
                   src={activeTrack.coverImage}
@@ -446,10 +463,10 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   className="w-8 h-8 rounded-lg object-cover shrink-0"
                 />
                 <div className="flex flex-col min-w-0">
-                  <span className="font-label text-label-sm text-dark-on-surface truncate leading-tight">
+                  <span className="font-label text-label-sm text-[var(--text-primary)] truncate leading-tight">
                     {activeTrack.title}
                   </span>
-                  <span className="font-body text-body-xs text-dark-secondary truncate leading-tight">
+                  <span className="font-body text-body-xs text-[var(--accent-cobalt)] truncate leading-tight">
                     {isMusicPlaying ? 'Playing · Music' : activeTrack.artist}
                   </span>
                 </div>
@@ -459,17 +476,17 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   type="button"
                   onClick={onToggleMusicPlay}
                   aria-label={isMusicPlaying ? 'Pause mini player' : 'Play mini player'}
-                  className="w-7 h-7 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+                  className="w-7 h-7 rounded-full bg-[var(--accent-lime)] hover:bg-[var(--accent-hover)] text-[#0F172A] flex items-center justify-center"
                 >
-                  <Icon name={isMusicPlaying ? 'pause' : 'play_arrow'} size={15} filled />
+                  <Icon name={isMusicPlaying ? 'pause' : 'play_arrow'} size={14} filled />
                 </button>
                 <button
                   type="button"
                   onClick={onNextMusicTrack}
                   aria-label="Next track mini player"
-                  className="w-7 h-7 rounded-lg bg-dark-surface-container clay-pill text-dark-on-surface-variant hover:text-dark-on-surface flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+                  className="w-7 h-7 rounded-full bg-[var(--bg-surface)] border border-[var(--line-strong)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center"
                 >
-                  <Icon name="skip_next" size={15} filled />
+                  <Icon name="skip_next" size={14} filled />
                 </button>
               </div>
             </motion.div>
@@ -481,9 +498,9 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             {profileMenuOpen && (
               <motion.div
                 {...silk.popoverUp}
-                className="absolute bottom-full mb-2 left-0 right-0 z-30 rounded-2xl bg-dark-surface-container clay-panel p-gutter-sm flex flex-col gap-gutter-xs"
+                className="absolute bottom-full mb-2 left-0 right-0 z-30 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-lg p-2 flex flex-col gap-1"
               >
-                <span className="px-gutter-sm py-1 font-label text-label-sm uppercase tracking-wider text-dark-on-surface-variant">
+                <span className="px-2.5 py-1 font-label text-label-xs uppercase tracking-wider text-[var(--text-secondary)]">
                   Presence Status
                 </span>
                 {(
@@ -501,36 +518,36 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       onChangeStatus(statusOption);
                       setProfileMenuOpen(false);
                     }}
-                    className={`flex items-center justify-between px-gutter-sm py-1.5 rounded-lg text-left font-body text-body-sm transition-colors ${
+                    className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left font-body text-body-sm transition-colors ${
                       userSettings.status === statusOption
-                        ? 'bg-dark-primary-container text-dark-on-primary-container'
-                        : 'text-dark-on-surface hover:bg-dark-surface-container-high'
+                        ? 'bg-[var(--accent-lime)] text-[#0F172A] font-semibold'
+                        : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
                     }`}
                   >
                     <span>{statusOption}</span>
                     {userSettings.status === statusOption && <Icon name="check" size={14} />}
                   </button>
                 ))}
-                <div className="border-t border-dark-outline-variant/40 my-1" />
+                <div className="border-t border-[var(--border-subtle)] my-1" />
                 <button
                   type="button"
                   onClick={() => {
                     setProfileMenuOpen(false);
                     onSelectScreen('admin-overview');
                   }}
-                  className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-lg text-dark-secondary hover:bg-dark-surface-container-high text-left font-label text-label-sm"
+                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[var(--accent-cobalt)] hover:bg-[var(--bg-hover)] text-left font-label text-label-sm"
                 >
                   <Icon name="admin_panel_settings" size={16} />
                   <span>Open Admin Console</span>
                 </button>
-                <div className="border-t border-dark-outline-variant/40 my-1" />
+                <div className="border-t border-[var(--border-subtle)] my-1" />
                 <button
                   type="button"
                   onClick={() => {
                     setProfileMenuOpen(false);
                     onSignOut();
                   }}
-                  className="flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-lg text-dark-error hover:bg-dark-surface-container-high text-left font-label text-label-sm"
+                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[var(--error-text)] hover:bg-[var(--error-bg)] text-left font-label text-label-sm"
                 >
                   <Icon name="logout" size={16} />
                   <span>Sign out</span>
@@ -539,48 +556,59 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             )}
           </AnimatePresence>
 
-          <div className="p-gutter-sm rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
+          <div className="p-2.5 rounded-xl bg-[var(--surface-nested)] border border-[var(--line)] flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => onSelectScreen('settings')}
-              className="flex items-center gap-gutter-sm min-w-0 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+              className="flex items-center gap-2.5 min-w-0 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-cobalt)]"
             >
               <div className="relative shrink-0">
                 {viewerUserId ? (
-                  // Shared avatar component: live profile picture with a
-                  // styled-initials fallback, same renderer as friends/chat.
                   <UserAvatar
                     userId={viewerUserId}
                     name={userSettings.displayName}
                     avatarUrl={userSettings.avatarUrl}
-                    className="w-10 h-10 rounded-full object-cover ring-2 ring-dark-primary/60"
-                    fallbackClassName="w-10 h-10 rounded-full ring-2 ring-dark-primary/60 bg-dark-secondary-container text-dark-on-secondary-container flex items-center justify-center font-headline"
+                    className="w-9 h-9 rounded-full object-cover ring-2 ring-[var(--status-online-border)]"
+                    fallbackClassName="w-9 h-9 rounded-full border border-[var(--status-online-border)] bg-[var(--status-online-soft)] text-[var(--status-online)] flex items-center justify-center font-bold text-[12px]"
                   />
                 ) : (
                   <SafeImage
                     src={resolveCustomImage(userSettings.avatarUrl, IMAGES.avatarDefault)}
                     alt={userSettings.displayName}
-                    fallbackText="TK"
-                    className="w-10 h-10 rounded-full object-cover ring-2 ring-dark-primary/60"
+                    fallbackText={initialsForName(userSettings.displayName)}
+                    fallbackClassName="bg-[var(--status-online-soft)] text-[var(--status-online)] border border-[var(--status-online-border)] font-bold"
+                    className="w-9 h-9 rounded-full object-cover ring-2 ring-[var(--status-online-border)]"
                   />
                 )}
                 <span
-                  className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-dark-surface-container ${
+                  className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-[var(--surface-nested)] ${
                     userSettings.status.startsWith('Do Not')
-                      ? 'bg-dark-error'
+                      ? 'bg-[var(--error-text)]'
                       : userSettings.status.startsWith('Away')
                       ? 'bg-warning'
-                      : 'bg-online'
+                      : 'bg-[var(--status-online)]'
                   }`}
                   aria-label="Status indicator"
                 />
               </div>
               <div className="flex flex-col min-w-0">
-                <span className="font-label text-label-lg text-dark-on-surface leading-tight truncate">
+                <span className="font-label text-[13px] font-semibold text-[var(--ink)] leading-tight truncate">
                   {userSettings.displayName}
                 </span>
-                <span className="font-body text-body-sm text-dark-tertiary truncate">
-                  {activeScreen === 'video-call' ? 'In Call · Sharing' : userSettings.status}
+                <span className="inline-flex items-center gap-1 font-body text-[11px] truncate">
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                      userSettings.status.startsWith('Do Not')
+                        ? 'bg-[var(--error-text)]'
+                        : userSettings.status.startsWith('Away')
+                        ? 'bg-warning'
+                        : 'bg-[var(--status-online)]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="text-[var(--ink-3)] truncate">
+                    {activeScreen === 'video-call' ? 'In Call · Sharing' : userSettings.status}
+                  </span>
                 </span>
               </div>
             </button>
@@ -590,9 +618,9 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               aria-expanded={profileMenuOpen}
               aria-haspopup="menu"
               onClick={() => setProfileMenuOpen((prev) => !prev)}
-              className="w-8 h-8 rounded-md flex items-center justify-center text-dark-on-surface-variant hover:bg-dark-surface-container-high transition-colors duration-150 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--ink-3)] hover:text-[var(--ink)] hover:bg-[var(--surface-hover)] transition-colors duration-150 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-cobalt)]"
             >
-              <Icon name="more_vert" size={18} />
+              <Icon name="more_horiz" size={16} />
             </button>
           </div>
         </div>

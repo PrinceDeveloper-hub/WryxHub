@@ -149,7 +149,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       value: friendsCount,
       hint: `${onlineFriendsCount} online now`,
       icon: 'group',
-      iconClass: 'text-online',
+      iconClass: 'text-[var(--status-online)]',
       onClick: undefined as (() => void) | undefined,
     },
     {
@@ -157,7 +157,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       value: onlineFriendsCount,
       hint: onlineFriendsCount > 0 ? 'Live presence' : 'No one online yet',
       icon: 'sensors',
-      iconClass: 'text-dark-secondary',
+      iconClass: 'text-[#0891B2] dark:text-[#45C9ED]',
       onClick: undefined as (() => void) | undefined,
     },
     {
@@ -165,15 +165,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       value: effectivePendingCount,
       hint: effectivePendingCount > 0 ? 'Waiting for your response' : 'All caught up',
       icon: 'person_add',
-      iconClass: 'text-dark-primary',
+      iconClass: 'text-[var(--accent-cobalt)]',
       onClick: focusFriendRequests,
     },
     {
       label: 'Unread DMs',
       value: unreadInboxCount,
       hint: unreadInboxCount > 0 ? 'Open Inbox to reply' : 'Inbox is clear',
-      icon: 'inbox',
-      iconClass: 'text-dark-tertiary',
+      icon: 'mail',
+      iconClass: 'text-[#65A30D] dark:text-[#B5F45C]',
       onClick: undefined as (() => void) | undefined,
     },
   ];
@@ -190,90 +190,91 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           onOpenMembers={focusFriendRequests}
         />
 
-        <section
+        <div
           aria-label="Workspace overview"
-          className="flex-1 min-h-0 flex flex-col gap-gutter-md overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
+          className="flex-1 min-h-0 flex flex-col gap-gutter-md overflow-y-auto pr-0.5"
         >
-          <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-            <div>
-              <h1 className="font-headline text-headline-md text-dark-on-surface">
-                Command Overview
-              </h1>
-              <p className="font-body text-body-sm text-dark-on-surface-variant">
-                Live counts from your WryxHub workspace.
-              </p>
+          {/* Section 1 — Command Overview Card */}
+          <section className="rounded-2xl bg-[var(--surface-solid)] border border-[var(--line)] shadow-xs p-6 flex flex-col gap-5 transition-colors duration-200">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="font-headline text-headline-md font-bold text-[var(--ink)]">
+                  Command Overview
+                </h1>
+                <p className="font-body text-body-sm text-[var(--ink-3)] mt-0.5">
+                  Live counts from your WryxHub workspace.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFindOpen(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--accent-fill)] hover:bg-[var(--accent-hover)] text-[var(--on-accent)] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-cobalt)]"
+              >
+                <Icon name="person_add" size={16} />
+                <span className="font-label text-label-sm whitespace-nowrap">+ Find Friends</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setFindOpen(true)}
-              className="inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:brightness-110 transition-[filter] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
-            >
-              <Icon name="person_add" size={16} />
-              <span className="font-label text-label-sm whitespace-nowrap">Find Friends</span>
-            </button>
-          </div>
 
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-gutter-sm">
-            {metrics.map((metric) =>
-              metric.onClick ? (
-                <button
-                  key={metric.label}
-                  type="button"
-                  onClick={metric.onClick}
-                  className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex flex-col gap-1 text-left hover:bg-dark-surface-container-high transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <span className="font-label text-label-md text-dark-on-surface-variant">
-                      {metric.label}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {metrics.map((metric) =>
+                metric.onClick ? (
+                  <button
+                    key={metric.label}
+                    type="button"
+                    onClick={metric.onClick}
+                    className="p-4 rounded-xl bg-[var(--surface-nested)] border border-[var(--line)] hover:bg-[var(--surface-hover)] flex flex-col gap-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-cobalt)]"
+                  >
+                    <div className="flex items-center justify-between w-full">
+                      <span className="font-label text-label-md text-[var(--ink-3)]">
+                        {metric.label}
+                      </span>
+                      <Icon name={metric.icon} size={18} className={metric.iconClass} />
+                    </div>
+                    <span className="font-headline text-2xl font-bold text-[var(--ink)] tabular-nums leading-tight">
+                      {metric.value}
                     </span>
-                    <Icon name={metric.icon} size={18} className={metric.iconClass} />
-                  </div>
-                  <span className="font-headline text-headline-lg text-dark-on-surface tabular-nums">
-                    {metric.value}
-                  </span>
-                  <span className="font-body text-body-sm text-dark-on-surface-variant tabular-nums">
-                    {metric.hint}
-                  </span>
-                </button>
-              ) : (
-                <article
-                  key={metric.label}
-                  className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex flex-col gap-1"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-label text-label-md text-dark-on-surface-variant">
-                      {metric.label}
+                    <span className="font-body text-body-sm text-[var(--ink-3)] tabular-nums">
+                      {metric.hint}
                     </span>
-                    <Icon name={metric.icon} size={18} className={metric.iconClass} />
-                  </div>
-                  <span className="font-headline text-headline-lg text-dark-on-surface tabular-nums">
-                    {metric.value}
-                  </span>
-                  <span className="font-body text-body-sm text-dark-on-surface-variant tabular-nums">
-                    {metric.hint}
-                  </span>
-                </article>
-              )
-            )}
-          </div>
+                  </button>
+                ) : (
+                  <article
+                    key={metric.label}
+                    className="p-4 rounded-xl bg-[var(--surface-nested)] border border-[var(--line)] hover:bg-[var(--surface-hover)] flex flex-col gap-1.5 transition-colors"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-label text-label-md text-[var(--ink-3)]">
+                        {metric.label}
+                      </span>
+                      <Icon name={metric.icon} size={18} className={metric.iconClass} />
+                    </div>
+                    <span className="font-headline text-2xl font-bold text-[var(--ink)] tabular-nums leading-tight">
+                      {metric.value}
+                    </span>
+                    <span className="font-body text-body-sm text-[var(--ink-3)] tabular-nums">
+                      {metric.hint}
+                    </span>
+                  </article>
+                )
+              )}
+            </div>
+          </section>
 
-          {/* Dedicated Inline Friend Requests section */}
-          <div
+          {/* Section 2 — Friend Requests Card */}
+          <section
             ref={requestsSectionRef}
             id="overview-friend-requests"
-            className={`flex flex-col gap-2 rounded-2xl transition-shadow duration-300 ${
-              highlightRequests
-                ? 'ring-2 ring-dark-secondary/70 ring-offset-2 ring-offset-dark-surface-container-low'
-                : ''
+            className={`rounded-2xl bg-[var(--surface-solid)] border border-[var(--line)] shadow-xs p-6 flex flex-col gap-4 transition-all duration-300 ${
+              highlightRequests ? 'ring-2 ring-[var(--accent-cobalt)]' : ''
             }`}
           >
-            <div className="flex items-center justify-between gap-gutter-sm">
-              <div className="flex items-center gap-gutter-xs">
-                <h2 className="font-headline text-headline-sm text-dark-on-surface">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <h2 className="font-headline text-headline-sm font-bold text-[var(--ink)]">
                   Friend Requests
                 </h2>
                 {visibleRequests.length > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-dark-primary-container/30 text-dark-primary font-mono text-mono-sm tabular-nums">
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--accent-lime-soft)] border border-[var(--accent-lime-border)] text-[var(--accent-text)] font-mono text-mono-sm tabular-nums">
                     {visibleRequests.length}
                   </span>
                 )}
@@ -281,37 +282,39 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <button
                 type="button"
                 onClick={() => setFindOpen(true)}
-                className="font-label text-label-sm text-dark-secondary hover:underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+                className="font-label text-label-sm font-medium text-[var(--accent-cobalt)] hover:underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-cobalt)]"
               >
                 + Add by handle
               </button>
             </div>
 
             {visibleRequests.length === 0 ? (
-              <div className="p-3.5 rounded-xl bg-dark-surface-container-lowest clay-inset flex flex-wrap items-center justify-between gap-gutter-sm">
-                <p className="font-body text-body-sm text-dark-on-surface-variant">
+              <div className="p-4 rounded-xl bg-[var(--surface-nested)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
+                <p className="font-body text-body-sm text-[var(--ink-3)]">
                   No pending friend requests right now — share your handle or click Find Friends to
                   connect!
                 </p>
                 <button
                   type="button"
                   onClick={() => setFindOpen(true)}
-                  className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill text-dark-secondary hover:bg-dark-surface-container-highest transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white dark:bg-[#161C24] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-50 hover:bg-slate-100 dark:hover:bg-[#1E2631] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]"
                 >
                   <Icon name="person_add" size={14} />
-                  <span className="font-label text-label-sm whitespace-nowrap">Find Friends</span>
+                  <span className="font-label text-label-sm font-medium whitespace-nowrap">
+                    Find Friends
+                  </span>
                 </button>
               </div>
             ) : (
-              <div className="flex flex-col gap-gutter-xs">
+              <div className="flex flex-col gap-2.5">
                 {visibleRequests.map((request) => {
                   const isBusy = busyRequestId === request.id;
                   return (
                     <article
                       key={request.id}
-                      className="p-3 rounded-xl bg-dark-surface-container clay-card flex flex-wrap items-center justify-between gap-gutter-sm"
+                      className="p-3.5 rounded-xl bg-[var(--surface-nested)] border border-[var(--line)] hover:bg-[var(--surface-hover)] flex flex-wrap items-center justify-between gap-3 transition-colors"
                     >
-                      <div className="flex items-center gap-gutter-sm min-w-0 flex-1">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
                         <UserAvatar
                           userId={request.user.id}
                           name={request.user.name}
@@ -320,20 +323,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                           className="w-9 h-9 rounded-full object-cover shrink-0"
                         />
                         <div className="flex flex-col min-w-0">
-                          <span className="font-title text-title-sm text-dark-on-surface truncate">
+                          <span className="font-title text-title-sm font-semibold text-[var(--ink)] truncate">
                             {request.user.name}
                           </span>
-                          <span className="font-body text-body-sm text-dark-on-surface-variant truncate">
+                          <span className="font-body text-body-sm text-[var(--ink-3)] truncate">
                             @{request.user.username}
                           </span>
                         </div>
                       </div>
-                      <div className="flex items-center gap-gutter-xs shrink-0">
+                      <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
                           disabled={isBusy}
                           onClick={() => void handleRespond(request.id, 'accept')}
-                          className="px-gutter-sm py-1.5 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary hover:brightness-110 transition-[filter] disabled:opacity-60 font-label text-label-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+                          className="px-3.5 py-1.5 rounded-full bg-[var(--accent-fill)] hover:bg-[var(--accent-hover)] text-[var(--on-accent)] font-semibold transition-colors disabled:opacity-60 font-label text-label-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-cobalt)]"
                         >
                           {isBusy ? 'Saving…' : 'Accept'}
                         </button>
@@ -341,7 +344,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                           type="button"
                           disabled={isBusy}
                           onClick={() => void handleRespond(request.id, 'decline')}
-                          className="px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-highest transition-colors disabled:opacity-60 font-label text-label-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+                          className="px-3.5 py-1.5 rounded-full bg-[var(--surface-solid)] border border-[var(--line-strong)] text-[var(--ink)] hover:bg-[var(--surface-hover)] transition-colors disabled:opacity-60 font-label text-label-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-cobalt)]"
                         >
                           Decline
                         </button>
@@ -351,30 +354,36 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 })}
               </div>
             )}
-          </div>
+          </section>
 
-          <div className="flex flex-col gap-2">
-            <h2 className="font-headline text-headline-sm text-dark-on-surface">Your Zones</h2>
+          {/* Section 3 — Your Zones Card */}
+          <section className="rounded-2xl bg-[var(--surface-solid)] border border-[var(--line)] shadow-xs p-6 flex flex-col gap-4 transition-colors duration-200">
+            <h2 className="font-headline text-headline-sm font-bold text-[var(--ink)]">
+              Your Zones
+            </h2>
             {visibleZones.length === 0 ? (
-              <p className="p-3.5 rounded-xl bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant">
+              <p className="p-4 rounded-xl bg-[var(--surface-nested)] border border-[var(--line)] font-body text-body-sm text-[var(--ink-3)]">
                 No zones yet. Create a zone to organise your spaces.
               </p>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {visibleZones.map((zone) => (
                   <article
                     key={zone.id}
-                    className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm"
+                    className="p-4 rounded-xl bg-[var(--surface-nested)] border border-[var(--line)] hover:bg-[var(--surface-hover)] flex items-center justify-between gap-3 transition-colors"
                   >
-                    <div className="flex items-center gap-gutter-sm min-w-0">
-                      <span className="w-9 h-9 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary flex items-center justify-center shrink-0">
-                        <Icon name={zone.icon} size={18} />
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-10 h-10 rounded-full bg-[var(--accent-fill)] text-[var(--on-accent)] flex items-center justify-center shrink-0">
+                        <Icon
+                          name={zone.id === 'general' ? 'chat' : zone.icon}
+                          size={18}
+                        />
                       </span>
                       <div className="flex flex-col min-w-0">
-                        <h3 className="font-title text-title-sm text-dark-on-surface truncate">
+                        <h3 className="font-title text-title-sm font-semibold text-[var(--ink)] truncate">
                           {zone.name}
                         </h3>
-                        <span className="font-body text-body-sm text-dark-on-surface-variant tabular-nums truncate">
+                        <span className="font-body text-body-sm text-[var(--ink-3)] tabular-nums truncate">
                           {zone.members?.filter((member) => member.online).length ?? 0} online •{' '}
                           {zone.messageCount} messages
                         </span>
@@ -383,91 +392,108 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectZone(zone.id)}
-                      className="px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill text-dark-secondary hover:bg-dark-surface-container-highest transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+                      className="px-3.5 py-1.5 rounded-full bg-white dark:bg-[#161C24] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-50 hover:bg-slate-100 dark:hover:bg-[#1E2631] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]"
                     >
-                      <span className="font-label text-label-sm">Enter</span>
+                      <span className="font-label text-label-sm font-medium">Enter</span>
                     </button>
                   </article>
                 ))}
               </div>
             )}
-          </div>
+          </section>
 
-          <div className="flex flex-col gap-2">
-            <h2 className="font-headline text-headline-sm text-dark-on-surface">Next Steps</h2>
+          {/* Section 4 — Next Steps Card */}
+          <section className="rounded-2xl bg-[var(--surface-solid)] border border-[var(--line)] shadow-xs p-6 flex flex-col gap-4 transition-colors duration-200">
+            <h2 className="font-headline text-headline-sm font-bold text-[var(--ink)]">
+              Next Steps
+            </h2>
             {friendsCount === 0 ? (
-              <div className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex flex-wrap items-center justify-between gap-gutter-sm">
-                <div className="flex flex-col min-w-0">
-                  <span className="font-title text-title-sm text-dark-on-surface">
-                    No friends yet — share your username or invite link to connect!
+              <div className="p-4 rounded-xl bg-[var(--surface-nested)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-col min-w-0 gap-0.5">
+                  <span className="font-title text-title-sm font-semibold text-[var(--ink)]">
+                    No friends yet — share your handle or invite link to connect!
                   </span>
-                  <span className="font-body text-body-sm text-dark-on-surface-variant">
+                  <span className="font-body text-body-sm text-[var(--ink-3)]">
                     Find people by @username or email, then message or call after they accept.
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setFindOpen(true)}
-                  className="px-gutter-sm py-1.5 rounded-lg bg-dark-primary-container text-dark-on-primary-container clay-btn-primary shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+                  className="px-4 py-1.5 rounded-full bg-[var(--accent-fill)] hover:bg-[var(--accent-hover)] text-[var(--on-accent)] font-semibold shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-cobalt)]"
                 >
                   <span className="font-label text-label-sm">Find Friends</span>
                 </button>
               </div>
             ) : (
-              <div className="p-3.5 rounded-xl bg-dark-surface-container clay-card flex flex-wrap items-center justify-between gap-gutter-sm">
-                <div className="flex flex-col min-w-0">
-                  <span className="font-title text-title-sm text-dark-on-surface">
+              <div className="p-4 rounded-xl bg-[var(--surface-nested)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-col min-w-0 gap-0.5">
+                  <span className="font-title text-title-sm font-semibold text-[var(--ink)]">
                     {onlineFriendsCount > 0
                       ? `${onlineFriendsCount} friend${onlineFriendsCount === 1 ? '' : 's'} online`
                       : 'Friends are offline right now'}
                   </span>
-                  <span className="font-body text-body-sm text-dark-on-surface-variant">
+                  <span className="font-body text-body-sm text-[var(--ink-3)]">
                     Open Friends to message, call or add more people.
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigate('friends')}
-                  className="px-gutter-sm py-1.5 rounded-lg bg-dark-surface-container-high clay-pill text-dark-secondary shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+                  className="px-4 py-1.5 rounded-full bg-white dark:bg-[#161C24] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-50 hover:bg-slate-100 dark:hover:bg-[#1E2631] shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]"
                 >
-                  <span className="font-label text-label-sm">Open Friends</span>
+                  <span className="font-label text-label-sm font-medium">Open Friends</span>
                 </button>
               </div>
             )}
-          </div>
-        </section>
+          </section>
+        </div>
       </MotionMain>
 
       <MotionAside
         aria-label="Live activity"
-        className="h-full flex flex-col gap-gutter-sm overflow-y-auto rounded-2xl bg-dark-surface-container-low clay-panel p-gutter-md"
+        className="h-full flex flex-col gap-4 overflow-y-auto rounded-2xl bg-[var(--surface-solid)] border border-[var(--line)] shadow-xs p-5 transition-colors duration-200"
       >
-        <div className="flex items-center justify-between">
-          <h2 className="font-headline text-headline-sm text-dark-on-surface">Squad Pulse</h2>
-          <span className="px-gutter-xs py-1 rounded-full bg-dark-tertiary-container text-dark-on-tertiary-container">
-            <span className="font-label text-label-sm">Live</span>
-          </span>
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-headline text-headline-sm font-bold text-[var(--ink)]">
+              Squad Pulse
+            </h2>
+            <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent-lime-soft)] border border-[var(--accent-lime-border)] text-[var(--accent-text)] font-label text-label-sm font-semibold">
+              Live
+            </span>
+          </div>
+          <p className="font-body text-body-sm text-[var(--ink-3)]">
+            {`${effectivePendingCount} pending request${effectivePendingCount === 1 ? '' : 's'} • ${onlineFriendsCount} online`}
+          </p>
         </div>
-        <p className="p-3 rounded-xl bg-dark-surface-container-lowest clay-inset font-body text-body-sm text-dark-on-surface-variant">
-          {friendsCount === 0 && effectivePendingCount === 0
-            ? 'No recent activity yet. Add a friend to start messaging and calling.'
-            : `${effectivePendingCount} pending request${effectivePendingCount === 1 ? '' : 's'} • ${onlineFriendsCount} online`}
-        </p>
-        <div className="p-3 rounded-xl bg-dark-surface-container clay-card flex items-center justify-between gap-gutter-sm">
-          <div className="flex flex-col">
-            <span className="font-label text-label-sm text-dark-on-surface">Friends</span>
-            <span className="font-body text-body-sm text-dark-tertiary tabular-nums">
-              {friendsCount} total • {onlineFriendsCount} online
+
+        <div className="p-4 rounded-xl bg-[var(--surface-nested)] border border-[var(--line)] hover:bg-[var(--surface-hover)] flex items-center justify-between gap-3 transition-colors">
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <span className="font-label text-label-md font-semibold text-[var(--ink)]">
+              Friends
+            </span>
+            <span className="font-body text-body-sm text-[var(--ink-3)] tabular-nums">
+              {friendsCount} total •{' '}
+              <span className="font-medium text-[var(--status-online)]">
+                {onlineFriendsCount} online
+              </span>
             </span>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('friends')}
-            className="px-gutter-xs py-1 rounded-lg bg-dark-surface-container-lowest clay-inset font-mono text-mono-sm text-dark-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary/60"
+            className="px-3 py-1 rounded-full bg-white dark:bg-[#161C24] border border-slate-300 dark:border-slate-700 font-label text-label-sm font-medium text-slate-900 dark:text-slate-50 hover:bg-slate-100 dark:hover:bg-[#1E2631] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]"
           >
             Open
           </button>
         </div>
+
+        {effectivePendingCount === 0 && friendsCount === 0 && (
+          <p className="p-3.5 rounded-xl bg-[var(--surface-nested)] border border-[var(--line)] font-body text-body-sm text-[var(--ink-3)]">
+            No recent activity yet. Add a friend to start messaging and calling.
+          </p>
+        )}
       </MotionAside>
 
       <AnimatePresence>
@@ -635,7 +661,7 @@ const FindFriendsModal: React.FC<FindFriendsModalProps> = ({
             <button
               type="submit"
               disabled={!backendEnabled || !trimmed || busyKey === 'identifier'}
-              className="px-gutter-md py-2.5 rounded-xl bg-light-primary-container hover:bg-light-primary dark:bg-dark-primary-container text-white clay-btn-primary font-label text-label-sm whitespace-nowrap shrink-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary-container dark:focus-visible:ring-dark-secondary"
+              className="px-4 py-2.5 rounded-full bg-[var(--accent-fill)] hover:bg-[var(--accent-hover)] text-[var(--on-accent)] font-semibold font-label text-label-sm whitespace-nowrap shrink-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-cobalt)]"
             >
               {busyKey === 'identifier' ? 'Sending…' : 'Send'}
             </button>
@@ -695,10 +721,10 @@ const FindFriendsModal: React.FC<FindFriendsModalProps> = ({
                       type="button"
                       disabled={!backendEnabled || isSent || isBusy}
                       onClick={() => void sendToUser(person)}
-                      className={`px-gutter-sm py-1.5 rounded-lg font-label text-label-sm whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary-container dark:focus-visible:ring-dark-secondary ${
+                      className={`px-3.5 py-1.5 rounded-full font-label text-label-sm whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-cobalt)] ${
                         isSent
-                          ? 'bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container'
-                          : 'bg-light-primary-container hover:bg-light-primary dark:bg-dark-primary-container text-white clay-btn-primary disabled:opacity-60'
+                          ? 'bg-[var(--accent-lime-soft)] border border-[var(--accent-lime-border)] text-[var(--accent-text)]'
+                          : 'bg-[var(--accent-fill)] hover:bg-[var(--accent-hover)] text-[var(--on-accent)] font-semibold disabled:opacity-60'
                       }`}
                     >
                       {isSent ? 'Sent' : isBusy ? 'Sending…' : 'Add'}
