@@ -1149,7 +1149,7 @@ export const SupabaseBackendProvider: React.FC<{ children: React.ReactNode }> = 
           8000
         );
         let call = null;
-        for (let attempt = 0; attempt < 6 && !call; attempt += 1) {
+        for (let attempt = 0; attempt < 2 && !call; attempt += 1) {
           call = await withTimeout(
             invokeApi<any>('calls.getByClientKey', {
               clientKey,
@@ -1172,24 +1172,8 @@ export const SupabaseBackendProvider: React.FC<{ children: React.ReactNode }> = 
           (person: any) => String(person._id) === String(selfParticipantId ?? '')
         );
 
-        // TURN is optional: mint relay credentials server-side (env-driven) so
-        // mobile/cross-NAT calls can fall back to a relay. Unconfigured
-        // deployments simply get the public STUN list back.
-        let iceServers: RTCIceServer[] = DEFAULT_ICE_SERVERS;
-        try {
-          const turn = await withTimeout(
-            invokeApi<any>('signaling.getTurnCredentials', {
-              name: caller.name,
-              email: caller.email,
-            }),
-            5000
-          );
-          if (turn?.iceServers?.length) {
-            iceServers = turn.iceServers as RTCIceServer[];
-          }
-        } catch (error) {
-          console.warn('[wryxhub webrtc] TURN unavailable; using STUN only', error);
-        }
+        // Pure peer-to-peer WebRTC: public STUN only, no TURN relay.
+        const iceServers: RTCIceServer[] = DEFAULT_ICE_SERVERS;
 
         return {
           configured: true,
