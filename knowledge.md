@@ -27,9 +27,11 @@ Root folders **not** part of the root build/typecheck:
 pnpm install      # install dependencies (pnpm-lock.yaml)
 pnpm dev          # Vite dev server
 pnpm typecheck    # tsc -b — main gate (tsconfig.app.json + tsconfig.node.json)
-pnpm test         # tsx --test src/utils/*.test.ts (node:test, 28 files, 202 tests)
+pnpm test         # tsx --test src/utils/*.test.ts (node:test)
 pnpm build        # tsc -b && vite build
 pnpm preview      # serve dist/
+pnpm build:wasm   # Rust/WASM via bash + wasm-pack (not normal UI work)
+pnpm build:studio # same for wryxstudio
 supabase db push                  # apply supabase/migrations
 supabase functions deploy api jamendo study-files
 ```
@@ -88,7 +90,7 @@ nginx.conf, vercel.json static deploy config
 - Clients have SELECT-only RLS; all writes go through the `api` function. RLS helpers in the migration: `app_clerk_sub`, `app_user_id`, crew/party membership, `app_call_participates`. RLS expects Clerk session tokens with `role: "authenticated"` and `sub` = Clerk user id.
 - 73 normalized tables, UUID primary keys, snake_case columns mapped to camelCase fields via `supabase/functions/_shared/schemaMap.ts`. Cross-record references stay text natural keys (no FK constraints), resolved through `entity_registry`.
 - `src/lib/backend.ts` defines the UI↔backend bridge (`BackendActions`) plus a no-op fallback. `src/lib/backendSupabase.tsx` implements it (`SupabaseBackendProviders`), wraps errors in a boundary that falls back to the local demo, and logs failures via `fire()`. Backend data overrides demo state when present (`backendInbox ?? state.inbox`).
-- `src/lib/supabase/client.ts` creates the client (Clerk JWT via `accessToken`, `persistSession: false`). `src/lib/supabase/api.ts` (`invokeApi`) calls Edge Functions and races every call with an 8s timeout (`BackendApiError`). `src/lib/supabase/live.ts` (`useApiQuery`) refetches on Supabase Realtime Postgres Changes and removes its channel on unmount.
+- `src/lib/supabase/client.ts` creates the client (Clerk JWT via `accessToken`, `persistSession: false`). `src/lib/supabase/api.ts` (`invokeApi`) calls Edge Functions, races every call with a 10s default timeout (`BackendApiError`), caps concurrent calls at 4, and retries transient gateway/CORS errors for `dedupe: true` reads. `src/lib/supabase/live.ts` (`useApiQuery`) refetches on Supabase Realtime Postgres Changes and removes its channel on unmount. When reading `/admin/*` or new backend calls, keep client and server checks in sync.
 - `supabase/config.toml` sets `verify_jwt = false`; each Edge Function verifies the Clerk JWT itself (JWKS via `AUTH_THIRD_PARTY_CLERK_DOMAIN`). Never trust a client-supplied role.
 - Storage buckets: `avatars`, `community-images`, `inbox-attachments`, `study-files`; uploads go directly to Supabase Storage (15 MB cap).
 - Edge Function secrets (`supabase secrets set ...`, never `VITE_*`): `AUTH_THIRD_PARTY_CLERK_DOMAIN`, `CLERK_SECRET_KEY`, `RESEND_API_KEY`, `JAMENDO_CLIENT_ID`, optional `TURN_*`, `APP_SITE_URL`. `SUPABASE_SERVICE_ROLE_KEY` is injected automatically.
@@ -143,7 +145,7 @@ nginx.conf, vercel.json static deploy config
 ## Styling and conventions
 
 - Tailwind 4 tokens are in `src/index.css` (`--color-dark-*`, `--font-*`, `gutter-*`) with `@utility` classes: `clay-panel`, `clay-card`, `clay-pill`, `clay-inset`, `clay-btn-primary`, plus `clay-btn-teal`, `clay-btn-danger`. Reuse them; avoid raw hex or arbitrary spacing in app UI. Scoped cinematic CSS (`boot.css`, `study.css`) is the exception and uses literal colors.
-- Icons are Material Symbols ligatures via `src/components/Icon.tsx` (render the name as text); lucide is installed but secondary. Shared class strings live in `src/lib/ui.ts`.
+- Icons: `src/components/Icon.tsx` maps Material-style icon names to `lucide-react` SVGs (no icon font, no ligature text). Add missing names to `ICON_MAP`. Shared class strings live in `src/lib/ui.ts`.
 - Workspace mutations go through `setState` in `App.tsx`; there is no store or query library for demo state.
 - Theming: `src/lib/theme.ts` (`initTheme` before first render). PostHog via `src/lib/posthog.tsx` (`VITE_POSTHOG_KEY`).
 
@@ -153,8 +155,8 @@ nginx.conf, vercel.json static deploy config
 - A brand-new account starts from `createFreshState()` in `App.tsx`: its own profile, the default zone catalog owned by it (`ownDefaultZones` in `src/utils/freshWorkspace.ts`), and **no history** (no messages, inbox, notifications or moderation rows). Backend rows keyed by `ownerKey` keep accounts isolated.
 - Inbox edits persist per account; live backend threads still win when configured.
 - Other storage keys: `wryx-session`, `wryx-accounts`, theme keys (`wryxhub-theme`, `wryx-theme`, `freebuff-theme`).
-- **Supabase callers can hang:** `invokeApi` already races every call with an 8s timeout; `src/pages/Login.tsx` races `checkUsername` / `registerUser` with 5s timeouts. Add the same guard to any new caller that can hang.
+- **Supabase callers can hang:** `invokeApi` already races every call with a 10s default timeout; `src/pages/Login.tsx` races `checkUsername` / `registerUser` with 5s timeouts. Add the same guard to any new caller that can hang.
 - `src/main.tsx` reloads once on `vite:preloadError` (new deploy/chunk replaced) and, in dev, self-heals a stale Clerk dev-browser token; keep the reload throttles.
 - Vite's watcher ignores `.tmp-chrome/` and `.tmp-*` (Windows-locked headless Chrome files) and dev responses send `Cache-Control: no-store`; dev startup unregisters stale service workers and clears `wryxos-cache-*`. Keep all of it.
-- Deploy is static: `pnpm build` → copy `dist/` to `/var/www/wryxhub` with root `nginx.conf` (SPA fallback, `/healthz`). `vercel.json` runs `pnpm build` and rewrites all paths to `/index.html`; set `VITE_*` vars in Vercel project env. Supabase migrations/functions deploy separately (`supabase db push`, `supabase functions deploy`).
+- Deploy is static: `pnpm build` → copy `dist/` to `/var/www/wryxhub` with root `nginx.conf` (SPA fallback, `/healthz`). `vercel.json` runs `pnpm build` and rewrites all paths to `/index.html`; set `VITE_*` vars in Vercel project env. Supabase migrations/functions deploy separately (`supabase db push`, `supabase functions deploy`). Before deploying, run `pnpm build` on the exact commit being deployed: a merge leftover (conflict markers like `<<<<<<<`) in tracked `src/` files breaks the TypeScript build with TS1185.
 - The shell is Git Bash on Windows: use POSIX commands and forward-slash paths.
