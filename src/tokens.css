@@ -1,163 +1,206 @@
 /*
- * WryxHub Claymorphism Design Tokens — Single source of truth.
- * Dark: warm matte graphite (#1E201C on #111210)
- * Light: warm matte bone (#F6F3EC on #EDEAE2)
- * Single signal accent: acid green lime (#B7F34A)
- * Zero purple, zero Google Fonts, opaque 3D clay surfaces.
- *
- * IMPORTANT: All clay surface component classes live inside `@layer components`
- * so Tailwind v4 `@layer utilities` (`absolute`, `fixed`, `inset-0`, etc.)
- * ALWAYS take precedence over `position: relative`.
+ * WryxHub Industrial Precision Design Tokens — Single source of truth.
+ * Dieter Rams / Teenage Engineering / Linear-inspired hardware-software aesthetic.
+ * Light Mode: Warm anodized aluminum & archival drafting paper (#F4F3EF / #EAE8E1 / #141413)
+ * Dark Mode:  Obsidian matte carbon & phosphor telemetry (#0B0C0E / #131519 / #F2F2F0)
+ * Accents:    Safety Orange / Warm Amber (#E85D04 / #FF6B00) & Precision Cobalt / Cyan (#0066FF / #38BDF8)
+ * Zero Google Fonts, hairline borders, physical detents, 2.5% film grain.
  */
 
 :root {
-  /* Light mode — Warm bone clay */
-  --bg: #EDEAE2;
-  --surface: #F6F3EC;
-  --surface-raised: #FBFAF7;
-  --surface-2: #E6E1D6;
-  --line: rgba(17, 18, 16, 0.12);
-  --line-strong: rgba(17, 18, 16, 0.22);
-  --ink: #111210;
-  --ink-2: #3A3D36;
-  --ink-3: #4E5249;
-  --accent-fill: #B7F34A;
-  --accent-text: #345E00;
-  --on-accent: #0E1204;
-  --error-text: #B42318;
+  /* Light mode — Warm alabaster #F5F5F0 + frosted crystal glass */
+  --bg: #F5F5F0;
+  --surface: rgba(255, 255, 255, 0.78);
+  --surface-solid: #FFFFFF;
+  --surface-raised: rgba(255, 255, 255, 0.82);
+  --surface-2: rgba(229, 229, 223, 0.72);
+  --surface-well: #E5E5DF;
+  --line: rgba(17, 24, 39, 0.09);
+  --line-strong: rgba(17, 24, 39, 0.18);
+  --ink: #111827;
+  --ink-2: #374151;
+  --ink-3: #6B7280;
 
-  /* Named clay base tones */
-  --clay-graphite: #1E201C;
-  --clay-lime: #B7F34A;
-  --clay-bone: #F6F3EC;
+  /* Light accents: #65A30D / #4D7C0F olive-lime + #0284C7 cerulean blue */
+  --accent-fill: #A3E635;
+  --accent-text: #4D7C0F;
+  --on-accent: #0B0D12;
+  --accent-cobalt: #0284C7;
+  --accent-cobalt-soft: rgba(2, 132, 199, 0.10);
+  --accent-orange-soft: rgba(101, 163, 13, 0.16);
+  --status-live: #65A30D;
+  --error-text: #DC2626;
 
-  /* Clay gradients (155deg: +8% top-left -> base 45% -> -10% bottom-right) */
-  --clay-bg-raised: linear-gradient(155deg, #FFFFFF 0%, #FBFAF7 45%, #EAE5DA 100%);
-  --clay-bg-sunken: linear-gradient(155deg, #DCD6C9 0%, #E8E3D8 55%, #F2EFE7 100%);
-  --clay-bg-lime: linear-gradient(155deg, #CBFB70 0%, #B7F34A 45%, #9AD82E 100%);
-  --clay-bg-graphite: linear-gradient(155deg, #2B2E28 0%, #1E201C 45%, #151714 100%);
+  /* Tactile hardware gradients & shadows */
+  --clay-graphite: #15191F;
+  --clay-lime: #B5F45C;
+  --clay-bone: #EFECE6;
 
-  /* Toggle track & raised active thumb (light: --ink on bright bone thumb) */
-  --track-bg: linear-gradient(155deg, #D5CFC2 0%, #E2DDD2 60%, #ECE8DF 100%);
-  --thumb-bg: linear-gradient(155deg, #FFFFFF 0%, #FBFAF7 55%, #F1EDE5 100%);
-  --thumb-ink: #111210;
+  --clay-bg-raised: linear-gradient(180deg, #FAF8F4 0%, #F7F5F0 100%);
+  --clay-bg-sunken: linear-gradient(180deg, #E2DED5 0%, #EAE6DD 100%);
+  --clay-bg-lime: linear-gradient(180deg, #C2F77B 0%, #B4F461 100%);
+  --clay-bg-graphite: linear-gradient(180deg, #222220 0%, #141413 100%);
+
+  /* Toggle track & machined aluminum thumb */
+  --track-bg: linear-gradient(180deg, #DFDCD2 0%, #E9E7DF 100%);
+  --thumb-bg: linear-gradient(180deg, #FFFFFF 0%, #F4F3EF 100%);
+  --thumb-ink: #141413;
   --thumb-shadow:
-    0 5px 12px -2px rgba(80, 64, 40, 0.34),
-    0 1px 3px rgba(80, 64, 40, 0.2),
-    inset 0 2px 1px rgba(255, 255, 255, 0.96);
+    0 1px 2px rgba(20, 20, 19, 0.14),
+    0 4px 10px -2px rgba(20, 20, 19, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 
-  /* Warm tactile clay shadows */
+  /* Specular hairline & machined shadow */
   --clay-shadow-raised:
-    inset 0 2px 1px rgba(255, 255, 255, 0.9),
-    inset 0 -10px 18px rgba(120, 100, 70, 0.22),
-    0 28px 48px -16px rgba(80, 64, 40, 0.28),
-    0 6px 14px -6px rgba(80, 64, 40, 0.22);
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 1px 2px rgba(20, 20, 19, 0.05),
+    0 12px 32px -12px rgba(20, 20, 19, 0.10);
   --clay-shadow-raised-hover:
-    inset 0 2px 1px rgba(255, 255, 255, 0.95),
-    inset 0 -10px 18px rgba(120, 100, 70, 0.24),
-    0 36px 60px -16px rgba(80, 64, 40, 0.34),
-    0 10px 20px -6px rgba(80, 64, 40, 0.26);
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    0 4px 12px rgba(20, 20, 19, 0.08),
+    0 20px 44px -14px rgba(20, 20, 19, 0.14);
   --clay-shadow-sunken:
-    inset 0 4px 10px rgba(80, 64, 40, 0.26),
-    inset 0 -2px 4px rgba(255, 255, 255, 0.8);
+    inset 0 1px 3px rgba(20, 20, 19, 0.10),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.75);
   --clay-shadow-lime:
-    inset 0 2px 2px rgba(255, 255, 255, 0.55),
-    inset 0 -10px 18px rgba(62, 111, 0, 0.28),
-    0 24px 42px -14px rgba(62, 111, 0, 0.35),
-    0 6px 14px -6px rgba(14, 18, 4, 0.2);
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 1px 2px rgba(14, 18, 4, 0.14),
+    0 10px 24px -8px rgba(140, 224, 44, 0.42);
 
-  /* Radii */
-  --r-card: 28px;
+  /* Architectural Radii */
+  --r-card: 16px;
   --r-chip: 999px;
-  --r-input: 20px;
-  --r-tile: 22px;
-  --radius-sm: 20px;
-  --radius-md: 22px;
+  --r-input: 10px;
+  --r-tile: 12px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
   --radius-full: 9999px;
 
   /* 3D mirrors */
-  --scene-fog: #EDEAE2;
-  --scene-desk: #2A2C28;
-  --scene-bezel: #111210;
+  --scene-fog: #F4F3EF;
+  --scene-desk: #D9D6CC;
+  --scene-bezel: #141413;
 
-  /* Typography — zero Google Fonts */
-  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "Cascadia Code", Consolas, ui-monospace, monospace;
+  /* Bespoke Zero-Dependency Typography */
+  --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI", sans-serif;
+  --font-body: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "SF Mono", "JetBrains Mono", "Fira Code", ui-monospace, Menlo, Monaco, Consolas, monospace;
 
   /* Motion */
-  --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --dur-hover: 180ms;
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-hover: 160ms;
   --dur-reveal: 380ms;
   --dur-slow: 600ms;
 
-  /* Clay grain URI (inline SVG noise) */
+  /* Matte film grain URI */
   --clay-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 .dark {
-  /* Dark mode — Matte graphite clay */
-  --bg: #111210;
-  --surface: #1E201C;
-  --surface-raised: #242621;
-  --surface-2: #151714;
-  --line: rgba(237, 234, 226, 0.08);
-  --line-strong: rgba(237, 234, 226, 0.16);
-  --ink: #EDEAE2;
-  --ink-2: #C8C5BC;
-  --ink-3: #A2A096;
-  --accent-fill: #B7F34A;
-  --accent-text: #B7F34A;
-  --on-accent: #0E1204;
-  --error-text: #FF8A80;
+  /* Dark mode — Deep obsidian #0B0D10 & restrained translucent glass #15191F */
+  --bg: #0B0D10;
+  --surface: rgba(21, 25, 31, 0.76);
+  --surface-solid: #15191F;
+  --surface-raised: rgba(21, 25, 31, 0.80);
+  --surface-2: rgba(14, 17, 22, 0.84);
+  --surface-well: #0E1116;
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --ink: #F5F6F7;
+  --ink-2: #A2A7AF;
+  --ink-3: #6E7480;
 
-  --clay-bg-raised: linear-gradient(155deg, #2A2D27 0%, #1E201C 45%, #141613 100%);
-  --clay-bg-sunken: linear-gradient(155deg, #0D0E0C 0%, #141613 55%, #1B1D19 100%);
-  --clay-bg-lime: linear-gradient(155deg, #CBFB70 0%, #B7F34A 45%, #9AD82E 100%);
+  --accent-fill: #B5F45C;
+  --accent-text: #B5F45C;
+  --on-accent: #0B0D10;
+  --accent-cobalt: #45C9ED;
+  --accent-cobalt-soft: rgba(69, 201, 237, 0.10);
+  --accent-orange-soft: rgba(181, 244, 92, 0.14);
+  --status-live: #B5F45C;
+  --error-text: #F87171;
 
-  /* Dark toggle track & distinct bone raised thumb (--bg #111210 text) */
-  --track-bg: linear-gradient(155deg, #0C0D0B 0%, #141613 60%, #1A1C18 100%);
-  --thumb-bg: linear-gradient(155deg, #F8F6F0 0%, #EDEAE2 55%, #D9D5CA 100%);
-  --thumb-ink: #111210;
+  --clay-bg-raised: linear-gradient(180deg, rgba(23, 27, 34, 0.90) 0%, rgba(16, 19, 24, 0.88) 100%);
+  --clay-bg-sunken: linear-gradient(180deg, #0D1014 0%, #12161C 100%);
+  --clay-bg-lime: linear-gradient(180deg, #C2F873 0%, #B5F45C 100%);
+
+  --track-bg: linear-gradient(180deg, #0D1014 0%, #12161C 100%);
+  --thumb-bg: linear-gradient(180deg, #242933 0%, #1B1F27 100%);
+  --thumb-ink: #F5F6F7;
   --thumb-shadow:
-    0 5px 14px -2px rgba(0, 0, 0, 0.7),
-    inset 0 2px 1px rgba(255, 255, 255, 0.9),
-    inset 0 -3px 6px rgba(80, 64, 40, 0.22);
+    0 2px 6px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 
   --clay-shadow-raised:
-    inset 0 2px 1px rgba(255, 255, 255, 0.10),
-    inset 0 -10px 18px rgba(0, 0, 0, 0.45),
-    0 28px 48px -16px rgba(0, 0, 0, 0.65),
-    0 6px 14px -6px rgba(0, 0, 0, 0.5);
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 14px 34px -14px rgba(0, 0, 0, 0.72);
   --clay-shadow-raised-hover:
-    inset 0 2px 1px rgba(255, 255, 255, 0.14),
-    inset 0 -10px 18px rgba(0, 0, 0, 0.5),
-    0 38px 62px -16px rgba(0, 0, 0, 0.78),
-    0 12px 22px -6px rgba(0, 0, 0, 0.58);
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 4px 12px rgba(0, 0, 0, 0.5),
+    0 20px 46px -14px rgba(0, 0, 0, 0.82);
   --clay-shadow-sunken:
-    inset 0 5px 12px rgba(0, 0, 0, 0.62),
-    inset 0 -1px 2px rgba(255, 255, 255, 0.08);
+    inset 0 1px 4px rgba(0, 0, 0, 0.7),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04);
   --clay-shadow-lime:
-    inset 0 2px 2px rgba(255, 255, 255, 0.52),
-    inset 0 -10px 18px rgba(48, 86, 0, 0.34),
-    0 26px 46px -14px rgba(183, 243, 74, 0.24),
-    0 6px 16px -6px rgba(0, 0, 0, 0.55);
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 1px 3px rgba(0, 0, 0, 0.55),
+    0 10px 24px -8px rgba(181, 244, 92, 0.34);
 
-  --scene-fog: #111210;
+  --scene-fog: #0B0D10;
 }
 
 @layer components {
   .wryx-workshop {
-    background-color: var(--bg);
+    background-color: transparent;
     color: var(--ink);
     font-family: var(--font-body);
+    letter-spacing: -0.011em;
+    line-height: 1.6;
+  }
+
+  /* Typographic hierarchy */
+  .type-display {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    font-optical-sizing: auto;
+  }
+
+  .type-body {
+    font-family: var(--font-body);
+    letter-spacing: -0.011em;
+    line-height: 1.6;
+  }
+
+  .type-telemetry {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* Industrial smoked/aluminum glass surface */
+  .ind-glass {
+    background-color: var(--surface);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid var(--line);
+    box-shadow: var(--clay-shadow-raised);
+    border-radius: var(--r-card);
+  }
+
+  .ind-well {
+    background-color: var(--surface-2);
+    border: 1px solid var(--line);
+    box-shadow: var(--clay-shadow-sunken);
+    border-radius: var(--r-input);
   }
 
   .clay-scrim-left {
     background: linear-gradient(
       90deg,
-      color-mix(in srgb, var(--bg) 80%, transparent) 0%,
-      color-mix(in srgb, var(--bg) 52%, transparent) 55%,
+      color-mix(in srgb, var(--bg) 50%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 22%, transparent) 55%,
       transparent 100%
     );
   }
@@ -165,25 +208,28 @@
   .clay-toggle-track {
     background-image: var(--track-bg);
     box-shadow: var(--clay-shadow-sunken);
+    border: 1px solid var(--line);
     border-radius: var(--r-chip);
-    border: 0;
   }
 
   .clay-thumb-active {
     background-image: var(--thumb-bg);
     box-shadow: var(--thumb-shadow);
     color: var(--thumb-ink);
+    border: 1px solid var(--line);
     border-radius: var(--r-chip);
-    border: 0;
   }
 
   .clay-surface-raised {
     position: relative;
+    background-color: var(--surface);
     background-image: var(--clay-bg-raised);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
     box-shadow: var(--clay-shadow-raised);
     border-radius: var(--r-card);
-    border: 0;
-    transition: transform 180ms var(--ease-ui), box-shadow 180ms var(--ease-ui);
+    border: 1px solid var(--line);
+    transition: transform 160ms var(--ease-ui), box-shadow 160ms var(--ease-ui), border-color 160ms var(--ease-ui);
   }
 
   .clay-surface-raised::after {
@@ -192,27 +238,29 @@
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
-    opacity: 0.04;
+    opacity: 0.025;
     background-image: var(--clay-grain);
     background-size: 140px 140px;
   }
 
   .clay-surface-raised-hover:hover {
-    transform: translateY(-3px) scale(1.01);
+    transform: translateY(-2px);
+    border-color: var(--line-strong);
     box-shadow: var(--clay-shadow-raised-hover);
   }
 
   .clay-surface-raised-hover:active {
-    transform: scale(0.97);
+    transform: translateY(1px) scale(0.985);
     box-shadow: var(--clay-shadow-sunken);
-    transition-duration: 120ms;
+    transition-duration: 100ms;
   }
 
   .clay-surface-sunken {
+    background-color: var(--surface-2);
     background-image: var(--clay-bg-sunken);
     box-shadow: var(--clay-shadow-sunken);
     border-radius: var(--r-input);
-    border: 0;
+    border: 1px solid var(--line);
   }
 
   .clay-surface-lime {
@@ -221,80 +269,71 @@
     box-shadow: var(--clay-shadow-lime);
     color: var(--on-accent);
     border-radius: var(--r-card);
-    border: 0;
-    transition: transform 180ms var(--ease-ui), box-shadow 180ms var(--ease-ui);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    transition: transform 160ms var(--ease-ui), box-shadow 160ms var(--ease-ui), filter 160ms var(--ease-ui);
   }
 
-  .clay-surface-lime::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    opacity: 0.04;
-    background-image: var(--clay-grain);
-    background-size: 140px 140px;
+  .clay-surface-lime:hover {
+    filter: brightness(1.06);
   }
 
   .clay-surface-lime:active {
-    transform: scale(0.97);
-    box-shadow: inset 0 5px 12px rgba(48, 86, 0, 0.35), inset 0 -1px 2px rgba(255, 255, 255, 0.4);
-    transition-duration: 120ms;
+    transform: translateY(1px) scale(0.98);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+    transition-duration: 100ms;
   }
 
   .clay-surface-graphite {
     position: relative;
     background-image: var(--clay-bg-graphite);
-    color: #EDEAE2;
+    color: #F2F2F0;
     box-shadow:
-      inset 0 2px 1px rgba(255, 255, 255, 0.12),
-      inset 0 -10px 18px rgba(0, 0, 0, 0.48),
-      0 22px 36px -12px rgba(0, 0, 0, 0.52);
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      0 8px 20px -8px rgba(0, 0, 0, 0.55);
     border-radius: var(--r-chip);
-    border: 0;
-    transition: transform 180ms var(--ease-ui), box-shadow 180ms var(--ease-ui);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    transition: transform 160ms var(--ease-ui), box-shadow 160ms var(--ease-ui);
   }
 
   .clay-surface-graphite:active {
-    transform: scale(0.97);
+    transform: translateY(1px) scale(0.98);
     box-shadow: var(--clay-shadow-sunken);
-    transition-duration: 120ms;
+    transition-duration: 100ms;
   }
 
   .clay-glare {
     background: radial-gradient(
       360px circle at var(--mx, 50%) var(--my, 50%),
-      rgba(255, 255, 255, 0.14),
+      rgba(0, 102, 255, 0.06),
       transparent 65%
     );
   }
 
   .dark .clay-glare {
     background: radial-gradient(
-      340px circle at var(--mx, 50%) var(--my, 50%),
-      rgba(183, 243, 74, 0.08),
+      360px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(56, 189, 248, 0.08),
       transparent 65%
     );
   }
 
   .wryx-dot-pattern {
-    background-image: radial-gradient(var(--line-strong) 1px, transparent 1px);
-    background-size: 22px 22px;
+    background-image: radial-gradient(var(--line) 1px, transparent 1px);
+    background-size: 20px 20px;
   }
 
   .wryx-focus:focus-visible {
-    outline: 2px solid var(--accent-text);
+    outline: 2px solid var(--accent-cobalt);
     outline-offset: 2px;
   }
 
-  /* Auth primary CTA: lime clay in dark mode, --ink with --bg text in light mode */
   .auth-btn-primary {
     background-color: var(--ink);
     color: var(--bg);
     box-shadow: var(--clay-shadow-raised);
     border-radius: var(--r-chip);
-    border: 0;
-    transition: transform 180ms var(--ease-ui), box-shadow 180ms var(--ease-ui);
+    border: 1px solid var(--line-strong);
+    transition: transform 160ms var(--ease-ui), box-shadow 160ms var(--ease-ui);
   }
 
   .dark .auth-btn-primary {
@@ -304,7 +343,7 @@
   }
 
   .auth-btn-primary:focus-visible {
-    outline: 2px solid var(--accent-text);
+    outline: 2px solid var(--accent-cobalt);
     outline-offset: 2px;
   }
 
@@ -313,7 +352,7 @@
     box-shadow: var(--clay-shadow-sunken);
     border-radius: var(--r-input);
     color: var(--ink);
-    border: 0;
+    border: 1px solid var(--line);
   }
 
   .auth-input::placeholder {
@@ -321,16 +360,16 @@
   }
 
   .auth-input:focus-visible {
-    outline: 2px solid var(--accent-text);
+    outline: 2px solid var(--accent-cobalt);
     outline-offset: 1px;
   }
 }
 
-/* Flickering full-screen 3% film grain overlay (`steps(4)`) */
+/* Subtle 2.5% film/matte grain overlay */
 @keyframes wryx-grain-shift {
   0% { transform: translate(0, 0); }
-  25% { transform: translate(-2%, 1.5%); }
-  50% { transform: translate(1.5%, -2%); }
+  25% { transform: translate(-1.5%, 1%); }
+  50% { transform: translate(1%, -1.5%); }
   75% { transform: translate(-1%, -1%); }
   100% { transform: translate(0, 0); }
 }
@@ -341,13 +380,13 @@
   inset: -4%;
   pointer-events: none;
   z-index: 60;
-  opacity: 0.03;
+  opacity: 0.014;
   background-image: var(--clay-grain);
   background-size: 160px 160px;
-  animation: wryx-grain-shift 0.48s steps(4) infinite;
+  animation: wryx-grain-shift 0.55s steps(4) infinite;
 }
 
-/* Dual dark/light clay bridge for auth & workspace shells using tokens.css vars only. */
+/* Dual dark/light bridge for auth & workspace shells using tokens.css vars only. */
 .auth-theme-scope,
 .workspace-theme-scope {
   background-color: var(--bg);
@@ -358,8 +397,7 @@
 .auth-theme-scope .clay-card,
 .workspace-theme-scope .clay-panel,
 .workspace-theme-scope .clay-card {
-  background-image: var(--clay-bg-raised);
-  background-color: var(--surface);
+  background-color: var(--surface-solid);
   box-shadow: var(--clay-shadow-raised);
   border-color: var(--line);
 }
@@ -403,7 +441,7 @@
 .auth-theme-scope button:focus-visible,
 .workspace-theme-scope input:focus-visible,
 .workspace-theme-scope button:focus-visible {
-  outline: 2px solid var(--accent-text);
+  outline: 2px solid var(--accent-cobalt);
   outline-offset: 2px;
 }
 
@@ -420,7 +458,7 @@
 .workspace-theme-scope .bg-dark-surface-container-low,
 .workspace-theme-scope .bg-dark-surface-container,
 .workspace-theme-scope .bg-dark-surface-container-high {
-  background-color: var(--surface);
+  background-color: var(--surface-solid);
 }
 
 .auth-theme-scope .bg-dark-surface-container-lowest,
@@ -462,13 +500,36 @@
   border-color: var(--line);
 }
 
-/* Ensure body always respects active light/dark token */
-body {
-  background-color: var(--bg);
-  color: var(--ink);
+/* Magic UI Border Beam & Shimmer Keyframes */
+@keyframes border-beam-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
-/* Hide native cursor on desktop when custom clay cursor is active */
+@keyframes shimmer-sweep {
+  0% { transform: translateX(-140%) skewX(-18deg); }
+  100% { transform: translateX(240%) skewX(-18deg); }
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  background-color: var(--bg);
+}
+
+body {
+  background-color: transparent;
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+
 @media (pointer: fine) and (min-width: 768px) {
   .wryx-custom-cursor-active,
   .wryx-custom-cursor-active a,

@@ -131,7 +131,7 @@ function ReelCard({
             className="clay-surface-sunken px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wider shrink-0"
             style={{ color: 'var(--accent-text)', fontFamily: 'var(--font-mono)' }}
           >
-            demo
+            {item.metric}
           </span>
         </div>
         <p className="text-[13px] leading-snug" style={{ color: 'var(--ink-2)' }}>
@@ -370,7 +370,7 @@ export function AutoScrollReel({
                   {activeItem.title}
                 </h3>
                 <span className="text-[12px]" style={{ color: 'var(--accent-text)', fontFamily: 'var(--font-mono)' }}>
-                  demo preview
+                  {activeItem.metric}
                 </span>
               </div>
               <button

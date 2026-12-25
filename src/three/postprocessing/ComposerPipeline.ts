@@ -5,6 +5,12 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { QualityTier } from '../core/types';
 
+export interface ComposerPipelineOptions {
+  bloomStrength?: number;
+  bloomRadius?: number;
+  bloomThreshold?: number;
+}
+
 /**
  * Restrained post-processing pipeline using selective low-strength bloom.
  * Automatically skipped on mobile/low quality tiers so performance stays crisp
@@ -23,7 +29,8 @@ export class ComposerPipeline {
     camera: THREE.PerspectiveCamera,
     width: number,
     height: number,
-    quality: QualityTier
+    quality: QualityTier,
+    options: ComposerPipelineOptions = {}
   ) {
     this.renderer = renderer;
     this.scene = scene;
@@ -45,12 +52,12 @@ export class ComposerPipeline {
     const renderPass = new RenderPass(scene, camera);
     composer.addPass(renderPass);
 
-    // Ultra-restrained filmic bloom: only true highlights kiss the lens; text stays razor-sharp.
+    // Filmic bloom tuned by caller; defaults stay ultra-restrained for the workstation scene.
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(safeW, safeH),
-      quality === 'high' ? 0.12 : 0.08,
-      0.26,
-      0.94
+      options.bloomStrength ?? (quality === 'high' ? 0.12 : 0.08),
+      options.bloomRadius ?? 0.26,
+      options.bloomThreshold ?? 0.94
     );
     composer.addPass(bloomPass);
 

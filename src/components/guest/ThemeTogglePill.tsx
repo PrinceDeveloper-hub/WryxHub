@@ -10,9 +10,11 @@ import { useTheme } from '../../hooks/useTheme';
 export function ThemeTogglePill({
   layoutId = 'theme-thumb',
   className = '',
+  compact = false,
 }: {
   layoutId?: string;
   className?: string;
+  compact?: boolean;
 }) {
   const { isDark, setTheme } = useTheme();
 
@@ -20,7 +22,7 @@ export function ThemeTogglePill({
     <div
       role="group"
       aria-label="Theme toggle"
-      className={`clay-toggle-track inline-flex items-center p-1 rounded-full ${className}`}
+      className={`clay-toggle-track inline-flex items-center rounded-full ${compact ? 'h-[32px] p-[3px] gap-[2px]' : 'p-1'} ${className}`}
     >
       {(['light', 'dark'] as const).map((t) => {
         const active = (t === 'dark') === isDark;
@@ -33,7 +35,11 @@ export function ThemeTogglePill({
             data-active={active ? 'true' : 'false'}
             onClick={() => setTheme(t)}
             aria-pressed={active}
-            className="relative px-2.5 py-1 rounded-full inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors wryx-focus"
+            className={`relative rounded-full inline-flex items-center font-medium transition-colors wryx-focus ${
+              compact
+                ? 'h-[26px] px-[9px] gap-[4px] text-[11px]'
+                : 'px-2.5 py-1 gap-1.5 text-[11px] font-semibold'
+            }`}
             style={{
               color: active ? 'var(--thumb-ink)' : 'var(--ink-2)',
               fontFamily: 'var(--font-mono)',
@@ -47,7 +53,11 @@ export function ThemeTogglePill({
                 aria-hidden="true"
               />
             )}
-            <Icon className="relative z-10 w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <Icon
+              className={`relative z-10 shrink-0 ${compact ? 'w-[13px] h-[13px]' : 'w-4 h-4'}`}
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span className="relative z-10 capitalize">{t}</span>
           </button>
         );

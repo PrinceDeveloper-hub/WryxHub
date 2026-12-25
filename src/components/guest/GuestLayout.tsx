@@ -1,29 +1,20 @@
-import React, { Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  ArrowUpRight,
   Compass,
   LayoutDashboard,
   LogIn,
   LogOut,
-  Menu,
-  Package,
-  Radio,
-  Rocket,
-  ScrollText,
   UserPlus,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../lib/auth';
 import { useTheme } from '../../hooks/useTheme';
-import { useLenisScroll, type MotionSpeedMode, type WorkstationConfigId } from '../../three';
+import { useLenisScroll, sceneStore, type MotionSpeedMode, type WorkstationConfigId } from '../../three';
 import { ClayCursor, PerfOverlay, RouteTransitionWipe } from './ClayMotion';
-import { ThemeTogglePill } from './ThemeTogglePill';
-
-const LazyWryxSceneCanvas = React.lazy(() =>
-  import('../../three/components/WryxSceneCanvas').then((m) => ({ default: m.WryxSceneCanvas }))
-);
+import { CosmicEnvironment } from './CosmicEnvironment';
+import { GUEST_NAV_ITEMS, Navbar } from './hero/Navbar';
 
 export interface GuestOutletContext {
   sceneConfig: WorkstationConfigId;
@@ -31,13 +22,6 @@ export interface GuestOutletContext {
   motionSpeed: MotionSpeedMode;
   setMotionSpeed: (speed: MotionSpeedMode) => void;
 }
-
-const GUEST_NAV_ITEMS = [
-  { path: '/', label: 'Launchpad', Icon: Rocket },
-  { path: '/manifesto', label: 'Manifesto', Icon: ScrollText },
-  { path: '/arsenal', label: 'Arsenal', Icon: Package },
-  { path: '/signal', label: 'Signal', Icon: Radio },
-] as const;
 
 const ROUTE_TO_CONFIG: Record<string, WorkstationConfigId> = {
   '/': 'studio',
@@ -66,6 +50,10 @@ export function GuestLayout() {
   useLenisScroll();
 
   useEffect(() => {
+    sceneStore.setMotionSpeed(motionSpeed);
+  }, [motionSpeed]);
+
+  useEffect(() => {
     setMobileMenuOpen(false);
     const mapped = ROUTE_TO_CONFIG[pathname];
     if (mapped) setSceneConfig(mapped);
@@ -91,168 +79,32 @@ export function GuestLayout() {
     navigate(to);
   };
 
+  const isLaunchpad = pathname === '/';
+
   return (
     <MotionConfig reducedMotion="user">
-      <div className="wryx-workshop wryx-grain relative min-h-screen w-full flex flex-col">
+      <div className="wryx-workshop wryx-grain relative min-h-screen w-full flex flex-col overflow-x-clip">
         <ClayCursor />
         <RouteTransitionWipe pathname={pathname} />
         <PerfOverlay />
 
-        {/* Persistent 6-layer Three.js scene — lazy-loaded */}
-        <Suspense
-          fallback={
-            <div
-              aria-hidden="true"
-              className="fixed inset-0 z-0 pointer-events-none"
-              style={{ backgroundColor: 'var(--bg)' }}
-            />
-          }
-        >
-          <LazyWryxSceneCanvas
-            configId={sceneConfig}
-            motionSpeed={motionSpeed}
-            onConfigChange={setSceneConfig}
-          />
-        </Suspense>
-
-        {/* Left-50% readability scrim (--bg 80% -> transparent) */}
-        <div
-          aria-hidden="true"
-          className="clay-scrim-left pointer-events-none fixed inset-y-0 left-0 w-1/2 z-[1]"
+        {/* Single persistent edge-to-edge cosmic universe & hero 3D communication core
+            shared seamlessly across ALL guest routes (/ , /manifesto, /arsenal, /signal). */}
+        <CosmicEnvironment
+          showHeroCore={isLaunchpad}
+          configId={sceneConfig}
+          motionSpeed={motionSpeed}
         />
 
-        {/* Single raised clay pill navigation bar */}
-        <header className="sticky top-0 z-40 w-full px-3 sm:px-6 lg:px-10 pt-3">
-          <div
-            className="clay-surface-raised w-full max-w-[1440px] mx-auto h-16 px-4 sm:px-5 flex items-center justify-between gap-4"
-            style={{ borderRadius: 'var(--r-chip)' }}
-          >
-            <button
-              type="button"
-              data-cursor="Home"
-              onClick={() => handleNavigate('/')}
-              className="flex items-center gap-2.5 shrink-0 wryx-focus rounded-full"
-            >
-              <span
-                className="clay-surface-lime w-8 h-8 rounded-full flex items-center justify-center shrink-0 font-bold text-[13px]"
-                style={{ fontFamily: 'var(--font-mono)' }}
-                aria-hidden="true"
-              >
-                W
-              </span>
-              <span
-                className="text-[17px] font-semibold tracking-tight whitespace-nowrap"
-                style={{ color: 'var(--ink)', fontFamily: 'var(--font-display)' }}
-              >
-                WryxHub
-              </span>
-            </button>
-
-            <nav aria-label="Guest navigation" className="hidden lg:flex items-center gap-1.5">
-              {GUEST_NAV_ITEMS.map(({ path, label, Icon }) => {
-                const active = pathname === path;
-                return (
-                  <button
-                    key={path}
-                    type="button"
-                    data-nav-link
-                    data-active={active ? 'true' : 'false'}
-                    data-cursor="Open"
-                    aria-current={active ? 'page' : undefined}
-                    onClick={() => handleNavigate(path)}
-                    className="relative px-4 py-1.5 rounded-full text-[14px] font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap wryx-focus"
-                    style={{ color: active ? 'var(--on-accent)' : 'var(--ink-2)' }}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="nav-active-pill"
-                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                        className="clay-surface-lime absolute inset-0 rounded-full -z-0"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <Icon className="relative z-10 w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                    <span className="relative z-10">{label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-
-            {/* Right side: ONLY Theme toggle, Sign In / Sign Out, and Open Workspace */}
-            <div className="hidden lg:flex items-center gap-2.5 shrink-0">
-              <ThemeTogglePill layoutId="nav-theme-thumb" />
-
-              {isSignedIn ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={handleSignOut}
-                    className="clay-surface-raised clay-surface-raised-hover h-9 px-3.5 rounded-full text-[13px] font-medium inline-flex items-center gap-1.5 wryx-focus"
-                    style={{ borderRadius: 'var(--r-chip)', color: 'var(--ink)' }}
-                  >
-                    <LogOut className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Sign Out</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-cursor="Open"
-                    onClick={() => handleNavigate('/app')}
-                    className="clay-surface-lime h-9 px-4 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 wryx-focus"
-                    style={{ borderRadius: 'var(--r-chip)' }}
-                  >
-                    <span>Open Workspace</span>
-                    <ArrowUpRight className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    data-cursor="Open"
-                    onClick={() => handleNavigate('/login')}
-                    className="clay-surface-raised clay-surface-raised-hover h-9 px-3.5 rounded-full text-[13px] font-medium inline-flex items-center gap-1.5 wryx-focus"
-                    style={{ borderRadius: 'var(--r-chip)', color: 'var(--ink)' }}
-                  >
-                    <LogIn className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Sign In</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-cursor="Open"
-                    onClick={() => handleNavigate('/login?mode=signup')}
-                    className="clay-surface-lime h-9 px-4 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 wryx-focus"
-                    style={{ borderRadius: 'var(--r-chip)' }}
-                  >
-                    <span>Open Workspace</span>
-                    <ArrowUpRight className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  </button>
-                </>
-              )}
-            </div>
-
-            <div className="flex lg:hidden items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => handleNavigate(isSignedIn ? '/app' : '/login?mode=signup')}
-                className="clay-surface-lime h-9 px-3.5 rounded-full text-[13px] font-semibold inline-flex items-center gap-1 wryx-focus"
-                style={{ borderRadius: 'var(--r-chip)' }}
-              >
-                <span>{isSignedIn ? 'Workspace' : 'Join'}</span>
-                <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen((o) => !o)}
-                aria-expanded={mobileMenuOpen}
-                aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
-                className="clay-surface-raised w-9 h-9 rounded-full inline-flex items-center justify-center wryx-focus"
-                style={{ borderRadius: 'var(--r-chip)', color: 'var(--ink)' }}
-              >
-                {mobileMenuOpen ? <X className="w-4 h-4" strokeWidth={1.75} /> : <Menu className="w-4 h-4" strokeWidth={1.75} />}
-              </button>
-            </div>
-          </div>
-        </header>
+        {/* Compact centered floating capsule navbar */}
+        <Navbar
+          pathname={pathname}
+          isSignedIn={Boolean(isSignedIn)}
+          mobileMenuOpen={mobileMenuOpen}
+          onToggleMobileMenu={() => setMobileMenuOpen((o) => !o)}
+          onNavigate={handleNavigate}
+          onSignOut={handleSignOut}
+        />
 
         {/* Mobile slide-over drawer (no motion toggle in nav/drawer) */}
         <AnimatePresence>
@@ -355,8 +207,12 @@ export function GuestLayout() {
           )}
         </AnimatePresence>
 
-        {/* Main content floating cleanly over the always-alive 6-layer Three.js scene */}
-        <div className="relative z-10 flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10">
+        {/* Main content: full-bleed viewport background with centered inner content */}
+        <div
+          className={`relative z-10 flex-1 w-full ${
+            isLaunchpad ? '' : 'max-w-[1184px] mx-auto px-[20px] sm:px-[32px]'
+          }`}
+        >
           <Outlet
             context={
               {
@@ -369,8 +225,8 @@ export function GuestLayout() {
           />
         </div>
 
-        {/* Raised clay footer */}
-        <footer className="relative z-10 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pb-8 mt-20">
+        {/* Raised footer aligned to the 1184px content grid */}
+        <footer className="relative z-10 w-full max-w-[1184px] mx-auto px-[20px] sm:px-[32px] pb-8 mt-20 pointer-events-auto">
           <div className="clay-surface-raised p-8 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-8">
             <div className="md:col-span-6 flex flex-col gap-2.5">
               <div className="flex items-center gap-2.5">

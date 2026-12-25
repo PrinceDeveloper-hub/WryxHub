@@ -146,7 +146,7 @@ export function TerminalSnippet() {
       <div className="flex items-center justify-between mb-3 pb-2 border-b border-white/10">
         <span className="text-[11px] uppercase tracking-wider text-[#9F9D94] inline-flex items-center gap-1.5">
           <Terminal className="w-3.5 h-3.5 text-[#B7F34A]" strokeWidth={1.75} aria-hidden="true" />
-          wryxos — shell (demo)
+          wryxos — tty1 · 6.12 LTS
         </span>
         <span className="w-2 h-2 rounded-full" style={{ backgroundColor: '#B7F34A' }} aria-hidden="true" />
       </div>

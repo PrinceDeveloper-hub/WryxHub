@@ -7,6 +7,13 @@ import { prefersReducedMotion } from '../utils/capabilities';
 
 gsap.registerPlugin(ScrollTrigger);
 
+let activeLenis: Lenis | null = null;
+
+/** Returns the site's active Lenis instance (null under reduced motion or outside GuestLayout). */
+export function getActiveLenis(): Lenis | null {
+  return activeLenis;
+}
+
 /**
  * Integrates Lenis smooth scrolling cleanly with GSAP ScrollTrigger and feeds
  * normalized scroll progress + live velocity directly into `sceneStore` without
@@ -23,6 +30,7 @@ export function useLenisScroll(): void {
       smoothWheel: true,
       touchMultiplier: 1.4,
     });
+    activeLenis = lenis;
 
     lenis.on('scroll', (instance: { progress: number; velocity: number }) => {
       ScrollTrigger.update();
@@ -39,6 +47,7 @@ export function useLenisScroll(): void {
 
     return () => {
       gsap.ticker.remove(tick);
+      if (activeLenis === lenis) activeLenis = null;
       lenis.destroy();
     };
   }, []);

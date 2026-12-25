@@ -42,17 +42,19 @@ export interface InteractableEntry {
   meta: InteractableMeta;
 }
 
-/** Strict matte workshop palette — zero purple anywhere. */
+/** Industrial Dieter Rams / Teenage Engineering palette */
 export const WRYX_PALETTE = {
-  graphite: 0x111210,
-  surfaceDark: 0x181916,
-  deskGraphite: 0x2a2c28,
-  bone: 0xedeae2,
-  surfaceLight: 0xfbfaf7,
-  inkLight: 0x111210,
-  accent: 0xb7f34a,
-  accentDarkText: 0x3e6f00,
-  muted: 0x5e6258,
+  graphite: 0x0b0c0e,
+  surfaceDark: 0x131519,
+  deskGraphite: 0x1a1d23,
+  bone: 0xf4f3ef,
+  surfaceLight: 0xfaf9f5,
+  inkLight: 0x141413,
+  accent: 0xb4f461,
+  accentLight: 0x8ce02c,
+  cobalt: 0x0284c7,
+  cyan: 0x38bdf8,
+  muted: 0x6e6d67,
 } as const;
 
 export const MOTION_SPEED_SCALE: Record<MotionSpeedMode, number> = {
@@ -73,7 +75,7 @@ export const WORKSTATION_CONFIGS: readonly WorkstationConfigSpec[] = [
     label: 'Studio Wide',
     eyebrow: 'Workspace overview',
     caption: 'Curved desk, live monitor UI, wireless headset, and quiet node graph framed on the right third.',
-    metric: 'FOV 28 · demo',
+    metric: '35mm · f/2.8 · 11.4ms',
     desktopPose: {
       position: [2.6, 1.55, 7.6],
       target: [-1.22, 0.36, -0.08],
@@ -96,7 +98,7 @@ export const WORKSTATION_CONFIGS: readonly WorkstationConfigSpec[] = [
     label: 'Command Display',
     eyebrow: 'Main screen focus',
     caption: 'Pushes toward the curved monitor so you can read the active rooms, audio wave, and feed.',
-    metric: 'Screen view · demo',
+    metric: '34" OLED · 144Hz',
     desktopPose: {
       position: [0.22, 0.92, 4.1],
       target: [-0.42, 0.62, -0.18],
@@ -119,7 +121,7 @@ export const WORKSTATION_CONFIGS: readonly WorkstationConfigSpec[] = [
     label: 'Spatial Audio',
     eyebrow: 'Voice hardware',
     caption: 'Swings toward the wireless headset and acoustic bar readout.',
-    metric: 'Voice view · demo',
+    metric: '48kHz PCM · Opus',
     desktopPose: {
       position: [2.85, 0.95, 3.85],
       target: [0.72, 0.48, 0.08],
@@ -142,7 +144,7 @@ export const WORKSTATION_CONFIGS: readonly WorkstationConfigSpec[] = [
     label: 'Workbench',
     eyebrow: 'WryxOS terminal surface',
     caption: 'Low angle across the keyboard and shell window.',
-    metric: 'Shell view · demo',
+    metric: 'TTY1 · WryxOS 6.12',
     desktopPose: {
       position: [-1.45, 0.98, 4.35],
       target: [-0.36, 0.34, 0.12],

@@ -2,6 +2,14 @@ export { WryxSceneEngine } from './core/WryxSceneEngine';
 export { RendererManager } from './core/RendererManager';
 export { AssetManager } from './core/AssetManager';
 export { WryxSceneCanvas } from './components/WryxSceneCanvas';
+export { Hero3DCanvas } from './components/Hero3DCanvas';
+export { VoiceCoreScene } from './scenes/VoiceCoreScene';
+export { CommunicationCore3DScene } from './scenes/CommunicationCore3D';
+export { NetworkNodes } from './scenes/NetworkNodes';
+export { CosmicEngine } from './cosmic/CosmicEngine';
+export { StarfieldLayer } from './cosmic/StarfieldLayer';
+export { AtmosphericBackdrop } from './cosmic/AtmosphericBackdrop';
+export { CommunicationCoreGroup } from './cosmic/CommunicationCoreGroup';
 export { useLenisScroll } from './hooks/useLenisScroll';
 export { sceneStore, useSceneStore } from './core/sceneStore';
 export {

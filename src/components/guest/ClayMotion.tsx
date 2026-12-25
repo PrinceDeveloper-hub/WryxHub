@@ -271,7 +271,7 @@ export function KineticHeadline({
       style={{ skewY: smoothSkew, transformOrigin: 'left center', ...style }}
     >
       {lines.map((line, i) => (
-        <span key={line} className="block overflow-hidden pb-1 -mb-1">
+        <span key={line} className="block pb-1.5">
           <span
             data-kline
             className="inline-block relative will-change-transform"

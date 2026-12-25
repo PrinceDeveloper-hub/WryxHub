@@ -59,7 +59,7 @@ Adding a screen: `WorkspaceScreen` in `src/types.ts` → `PAGE_PATHS` + `PATH_TO
 ## Supabase backend
 
 - `supabase/migrations/` — schema + RLS/storage/realtime. Current files: `20261221160906_wryxhub_schema.sql`, `20261221161106_rls_storage_realtime.sql`, `20261222000001_fix_realtime_messages_parties.sql`, `20261222000002_streams_schema.sql`.
-- `supabase/functions/api` is one Edge Function router: POST `{ fn: "module.action", args }`; modules in `index.ts` (`users`, `friends`, `inbox`, `chat`, `calls`, `signaling`, `voiceChannels`, `watchParty`, `music`, `parties`, `streams`, `admin`, `study`, `files`, `workspace`, `emails`). Uses service-role client server-side; clients never choose own user id or hold service keys.
+- `supabase/functions/api` is one Edge Function router: POST `{ fn: "module.action", args }`; modules in `index.ts` (`*`, `b2` at root level; `core/*` in `core/`: `users`, `friends`, `inbox`, `chat`, `calls`, `signaling`, `voiceChannels`, `watchParty`, `music`, `parties`, `streams`, `admin`, `study`, `files`, `workspace`, `emails`). Uses service-role client server-side; clients never choose own user id or hold service keys.
 - Clients have SELECT-only RLS; **all writes go through the `api` function**.
 - Edge Function secrets (`supabase secrets set ...`, never `VITE_*`): `AUTH_THIRD_PARTY_CLERK_DOMAIN`, `CLERK_SECRET_KEY`, `RESEND_API_KEY`, `JAMENDO_CLIENT_ID`, optional `TURN_*`, `APP_SITE_URL`. `SUPABASE_SERVICE_ROLE_KEY` injected by Supabase.
 - `supabase/functions/jamendo` proxies Jamendo (`JAMENDO_CLIENT_ID`); `supabase/functions/study-files` serves Study file list with signed URLs.
