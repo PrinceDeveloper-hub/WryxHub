@@ -27,12 +27,13 @@ import * as emails from './core/emails.ts';
 import * as streams from './core/streams.ts';
 import * as b2 from './core/b2.ts';
 
-// Optional Redis (Upstash) caching for read results. Only enabled when both
-// UPSTASH_REDIS_URL and UPSTASH_REDIS_TOKEN are set; otherwise a no-op.
+// Optional Redis (Upstash) caching for read results. Enabled when both
+// UPSTASH_REDIS_REST_URL (or UPSTASH_REDIS_URL) and UPSTASH_REDIS_REST_TOKEN
+// (or UPSTASH_REDIS_TOKEN) are set; otherwise a no-op.
 let redisClient: { get: (key: string) => Promise<string | null>; set: (key: string, value: string, opts?: { ex?: number }) => Promise<unknown>; del: (key: string) => Promise<unknown> } | null = null;
 try {
-  const redisUrl = Deno.env.get('UPSTASH_REDIS_URL');
-  const redisToken = Deno.env.get('UPSTASH_REDIS_TOKEN');
+  const redisUrl = Deno.env.get('UPSTASH_REDIS_REST_URL') ?? Deno.env.get('UPSTASH_REDIS_URL');
+  const redisToken = Deno.env.get('UPSTASH_REDIS_REST_TOKEN') ?? Deno.env.get('UPSTASH_REDIS_TOKEN');
   if (redisUrl && redisToken) {
     const { Redis } = await import('npm:@upstash/redis@1.34.0');
     redisClient = new Redis({ url: redisUrl, token: redisToken });

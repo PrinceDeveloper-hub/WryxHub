@@ -3,3 +3,14 @@ allowBuilds:
   core-js: true
   esbuild: true
   supabase: true
+permissions:
+  posthog-js:
+    skills: true
+skills:
+  dirs:
+    - .agent/skills
+    - .agents/skills
+    - .claude/skills
+    - .cursor/skills
+    - .gemini/skills
+    - .github/skills
