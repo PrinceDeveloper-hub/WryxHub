@@ -393,7 +393,12 @@ function ClerkLogin() {
   const handleOAuth = async (provider: OAuthProvider): Promise<string | null> => {
     const resource = mode === 'sign-up' ? signUp : signIn;
     if (!resource || typeof resource.sso !== 'function') return "Clerk not configured.";
-    const strategy = provider === 'google' ? 'oauth_google' : 'oauth_discord';
+    const strategy =
+      provider === 'google'
+        ? 'oauth_google'
+        : provider === 'discord'
+          ? 'oauth_discord'
+          : 'oauth_github';
     rememberOAuthProvider(provider);
     const redirectCallbackUrl = `/sso-callback?next=${encodeURIComponent(safeNext)}&provider=${provider}`;
     const message = await guard(async () => {

@@ -37,7 +37,7 @@ function safeDestination(raw: string | null) {
 }
 
 function resolveProvider(raw: string | null): OAuthProvider | null {
-  if (raw === "google" || raw === "discord") return raw;
+  if (raw === "google" || raw === "discord" || raw === "github") return raw;
   return readRememberedOAuthProvider();
 }
 

@@ -273,7 +273,8 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const handleProvider = async (provider: OAuthProvider) => {
     if (busy || oauthBusy) return;
     setError(null);
-    const label = provider === 'google' ? 'Google' : 'Discord';
+    const label =
+      provider === 'google' ? 'Google' : provider === 'discord' ? 'Discord' : 'GitHub';
     if (!onOAuthSignIn) {
       setError(`${label} sign-in is not available right now. Use your email or gamertag and password.`);
       return;
@@ -316,7 +317,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
 
   const renderOAuthButtons = () => !onOAuthSignIn ? null : (
     <>
-      <div className="grid grid-cols-2 gap-gutter-sm">
+      <div className="grid grid-cols-3 gap-gutter-sm">
         <button
           type="button"
           onClick={() => void handleProvider('google')}
@@ -344,6 +345,20 @@ export const AuthView: React.FC<AuthViewProps> = ({
             <Icon name="headset_mic" size={18} className="text-dark-primary" />
           )}
           <span className="font-label text-label-md">Discord</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleProvider('github')}
+          disabled={Boolean(oauthBusy) || busy}
+          aria-busy={oauthBusy === 'github'}
+          className="py-gutter-sm px-gutter-md rounded-xl bg-dark-surface-container clay-pill hover:bg-dark-surface-container-high text-dark-on-surface flex items-center justify-center gap-gutter-xs transition-colors disabled:opacity-60 disabled:cursor-progress"
+        >
+          {oauthBusy === 'github' ? (
+            renderProviderSpinner()
+          ) : (
+            <Icon name="code" size={18} className="text-dark-on-surface" />
+          )}
+          <span className="font-label text-label-md">GitHub</span>
         </button>
       </div>
 

@@ -1,13 +1,14 @@
 import { useEffect, useRef } from "react";
 import { Icon } from "../Icon";
 
-export type OAuthProvider = "google" | "discord";
+export type OAuthProvider = "google" | "discord" | "github";
 
 export const OAUTH_PROVIDER_STORAGE_KEY = "wryx-oauth-provider";
 
 export function oauthProviderLabel(provider: OAuthProvider | null) {
   if (provider === "google") return "Google";
   if (provider === "discord") return "Discord";
+  if (provider === "github") return "GitHub";
   return "your account";
 }
 
@@ -23,7 +24,9 @@ export function rememberOAuthProvider(provider: OAuthProvider) {
 export function readRememberedOAuthProvider(): OAuthProvider | null {
   try {
     const stored = sessionStorage.getItem(OAUTH_PROVIDER_STORAGE_KEY);
-    return stored === "google" || stored === "discord" ? stored : null;
+    return stored === "google" || stored === "discord" || stored === "github"
+      ? (stored as OAuthProvider)
+      : null;
   } catch {
     return null;
   }
@@ -86,7 +89,9 @@ export function OAuthLoadingOverlay({
       ? "account_circle"
       : provider === "discord"
         ? "headset_mic"
-        : "verified_user";
+        : provider === "github"
+          ? "code"
+          : "verified_user";
 
   const iconColor =
     provider === "google"
@@ -183,7 +188,9 @@ export function OAuthLoadingOverlay({
               ? "bg-dark-primary/30"
               : provider === "google"
                 ? "bg-dark-tertiary/25"
-                : "bg-dark-secondary/25"
+                : provider === "github"
+                  ? "bg-dark-on-surface/20"
+                  : "bg-dark-secondary/25"
           }`}
         />
 
