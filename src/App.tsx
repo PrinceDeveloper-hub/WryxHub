@@ -1792,6 +1792,7 @@ export function App() {
     backend.activeCallParticipants?.filter((participant) => participant.status === 'joined')
       .length ?? 0;
   const [demoAnswered, setDemoAnswered] = useState(false);
+  const [acceptPending, setAcceptPending] = useState(false);
   const callAnswered = backend.enabled
     ? Boolean(backend.activeCall?.status === 'live' && joinedCount >= 2)
     : demoAnswered;
@@ -1906,6 +1907,9 @@ export function App() {
 
   const acceptIncomingCall = (call: IncomingCall) => {
     primeCallAudio();
+    setAcceptPending(true);
+    // Accept is fire-and-forget on the backend bridge, so clear the incoming
+    // list immediately and let the backend roster drive the call screen.
     backend.actions.acceptCall(call.clientKey, callCaller);
     backend.actions.setActiveCall(call.clientKey);
     const nextScreen = call.scope === 'direct' ? 'direct-call' : 'video-call';
@@ -1923,6 +1927,7 @@ export function App() {
       ],
       activeScreen: nextScreen,
     }));
+    setAcceptPending(false);
     const nextPath = screenPath(nextScreen);
     if (pathname !== nextPath) navigateUrl(nextPath);
   };
@@ -2037,6 +2042,15 @@ export function App() {
   useEffect(() => {
     registerEndCall(() => endActiveCall(false));
   }, [registerEndCall, endActiveCall]);
+
+  // When the other side ends the call, the backend flips status to 'ended'.
+  // Propagate that to the local call engine so media stops on both sides.
+  useEffect(() => {
+    if (!backend.enabled || !state.activeCallKey) return;
+    if (backend.activeCall?.status === 'ended') {
+      endActiveCall(true);
+    }
+  }, [backend.enabled, backend.activeCall?.status, state.activeCallKey, endActiveCall]);
 
   // --- Party sessions (persistent overlay + dedicated room) ---
   const partyActor = (): PartyActor => ({
@@ -3484,6 +3498,7 @@ export function App() {
             calls={backend.incomingCalls}
             onAccept={acceptIncomingCall}
             onDecline={declineIncomingCall}
+            isAcceptPending={acceptPending}
           />
         )}
 

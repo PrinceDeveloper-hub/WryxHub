@@ -8,6 +8,7 @@ interface IncomingCallPopupProps {
   calls: IncomingCall[];
   onAccept: (call: IncomingCall) => void;
   onDecline: (call: IncomingCall) => void;
+  isAcceptPending?: boolean;
 }
 
 const RING_INTERVAL_MS = 2400;
@@ -63,6 +64,7 @@ export const IncomingCallPopup: React.FC<IncomingCallPopupProps> = ({
   calls,
   onAccept,
   onDecline,
+  isAcceptPending,
 }) => {
   const call = calls[0];
   useRingtone(Boolean(call));
@@ -124,6 +126,7 @@ export const IncomingCallPopup: React.FC<IncomingCallPopupProps> = ({
               <button
                 type="button"
                 onClick={() => onAccept(call)}
+                disabled={isAcceptPending}
                 className="py-gutter-md rounded-2xl bg-dark-primary-container text-dark-on-primary-container clay-btn-primary font-label text-label-md flex items-center justify-center gap-gutter-xs"
               >
                 <Icon name={call.kind === 'video' ? 'videocam' : 'call'} size={18} />
