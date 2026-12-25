@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Compact, agent-focused guidance for WryxHub. CLAUDE.md is authoritative; this file is its compact equivalent. If a claim here conflicts with code/config, trust the executable source.
+Compact, agent-focused guidance for WryxHub. CLAUDE.md is the long-form guide but is stale in places (e.g. its icon and test-count sections). If any doc conflicts with code/config, trust the executable source.
 
 ## Stack & commands
 
@@ -9,7 +9,7 @@ Single-package Vite 7 + React 19 + TypeScript SPA (pnpm; `pnpm-workspace.yaml` o
 ```bash
 pnpm dev          # Vite dev server
 pnpm typecheck    # tsc -b — main gate (tsconfig.app.json + tsconfig.node.json)
-pnpm test         # tsx --test src/utils/*.test.ts (node:test; only globs src/utils/*.test.ts; currently 214 tests: 213 pass, 1 fail from committed src/utils/webrtc-signaling.test.ts importing missing 'vitest'/'wryxhub')
+pnpm test         # tsx --test src/utils/*.test.ts (node:test; only globs src/utils/*.test.ts; put pure-logic tests there — no DOM/Vitest)
 pnpm build        # tsc -b && vite build
 supabase db push  # apply supabase/migrations
 supabase functions deploy api jamendo study-files
@@ -64,7 +64,8 @@ Adding a screen: `WorkspaceScreen` in `src/types.ts` → `PAGE_PATHS` + `PATH_TO
 - Edge Function secrets (`supabase secrets set ...`, never `VITE_*`): `AUTH_THIRD_PARTY_CLERK_DOMAIN`, `CLERK_SECRET_KEY`, `RESEND_API_KEY`, `JAMENDO_CLIENT_ID`, optional `TURN_*`, `APP_SITE_URL`. `SUPABASE_SERVICE_ROLE_KEY` injected by Supabase.
 - `supabase/functions/jamendo` proxies Jamendo (`JAMENDO_CLIENT_ID`); `supabase/functions/study-files` serves Study file list with signed URLs.
 - Storage buckets: `avatars`, `community-images`, `inbox-attachments`, `study-files`; uploads direct to Supabase Storage (15 MB cap).
-- `supabase/.temp/` holds CLI local-state (project-ref, pooler URL, versions) — not source. Root `schema.txt`/`schema_backup.txt`/`_old*.sql` are scratch artifacts, not migrations.
+- Root `shared/` (partyRules, crewRules, jamendo, participantResolver, signalRetention) is imported by frontend code AND mirrored in `supabase/functions/_shared/` for Edge Functions; the copies have drifted — update both when changing rules (`shared/jamendo.ts` is byte-identical to its mirror).
+- `supabase/.temp/` holds CLI local-state (project-ref, pooler URL, versions) — not source. Root `schema.txt`/`schema_backup.txt`/`_old*.sql`/`streams-integration-checklist.ts` are scratch artifacts, not migrations/source (tsconfig only includes `src`).
 
 ## Bridge & Study Zone exception
 
@@ -74,7 +75,7 @@ Study Zone is the exception: `src/views/StudyZoneView.tsx` calls the HTTP client
 
 ## Supabase callers can hang
 
-`invokeApi` races every call with an 8s timeout (`BackendApiError`); `src/pages/Login.tsx` races `checkUsername`/`registerUser` with 5s timeouts. Add the same guard to any new caller that can hang.
+`invokeApi` races every call with a 10s default timeout (`BackendApiError`; override per-call via `options.timeoutMs`); `src/pages/Login.tsx` races `checkUsername`/`registerUser` with 5s timeouts. Add the same guard to any new caller that can hang.
 
 ## WebRTC calls
 
@@ -107,5 +108,5 @@ One source of truth: `resolvePresence` / `isUserOnline` / `presenceLabel` in `sr
 - `src/main.tsx` reloads once on `vite:preloadError` (throttle key `wryxhub:preload-reload-at`) and in dev self-heals a stale Clerk dev-browser token; keep the reload throttles.
 - Vite dev: `Cache-Control: no-store`; watcher ignores `.tmp-chrome/` and `.tmp-*` (Windows-locked headless Chrome); startup unregisters stale service workers and clears `wryxos-cache-*` — keep all of it.
 - Deploy is static: `pnpm build` → copy `dist/` to `/var/www/wryxhub` with root `nginx.conf` (SPA fallback `try_files $uri $uri/ /index.html`, `/healthz`, 25m upload limit, immutable `/assets/`); `vercel.json` uses Vite, runs `pnpm build`, outputs `dist`, and rewrites all paths to `/index.html`; set `VITE_*` vars in Vercel project env. Supabase migrations/functions deploy separately.
-- `wryxosSystem.test.ts` intentionally logs `[Lifecycle] boot hook failed` — expected, green. Note the overall `pnpm test` suite is currently red only because of the committed `webrtc-signaling.test.ts` import failure above.
+- `wryxosSystem.test.ts` intentionally logs `[Lifecycle] boot hook failed` — expected, green.
 - `wryxBridgeLinux.test.ts` imports companion TS validators directly.

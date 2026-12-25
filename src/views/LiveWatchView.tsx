@@ -167,7 +167,6 @@ export const LiveWatchView: React.FC<LiveWatchViewProps> = ({
                       className="w-full h-full object-cover bg-black"
                     />
                   ) : (
-<<<<<<< Updated upstream
                     <video
                       autoPlay
                       playsInline
@@ -181,23 +180,6 @@ export const LiveWatchView: React.FC<LiveWatchViewProps> = ({
                         : 'Waiting for streamer to start…'}
                     </span>
                   </div>
-=======
-                    <div className="flex-1 min-h-0 flex items-center justify-center relative overflow-hidden">
-                      <video
-                        autoPlay
-                        playsInline
-                        className="w-full h-full object-cover bg-black"
-                      />
-                      <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-                        <span className="font-body text-body-sm text-dark-on-surface-variant">
-                          {role === 'streamer'
-                            ? 'Start capture to share your camera + screen'
-                            : 'Waiting for streamer to start…'}
-                        </span>
-                      </div>
-                    </div>
-                  )}
->>>>>>> Stashed changes
                   {!joined && role === 'viewer' && stream.status === 'live' && (
                     <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-gutter-sm z-20">
                       <button
