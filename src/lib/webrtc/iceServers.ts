@@ -2,9 +2,9 @@
 const ICE_URL_RE = /^(stun|turn|turns):[^\s]+$/i;
 
 /**
- * Default ICE servers for direct peer-to-peer calls: public STUN. Optional
- * TURN relay credentials (Convex deployment env) are minted server-side by
- * `signaling.getTurnCredentials` and merged into the room config per call.
+ * Default ICE servers for direct peer-to-peer calls: public STUN. TURN relay
+ * credentials are intentionally not fetched any more — calls negotiate directly
+ * (NAT traversal via STUN only) and fall back to full-mesh P2P when possible.
  */
 export const DEFAULT_ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },

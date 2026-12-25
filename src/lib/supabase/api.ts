@@ -15,7 +15,7 @@ export class BackendApiError extends Error {
  * with many live queries (doubled in React StrictMode dev) never floods one
  * Deno isolate into Cloudflare 520 / connection-reset responses.
  */
-const MAX_CONCURRENT_REQUESTS = 4;
+const MAX_CONCURRENT_REQUESTS = 8;
 const TRANSIENT_HTTP_STATUSES = new Set([502, 503, 504, 520, 521, 522, 524]);
 
 let activeRequests = 0;

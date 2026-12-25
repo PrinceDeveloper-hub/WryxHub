@@ -1148,20 +1148,14 @@ export const SupabaseBackendProvider: React.FC<{ children: React.ReactNode }> = 
           }),
           8000
         );
-        let call = null;
-        for (let attempt = 0; attempt < 2 && !call; attempt += 1) {
-          call = await withTimeout(
-            invokeApi<any>('calls.getByClientKey', {
-              clientKey,
-              name: caller.name,
-              email: caller.email,
-            }),
-            8000
-          );
-          if (!call) {
-            await new Promise((resolve) => setTimeout(resolve, 150));
-          }
-        }
+        const call = await withTimeout(
+          invokeApi<any>('calls.getByClientKey', {
+            clientKey,
+            name: caller.name,
+            email: caller.email,
+          }),
+          8000
+        );
         if (!call) return null;
         const roomName =
           call.webrtcRoomName ??
