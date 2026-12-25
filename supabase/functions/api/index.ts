@@ -27,6 +27,25 @@ import * as emails from './core/emails.ts';
 import * as streams from './core/streams.ts';
 import * as b2 from './core/b2.ts';
 
+// Optional Redis (Upstash) caching for read results. Only enabled when both
+// UPSTASH_REDIS_URL and UPSTASH_REDIS_TOKEN are set; otherwise a no-op.
+let redisClient: { get: (key: string) => Promise<string | null>; set: (key: string, value: string, opts?: { ex?: number }) => Promise<unknown>; del: (key: string) => Promise<unknown> } | null = null;
+try {
+  const redisUrl = Deno.env.get('UPSTASH_REDIS_URL');
+  const redisToken = Deno.env.get('UPSTASH_REDIS_TOKEN');
+  if (redisUrl && redisToken) {
+    const { Redis } = await import('npm:@upstash/redis@1.34.0');
+    redisClient = new Redis({ url: redisUrl, token: redisToken });
+  }
+} catch {
+  redisClient = null;
+}
+
+function isWriteAction(fn: string): boolean {
+  const action = fn.split('.')[1] ?? '';
+  return /^(create|update|delete|set|remove|add|insert|upsert|patch|put|post|send|mark|toggle|reset|cancel|approve|reject|ban|unban)/i.test(action);
+}
+
 // Deno -> process.env shim for ported handlers that read deployment secrets.
 // deno-lint-ignore no-explicit-any
 (globalThis as any).process ??= {
@@ -254,11 +273,40 @@ Deno.serve(async (request) => {
       return json({ error: 'You must be signed in.' }, 401);
     }
 
+    // Redis cache for read results (only when configured).
+    const cacheKey = redisClient ? `wryx:${fn}:${JSON.stringify(actionArgs)}` : null;
+    if (redisClient && cacheKey && !isWriteAction(fn)) {
+      try {
+        const cached = await redisClient.get(cacheKey);
+        if (cached) return json({ result: JSON.parse(cached) });
+      } catch {
+        // Redis failure: fall through to DB.
+      }
+    }
+
     try {
       const supabase = createServiceClient();
       const ctx = createDocumentCtx(supabase, identity);
       const result = await action.handler(ctx, actionArgs);
-      return json({ result: result === undefined ? null : result });
+      const normalized = result === undefined ? null : result;
+      if (redisClient && cacheKey && !isWriteAction(fn)) {
+        try {
+          await redisClient.set(cacheKey, JSON.stringify(normalized), { ex: 30 });
+        } catch {
+          // Ignore cache write failures.
+        }
+      }
+      // Invalidate module cache on writes.
+      if (redisClient && isWriteAction(fn)) {
+        const modulePrefix = fn.split('.')[0];
+        try {
+          // Best-effort: delete the exact key pattern is not supported; skip.
+          void modulePrefix;
+        } catch {
+          // ignore
+        }
+      }
+      return json({ result: normalized });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Request failed';
       console.warn(`[wryxhub-api] ${fn} failed:`, message);

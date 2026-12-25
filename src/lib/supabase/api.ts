@@ -1,4 +1,5 @@
 import { getSupabaseAccessToken, supabase, supabaseKeyValue, supabaseUrlValue } from './client';
+import { cacheGet, cacheSet, cacheInvalidate } from '@/utils/cache';
 
 export class BackendApiError extends Error {
   status?: number;
@@ -126,14 +127,17 @@ async function runSingleInvoke<T>(
 export async function invokeApi<T = unknown>(
   fn: string,
   args: Record<string, unknown> = {},
-  options: { timeoutMs?: number; dedupe?: boolean; retries?: number } = {},
+  options: { timeoutMs?: number; dedupe?: boolean; retries?: number; cacheMs?: number } = {},
 ): Promise<T> {
   if (!supabase) {
     throw new BackendApiError('Supabase is not configured (VITE_SUPABASE_URL).');
   }
   const timeoutMs = options.timeoutMs ?? 10_000;
   const dedupe = Boolean(options.dedupe);
+  const cacheMs = options.cacheMs ?? (dedupe ? 15_000 : 0);
   const maxRetries = options.retries ?? (dedupe ? 2 : 0);
+
+  const cacheKey = `${fn}:${JSON.stringify(args)}`;
 
   const execute = async (): Promise<T> => {
     let attempt = 0;
@@ -151,15 +155,31 @@ export async function invokeApi<T = unknown>(
     }
   };
 
-  if (!dedupe) return execute();
+  // Cache hit (reads only).
+  if (cacheMs > 0) {
+    const cached = cacheGet<T>(cacheKey);
+    if (cached !== undefined) return cached;
+  }
+
+  if (!dedupe) {
+    // A write: invalidate cached reads for the same module.
+    const modulePrefix = fn.split('.')[0];
+    cacheInvalidate(`${modulePrefix}.`);
+    return execute();
+  }
 
   const key = `${fn}:${JSON.stringify(args)}`;
   const existing = inflightReads.get(key) as Promise<T> | undefined;
   if (existing) return existing;
 
-  const promise = execute().finally(() => {
-    inflightReads.delete(key);
-  });
+  const promise = execute()
+    .then((result) => {
+      if (cacheMs > 0) cacheSet(cacheKey, result, cacheMs);
+      return result;
+    })
+    .finally(() => {
+      inflightReads.delete(key);
+    });
   inflightReads.set(key, promise);
   return promise;
 }
